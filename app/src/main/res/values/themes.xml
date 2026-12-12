@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.Ideas" parent="android:Theme.DeviceDefault.DayNight">
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+
+    <style name="Theme.Ideas.Transparent" parent="android:Theme.Translucent.NoTitleBar" />
+</resources>
