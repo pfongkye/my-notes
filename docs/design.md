@@ -84,7 +84,9 @@ Raw files live in app-private storage under `files/media/<capture_id>/`. Derived
 - One unique WorkManager chain per capture, constrained by the settings (network required only if a step uses cloud).
 - Steps are idempotent. Output of each step is stored, so a failure resumes at the failed step.
 - Structuring prompt returns JSON validated against a schema: `{title, summary, body_md, tags[], open_questions[]}`. On invalid JSON, retry once, then mark failed.
-- Prompts are versioned files in `core-ai`, not inline strings.
+- Prompts are versioned files in `app/src/main/assets/prompts/` (for example `structure.v1.txt`), not inline strings. The prompt version is stored on the card.
+- Retryable errors (network, HTTP 408, 429, 5xx) are retried by WorkManager with exponential backoff, up to 5 attempts. Other errors mark the capture FAILED with a short message, and the user can retry it.
+- A step set to on-device fails with a clear message until M6. It never falls back to the cloud silently.
 - Creating a card from a capture never overwrites a card the user has edited (R4.3). Reprocessing creates a new draft that the user can accept per field.
 
 ## Privacy and security
@@ -94,7 +96,7 @@ Raw files live in app-private storage under `files/media/<capture_id>/`. Derived
 - Before commercial release: replace direct calls with a backend that holds provider keys, authenticates users and rate-limits.
 
 ## Testing approach
-- Not yet written. Planned: unit tests for providers using recorded fake responses, the pipeline state machine, ranking and prompt-output validation.
-- Instrumented tests for Room and the capture service.
+- JVM unit tests (`./gradlew testDebugUnitTest`): `CloudGateway` blocking rules and error mapping, the four providers against MockWebServer with recorded-style replies, the draft parser and the pipeline state machine with fakes. Planned: ranking tests.
+- Instrumented tests for Room (including the v1 to v2 migration) and the capture service. They need an emulator or device.
 - A manual device checklist for headset button triggers, screen-off recording and battery (N6).
 - A small fixture set of voice notes and whiteboard photos used to compare cloud and on-device output quality.
