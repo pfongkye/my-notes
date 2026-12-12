@@ -11,7 +11,7 @@ Android app that captures ideas by voice and image, structures them with AI, mak
 - A1. "Prototype" in v1 means a generated Markdown spec (problem, user stories, requirements, open questions, rough design). Mockups and code are later milestones.
 - A2. minSdk 34 (Android 14). Target phones: Samsung Galaxy S23 (Android 16) and Google Pixel 8.
 - A3. For personal use, the user enters their own cloud API key in settings. A backend proxy is needed before any commercial release. Gemini is the default provider and OpenAI is the alternative (see `decisions.md`).
-- A4. Languages: English first. Speech and structuring should not hard-code English.
+- A4. Languages: English and French. The app language (Auto, English, French) follows the device by default and can be overridden in the app. A separate speech language (Auto, English, French) is stored for transcription. Speech and structuring should not hard-code English.
 
 ## Functional requirements
 

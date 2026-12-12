@@ -1,0 +1,37 @@
+<resources>
+    <string name="app_name">Ideas</string>
+    <string name="tile_label">Enregistrer une idée</string>
+    <string name="widget_description">Démarrer ou arrêter l\'enregistrement d\'une idée</string>
+    <string name="widget_record">Enregistrer une idée</string>
+    <string name="widget_stop">Arrêter l\'enregistrement</string>
+    <string name="notif_channel_name">Enregistrement</string>
+    <string name="notif_title_recording">Enregistrement de l\'idée</string>
+    <string name="notif_title_ready">Prêt pour le bouton du casque</string>
+    <string name="notif_text_ready">Appuyez sur le bouton de votre casque pour lancer l\'enregistrement.</string>
+    <string name="notif_action_stop">Arrêter</string>
+    <string name="notif_action_record">Enregistrer</string>
+    <string name="action_record">Enregistrer</string>
+    <string name="action_stop">Arrêter</string>
+    <string name="action_play">Lire</string>
+    <string name="action_delete">Supprimer</string>
+    <string name="action_cancel">Annuler</string>
+    <string name="record_stop_with_time">Arrêter  %1$s</string>
+    <string name="headset_title">Bouton du casque</string>
+    <string name="headset_description">Appuyez sur le bouton lecture/pause de vos écouteurs pour démarrer et arrêter. Une notification reste affichée tant que c\'est activé.</string>
+    <string name="headset_last_event">Dernier événement du bouton : %1$s</string>
+    <string name="headset_none_yet">aucun pour l\'instant</string>
+    <string name="captures_title">Captures</string>
+    <string name="captures_empty">Rien pour l\'instant. Appuyez sur Enregistrer, ou utilisez le widget ou la tuile des réglages rapides.</string>
+    <string name="delete_title">Supprimer la capture ?</string>
+    <string name="delete_message">L\'enregistrement et tout ce qui en découle seront supprimés.</string>
+    <string name="status_recording">Enregistrement</string>
+    <string name="status_queued">Enregistré, en attente de traitement</string>
+    <string name="status_processing">Traitement</string>
+    <string name="status_done">Terminé</string>
+    <string name="status_failed">Échec</string>
+    <string name="language_app_title">Langue de l\'application</string>
+    <string name="language_speech_title">Langue de la parole (utilisée pour la transcription)</string>
+    <string name="language_auto">Auto</string>
+    <string name="language_english">Anglais</string>
+    <string name="language_french">Français</string>
+</resources>
