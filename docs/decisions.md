@@ -13,7 +13,9 @@ Reasons:
 - Having both lets us compare outputs on real captures (the fixture set in M6) and switch without code changes.
 
 Rules that follow:
-- Model names are settings with defaults, never constants in code. New models appeared in the last few months, and one source reports OpenAI retiring older Whisper-era endpoints in February 2027 ([orcarouter](https://www.orcarouter.ai/blog/gemini-transcribe-live-1-vs-gpt-transcribe)). That claim comes from one secondary source and should be checked against OpenAI's own notices.
+- Model names are settings with defaults, never constants in code. The defaults live in `app/src/main/res/values/ai_defaults.xml`: Gemini `gemini-3.8-flash` for both steps, OpenAI `gpt-transcribe` for speech-to-text and `gpt-5.4-mini` for structuring. The user can edit them in Settings.
+- OpenAI's official OpenAPI spec lists `whisper-1`, `gpt-4o-transcribe`, `gpt-4o-mini-transcribe` and `gpt-4o-transcribe-diarize` with a shutdown date of 2027-02-26. This confirms the earlier report from a secondary source ([orcarouter](https://www.orcarouter.ai/blog/gemini-transcribe-live-1-vs-gpt-transcribe)), so the OpenAI default is `gpt-transcribe`.
+- Gemini is called through `generateContent`, not the newer Interactions API. Google calls `generateContent` legacy but fully supported. Its REST shape is stable and could be checked here against the SDK source. The call sits behind the provider interface, so it can be swapped later.
 - API keys are entered by the user and stored in the Android Keystore. The repository is public: no key or secret is ever committed.
 
 ## Languages

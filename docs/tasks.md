@@ -27,9 +27,9 @@ Legend: [x] built and checked by build and lint. "Device test pending" means it 
 
 ## M2 Cloud processing and idea cards
 - [x] Provider interfaces and `CloudGateway`. (R8)
-- [ ] Settings screen with API key entry in Keystore.
-- [x] Cloud speech-to-text and structuring. Pipeline with retries. (R3) Needs a real API key to try on a device.
-- [ ] Library list and card detail with raw vs structured view and editing. (R4)
+- [x] Settings screen with API key entry in Keystore, provider, model and mode choice, and the on-device-only switch. (R8.2, R8.4) Device test pending.
+- [x] Cloud speech-to-text and structuring. Pipeline with retries. (R3) Device test pending: only run against recorded fake replies, never against real Gemini or OpenAI.
+- [x] Library list and card detail with raw vs structured view and editing. (R4.1 to R4.3) Device test pending. Not built: merge and split (R4.4).
 
 ## M3 Images
 - [ ] Camera, gallery import and share target for images, PDFs and text. (R2)

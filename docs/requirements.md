@@ -29,12 +29,16 @@ Android app that captures ideas by voice and image, structures them with AI, mak
 - R2.3 A capture may combine one voice note and several images (for example, a whiteboard photo with a spoken explanation).
 
 ### R3 Processing
+M2 status: R3.1 (audio only), R3.2 and R3.3 are built. R3.4 and image reading are not built (M3).
+
 - R3.1 Each capture is queued and processed in the background: transcribe audio, read images (text and diagrams), then structure.
 - R3.2 Processing retries on failure with backoff. A failed capture stays visible with its error and a retry button.
 - R3.3 The original audio and images are never modified or deleted by processing.
 - R3.4 Diagrams in images are converted to Mermaid when the model can do so. The image stays attached.
 
 ### R4 Idea card
+M2 status: R4.1 to R4.3 are built. R4.4 (merge and split) is not built. Cards have no `updated` display yet beyond storage.
+
 - R4.1 A card has: title, summary, structured body, tags, open questions, source captures, status (inbox, kept, archived), created and updated times.
 - R4.2 The card shows the raw transcript or extracted text next to the structured version.
 - R4.3 The user can edit every field. User edits are never overwritten by reprocessing unless the user asks.
@@ -56,6 +60,8 @@ Android app that captures ideas by voice and image, structures them with AI, mak
 - R7.3 Specs can be exported or shared as Markdown.
 
 ### R8 Processing mode (hybrid)
+M2 status: R8.2 and R8.4 are built, and R8.1 for speech-to-text and structuring (On-device is shown but disabled). On-device engines (R8.3) are not built (M6).
+
 - R8.1 Settings let the user choose, per capability, between On-device and Cloud: speech-to-text, image reading, structuring and embeddings.
 - R8.2 A "Privacy: on-device only" switch disables all cloud calls.
 - R8.3 If a chosen on-device model is not installed, the app says so and offers to download it or switch to cloud. It never falls back to cloud silently.

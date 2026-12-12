@@ -27,6 +27,22 @@ Triggers (widget, tile, headset button, share target)
    Room DB  <->  UI (Library, Detail, Search, Prototype, Settings)
 ```
 
+## AI package (M2)
+Package `dev.pfongkye.ideas.ai`:
+- `Types.kt`, `AiConfig.kt`: provider interfaces `SpeechToText` and `Structurer`, and a read-only view of the settings (implemented by `data/Settings`).
+- `CloudGateway`: the only class that uses OkHttp. It refuses a request before any I/O when "on-device only" is on, when the capability is set to on-device, or when no key is stored.
+- `SecretStore`: `KeystoreSecretStore` encrypts keys with an AES-256-GCM key held in the AndroidKeyStore. Ciphertext sits in a private preferences file excluded from backup. The UI only learns whether a key exists.
+- `gemini/` and `openai/`: the four provider classes. Gemini uses `generateContent` with inline audio and a JSON response schema. OpenAI uses `/v1/audio/transcriptions` and chat completions with a strict JSON schema.
+- `pipeline/`: `ProcessingPipeline` runs transcribe then structure, storing each result so a retry resumes at the failed step. `ProcessingScheduler` and the worker chain one unique WorkManager job per capture.
+- Prompts are files `assets/prompts/*.txt`, and the prompt id is stored on the card (`promptVersion`).
+
+Room schema v2 adds `card`, `card_capture`, `tag`, `card_tag`, `question` and `extraction` by auto-migration. Existing captures are kept.
+
+Deviations from the model below: `capture.card_id` does not exist, the link is the `card_capture` table; `media.sha256` is not stored; `extraction` is keyed by capture and kind and holds the model name and language.
+
+### UI (M2)
+Single activity with a small sealed `Route` (Library, Settings, CardDetail) saved with `rememberSaveable`, no navigation library. The library shows cards newest first plus captures without a card (queued, processing, failed with Retry). Card detail has a Structured and Raw toggle and an edit mode. Saving writes only the changed fields and records their names in `userEditedFields`. The headset and language cards moved from the home screen into Settings. Deleting a card also deletes its source recording (R9.3).
+
 ## Provider interfaces (core-ai)
 ```kotlin
 interface SpeechToText { suspend fun transcribe(audio: File, lang: String?): Transcript }
@@ -96,7 +112,8 @@ Raw files live in app-private storage under `files/media/<capture_id>/`. Derived
 - Before commercial release: replace direct calls with a backend that holds provider keys, authenticates users and rate-limits.
 
 ## Testing approach
-- JVM unit tests (`./gradlew testDebugUnitTest`): `CloudGateway` blocking rules and error mapping, the four providers against MockWebServer with recorded-style replies, the draft parser and the pipeline state machine with fakes. Planned: ranking tests.
+- JVM unit tests (`./gradlew testDebugUnitTest`): `CloudGateway` blocking rules and error mapping, the four providers against MockWebServer with recorded-style replies, the draft parser and the pipeline state machine with fakes. UI state mappers (edit parsing, queued reasons) are unit tested. Planned: ranking tests.
+- Screenshots: `./gradlew testDebugUnitTest -Pscreenshots --tests "*ScreenshotTest*"` renders the screens with Robolectric and Roborazzi into `docs/pr-screenshots/m2-cloud-processing/`. It is excluded from the normal test run.
 - Instrumented tests for Room (including the v1 to v2 migration) and the capture service. They need an emulator or device.
 - A manual device checklist for headset button triggers, screen-off recording and battery (N6).
 - A small fixture set of voice notes and whiteboard photos used to compare cloud and on-device output quality.
