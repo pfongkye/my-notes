@@ -1,0 +1,83 @@
+# Requirements (working title: "Ideas")
+
+Android app that captures ideas by voice and image, structures them with AI, makes them searchable, and helps turn them into prototypes.
+
+## Scope and users
+- v1 users: the author, then their partner. Each has their own local library. No shared library or accounts in v1.
+- Commercial release is undecided. v1 must not block it (see "Design constraints for later").
+- Platform: Android only. Native Kotlin.
+
+## Assumptions (change if wrong)
+- A1. "Prototype" in v1 means a generated Markdown spec (problem, user stories, requirements, open questions, rough design). Mockups and code are later milestones.
+- A2. minSdk 34 (Android 14). Target phones: Samsung Galaxy S23 (Android 16) and Google Pixel 8.
+- A3. For personal use, the user enters their own cloud API key in settings. A backend proxy is needed before any commercial release. Gemini is the default provider and OpenAI is the alternative (see `decisions.md`).
+- A4. Languages: English first. Speech and structuring should not hard-code English.
+
+## Functional requirements
+
+### R1 Voice capture
+- R1.1 A recording starts in one action from: app button, home-screen widget, quick-settings tile, and a Bluetooth headset media button.
+- R1.2 Recording continues with the screen off and the phone in a pocket (foreground service with microphone type).
+- R1.3 Recording works with no network. Audio is saved locally and processed later.
+- R1.4 A short haptic or audio cue confirms start and stop.
+- R1.4a The headset button trigger shares the play/pause button with music and podcasts. The user can turn the trigger off, and the app shows the last button event it received so problems can be diagnosed.
+- R1.5 Maximum single recording length: 30 minutes. Longer recordings are split.
+
+### R2 Image capture and import
+- R2.1 Take a photo in the app, or pick images and PDFs from the gallery.
+- R2.2 The app is an Android share target for images, PDFs and plain text, so exports from a tablet app can be sent to it.
+- R2.3 A capture may combine one voice note and several images (for example, a whiteboard photo with a spoken explanation).
+
+### R3 Processing
+- R3.1 Each capture is queued and processed in the background: transcribe audio, read images (text and diagrams), then structure.
+- R3.2 Processing retries on failure with backoff. A failed capture stays visible with its error and a retry button.
+- R3.3 The original audio and images are never modified or deleted by processing.
+- R3.4 Diagrams in images are converted to Mermaid when the model can do so. The image stays attached.
+
+### R4 Idea card
+- R4.1 A card has: title, summary, structured body, tags, open questions, source captures, status (inbox, kept, archived), created and updated times.
+- R4.2 The card shows the raw transcript or extracted text next to the structured version.
+- R4.3 The user can edit every field. User edits are never overwritten by reprocessing unless the user asks.
+- R4.4 The user can merge two cards and split one card into two.
+
+### R5 Search
+- R5.1 Keyword search over titles, bodies, transcripts and image text.
+- R5.2 Semantic search: a query matches by meaning.
+- R5.3 Results combine both, and can be filtered by tag, status, date and source type.
+- R5.4 "Ask my ideas": a natural-language question is answered from the user's cards, with links to the cards used.
+
+### R6 Related ideas
+- R6.1 When a card is created, the app suggests up to 5 related cards.
+- R6.2 The user can accept a link, merge, or dismiss the suggestion.
+
+### R7 Prototype
+- R7.1 From a card, "Generate spec" produces a Markdown spec document, saved and attached to the card.
+- R7.2 The spec generator asks up to 5 clarifying questions before writing, if the card is unclear. The user can skip.
+- R7.3 Specs can be exported or shared as Markdown.
+
+### R8 Processing mode (hybrid)
+- R8.1 Settings let the user choose, per capability, between On-device and Cloud: speech-to-text, image reading, structuring and embeddings.
+- R8.2 A "Privacy: on-device only" switch disables all cloud calls.
+- R8.3 If a chosen on-device model is not installed, the app says so and offers to download it or switch to cloud. It never falls back to cloud silently.
+- R8.4 The settings screen shows which data leaves the device for each choice.
+
+### R9 Data ownership
+- R9.1 All data is stored locally first.
+- R9.2 The user can export the whole library as a ZIP of Markdown files, original media and a JSON index.
+- R9.3 The user can delete a capture and everything derived from it.
+
+## Non-functional requirements
+- N1 Time from trigger to recording: under 2 seconds on a mid-range phone.
+- N2 Search results appear in under 500 ms for 5,000 cards.
+- N3 Cloud processing of a 2-minute voice note completes in under 60 seconds on a normal connection.
+- N4 No audio, image or text is sent to a cloud service unless the matching capability is set to Cloud.
+- N5 API keys are stored in the Android Keystore, never in code or logs.
+- N6 Battery: a 30-minute recording must not use more than 5% battery on a reference phone (to be measured).
+
+## Design constraints for later (do not build now)
+- IDs are UUIDs and all records have updated-at timestamps, so sync or a shared library can be added.
+- All AI calls go through provider interfaces, so a backend proxy can replace direct API calls.
+- User-visible strings live in resources, for translation.
+
+## Out of scope for v1
+Wear OS or glasses capture, tablet ink import beyond share/PDF/image, collaboration, accounts, sync, mockup and code generation, iOS.
