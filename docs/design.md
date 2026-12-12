@@ -112,8 +112,8 @@ Raw files live in app-private storage under `files/media/<capture_id>/`. Derived
 - Before commercial release: replace direct calls with a backend that holds provider keys, authenticates users and rate-limits.
 
 ## Testing approach
-- JVM unit tests (`./gradlew testDebugUnitTest`): `CloudGateway` blocking rules and error mapping, the four providers against MockWebServer with recorded-style replies, the draft parser and the pipeline state machine with fakes. UI state mappers (edit parsing, queued reasons) are unit tested. Planned: ranking tests.
+- JVM unit tests (`./gradlew testDebugUnitTest`): `CloudGateway` blocking rules and error mapping, the four providers against MockWebServer with recorded-style replies, the draft parser and the pipeline state machine with fakes (including unexpected exceptions, which fail the capture with a fixed message). Room runs on the JVM under Robolectric: `CardDaoTest` covers the never-overwrite guard and edit tracking, and `MigrationTest` builds a v1 database from `schemas/.../1.json` and opens it with the v2 class. Gemini audio above 14 MB is refused locally, because inline requests are capped at 20 MB in total after base64. UI state mappers (edit parsing, queued reasons) are unit tested. Planned: ranking tests.
 - Screenshots: `./gradlew testDebugUnitTest -Pscreenshots --tests "*ScreenshotTest*"` renders the screens with Robolectric and Roborazzi into `docs/pr-screenshots/m2-cloud-processing/`. It is excluded from the normal test run.
-- Instrumented tests for Room (including the v1 to v2 migration) and the capture service. They need an emulator or device.
+- Instrumented tests for the capture service. They need an emulator or device.
 - A manual device checklist for headset button triggers, screen-off recording and battery (N6).
 - A small fixture set of voice notes and whiteboard photos used to compare cloud and on-device output quality.

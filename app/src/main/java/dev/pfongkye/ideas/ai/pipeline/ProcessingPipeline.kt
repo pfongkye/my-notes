@@ -59,14 +59,19 @@ class ProcessingPipeline(
             PipelineOutcome.Done
         } catch (e: CancellationException) {
             throw e
-        } catch (e: AiException) {
-            val message = e.message ?: "Processing failed"
-            if (e.retryable && !isLastAttempt) {
-                PipelineOutcome.Retry(message)
-            } else {
-                store.setStatus(captureId, CaptureStatus.FAILED, message)
-                PipelineOutcome.Failed(message)
-            }
+        } catch (e: Exception) {
+            val ai = e as? AiException ?: AiException.Unexpected(e)
+            handle(captureId, ai, isLastAttempt)
+        }
+    }
+
+    private suspend fun handle(captureId: String, e: AiException, isLastAttempt: Boolean): PipelineOutcome {
+        val message = e.message ?: "Processing failed"
+        return if (e.retryable && !isLastAttempt) {
+            PipelineOutcome.Retry(message)
+        } else {
+            store.setStatus(captureId, CaptureStatus.FAILED, message)
+            PipelineOutcome.Failed(message)
         }
     }
 

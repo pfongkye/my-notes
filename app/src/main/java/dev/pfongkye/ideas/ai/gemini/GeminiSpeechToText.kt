@@ -1,6 +1,7 @@
 package dev.pfongkye.ideas.ai.gemini
 
 import dev.pfongkye.ideas.ai.AiConfig
+import dev.pfongkye.ideas.ai.AiException
 import dev.pfongkye.ideas.ai.Capability
 import dev.pfongkye.ideas.ai.CloudGateway
 import dev.pfongkye.ideas.ai.PromptLoader
@@ -25,7 +26,10 @@ class GeminiSpeechToText(
     override suspend fun transcribe(audio: File, lang: String?): Transcript {
         val model = config.model(Capability.SPEECH_TO_TEXT, Provider.GEMINI)
         val prompt = prompts.load(PromptNames.TRANSCRIBE).render(mapOf("language" to (lang ?: "auto")))
-        val encoded = withContext(Dispatchers.IO) { Base64.getEncoder().encodeToString(audio.readBytes()) }
+        val encoded = withContext(Dispatchers.IO) {
+            if (audio.length() > MAX_INLINE_AUDIO_BYTES) throw AiException.AudioTooLarge()
+            Base64.getEncoder().encodeToString(audio.readBytes())
+        }
         val body = buildJsonObject {
             put(
                 "contents",
@@ -61,3 +65,6 @@ class GeminiSpeechToText(
         return Transcript(parseGeminiText(response.body).trim(), Provider.GEMINI, model)
     }
 }
+
+/** Gemini limits an inline request to 20 MB in total. Base64 adds a third, so audio stays under 14 MB. */
+internal const val MAX_INLINE_AUDIO_BYTES = 14L * 1024 * 1024

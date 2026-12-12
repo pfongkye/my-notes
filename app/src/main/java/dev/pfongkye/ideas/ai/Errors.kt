@@ -14,7 +14,7 @@ sealed class AiException(message: String, val retryable: Boolean, cause: Throwab
         AiException("No API key is set for ${provider.name.lowercase()}", retryable = false)
 
     /** The provider answered with an HTTP error status. */
-    class Http(val code: Int, retryable: Boolean, val retryAfterMs: Long?) :
+    class Http(val code: Int, retryable: Boolean) :
         AiException(httpMessage(code), retryable)
 
     class Network(cause: Throwable) : AiException("Network error, will retry", retryable = true, cause = cause)
@@ -29,6 +29,12 @@ sealed class AiException(message: String, val retryable: Boolean, cause: Throwab
         )
 
     class EmptyTranscript : AiException("No speech was detected in the recording", retryable = false)
+
+    /** The recording is too big to send inline to the provider. */
+    class AudioTooLarge : AiException("The recording is too large to send for transcription", retryable = false)
+
+    /** A failure the app did not anticipate. The message is fixed so nothing sensitive leaks. */
+    class Unexpected(cause: Throwable) : AiException("Processing failed unexpectedly", retryable = false, cause = cause)
 
     class MissingAudio : AiException("The recording file is missing", retryable = false)
 

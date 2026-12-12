@@ -34,7 +34,12 @@ class CloudGateway(
             throw AiException.CloudBlocked("This step is set to run on the device, not in the cloud")
         }
         val key = secrets.get(provider)?.takeIf { it.isNotBlank() } ?: throw AiException.MissingApiKey(provider)
-        val request = build(key)
+        val request = try {
+            build(key)
+        } catch (e: Exception) {
+            // Deliberately drops the exception: OkHttp can put a rejected header value (the key) in its message.
+            throw AiException.Unexpected(IllegalStateException("Could not build the request"))
+        }
         val response = execute(request)
         response.use {
             if (it.isSuccessful) return CloudResponse(it.code, it.body.string())
@@ -64,7 +69,6 @@ class CloudGateway(
     private fun httpError(response: Response): AiException.Http {
         val code = response.code
         val retryable = code == 408 || code == 429 || code in 500..599
-        val retryAfterMs = response.header("Retry-After")?.trim()?.toLongOrNull()?.let { it * 1000 }
-        return AiException.Http(code, retryable, retryAfterMs)
+        return AiException.Http(code, retryable)
     }
 }

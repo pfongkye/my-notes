@@ -98,10 +98,16 @@ class CloudGatewayTest {
     }
 
     @Test
-    fun retryAfterIsReported() = runTest {
-        val server = newServer(MockResponse.Builder().code(429).addHeader("Retry-After", "7").build())
-        val e = expectFailure { gatewayFor(FakeConfig()).ping(server) } as AiException.Http
-        assertEquals(7000L, e.retryAfterMs)
+    fun badKeyCharactersNeverEscapeInAMessage() = runTest {
+        val server = newServer()
+        val gateway = gatewayFor(FakeConfig(), InMemorySecretStore(mapOf(Provider.GEMINI to "bad\u00e9key")))
+        val e = expectFailure {
+            gateway.send(Capability.STRUCTURING, Provider.GEMINI) { key ->
+                Request.Builder().url(server.url("/")).header("x-goog-api-key", key).build()
+            }
+        }
+        assertFalse(e.message.orEmpty().contains("bad"))
+        assertFalse(e.cause?.message.orEmpty().contains("bad"))
         server.close()
     }
 

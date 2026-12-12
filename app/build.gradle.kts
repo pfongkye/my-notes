@@ -56,6 +56,8 @@ android {
         unitTests {
             isIncludeAndroidResources = true
             all {
+                // The v1 to v2 migration test builds a v1 database from the exported schema.
+                it.systemProperty("roomSchemaDir", "$projectDir/schemas/dev.pfongkye.ideas.data.IdeasDatabase")
                 // Screenshot tests only run with -Pscreenshots (they write PNGs into docs/).
                 it.systemProperty("screenshots", providers.gradleProperty("screenshots").isPresent.toString())
                 it.systemProperty("roborazzi.test.record", providers.gradleProperty("screenshots").isPresent.toString())

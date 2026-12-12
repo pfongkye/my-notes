@@ -66,6 +66,20 @@ class ProvidersTest {
     // Gemini speech to text
 
     @Test
+    fun geminiSpeechToText_refusesOversizedAudioWithoutSendingIt() = runTest {
+        val server = newServer(json(geminiBody("x")))
+        val big = File(tmp.newFolder(), "big.m4a").apply {
+            java.io.RandomAccessFile(this, "rw").use { it.setLength(15L * 1024 * 1024) }
+        }
+        try {
+            GeminiSpeechToText(gatewayFor(config), config, FakePromptLoader(), base(server)).transcribe(big, null)
+            fail("expected AudioTooLarge")
+        } catch (e: AiException.AudioTooLarge) {
+            assertEquals(0, server.requestCount)
+        }
+    }
+
+    @Test
     fun geminiSpeechToText_sendsInlineAudioAndParsesTranscript() = runTest {
         val server = newServer(json(geminiBody("Bonjour le monde")))
         val result = GeminiSpeechToText(gatewayFor(config), config, FakePromptLoader(), base(server))

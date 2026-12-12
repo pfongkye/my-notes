@@ -115,7 +115,7 @@ class ProcessingPipelineTest {
         val store = FakeStore(audio())
         var failing = true
         val providers = FakeProviders(structureFn = {
-            if (failing) throw AiException.Http(503, true, null) else DRAFT
+            if (failing) throw AiException.Http(503, true) else DRAFT
         })
         val first = pipeline(store, providers).run("c1")
         assertTrue(first is PipelineOutcome.Retry)
@@ -186,12 +186,22 @@ class ProcessingPipelineTest {
 
     @Test
     fun retryableErrorOnLastAttemptFails() = runTest {
-        val providers = FakeProviders(sttFn = { _, _ -> throw AiException.Http(500, true, null) })
+        val providers = FakeProviders(sttFn = { _, _ -> throw AiException.Http(500, true) })
         val store = FakeStore(audio())
         assertTrue(pipeline(store, providers).run("c1") is PipelineOutcome.Retry)
         assertTrue(pipeline(store, providers).run("c1", isLastAttempt = true) is PipelineOutcome.Failed)
         assertEquals(CaptureStatus.FAILED, store.status)
         assertFalse(store.error.isNullOrBlank())
+    }
+
+    @Test
+    fun unexpectedExceptionFailsTheCaptureWithAFixedMessage() = runTest {
+        val providers = FakeProviders(sttFn = { _, _ -> throw java.io.IOException("secret-key-123") })
+        val store = FakeStore(audio())
+        val outcome = pipeline(store, providers).run("c1")
+        assertTrue(outcome is PipelineOutcome.Failed)
+        assertEquals(CaptureStatus.FAILED, store.status)
+        assertFalse(store.error.orEmpty().contains("secret"))
     }
 
     @Test

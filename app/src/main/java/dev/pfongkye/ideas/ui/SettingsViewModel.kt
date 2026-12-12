@@ -27,6 +27,8 @@ data class SettingsUiState(
     }
 }
 
+private val PRINTABLE_ASCII = 0x21..0x7E
+
 class SettingsViewModel(application: Application) : AndroidViewModel(application) {
     private val container = (application as IdeasApp).container
     private val settings = container.settings
@@ -63,7 +65,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun saveKey(provider: Provider, key: String) {
         val trimmed = key.trim()
-        if (trimmed.isEmpty()) return
+        if (trimmed.isEmpty() || !trimmed.all { it.code in PRINTABLE_ASCII }) return
         secrets.set(provider, trimmed)
         refresh()
     }
