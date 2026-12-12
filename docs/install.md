@@ -1,0 +1,76 @@
+# Installing test builds
+
+Every push to `main` and every pull request runs the **Android build** workflow (`.github/workflows/android.yml`). It builds a debug APK, runs lint, and uploads two artifacts for 14 days:
+- `ideas-<commit>-debug.apk`: a zip containing the APK and its `.sha256` file.
+- `lint-report`: the lint HTML report.
+
+The run's summary page shows the APK's SHA-256 and the signing certificate.
+
+## 1. One-time: set up a stable signing key
+
+Android only installs an update if it is signed with the same key as the installed app. Without a stable key, each CI run uses a different temporary key, and you must uninstall before every update. Uninstalling deletes all recordings.
+
+On a computer with a JDK (`keytool` ships with Java):
+
+```
+keytool -genkeypair -keystore ideas-test.jks -alias ideas \
+  -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=Ideas test builds"
+base64 -w0 ideas-test.jks > ideas-test.jks.b64     # macOS: base64 -i ideas-test.jks -o ideas-test.jks.b64
+```
+
+In GitHub, open **Settings → Secrets and variables → Actions → New repository secret** and add:
+
+| Name | Value |
+|---|---|
+| `IDEAS_KEYSTORE_BASE64` | contents of `ideas-test.jks.b64` |
+| `IDEAS_KEYSTORE_PASSWORD` | the store password you chose |
+| `IDEAS_KEY_ALIAS` | `ideas` |
+| `IDEAS_KEY_PASSWORD` | the key password (same as the store password if you pressed Enter) |
+
+Keep `ideas-test.jks` and the password in a password manager, then delete the `.b64` file. Never commit either file: `.gitignore` already excludes `*.jks`.
+
+This key is for test builds only. A Play Store release would use a separate upload key.
+
+## 2. Download and check the APK
+
+1. In GitHub, open **Actions → Android build**, then pick the run for the commit you want. A green run on `main` is the safe default.
+2. Under **Artifacts**, download `ideas-<commit>-debug.apk`. You need to be signed in to GitHub.
+3. Unzip it. On a computer, check that the hash matches the one on the run's summary page:
+   - Linux: `sha256sum ideas-*.apk`
+   - macOS: `shasum -a 256 ideas-*.apk`
+   - Windows: `certutil -hashfile ideas-<commit>-debug.apk SHA256`
+4. The summary page also shows the signing certificate's SHA-256. Once the stable key is set up, it is the same on every run. If it ever changes without you changing the secrets, do not install that build.
+
+Only install APKs from this repository's Actions runs. Never install one sent through chat or email.
+
+## 3. Install on the phone
+
+### Option A: USB cable and ADB (recommended)
+This route needs no "unknown apps" permission. It also keeps working when Google's developer verification rules apply to your country (see below).
+
+1. On the phone, open **Settings → About phone → Software information** (Samsung) or **Settings → About phone** (Pixel), and tap **Build number** 7 times.
+2. Open **Settings → Developer options**, then turn on **USB debugging**.
+3. Connect the phone by USB and accept the "Allow USB debugging?" prompt for your computer.
+4. On the computer, install [Android platform-tools](https://developer.android.com/tools/releases/platform-tools), then run:
+   ```
+   adb install -r ideas-<commit>-debug.apk
+   ```
+5. Turn **USB debugging** off again when you are done.
+
+### Option B: on the phone only
+1. Download the artifact in the phone's browser. Open the zip in **My Files** (Samsung) or **Files** (Pixel) and extract it.
+2. **Samsung only:** if **Auto Blocker** is on, it blocks the install. Turn it off in **Settings → Security and privacy → Auto Blocker**, then turn it back on after installing.
+3. Tap the APK. When Android asks, allow **Install unknown apps** for the Files app only.
+4. Play Protect may warn that the app is from an unknown developer. This is expected because the app is not on the Play Store. Continue only if you checked the hash in step 2.
+5. Turn **Install unknown apps** off again for the Files app: **Settings → Apps → My Files (or Files) → Install unknown apps**.
+
+Option B does not let you check the hash on the phone itself. Prefer Option A, or check the hash on a computer first.
+
+## Google developer verification
+
+Since 30 September 2026, certified Android phones in Brazil, Indonesia, Singapore and Thailand only install apps from registered developers. Google plans to extend this globally in 2027 ([Google support](https://support.google.com/android/answer/17065026)). This app is not registered.
+- ADB installs (Option A) are exempt.
+- Otherwise Android offers an "advanced flow" for unregistered apps. It is turned on once in developer settings and has a 24-hour waiting period ([Android Authority](https://www.androidauthority.com/google-android-advanced-flow-sideloading-rollout-begins-3700073/)).
+
+## Updating
+Install the new APK the same way. With the stable key, it replaces the old version and keeps your recordings. If Android says "App not installed" or reports a signature conflict, the new build used a different key. Do not uninstall until you have exported anything you need, because uninstalling deletes recordings (export arrives in M7).
