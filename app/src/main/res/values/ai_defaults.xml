@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Default model names. They are settings, not code, because providers retire models often. -->
+<resources>
+    <string name="ai_default_model_gemini_speech_to_text" translatable="false">gemini-3.8-flash</string>
+    <string name="ai_default_model_gemini_structuring" translatable="false">gemini-3.8-flash</string>
+    <string name="ai_default_model_openai_speech_to_text" translatable="false">gpt-transcribe</string>
+    <string name="ai_default_model_openai_structuring" translatable="false">gpt-5.4-mini</string>
+</resources>

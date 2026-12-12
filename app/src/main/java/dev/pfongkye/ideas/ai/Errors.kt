@@ -1,0 +1,46 @@
+package dev.pfongkye.ideas.ai
+
+/**
+ * Failure of an AI step. [retryable] tells the pipeline whether trying again later can help.
+ * Messages are safe to show to the user: they never contain keys, transcripts or response bodies.
+ */
+sealed class AiException(message: String, val retryable: Boolean, cause: Throwable? = null) :
+    Exception(message, cause) {
+
+    /** The request was refused locally, before any network I/O. */
+    class CloudBlocked(val reason: String) : AiException(reason, retryable = false)
+
+    class MissingApiKey(val provider: Provider) :
+        AiException("No API key is set for ${provider.name.lowercase()}", retryable = false)
+
+    /** The provider answered with an HTTP error status. */
+    class Http(val code: Int, retryable: Boolean, val retryAfterMs: Long?) :
+        AiException(httpMessage(code), retryable)
+
+    class Network(cause: Throwable) : AiException("Network error, will retry", retryable = true, cause = cause)
+
+    /** The provider answered, but the answer is unusable (blocked, refused, or not valid JSON). */
+    class InvalidOutput(message: String) : AiException(message, retryable = false)
+
+    class ModelNotInstalled(capability: Capability) :
+        AiException(
+            "On-device ${capability.name.lowercase().replace('_', '-')} is not available yet",
+            retryable = false,
+        )
+
+    class EmptyTranscript : AiException("No speech was detected in the recording", retryable = false)
+
+    class MissingAudio : AiException("The recording file is missing", retryable = false)
+
+    private companion object {
+        fun httpMessage(code: Int): String = when (code) {
+            400 -> "The provider rejected the request (HTTP 400)"
+            401, 403 -> "The provider refused the API key (HTTP $code)"
+            404 -> "The provider does not know this model or endpoint (HTTP 404)"
+            408 -> "The provider timed out (HTTP 408)"
+            429 -> "The provider is rate limiting requests (HTTP 429)"
+            in 500..599 -> "The provider had a server error (HTTP $code)"
+            else -> "The provider returned HTTP $code"
+        }
+    }
+}
