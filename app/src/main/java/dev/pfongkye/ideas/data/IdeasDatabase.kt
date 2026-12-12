@@ -1,18 +1,31 @@
 package dev.pfongkye.ideas.data
 
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
 
 @Database(
-    entities = [CaptureEntity::class, MediaEntity::class],
-    version = 1,
+    entities = [
+        CaptureEntity::class,
+        MediaEntity::class,
+        ExtractionEntity::class,
+        CardEntity::class,
+        CardCaptureEntity::class,
+        TagEntity::class,
+        CardTagEntity::class,
+        QuestionEntity::class,
+    ],
+    version = 2,
     exportSchema = true,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 @TypeConverters(Converters::class)
 abstract class IdeasDatabase : RoomDatabase() {
     abstract fun captureDao(): CaptureDao
+
+    abstract fun cardDao(): CardDao
 }
 
 class Converters {
@@ -33,4 +46,16 @@ class Converters {
 
     @TypeConverter
     fun stringToMediaKind(value: String): MediaKind = MediaKind.valueOf(value)
+
+    @TypeConverter
+    fun extractionKindToString(value: ExtractionKind): String = value.name
+
+    @TypeConverter
+    fun stringToExtractionKind(value: String): ExtractionKind = ExtractionKind.valueOf(value)
+
+    @TypeConverter
+    fun cardStatusToString(value: CardStatus): String = value.name
+
+    @TypeConverter
+    fun stringToCardStatus(value: String): CardStatus = CardStatus.valueOf(value)
 }
