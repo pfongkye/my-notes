@@ -5,6 +5,7 @@
 - Room (SQLite) for data. WorkManager for the processing queue. Kotlin coroutines and Flow.
 - Dependency injection: none. A hand-wired `AppContainer` in `IdeasApp` is enough at this size. Add Hilt only if the wiring becomes hard to follow.
 - Networking: OkHttp plus kotlinx.serialization (from M2).
+- Languages: the UI is translated through `values/` and `values-fr/` string resources. The app language uses `LocaleManager.setApplicationLocales` with `res/xml/locales_config.xml` (no AppCompat needed on minSdk 34). The speech language is a `LanguageChoice` (AUTO, EN, FR) in `Settings`; `tag` is the BCP-47 tag, null for AUTO. M2 reads it.
 - Settings: SharedPreferences for flags. Secrets (API keys): Android Keystore.
 - Build: AGP 9 with built-in Kotlin, Kotlin 2.5, KSP, Gradle 9, compileSdk 37.1, targetSdk 36, minSdk 34. Versions are pinned in `gradle/libs.versions.toml`.
 - Modules: one Gradle module (`app`) with packages `data`, `capture`, `ui`, and later `ai`. Split into modules only when build time or boundaries justify it.

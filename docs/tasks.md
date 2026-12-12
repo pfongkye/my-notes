@@ -8,6 +8,7 @@ Legend: [x] built and checked by build and lint. "Device test pending" means it 
 - [x] Android project with Compose, Room and Gradle version catalog. Builds with `./gradlew assembleDebug`, lint passes.
 - [x] README with build steps.
 - [x] CI: build, lint and APK artifact on every push to `main` and every pull request (`.github/workflows/android.yml`). Signing secrets to be added by the repo owner (`docs/install.md`).
+- [x] French and English UI strings, app language selector and stored speech language setting (A4). The speech language is used from M2. Device test pending.
 - [ ] Add a unit test setup when the first logic worth testing exists (M2).
 
 ## M1 Voice capture (tests the riskiest part first)

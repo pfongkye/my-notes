@@ -16,6 +16,12 @@ Rules that follow:
 - Model names are settings with defaults, never constants in code. New models appeared in the last few months, and one source reports OpenAI retiring older Whisper-era endpoints in February 2027 ([orcarouter](https://www.orcarouter.ai/blog/gemini-transcribe-live-1-vs-gpt-transcribe)). That claim comes from one secondary source and should be checked against OpenAI's own notices.
 - API keys are entered by the user and stored in the Android Keystore. The repository is public: no key or secret is ever committed.
 
+## Languages
+
+- Two selectors, each Auto / English / French: **App language** (UI) and **Speech language** (transcription). They are separate because a French phone user may want to dictate English ideas.
+- App language uses the platform per-app language API (`LocaleManager`), so it also shows in Android system settings. Auto clears the override and follows the device.
+- Speech language is stored in `Settings` now and consumed by the transcription step in M2. Auto means the provider detects the language.
+
 ## Earbuds
 
 The headset-button trigger depends on how Android routes the button, not on a particular brand, so **first test with the earbuds you already own** (see M1 in `tasks.md`). If you buy new ones, pick physical buttons, not touch panels: they work with sweat, wind and gloves.
