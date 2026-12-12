@@ -1,0 +1,62 @@
+# Tasks
+
+Each milestone ends with something you can use on your phone.
+
+Legend: [x] built and checked by build and lint. "Device test pending" means it has not run on a phone yet.
+
+## M0 Project setup
+- [x] Android project with Compose, Room and Gradle version catalog. Builds with `./gradlew assembleDebug`, lint passes.
+- [x] README with build steps.
+- [ ] CI: build and lint on every push (GitHub Actions).
+- [ ] Add a unit test setup when the first logic worth testing exists (M2).
+
+## M1 Voice capture (tests the riskiest part first)
+- [x] Foreground recording service, saves M4A. (R1.2, R1.3) Device test pending: screen-off recording.
+- [x] App button, widget and quick-settings tile triggers. (R1.1) Device test pending.
+- [x] Headset media-button trigger with a "last button event" display. (R1.1, R1.4a) Device test pending on the S23 and the Pixel 8 with real earbuds.
+- [x] Start and stop cues (vibration and tone). (R1.4)
+- [x] 30-minute split. (R1.5) Device test pending.
+- [x] Capture list with play and delete. (R9.3 for audio)
+- [ ] Measure start latency and 30-minute battery use. (N1, N6) Needs a phone.
+- [ ] Device test checklist: run 20 minutes with the screen off and earbuds connected, with and without music playing, and write down which button events arrive.
+
+## M1b Headset microphone (after M1 device tests)
+- [ ] Option to record with the earbuds' microphone using a Bluetooth communication device. Compare transcript quality against the phone microphone while running.
+- [ ] If the button conflicts with music, decide between a remapped gesture and a watch trigger.
+
+## M2 Cloud processing and idea cards
+- [ ] Provider interfaces and `CloudGateway`. (R8)
+- [ ] Settings screen with API key entry in Keystore.
+- [ ] Cloud speech-to-text and structuring. Pipeline with retries. (R3)
+- [ ] Library list and card detail with raw vs structured view and editing. (R4)
+
+## M3 Images
+- [ ] Camera, gallery import and share target for images, PDFs and text. (R2)
+- [ ] Cloud image reading, with Mermaid output for diagrams. (R3.4)
+- [ ] Mixed captures: voice plus images in one card. (R2.3)
+
+## M4 Search
+- [ ] FTS keyword search. (R5.1)
+- [ ] Embeddings and semantic search, hybrid ranking. (R5.2, R5.3)
+- [ ] Related-idea suggestions, merge and split. (R6, R4.4)
+- [ ] Ask my ideas. (R5.4)
+
+## M5 Prototype
+- [ ] Clarifying questions and Markdown spec generation. (R7)
+- [ ] Spec versions, export and share.
+
+## M6 On-device mode
+- [ ] On-device speech-to-text. (R8)
+- [ ] On-device OCR, structuring and embeddings.
+- [ ] Model download manager, "on-device only" switch, settings disclosure text. (R8.2 to R8.4)
+- [ ] Compare cloud and on-device output on the fixture set and write down the findings.
+
+## M7 Hardening for a second user
+- [ ] Full library export and per-capture delete. (R9)
+- [ ] Test on your partner's phone.
+- [ ] Decide on commercial path: backend proxy, accounts, sync, billing, store listing.
+
+## Open questions
+1. Is a Markdown spec enough for "prototype" in v1 (A1)? Assumed yes until told otherwise.
+2. Which Android version does the Pixel 8 run? Assumed 14 or newer.
+3. Which earbuds will be used first? See `decisions.md`.

@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">Ideas</string>
+    <string name="tile_label">Record idea</string>
+    <string name="widget_description">Start or stop recording an idea</string>
+    <string name="widget_record">Record idea</string>
+    <string name="widget_stop">Stop recording</string>
+    <string name="notif_channel_name">Recording</string>
+    <string name="notif_title_recording">Recording idea</string>
+    <string name="notif_title_ready">Ready for headset button</string>
+    <string name="notif_text_ready">Press your headset button to start recording.</string>
+    <string name="notif_action_stop">Stop</string>
+    <string name="notif_action_record">Record</string>
+</resources>

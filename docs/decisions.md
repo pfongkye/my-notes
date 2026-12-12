@@ -1,0 +1,33 @@
+# Decisions
+
+Recorded 2026-12-12. Prices and model names change often, so re-check before relying on them.
+
+## Cloud AI provider
+
+**Decision:** implement both Gemini and OpenAI behind the provider interfaces. Gemini is the default, OpenAI is selectable per capability.
+
+Reasons:
+- One Gemini request can take audio, images and long text together. That fits a capture made of a voice note plus a whiteboard photo.
+- Speech-to-text quality is close between the two. One third-party phone-audio test put OpenAI's transcription models at 5.5% word error rate and Gemini's at 5.9% to 6.0% ([stork.ai](https://www.stork.ai/blog/speech-to-text-phone-audio-test-2026)). That gap is too small to decide on.
+- Cost does not decide either. A 2026 price survey lists about $0.15 to $0.36 per hour of audio on the main speech APIs ([mixpeek](https://mixpeek.com/guides/how-much-does-it-cost-to-transcribe-an-hour-of-audio)). Thirty minutes of ideas a day costs well under $10 a month on any of them.
+- Having both lets us compare outputs on real captures (the fixture set in M6) and switch without code changes.
+
+Rules that follow:
+- Model names are settings with defaults, never constants in code. New models appeared in the last few months, and one source reports OpenAI retiring older Whisper-era endpoints in February 2027 ([orcarouter](https://www.orcarouter.ai/blog/gemini-transcribe-live-1-vs-gpt-transcribe)). That claim comes from one secondary source and should be checked against OpenAI's own notices.
+- API keys are entered by the user and stored in the Android Keystore. The repository is public: no key or secret is ever committed.
+
+## Earbuds
+
+The headset-button trigger depends on how Android routes the button, not on a particular brand, so **first test with the earbuds you already own** (see M1 in `tasks.md`). If you buy new ones, pick physical buttons, not touch panels: they work with sweat, wind and gloves.
+
+| Option | Why | Caveat |
+|---|---|---|
+| Shokz OpenRun Pro 2 (open-ear) | You hear traffic on roads and trails. Reviewers rate it the safer always-aware pick ([rottenwifi](https://blog.rottenwifi.com/best-running-earbuds-for-secure-fits-open-ear-safety-and-budget-picks/)). | Open-ear microphones are weak in wind. M1 uses the phone microphone, so this does not matter yet. |
+| Beats Powerbeats Pro 2 (sealed in-ear) | Ear hooks, physical controls, noise cancelling. Reviewers call it the best traditional running earbud for most runners ([rottenwifi](https://rottenwifi.com/15-best-bluetooth-earbuds-for-running-in-2026/)). | Blocks road noise, which matters for safety. Roughly $180 in one listing ([productbible](https://productbible.com/blog/best-earbuds-for-running)). |
+| Soundcore Sport X20 (budget) | About $60 in the same listing. Enough to test the trigger. | Same listing, not tested by us. |
+
+These come from review sites, not our own testing. We have not verified that any of them deliver the button event to a third-party app on a Galaxy S23 or a Pixel 8.
+
+Two limits to plan around:
+- **The phone microphone records in M1.** Put the phone where the microphone port is not covered (armband or belt, not a tight pocket). Using the earbuds' microphone is task M1b.
+- **The button also controls music.** While a podcast or music app is playing, it may keep the button. If that happens, options are: pause music before recording, remap a gesture in the earbuds' own app if it allows, or use a watch button (Galaxy Watch for the S23, Pixel Watch for the Pixel 8) with a small Wear OS app later.

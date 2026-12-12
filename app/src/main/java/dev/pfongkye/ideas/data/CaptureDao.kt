@@ -1,0 +1,60 @@
+package dev.pfongkye.ideas.data
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.Query
+import androidx.room.Transaction
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+abstract class CaptureDao {
+
+    @Insert
+    abstract suspend fun insertCapture(capture: CaptureEntity)
+
+    @Insert
+    abstract suspend fun insertMedia(media: MediaEntity)
+
+    @Transaction
+    open suspend fun insertWithMedia(capture: CaptureEntity, media: MediaEntity) {
+        insertCapture(capture)
+        insertMedia(media)
+    }
+
+    @Query(
+        "UPDATE media SET durationMs = :durationMs, sizeBytes = :sizeBytes, updatedAt = :now WHERE id = :mediaId",
+    )
+    abstract suspend fun updateMediaStats(mediaId: String, durationMs: Long, sizeBytes: Long, now: Long)
+
+    @Query("UPDATE capture SET status = :status, error = :error, updatedAt = :now WHERE id = :id")
+    abstract suspend fun updateCaptureStatus(id: String, status: CaptureStatus, error: String?, now: Long)
+
+    @Transaction
+    open suspend fun finishVoice(
+        captureId: String,
+        mediaId: String,
+        durationMs: Long,
+        sizeBytes: Long,
+        now: Long,
+    ) {
+        updateMediaStats(mediaId, durationMs, sizeBytes, now)
+        updateCaptureStatus(captureId, CaptureStatus.QUEUED, null, now)
+    }
+
+    @Transaction
+    @Query("SELECT * FROM capture ORDER BY createdAt DESC")
+    abstract fun observeAll(): Flow<List<CaptureWithMedia>>
+
+    @Query("DELETE FROM capture WHERE id = :id")
+    abstract suspend fun deleteCapture(id: String)
+
+    @Query(
+        "UPDATE capture SET status = :failed, error = :error, updatedAt = :now WHERE status = :recording",
+    )
+    abstract suspend fun failInterrupted(
+        error: String,
+        now: Long,
+        failed: CaptureStatus = CaptureStatus.FAILED,
+        recording: CaptureStatus = CaptureStatus.RECORDING,
+    )
+}
