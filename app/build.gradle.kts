@@ -52,6 +52,24 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all {
+                // Screenshot tests only run with -Pscreenshots (they write PNGs into docs/).
+                it.systemProperty("screenshots", providers.gradleProperty("screenshots").isPresent.toString())
+                it.systemProperty("roborazzi.test.record", providers.gradleProperty("screenshots").isPresent.toString())
+                it.systemProperty("screenshotDir", rootProject.file("docs/pr-screenshots/m2-cloud-processing").path)
+                if (!providers.gradleProperty("screenshots").isPresent) it.exclude("**/ScreenshotTest*")
+                // Robolectric downloads its Android jar through Maven, so it needs the proxy settings.
+                System.getenv("HOME")?.let { home -> it.systemProperty("user.home", home) }
+                listOf("https.proxyHost", "https.proxyPort", "http.proxyHost", "http.proxyPort").forEach { key ->
+                    System.getProperty(key)?.let { value -> it.systemProperty(key, value) }
+                }
+            }
+        }
+    }
+
     buildFeatures {
         compose = true
     }
@@ -86,4 +104,10 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

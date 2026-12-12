@@ -51,8 +51,9 @@ fun CardDetailScreen(
     onSave: (CardEditForm, onDone: () -> Unit) -> Unit,
     onPlay: () -> Unit,
     onDelete: () -> Unit,
+    initialView: CardView = CardView.STRUCTURED,
 ) {
-    var view by rememberSaveable { mutableStateOf(CardView.STRUCTURED) }
+    var view by rememberSaveable { mutableStateOf(initialView) }
     var editing by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
 
