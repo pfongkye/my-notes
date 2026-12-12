@@ -28,6 +28,9 @@ abstract class CardDao {
     @Query("SELECT COUNT(*) FROM card_capture WHERE captureId = :captureId")
     abstract suspend fun cardCountForCapture(captureId: String): Int
 
+    @Query("SELECT captureId FROM card_capture WHERE cardId = :cardId")
+    abstract suspend fun captureIdsForCard(cardId: String): List<String>
+
     @Insert
     abstract suspend fun insertCard(card: CardEntity)
 

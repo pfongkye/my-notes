@@ -23,6 +23,8 @@ class CardRepository(
 
     fun observeCardForCapture(captureId: String): Flow<CardWithDetails?> = dao.observeCardForCapture(captureId)
 
+    suspend fun captureIds(cardId: String): List<String> = dao.captureIdsForCard(cardId)
+
     suspend fun transcript(captureId: String): ExtractionEntity? =
         dao.getExtraction(captureId, ExtractionKind.TRANSCRIPT)
 

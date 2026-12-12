@@ -1,0 +1,213 @@
+package dev.pfongkye.ideas.ui
+
+import android.content.Context
+import android.text.format.DateUtils
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import dev.pfongkye.ideas.R
+import dev.pfongkye.ideas.data.CaptureStatus
+import dev.pfongkye.ideas.data.CardStatus
+
+/** Home screen: the Record button, idea cards, and captures that are not cards yet. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LibraryScreen(
+    recording: Boolean,
+    elapsedMs: Long,
+    recorderError: String?,
+    cards: List<CardListItem>,
+    pending: List<CaptureItem>,
+    playingId: String?,
+    queuedReason: QueuedReason,
+    onToggleRecord: () -> Unit,
+    onOpenCard: (String) -> Unit,
+    onOpenSettings: () -> Unit,
+    onPlay: (CaptureItem) -> Unit,
+    onRetry: (CaptureItem) -> Unit,
+    onDelete: (CaptureItem) -> Unit,
+) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.app_name)) },
+                actions = { TextButton(onClick = onOpenSettings) { Text(stringResource(R.string.action_settings)) } },
+            )
+        },
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            item { Spacer(Modifier.height(4.dp)) }
+            item { RecordCard(recording, elapsedMs, recorderError, onToggleRecord) }
+            if (cards.isEmpty() && pending.isEmpty()) {
+                item {
+                    Text(stringResource(R.string.captures_empty), style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            if (cards.isNotEmpty()) {
+                item { Text(stringResource(R.string.library_ideas_title), style = MaterialTheme.typography.titleMedium) }
+                items(cards, key = { "card-${it.id}" }) { card -> CardRow(card, onClick = { onOpenCard(card.id) }) }
+            }
+            if (pending.isNotEmpty()) {
+                item { Text(stringResource(R.string.captures_title), style = MaterialTheme.typography.titleMedium) }
+                items(pending, key = { "capture-${it.id}" }) { item ->
+                    CaptureRow(
+                        item = item,
+                        queuedReason = queuedReason,
+                        playing = playingId == item.id,
+                        onPlay = { onPlay(item) },
+                        onRetry = { onRetry(item) },
+                        onDelete = { onDelete(item) },
+                    )
+                }
+            }
+            item { Spacer(Modifier.height(12.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun RecordCard(recording: Boolean, elapsedMs: Long, error: String?, onToggle: () -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onToggle, modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    if (recording) {
+                        stringResource(R.string.record_stop_with_time, formatDuration(elapsedMs))
+                    } else {
+                        stringResource(R.string.action_record)
+                    },
+                )
+            }
+            if (error != null) {
+                Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CardRow(card: CardListItem, onClick: () -> Unit) {
+    val context = LocalContext.current
+    Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                card.title.ifBlank { stringResource(R.string.library_card_untitled) },
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (card.summary.isNotBlank()) {
+                Text(card.summary, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            if (card.tags.isNotEmpty()) {
+                Text(
+                    card.tags.joinToString("  ") { "#$it" },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Text(
+                "${formatDate(context, card.createdAt)} · ${stringResource(cardStatusLabel(card.status))}",
+                style = MaterialTheme.typography.labelSmall,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CaptureRow(
+    item: CaptureItem,
+    queuedReason: QueuedReason,
+    playing: Boolean,
+    onPlay: () -> Unit,
+    onRetry: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val context = LocalContext.current
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(formatDate(context, item.createdAt), style = MaterialTheme.typography.bodyMedium)
+            Text(captureStatusText(item, queuedReason, context), style = MaterialTheme.typography.bodySmall)
+            item.error?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (item.status == CaptureStatus.FAILED) {
+                    Button(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
+                }
+                if (item.audioFile != null && item.durationMs != null) {
+                    OutlinedButton(onClick = onPlay) {
+                        Text(stringResource(if (playing) R.string.action_stop else R.string.action_play))
+                    }
+                }
+                TextButton(onClick = onDelete) { Text(stringResource(R.string.action_delete)) }
+            }
+        }
+    }
+}
+
+internal fun cardStatusLabel(status: CardStatus): Int = when (status) {
+    CardStatus.INBOX -> R.string.card_status_inbox
+    CardStatus.KEPT -> R.string.card_status_kept
+    CardStatus.ARCHIVED -> R.string.card_status_archived
+}
+
+private fun captureStatusText(item: CaptureItem, reason: QueuedReason, context: Context): String {
+    val duration = item.durationMs?.let { formatDuration(it) }
+    val status = context.getString(
+        when (item.status) {
+            CaptureStatus.RECORDING -> R.string.status_recording
+            CaptureStatus.QUEUED -> when (reason) {
+                QueuedReason.ON_DEVICE_ONLY -> R.string.status_queued_on_device_only
+                QueuedReason.ON_DEVICE_MODE -> R.string.status_queued_on_device_mode
+                QueuedReason.MISSING_KEY -> R.string.status_queued_missing_key
+                QueuedReason.WAITING -> R.string.status_queued_waiting
+            }
+            CaptureStatus.PROCESSING -> R.string.status_processing
+            CaptureStatus.DONE -> R.string.status_done
+            CaptureStatus.FAILED -> R.string.status_failed
+        },
+    )
+    return if (duration != null) "$duration · $status" else status
+}
+
+internal fun formatDate(context: Context, millis: Long): String =
+    DateUtils.formatDateTime(
+        context,
+        millis,
+        DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH,
+    )
+
+internal fun formatDuration(ms: Long): String = DateUtils.formatElapsedTime(ms.coerceAtLeast(0) / 1000)
