@@ -1,0 +1,97 @@
+name: Android build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Must match compileSdk and build-tools used by app/build.gradle.kts.
+      SDK_PACKAGES: "platforms;android-37.1 build-tools;37.0.0"
+      HAS_KEYSTORE: ${{ secrets.IDEAS_KEYSTORE_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Install Android SDK packages
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null
+          "$SDKMANAGER" $SDK_PACKAGES > /dev/null
+          echo "$ANDROID_HOME/build-tools/37.0.0" >> "$GITHUB_PATH"
+
+      - name: Set up signing key
+        # Secrets are not passed to pull requests from forks, so this step is skipped there.
+        env:
+          KEYSTORE_BASE64: ${{ secrets.IDEAS_KEYSTORE_BASE64 }}
+        if: env.HAS_KEYSTORE == 'true'
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/ideas.jks"
+          echo "IDEAS_KEYSTORE_PATH=$RUNNER_TEMP/ideas.jks" >> "$GITHUB_ENV"
+
+      - name: Build and lint
+        env:
+          IDEAS_KEYSTORE_PASSWORD: ${{ secrets.IDEAS_KEYSTORE_PASSWORD }}
+          IDEAS_KEY_ALIAS: ${{ secrets.IDEAS_KEY_ALIAS }}
+          IDEAS_KEY_PASSWORD: ${{ secrets.IDEAS_KEY_PASSWORD }}
+        run: ./gradlew assembleDebug lintDebug
+
+      - name: Name APK and write checksums
+        id: apk
+        run: |
+          NAME="ideas-${GITHUB_SHA::7}-debug.apk"
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk "dist/$NAME"
+          (cd dist && sha256sum "$NAME" > "$NAME.sha256")
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          {
+            echo "## APK"
+            echo
+            echo "File: \`$NAME\`"
+            echo
+            echo "SHA-256 of the APK:"
+            echo '```'
+            cut -d' ' -f1 "dist/$NAME.sha256"
+            echo '```'
+            echo "Signing certificate:"
+            echo '```'
+            apksigner verify --print-certs "dist/$NAME" | grep -E "certificate (DN|SHA-256 digest)"
+            echo '```'
+            if [ -z "${IDEAS_KEYSTORE_PATH:-}" ]; then
+              echo "> Signed with this runner's temporary debug key. Installing it over an earlier build will fail; uninstalling first deletes recordings."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.apk.outputs.name }}
+          path: dist/
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Upload lint report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: lint-report
+          path: app/build/reports/lint-results-debug.html
+          retention-days: 14
+          if-no-files-found: ignore

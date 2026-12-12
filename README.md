@@ -9,6 +9,7 @@ Status: M0 (project setup) and M1 (voice capture) are implemented. AI processing
 - `docs/design.md`: architecture and technical choices.
 - `docs/tasks.md`: build order and progress.
 - `docs/decisions.md`: provider and hardware recommendations.
+- `docs/install.md`: how to download a test build from GitHub Actions and install it safely.
 
 ## What works now (M1)
 - Record a voice note from the app, a home-screen widget, a quick-settings tile, or a headset button.
@@ -27,6 +28,8 @@ export ANDROID_HOME=/path/to/android-sdk
 ```
 
 Install on a phone with USB debugging: `adb install -r app/build/outputs/apk/debug/app-debug.apk`.
+
+CI builds an APK for every push to `main` and every pull request. See `docs/install.md`.
 
 ## Secrets
 This repository is public. Never commit API keys. Keys are entered in the app and stored in the Android Keystore (from M2).

@@ -22,7 +22,25 @@ android {
         versionName = "0.1.0"
     }
 
+    // Test builds are signed with a stable key when the CI secrets are set, so a new
+    // build installs over the previous one and keeps the recordings. Without the
+    // secrets, Gradle's default debug key is used, which differs on every CI runner.
+    val ciKeystore = System.getenv("IDEAS_KEYSTORE_PATH")?.let { file(it) }?.takeIf { it.exists() }
+    if (ciKeystore != null) {
+        signingConfigs {
+            create("ci") {
+                storeFile = ciKeystore
+                storePassword = System.getenv("IDEAS_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("IDEAS_KEY_ALIAS")
+                keyPassword = System.getenv("IDEAS_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            if (ciKeystore != null) signingConfig = signingConfigs.getByName("ci")
+        }
         release {
             isMinifyEnabled = false
         }

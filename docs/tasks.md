@@ -7,7 +7,7 @@ Legend: [x] built and checked by build and lint. "Device test pending" means it 
 ## M0 Project setup
 - [x] Android project with Compose, Room and Gradle version catalog. Builds with `./gradlew assembleDebug`, lint passes.
 - [x] README with build steps.
-- [ ] CI: build and lint on every push (GitHub Actions).
+- [x] CI: build, lint and APK artifact on every push to `main` and every pull request (`.github/workflows/android.yml`). Signing secrets to be added by the repo owner (`docs/install.md`).
 - [ ] Add a unit test setup when the first logic worth testing exists (M2).
 
 ## M1 Voice capture (tests the riskiest part first)
