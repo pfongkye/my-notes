@@ -57,6 +57,12 @@ private class FakeStore(var media: List<StoredMedia>) : PipelineStore {
         card = draft
         return true
     }
+    var refreshed: IdeaDraft? = null
+    override suspend fun refreshCard(captureId: String, draft: IdeaDraft): Boolean {
+        if (card == null) return false
+        refreshed = draft
+        return true
+    }
     override suspend fun setStatus(captureId: String, status: CaptureStatus, error: String?) {
         this.status = status
         this.error = error
@@ -398,5 +404,37 @@ class ProcessingPipelineTest {
         val store = FakeStore(listOf(gone))
         assertTrue(pipeline(store, FakeProviders()).run("c1") is PipelineOutcome.Failed)
         assertEquals(CaptureStatus.FAILED, store.status)
+    }
+
+    @Test
+    fun editedImageIsReadAgainAndRefreshesTheExistingCard() = runTest {
+        val png = tmp.newFile("d1.png").apply { writeBytes(byteArrayOf(1)) }
+        val store = FakeStore(listOf(StoredMedia("d1", MediaKind.IMAGE, png, "image/png")))
+        val providers = FakeProviders()
+        assertEquals(PipelineOutcome.Done, pipeline(store, providers).run("c1"))
+        assertEquals(1, providers.readFiles.size)
+        assertEquals(DRAFT, store.card)
+
+        // Editing the drawing drops its reading: the next run reads it again and refreshes the card.
+        store.extractions.removeAll { it.mediaId == "d1" }
+        val newDraft = DRAFT.copy(title = "New title")
+        val refreshing = FakeProviders(structureFn = { newDraft })
+        assertEquals(PipelineOutcome.Done, pipeline(store, refreshing).run("c1"))
+        assertEquals(listOf("d1.png"), refreshing.readFiles)
+        assertEquals(newDraft, store.refreshed)
+        assertEquals(DRAFT, store.card)
+    }
+
+    @Test
+    fun finishedCaptureWithAllImagesReadIsLeftAlone() = runTest {
+        val png = tmp.newFile("d2.png").apply { writeBytes(byteArrayOf(1)) }
+        val store = FakeStore(listOf(StoredMedia("d2", MediaKind.IMAGE, png, "image/png")))
+        val providers = FakeProviders()
+        pipeline(store, providers).run("c1")
+        val reads = providers.readFiles.size
+        pipeline(store, providers).run("c1")
+        assertEquals(reads, providers.readFiles.size)
+        assertEquals(1, providers.structureCalls)
+        assertNull(store.refreshed)
     }
 }

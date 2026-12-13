@@ -10,6 +10,8 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import dev.pfongkye.ideas.ai.ImageContentParser
 import dev.pfongkye.ideas.ai.pipeline.ProcessingQueue
+import dev.pfongkye.ideas.draw.DrawingFiles
+import dev.pfongkye.ideas.draw.PendingDrawing
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -52,6 +54,7 @@ class CaptureRepositoryTest {
     private lateinit var db: IdeasDatabase
     private lateinit var repo: CaptureRepository
     private val queued = mutableListOf<String>()
+    private val retried = mutableListOf<String>()
 
     @Before
     fun setUp() {
@@ -64,7 +67,7 @@ class CaptureRepositoryTest {
             db.captureDao(),
             object : ProcessingQueue {
                 override fun enqueue(captureId: String) { queued += captureId }
-                override fun retry(captureId: String) = Unit
+                override fun retry(captureId: String) { retried += captureId }
             },
         )
     }
@@ -142,5 +145,74 @@ class CaptureRepositoryTest {
         assertEquals(2, repo.listMedia(voice.captureId).size)
         assertNotNull(voice.file)
         assertFalse(repo.listMedia(voice.captureId).any { it.kind == MediaKind.TEXT })
+    }
+
+    private fun drawing(png: Int = 100, strokes: String = "strokes"): PendingDrawing {
+        val dir = File(context.cacheDir, "drawings").apply { mkdirs() }
+        val file = File(dir, "${System.nanoTime()}.png").apply { writeBytes(ByteArray(png) { 7 }) }
+        return PendingDrawing(file, DrawingFiles.sidecarOf(file).apply { writeText(strokes) })
+    }
+
+    @Test
+    fun importCapture_storesADrawingAsAnImageWithItsStrokes() = runBlocking {
+        val id = repo.importCapture(emptyList(), drawings = listOf(drawing()))
+        assertEquals(listOf(id), queued)
+        val media = repo.listMedia(id).single()
+        assertEquals(MediaKind.IMAGE, media.kind)
+        assertEquals(CaptureType.IMAGE, db.captureDao().getCapture(id)!!.type)
+        val png = repo.mediaFile(media)
+        assertEquals("png", png.extension)
+        assertEquals("strokes", DrawingFiles.strokesOf(png)!!.readText())
+        assertEquals(png.path, repo.drawingStrokes(media.id)?.path?.replace(".ink", ".png"))
+    }
+
+    @Test
+    fun drawingStrokes_isNullForAPhoto() = runBlocking {
+        val id = repo.importCapture(listOf(add("a", "image/jpeg", 10)))
+        assertNull(repo.drawingStrokes(repo.listMedia(id).single().id))
+    }
+
+    @Test
+    fun drawingBiggerThanTheCapIsRefusedAndLeavesNoFiles() = runBlocking {
+        val big = drawing(png = (MediaFiles.MAX_IMPORT_BYTES + 1).toInt())
+        try {
+            repo.importCapture(emptyList(), drawings = listOf(big))
+            fail("expected ImportException")
+        } catch (e: ImportException) {
+            // expected
+        }
+        assertTrue(File(context.filesDir, "media").listFiles().orEmpty().all { it.listFiles().orEmpty().isEmpty() })
+        assertTrue(queued.isEmpty())
+    }
+
+    @Test
+    fun replaceDrawing_swapsFilesDropsTheReadingAndQueuesAgain() = runBlocking {
+        val id = repo.importCapture(emptyList(), drawings = listOf(drawing(png = 10, strokes = "old")))
+        val media = repo.listMedia(id).single()
+        db.captureDao().updateCaptureStatus(id, CaptureStatus.DONE, null, 5)
+        db.cardDao().upsertExtraction(
+            ExtractionEntity("x1", id, media.id, ExtractionKind.OCR, "old text", "GEMINI", "m", null, 1),
+        )
+        db.cardDao().upsertExtraction(
+            ExtractionEntity("x2", id, null, ExtractionKind.TRANSCRIPT, "voice", "GEMINI", "m", null, 1),
+        )
+
+        assertTrue(repo.replaceDrawing(media.id, drawing(png = 40, strokes = "new")))
+
+        val file = repo.mediaFile(media)
+        assertEquals(40, file.length())
+        assertEquals("new", DrawingFiles.strokesOf(file)!!.readText())
+        assertEquals(40L, repo.listMedia(id).single().sizeBytes)
+        assertEquals(CaptureStatus.QUEUED, db.captureDao().getCapture(id)!!.status)
+        // Only the reading of the edited image goes. A voice transcript is kept.
+        assertEquals(listOf("x2"), db.cardDao().getExtractions(id).map { it.id })
+        assertEquals(listOf(id), retried)
+        assertEquals(setOf(file.name, DrawingFiles.sidecarOf(file).name), file.parentFile!!.list()!!.toSet())
+    }
+
+    @Test
+    fun replaceDrawing_unknownMediaReturnsFalse() = runBlocking {
+        assertFalse(repo.replaceDrawing("nope", drawing()))
+        assertTrue(retried.isEmpty())
     }
 }
