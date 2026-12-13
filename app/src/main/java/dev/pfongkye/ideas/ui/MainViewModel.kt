@@ -69,23 +69,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             container.secrets.has(provider)
         }
 
-    /** Imports picked or shared files as one capture and queues it. [onResult] is true when it was saved. */
-    fun importUris(uris: List<Uri>, onResult: (Boolean) -> Unit) {
+    /** Imports picked or shared files as one capture and queues it. [onResult] says whether it was saved and whether items were left out. */
+    fun importUris(uris: List<Uri>, onResult: (ImportOutcome) -> Unit) {
         viewModelScope.launch {
-            val ok = try {
+            val outcome = try {
                 val candidates = withContext(Dispatchers.IO) { importCandidates(getApplication(), uris) }
                 val plan = planImport(candidates)
                 if (plan.isEmpty) {
-                    false
+                    ImportOutcome.FAILED
                 } else {
                     container.captures.importCapture(plan.items)
-                    true
+                    if (plan.skipped > 0) ImportOutcome.SAVED_SOME_SKIPPED else ImportOutcome.SAVED
                 }
             } catch (e: Exception) {
-                false
+                ImportOutcome.FAILED
             }
             withContext(Dispatchers.IO) { CameraFiles.clear(getApplication()) }
-            onResult(ok)
+            onResult(outcome)
         }
     }
 

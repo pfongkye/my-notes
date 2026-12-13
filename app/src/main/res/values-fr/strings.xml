@@ -110,6 +110,7 @@
     <string name="composer_nothing_added">Rien n\'a été ajouté. Les images, PDF et textes jusqu\'à 15 Mo sont pris en charge</string>
     <string name="composer_recorder_busy">Un enregistrement est déjà en cours. Arrêtez-le d\'abord</string>
     <string name="composer_record_failed">Impossible d\'enregistrer la note vocale</string>
+    <string name="composer_recording_stopped">La note vocale a été arrêtée parce que l\'application est passée en arrière-plan</string>
     <string name="composer_save">Enregistrer la capture</string>
     <string name="composer_voice_title">Note vocale (facultatif)</string>
     <string name="composer_voice_note">Enregistrée ici tant que cet écran est ouvert. Quitter l\'application l\'arrête.</string>

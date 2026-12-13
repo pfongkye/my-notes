@@ -79,8 +79,8 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
     }
 
     val attach = rememberAttachActions { uris ->
-        viewModel.importUris(uris) { ok ->
-            Toast.makeText(context, if (ok) R.string.import_saved else R.string.import_failed, Toast.LENGTH_LONG).show()
+        viewModel.importUris(uris) { outcome ->
+            Toast.makeText(context, importOutcomeText(outcome), Toast.LENGTH_LONG).show()
         }
     }
 
@@ -181,7 +181,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                 onDiscardVoice = composer::discardVoice,
                 onRemove = composer::remove,
                 onSave = { composer.save { route = Route.Library } },
-                onStop = composer::stopVoice,
+                onStop = composer::stopVoiceForBackground,
                 onBack = {
                     composer.discardAll()
                     route = Route.Library

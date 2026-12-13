@@ -112,6 +112,7 @@
     <string name="composer_nothing_added">Nothing was added. Images, PDFs and text up to 15 MB are supported</string>
     <string name="composer_recorder_busy">A recording is already running. Stop it first</string>
     <string name="composer_record_failed">Could not record the voice note</string>
+    <string name="composer_recording_stopped">The voice note was stopped because the app went to the background</string>
     <string name="composer_save">Save capture</string>
     <string name="composer_voice_title">Voice note (optional)</string>
     <string name="composer_voice_note">Recorded here while this screen is open. Leaving the app stops it.</string>

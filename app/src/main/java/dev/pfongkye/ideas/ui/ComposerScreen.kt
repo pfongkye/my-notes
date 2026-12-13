@@ -78,7 +78,7 @@ fun ComposerScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(stringResource(R.string.composer_intro), style = MaterialTheme.typography.bodyMedium)
-            AttachButtons(attach)
+            AttachButtons(attach, enabled = state.canAttach)
             if (state.attachments.isEmpty()) {
                 Text(stringResource(R.string.composer_no_attachments), style = MaterialTheme.typography.bodySmall)
             }
@@ -100,19 +100,20 @@ internal fun composerMessageText(message: ComposerMessage): Int = when (message)
     ComposerMessage.SAVE_FAILED -> R.string.import_failed
     ComposerMessage.RECORDER_BUSY -> R.string.composer_recorder_busy
     ComposerMessage.RECORD_FAILED -> R.string.composer_record_failed
+    ComposerMessage.RECORDING_STOPPED -> R.string.composer_recording_stopped
 }
 
 /** Take photo, pick images, pick files. Shared by the library and the composer. */
 @Composable
-fun AttachButtons(attach: AttachActions, modifier: Modifier = Modifier) {
+fun AttachButtons(attach: AttachActions, modifier: Modifier = Modifier, enabled: Boolean = true) {
     Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = attach.takePhoto, modifier = Modifier.weight(1f)) {
+        OutlinedButton(onClick = attach.takePhoto, enabled = enabled, modifier = Modifier.weight(1f)) {
             Text(stringResource(R.string.action_take_photo), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        OutlinedButton(onClick = attach.pickImages, modifier = Modifier.weight(1f)) {
+        OutlinedButton(onClick = attach.pickImages, enabled = enabled, modifier = Modifier.weight(1f)) {
             Text(stringResource(R.string.action_pick_images), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        OutlinedButton(onClick = attach.pickFiles, modifier = Modifier.weight(1f)) {
+        OutlinedButton(onClick = attach.pickFiles, enabled = enabled, modifier = Modifier.weight(1f)) {
             Text(stringResource(R.string.action_pick_files), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
