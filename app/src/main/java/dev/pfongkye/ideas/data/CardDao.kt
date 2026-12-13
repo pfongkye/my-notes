@@ -121,8 +121,11 @@ abstract class CardDao {
     @Query("DELETE FROM card WHERE id = :id")
     abstract suspend fun deleteCard(id: String)
 
-    @Query("SELECT * FROM extraction WHERE captureId = :captureId AND kind = :kind")
+    @Query("SELECT * FROM extraction WHERE captureId = :captureId AND kind = :kind LIMIT 1")
     abstract suspend fun getExtraction(captureId: String, kind: ExtractionKind): ExtractionEntity?
+
+    @Query("SELECT * FROM extraction WHERE captureId = :captureId ORDER BY createdAt, id")
+    abstract suspend fun getExtractions(captureId: String): List<ExtractionEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun upsertExtraction(extraction: ExtractionEntity)

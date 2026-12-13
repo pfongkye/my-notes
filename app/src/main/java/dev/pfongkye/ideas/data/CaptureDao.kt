@@ -21,6 +21,26 @@ abstract class CaptureDao {
         insertMedia(media)
     }
 
+    @Query("SELECT * FROM media WHERE captureId = :captureId ORDER BY createdAt, id")
+    abstract suspend fun listMedia(captureId: String): List<MediaEntity>
+
+    @Query("UPDATE capture SET type = :type, updatedAt = :now WHERE id = :id")
+    abstract suspend fun updateCaptureType(id: String, type: CaptureType, now: Long)
+
+    @Transaction
+    open suspend fun insertWithMediaList(capture: CaptureEntity, media: List<MediaEntity>) {
+        insertCapture(capture)
+        media.forEach { insertMedia(it) }
+    }
+
+    /** Adds media to an existing capture and recomputes its type (AUDIO plus IMAGE/PDF is MIXED). */
+    @Transaction
+    open suspend fun attachMedia(captureId: String, media: List<MediaEntity>, now: Long) {
+        media.forEach { insertMedia(it) }
+        val type = captureTypeOf(listMedia(captureId).map { it.kind })
+        if (type != null) updateCaptureType(captureId, type, now)
+    }
+
     @Query(
         "UPDATE media SET durationMs = :durationMs, sizeBytes = :sizeBytes, updatedAt = :now WHERE id = :mediaId",
     )

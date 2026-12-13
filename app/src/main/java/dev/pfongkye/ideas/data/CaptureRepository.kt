@@ -1,6 +1,7 @@
 package dev.pfongkye.ideas.data
 
 import android.content.Context
+import android.net.Uri
 import dev.pfongkye.ideas.ai.pipeline.ProcessingQueue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -21,7 +22,8 @@ class CaptureRepository(
     private val dao: CaptureDao,
     private val queue: ProcessingQueue,
 ) {
-    private val filesDir: File = context.applicationContext.filesDir
+    private val appContext = context.applicationContext
+    private val filesDir: File = appContext.filesDir
 
     fun observeCaptures(): Flow<List<CaptureWithMedia>> = dao.observeAll()
 
@@ -74,6 +76,104 @@ class CaptureRepository(
         queue.enqueue(capture.captureId)
     }
 
+    /** Media files of a capture, oldest first. */
+    suspend fun listMedia(captureId: String): List<MediaEntity> = dao.listMedia(captureId)
+
+    /**
+     * Creates a capture from picked or shared content (images, PDFs, text) and queues it.
+     * Content is copied into `files/media/<captureId>/`; the originals are only read.
+     * [sharedText] is stored as a `.txt` media file. Throws [ImportException] and stores nothing
+     * when an item is unsupported or too large.
+     */
+    suspend fun importCapture(uris: List<Uri>, sharedText: String? = null): String {
+        val captureId = UUID.randomUUID().toString()
+        val now = System.currentTimeMillis()
+        val media = try {
+            copyIn(captureId, uris, sharedText, now)
+        } catch (e: Exception) {
+            withContext(Dispatchers.IO) { File(filesDir, "media/$captureId").deleteRecursively() }
+            throw e
+        }
+        if (media.isEmpty()) throw ImportException("Nothing to import")
+        dao.insertWithMediaList(
+            CaptureEntity(
+                id = captureId,
+                type = captureTypeOf(media.map { it.kind }) ?: CaptureType.TEXT,
+                createdAt = now,
+                updatedAt = now,
+                status = CaptureStatus.QUEUED,
+                error = null,
+            ),
+            media,
+        )
+        queue.enqueue(captureId)
+        return captureId
+    }
+
+    /**
+     * Adds images or PDFs to an existing capture, for example a photo taken while recording.
+     * Does not queue processing: the voice capture is queued when the recording finishes.
+     */
+    suspend fun attachMedia(captureId: String, uris: List<Uri>) {
+        val now = System.currentTimeMillis()
+        val media = copyIn(captureId, uris, null, now)
+        dao.attachMedia(captureId, media, now)
+    }
+
+    private suspend fun copyIn(captureId: String, uris: List<Uri>, sharedText: String?, now: Long): List<MediaEntity> =
+        withContext(Dispatchers.IO) {
+            val dir = File(filesDir, "media/$captureId").apply { mkdirs() }
+            val result = mutableListOf<MediaEntity>()
+            try {
+                uris.forEach { uri ->
+                    val mime = appContext.contentResolver.getType(uri)
+                    val kind = MediaFiles.kindOf(mime)
+                    val extension = mime?.let { MediaFiles.extensionOf(it) }
+                    if (kind == null || extension == null || kind == MediaKind.AUDIO) {
+                        throw ImportException("Unsupported file type")
+                    }
+                    val id = UUID.randomUUID().toString()
+                    val target = File(dir, "$id.$extension")
+                    val input = appContext.contentResolver.openInputStream(uri) ?: throw ImportException("Cannot open the file")
+                    input.use { source -> copyCapped(source, target) }
+                    result += mediaEntity(id, captureId, kind, "media/$captureId/${target.name}", target.length(), now)
+                }
+                if (!sharedText.isNullOrBlank()) {
+                    val bytes = sharedText.toByteArray(Charsets.UTF_8)
+                    if (bytes.size > MediaFiles.MAX_IMPORT_BYTES) throw ImportException("The text is too large")
+                    val id = UUID.randomUUID().toString()
+                    val target = File(dir, "$id.txt")
+                    target.writeBytes(bytes)
+                    result += mediaEntity(id, captureId, MediaKind.TEXT, "media/$captureId/${target.name}", bytes.size.toLong(), now)
+                }
+            } catch (e: Exception) {
+                // Leave no half-imported files behind. Files of other media in the folder are not touched.
+                result.forEach { File(filesDir, it.relativePath).delete() }
+                throw e
+            }
+            result
+        }
+
+    private fun copyCapped(source: java.io.InputStream, target: File) {
+        var total = 0L
+        target.outputStream().use { out ->
+            val buffer = ByteArray(COPY_BUFFER_BYTES)
+            while (true) {
+                val read = source.read(buffer)
+                if (read < 0) break
+                total += read
+                if (total > MediaFiles.MAX_IMPORT_BYTES) {
+                    target.delete()
+                    throw ImportException("The file is too large")
+                }
+                out.write(buffer, 0, read)
+            }
+        }
+    }
+
+    private fun mediaEntity(id: String, captureId: String, kind: MediaKind, path: String, size: Long, now: Long) =
+        MediaEntity(id, captureId, kind, path, durationMs = null, sizeBytes = size, createdAt = now, updatedAt = now)
+
     /** Runs a FAILED capture again, resuming at the step that failed (R3.2). */
     suspend fun retry(captureId: String) {
         dao.updateCaptureStatus(captureId, CaptureStatus.QUEUED, null, System.currentTimeMillis())
@@ -102,5 +202,6 @@ class CaptureRepository(
 
     private companion object {
         const val AUDIO_FILE_NAME = "audio.m4a"
+        const val COPY_BUFFER_BYTES = 64 * 1024
     }
 }
