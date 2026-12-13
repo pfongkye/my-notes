@@ -8,6 +8,9 @@ sealed interface Route {
 
     data object Settings : Route
 
+    /** Mixed capture composer: images or PDFs plus an optional voice note. */
+    data object Composer : Route
+
     data class CardDetail(val cardId: String) : Route
 }
 
@@ -17,12 +20,14 @@ val RouteSaver: Saver<Route, String> = Saver(
         when (route) {
             Route.Library -> "library"
             Route.Settings -> "settings"
+            Route.Composer -> "composer"
             is Route.CardDetail -> "card:${route.cardId}"
         }
     },
     restore = { saved ->
         when {
             saved == "settings" -> Route.Settings
+            saved == "composer" -> Route.Composer
             saved.startsWith("card:") -> Route.CardDetail(saved.removePrefix("card:"))
             else -> Route.Library
         }

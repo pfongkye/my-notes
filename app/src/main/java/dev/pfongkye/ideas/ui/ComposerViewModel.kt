@@ -1,0 +1,190 @@
+package dev.pfongkye.ideas.ui
+
+import android.app.Application
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import dev.pfongkye.ideas.IdeasApp
+import dev.pfongkye.ideas.capture.CameraFiles
+import dev.pfongkye.ideas.capture.RecorderState
+import dev.pfongkye.ideas.capture.VoiceRecorder
+import dev.pfongkye.ideas.data.ImportCandidate
+import dev.pfongkye.ideas.data.MAX_IMPORT_ITEMS
+import dev.pfongkye.ideas.data.MediaFiles
+import dev.pfongkye.ideas.data.MediaKind
+import dev.pfongkye.ideas.data.NewVoiceCapture
+import dev.pfongkye.ideas.data.importCandidates
+import dev.pfongkye.ideas.data.planImport
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.InputStream
+
+/** A file waiting in the composer. [open] reads it for the thumbnail. */
+data class Attachment(val id: String, val name: String, val kind: MediaKind, val open: () -> InputStream?)
+
+/** Why the composer is showing a message instead of silently ignoring something. */
+enum class ComposerMessage { SOME_SKIPPED, NOTHING_ADDED, SAVE_FAILED, RECORDER_BUSY, RECORD_FAILED }
+
+data class ComposerState(
+    val attachments: List<Attachment> = emptyList(),
+    val recording: Boolean = false,
+    /** Length of the finished voice note, null when there is none. */
+    val voiceDurationMs: Long? = null,
+    val saving: Boolean = false,
+    val message: ComposerMessage? = null,
+)
+
+/**
+ * State of the mixed capture composer (R2.3): attach images or PDFs and optionally record one voice
+ * note, then save everything as one capture.
+ *
+ * The voice note is recorded with [VoiceRecorder] straight from this screen, not through
+ * RecordingService. The service exists to keep recording with the screen off and to react to the
+ * headset button; here the user is looking at the composer, so a plain recorder is enough and
+ * nothing is registered in the database until Save. Leaving the app stops the note.
+ */
+class ComposerViewModel(application: Application) : AndroidViewModel(application) {
+    private val container = (application as IdeasApp).container
+    private val recorder = VoiceRecorder(application)
+
+    private val _state = MutableStateFlow(ComposerState())
+    val state: StateFlow<ComposerState> = _state.asStateFlow()
+
+    private var voice: NewVoiceCapture? = null
+    private var recordedMs: Long? = null
+
+    fun add(uris: List<Uri>) {
+        viewModelScope.launch {
+            val candidates = withContext(Dispatchers.IO) { importCandidates(getApplication(), uris) }
+            val room = MAX_IMPORT_ITEMS - _state.value.attachments.size
+            val plan = planImport(candidates)
+            val known = _state.value.attachments.map { it.id }.toSet()
+            val accepted = plan.items.filter { it.toString() !in known }.take(room.coerceAtLeast(0))
+            val added = accepted.map { uri -> toAttachment(uri, candidates.first { it.item == uri }) }
+            _state.update {
+                it.copy(
+                    attachments = it.attachments + added,
+                    message = when {
+                        added.isEmpty() -> ComposerMessage.NOTHING_ADDED
+                        added.size < uris.size -> ComposerMessage.SOME_SKIPPED
+                        else -> null
+                    },
+                )
+            }
+        }
+    }
+
+    fun remove(id: String) = _state.update { it.copy(attachments = it.attachments.filterNot { a -> a.id == id }) }
+
+    fun dismissMessage() = _state.update { it.copy(message = null) }
+
+    /** Starts a voice note. The caller has checked the microphone permission. */
+    fun startVoice() {
+        if (RecorderState.state.value.recording) {
+            _state.update { it.copy(message = ComposerMessage.RECORDER_BUSY) }
+            return
+        }
+        discardVoice()
+        val capture = container.captures.prepareVoiceCapture()
+        try {
+            recorder.start(capture.file)
+        } catch (e: Exception) {
+            capture.file.parentFile?.deleteRecursively()
+            _state.update { it.copy(message = ComposerMessage.RECORD_FAILED) }
+            return
+        }
+        voice = capture
+        _state.update { it.copy(recording = true, voiceDurationMs = null, message = null) }
+    }
+
+    fun stopVoice() {
+        if (!recorder.isRecording) return
+        val duration = recorder.stop()
+        if (duration == null) {
+            discardVoice()
+            _state.update { it.copy(recording = false, message = ComposerMessage.RECORD_FAILED) }
+            return
+        }
+        recordedMs = duration
+        _state.update { it.copy(recording = false, voiceDurationMs = duration) }
+    }
+
+    fun discardVoice() {
+        if (recorder.isRecording) recorder.stop()
+        voice?.file?.parentFile?.deleteRecursively()
+        voice = null
+        recordedMs = null
+        _state.update { it.copy(recording = false, voiceDurationMs = null) }
+    }
+
+    /** Saves one capture and queues it. Calls [onDone] when it was saved. */
+    fun save(onDone: () -> Unit) {
+        val current = _state.value
+        if (current.saving || current.recording) return
+        if (current.attachments.isEmpty() && recordedMs == null) return
+        _state.update { it.copy(saving = true, message = null) }
+        viewModelScope.launch {
+            val repo = container.captures
+            val uris = current.attachments.map { Uri.parse(it.id) }
+            val voice = voice
+            val duration = recordedMs
+            try {
+                if (voice != null && duration != null) {
+                    repo.registerVoiceCapture(voice)
+                    try {
+                        if (uris.isNotEmpty()) repo.attachMedia(voice.captureId, uris)
+                    } catch (e: Exception) {
+                        repo.delete(voice.captureId)
+                        throw e
+                    }
+                    repo.finishVoiceCapture(voice, duration)
+                } else {
+                    repo.importCapture(uris)
+                }
+            } catch (e: Exception) {
+                _state.update { it.copy(saving = false, message = ComposerMessage.SAVE_FAILED) }
+                return@launch
+            }
+            this@ComposerViewModel.voice = null
+            recordedMs = null
+            withContext(Dispatchers.IO) { CameraFiles.clear(getApplication()) }
+            _state.value = ComposerState()
+            onDone()
+        }
+    }
+
+    /** Throws away the draft, including its voice note and camera files. */
+    fun discardAll() {
+        discardVoice()
+        CameraFiles.clear(getApplication())
+        _state.value = ComposerState()
+    }
+
+    override fun onCleared() {
+        if (recorder.isRecording) recorder.stop()
+        voice?.file?.parentFile?.deleteRecursively()
+    }
+
+    private fun toAttachment(uri: Uri, candidate: ImportCandidate<Uri>): Attachment {
+        val resolver = getApplication<Application>().contentResolver
+        val name = try {
+            resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                if (it.moveToFirst() && !it.isNull(0)) it.getString(0) else null
+            }
+        } catch (e: Exception) {
+            null
+        }
+        return Attachment(
+            id = uri.toString(),
+            name = name ?: uri.lastPathSegment.orEmpty(),
+            kind = MediaFiles.kindOf(candidate.mimeType) ?: MediaKind.IMAGE,
+            open = { resolver.openInputStream(uri) },
+        )
+    }
+}

@@ -92,4 +92,49 @@
     <string name="settings_device_title">This device</string>
     <string name="provider_gemini" translatable="false">Gemini</string>
     <string name="provider_openai" translatable="false">OpenAI</string>
+
+    <!-- M3 images -->
+    <string name="import_title">Import</string>
+    <string name="action_compose">New mixed capture (voice and images)</string>
+    <string name="action_take_photo">Photo</string>
+    <string name="action_pick_images">Images</string>
+    <string name="action_pick_files">Files</string>
+    <string name="action_copy">Copy</string>
+    <string name="import_saved">Saved, waiting to be processed</string>
+    <string name="import_saved_some_skipped">Saved. Some files were left out (unsupported type or over 15 MB)</string>
+    <string name="import_failed">Could not import. Check that the files are images, PDFs or text and under 15 MB</string>
+    <string name="import_nothing">Nothing to import. Images, PDFs and text up to 15 MB are supported</string>
+    <string name="camera_permission_denied">The camera permission is needed to take a photo</string>
+    <string name="composer_title">New capture</string>
+    <string name="composer_intro">Add images, PDFs or text files, and optionally a voice note. Everything is saved as one idea.</string>
+    <string name="composer_no_attachments">No files added yet</string>
+    <string name="composer_some_skipped">Some files were left out (unsupported type, over 15 MB, or too many files)</string>
+    <string name="composer_nothing_added">Nothing was added. Images, PDFs and text up to 15 MB are supported</string>
+    <string name="composer_recorder_busy">A recording is already running. Stop it first</string>
+    <string name="composer_record_failed">Could not record the voice note</string>
+    <string name="composer_save">Save capture</string>
+    <string name="composer_voice_title">Voice note (optional)</string>
+    <string name="composer_voice_note">Recorded here while this screen is open. Leaving the app stops it.</string>
+    <string name="composer_voice_redo">Record again</string>
+    <string name="composer_voice_ready">Voice note %1$s</string>
+    <string name="media_image">Image</string>
+    <string name="media_pdf">PDF</string>
+    <string name="media_text">Text</string>
+    <string name="media_audio">Audio</string>
+    <string name="capture_type_voice">Voice note</string>
+    <string name="capture_type_image">Images</string>
+    <string name="capture_type_pdf">PDF</string>
+    <string name="capture_type_text">Shared text</string>
+    <string name="capture_type_mixed">Voice and files</string>
+    <string name="card_raw_ocr_title">Text read from file %1$d</string>
+    <string name="card_raw_ocr_empty">No text found in this file.</string>
+    <string name="card_diagram_title">Diagram (Mermaid)</string>
+    <string name="card_diagram_note">Mermaid code read from a diagram in your images. Paste it into any Mermaid viewer.</string>
+    <string name="card_diagram_copied">Copied</string>
+    <string name="card_images_title">Source files</string>
+    <string name="card_image_description">Source image</string>
+    <plurals name="card_pdf_count">
+        <item quantity="one">%d PDF</item>
+        <item quantity="other">%d PDFs</item>
+    </plurals>
 </resources>

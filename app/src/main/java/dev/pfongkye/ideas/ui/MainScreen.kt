@@ -6,6 +6,7 @@ import android.app.LocaleManager
 import android.content.pm.PackageManager
 import android.os.LocaleList
 import android.os.SystemClock
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -77,6 +78,12 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
         }
     }
 
+    val attach = rememberAttachActions { uris ->
+        viewModel.importUris(uris) { ok ->
+            Toast.makeText(context, if (ok) R.string.import_saved else R.string.import_failed, Toast.LENGTH_LONG).show()
+        }
+    }
+
     // The service can only be re-armed while the app is visible (see RecordingService).
     LaunchedEffect(Unit) {
         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
@@ -102,7 +109,9 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
             cards = cards,
             pending = pending,
             playingId = playingId,
-            queuedReason = viewModel.queuedReason(),
+            queuedReason = viewModel::queuedReason,
+            attach = attach,
+            onCompose = { route = Route.Composer },
             onToggleRecord = {
                 withMicPermission { RecordingService.send(context, RecordingService.ACTION_TOGGLE) }
             },
@@ -151,6 +160,34 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
             )
         }
 
+        Route.Composer -> {
+            val composer: ComposerViewModel = viewModel()
+            val composerState by composer.state.collectAsStateWithLifecycle()
+            val composerAttach = rememberAttachActions(composer::add)
+            BackHandler {
+                composer.discardAll()
+                route = Route.Library
+            }
+            ComposerScreen(
+                state = composerState,
+                attach = composerAttach,
+                onToggleVoice = {
+                    if (composerState.recording) {
+                        composer.stopVoice()
+                    } else {
+                        withMicPermission { composer.startVoice() }
+                    }
+                },
+                onDiscardVoice = composer::discardVoice,
+                onRemove = composer::remove,
+                onSave = { composer.save { route = Route.Library } },
+                onBack = {
+                    composer.discardAll()
+                    route = Route.Library
+                },
+            )
+        }
+
         is Route.CardDetail -> {
             val detailViewModel: CardDetailViewModel = viewModel(
                 key = "card-${current.cardId}",
@@ -163,11 +200,13 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
             val card by detailViewModel.card.collectAsStateWithLifecycle()
             val transcript by detailViewModel.transcript.collectAsStateWithLifecycle()
             val source by detailViewModel.source.collectAsStateWithLifecycle()
+            val extras by detailViewModel.extras.collectAsStateWithLifecycle()
             val detailPlayingId by detailViewModel.playingId.collectAsStateWithLifecycle()
             CardDetailScreen(
                 card = card,
                 transcript = transcript,
                 source = source,
+                extras = extras,
                 playingId = detailPlayingId,
                 onBack = { route = Route.Library },
                 onSetStatus = detailViewModel::setStatus,

@@ -1,0 +1,169 @@
+package dev.pfongkye.ideas.ui
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import dev.pfongkye.ideas.R
+import dev.pfongkye.ideas.data.MediaKind
+
+/**
+ * Mixed capture composer (R2.3). Attach images, PDFs or text files, optionally record a voice
+ * note, and save everything as one capture that becomes one card.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ComposerScreen(
+    state: ComposerState,
+    attach: AttachActions,
+    onToggleVoice: () -> Unit,
+    onDiscardVoice: () -> Unit,
+    onRemove: (String) -> Unit,
+    onSave: () -> Unit,
+    onBack: () -> Unit,
+) {
+    val canSave = !state.saving && !state.recording && (state.attachments.isNotEmpty() || state.voiceDurationMs != null)
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.composer_title), maxLines = 1) },
+                navigationIcon = { TextButton(onClick = onBack) { Text(stringResource(R.string.action_back)) } },
+            )
+        },
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(horizontal = 16.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(stringResource(R.string.composer_intro), style = MaterialTheme.typography.bodyMedium)
+            AttachButtons(attach)
+            if (state.attachments.isEmpty()) {
+                Text(stringResource(R.string.composer_no_attachments), style = MaterialTheme.typography.bodySmall)
+            }
+            state.attachments.forEach { AttachmentRow(it, onRemove = { onRemove(it.id) }) }
+            VoiceCard(state, onToggleVoice, onDiscardVoice)
+            state.message?.let {
+                Text(stringResource(composerMessageText(it)), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+            Button(onClick = onSave, enabled = canSave, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.composer_save))
+            }
+        }
+    }
+}
+
+internal fun composerMessageText(message: ComposerMessage): Int = when (message) {
+    ComposerMessage.SOME_SKIPPED -> R.string.composer_some_skipped
+    ComposerMessage.NOTHING_ADDED -> R.string.composer_nothing_added
+    ComposerMessage.SAVE_FAILED -> R.string.import_failed
+    ComposerMessage.RECORDER_BUSY -> R.string.composer_recorder_busy
+    ComposerMessage.RECORD_FAILED -> R.string.composer_record_failed
+}
+
+/** Take photo, pick images, pick files. Shared by the library and the composer. */
+@Composable
+fun AttachButtons(attach: AttachActions, modifier: Modifier = Modifier) {
+    Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = attach.takePhoto, modifier = Modifier.weight(1f)) {
+            Text(stringResource(R.string.action_take_photo), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        OutlinedButton(onClick = attach.pickImages, modifier = Modifier.weight(1f)) {
+            Text(stringResource(R.string.action_pick_images), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        OutlinedButton(onClick = attach.pickFiles, modifier = Modifier.weight(1f)) {
+            Text(stringResource(R.string.action_pick_files), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun AttachmentRow(attachment: Attachment, onRemove: () -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (attachment.kind == MediaKind.IMAGE) {
+                val bitmap = rememberBitmap(attachment.id, 160, attachment.open)
+                Box(modifier = Modifier.size(56.dp)) {
+                    if (bitmap != null) {
+                        Image(
+                            bitmap = bitmap.asImageBitmap(),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                }
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(attachment.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(mediaKindLabel(attachment.kind)), style = MaterialTheme.typography.labelSmall)
+            }
+            TextButton(onClick = onRemove) { Text(stringResource(R.string.action_remove)) }
+        }
+    }
+}
+
+@Composable
+private fun VoiceCard(state: ComposerState, onToggle: () -> Unit, onDiscard: () -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.composer_voice_title), style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.composer_voice_note), style = MaterialTheme.typography.bodySmall)
+            Button(onClick = onToggle) {
+                Text(
+                    stringResource(
+                        when {
+                            state.recording -> R.string.action_stop
+                            state.voiceDurationMs != null -> R.string.composer_voice_redo
+                            else -> R.string.action_record
+                        },
+                    ),
+                )
+            }
+            if (state.voiceDurationMs != null && !state.recording) {
+                Row(horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.composer_voice_ready, formatDuration(state.voiceDurationMs)))
+                    TextButton(onClick = onDiscard) { Text(stringResource(R.string.action_remove)) }
+                }
+            }
+        }
+    }
+}
+
+internal fun mediaKindLabel(kind: MediaKind): Int = when (kind) {
+    MediaKind.IMAGE -> R.string.media_image
+    MediaKind.PDF -> R.string.media_pdf
+    MediaKind.TEXT -> R.string.media_text
+    MediaKind.AUDIO -> R.string.media_audio
+}
