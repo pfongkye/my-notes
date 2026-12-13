@@ -85,6 +85,9 @@ class RoomPipelineStore(
         )
     }
 
+    override suspend fun refreshCard(captureId: String, draft: IdeaDraft): Boolean =
+        cardDao.refreshFromDraft(captureId, draft, System.currentTimeMillis())
+
     override suspend fun setStatus(captureId: String, status: CaptureStatus, error: String?) {
         captureDao.updateCaptureStatus(captureId, status, error, System.currentTimeMillis())
     }

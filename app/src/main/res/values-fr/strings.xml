@@ -113,7 +113,7 @@
     <string name="composer_recording_stopped">La note vocale a été arrêtée parce que l\'application est passée en arrière-plan</string>
     <string name="composer_save">Enregistrer la capture</string>
     <string name="composer_voice_title">Note vocale (facultatif)</string>
-    <string name="composer_voice_note">Enregistrée ici tant que cet écran est ouvert. Quitter l\'application l\'arrête.</string>
+    <string name="composer_voice_note">Enregistrée ici tant que cet écran est ouvert. Quitter l\'application l\'arrête. Dessiner ne l\'interrompt pas.</string>
     <string name="composer_voice_redo">Réenregistrer</string>
     <string name="composer_voice_ready">Note vocale %1$s</string>
     <string name="media_image">Image</string>
@@ -136,4 +136,28 @@
         <item quantity="one">%d PDF</item>
         <item quantity="other">%d PDF</item>
     </plurals>
+    <string name="action_draw">Dessin</string>
+    <string name="media_drawing">Dessin</string>
+    <string name="card_edit_drawing">Modifier le dessin</string>
+    <string name="draw_title">Dessin</string>
+    <string name="draw_pen">Stylo</string>
+    <string name="draw_highlighter">Surligneur</string>
+    <string name="draw_eraser">Gomme</string>
+    <string name="draw_thin">Fin</string>
+    <string name="draw_thick">Épais</string>
+    <string name="draw_undo">Annuler</string>
+    <string name="draw_redo">Rétablir</string>
+    <string name="draw_clear">Effacer tout</string>
+    <string name="draw_color_black">Noir</string>
+    <string name="draw_color_red">Rouge</string>
+    <string name="draw_color_blue">Bleu</string>
+    <string name="draw_color_green">Vert</string>
+    <string name="draw_color_yellow">Jaune</string>
+    <string name="draw_discard_title">Abandonner le dessin ?</string>
+    <string name="draw_discard_message">Vos modifications de ce dessin seront perdues.</string>
+    <string name="draw_discard_confirm">Abandonner</string>
+    <string name="draw_keep_drawing">Continuer à dessiner</string>
+    <string name="draw_load_failed">Impossible d\'ouvrir les traits enregistrés. Vous pouvez dessiner une nouvelle page</string>
+    <string name="draw_save_failed">Impossible d\'enregistrer le dessin</string>
+    <string name="draw_saved_reprocessing">Dessin enregistré. L\'idée sera mise à jour une fois le dessin relu</string>
 </resources>

@@ -38,6 +38,12 @@ interface PipelineStore {
     /** Returns false when the capture already has a card. Must never overwrite one. */
     suspend fun createCard(captureId: String, draft: IdeaDraft): Boolean
 
+    /**
+     * Applies a new draft to the existing card of the capture, leaving every field the user edited
+     * as it is. Returns false when the capture has no card.
+     */
+    suspend fun refreshCard(captureId: String, draft: IdeaDraft): Boolean
+
     suspend fun setStatus(captureId: String, status: CaptureStatus, error: String?)
 }
 
@@ -89,13 +95,16 @@ class ProcessingPipeline(
     }
 
     private suspend fun process(captureId: String) {
-        if (store.hasCard(captureId)) return
-        val lang = speechLanguageTag()
+        val hasCard = store.hasCard(captureId)
         val media = store.media(captureId)
+        val saved = store.extractions(captureId)
+        // A capture with a card is processed again only when an image lost its reading, which is
+        // what editing a drawing does. Then the card is refreshed instead of created.
+        if (hasCard && media.none { it.needsReading(saved) }) return
+        val lang = speechLanguageTag()
         if (media.isEmpty() || media.any { !it.file.exists() }) {
             throw if (media.any { it.kind == MediaKind.AUDIO } || media.isEmpty()) AiException.MissingAudio() else AiException.MissingMedia()
         }
-        val saved = store.extractions(captureId)
         val hasVisual = media.any { it.kind == MediaKind.IMAGE || it.kind == MediaKind.PDF || it.kind == MediaKind.TEXT }
 
         var transcript = ""
@@ -127,8 +136,12 @@ class ProcessingPipeline(
         }
         if (transcript.isBlank() && documents.isEmpty() && diagrams.isEmpty()) throw AiException.EmptyContent()
         val draft = structure(CaptureContent(transcript, lang, documents, diagrams))
-        store.createCard(captureId, draft)
+        if (hasCard) store.refreshCard(captureId, draft) else store.createCard(captureId, draft)
     }
+
+    private fun StoredMedia.needsReading(saved: List<StoredExtraction>): Boolean =
+        (kind == MediaKind.IMAGE || kind == MediaKind.PDF) &&
+            saved.none { it.kind == ExtractionKind.OCR && it.mediaId == id }
 
     private suspend fun transcribe(captureId: String, audio: StoredMedia, lang: String?, hasOtherContent: Boolean): String {
         val transcript = providers.speechToText().transcribe(audio.file, lang)

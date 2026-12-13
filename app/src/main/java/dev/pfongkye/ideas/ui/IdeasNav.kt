@@ -12,6 +12,21 @@ sealed interface Route {
     data object Composer : Route
 
     data class CardDetail(val cardId: String) : Route
+
+    /** The drawing canvas. [target] says where the finished drawing goes. */
+    data class Draw(val target: DrawTarget) : Route
+}
+
+/** What a drawing is for: a new capture, an attachment of the composer, or an edit of a stored drawing. */
+sealed interface DrawTarget {
+    /** A new capture made of the drawing alone (library Import card). */
+    data object NewCapture : DrawTarget
+
+    /** An attachment of the mixed composer. [attachmentId] is set when an attached drawing is edited. */
+    data class Composer(val attachmentId: String? = null) : DrawTarget
+
+    /** Editing the stored drawing [mediaId] of a card. Saving processes the capture again. */
+    data class Card(val cardId: String, val mediaId: String) : DrawTarget
 }
 
 /** Keeps the current screen across rotation and process death. */
@@ -22,12 +37,24 @@ val RouteSaver: Saver<Route, String> = Saver(
             Route.Settings -> "settings"
             Route.Composer -> "composer"
             is Route.CardDetail -> "card:${route.cardId}"
+            is Route.Draw -> when (val target = route.target) {
+                DrawTarget.NewCapture -> "draw:new"
+                is DrawTarget.Composer -> "draw:composer:${target.attachmentId.orEmpty()}"
+                is DrawTarget.Card -> "draw:card:${target.cardId}:${target.mediaId}"
+            }
         }
     },
     restore = { saved ->
         when {
             saved == "settings" -> Route.Settings
             saved == "composer" -> Route.Composer
+            saved == "draw:new" -> Route.Draw(DrawTarget.NewCapture)
+            saved.startsWith("draw:composer:") ->
+                Route.Draw(DrawTarget.Composer(saved.removePrefix("draw:composer:").takeIf { it.isNotEmpty() }))
+            saved.startsWith("draw:card:") -> {
+                val ids = saved.removePrefix("draw:card:").split(':', limit = 2)
+                if (ids.size == 2) Route.Draw(DrawTarget.Card(ids[0], ids[1])) else Route.Library
+            }
             saved.startsWith("card:") -> Route.CardDetail(saved.removePrefix("card:"))
             else -> Route.Library
         }

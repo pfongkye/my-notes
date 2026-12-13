@@ -6,6 +6,7 @@ import android.provider.OpenableColumns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.pfongkye.ideas.IdeasApp
+import dev.pfongkye.ideas.R
 import dev.pfongkye.ideas.capture.CameraFiles
 import dev.pfongkye.ideas.capture.RecorderState
 import dev.pfongkye.ideas.capture.VoiceRecorder
@@ -16,6 +17,7 @@ import dev.pfongkye.ideas.data.MediaKind
 import dev.pfongkye.ideas.data.NewVoiceCapture
 import dev.pfongkye.ideas.data.importCandidates
 import dev.pfongkye.ideas.data.planImport
+import dev.pfongkye.ideas.draw.PendingDrawing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,7 +29,14 @@ import kotlinx.coroutines.withContext
 import java.io.InputStream
 
 /** A file waiting in the composer. [open] reads it for the thumbnail. */
-data class Attachment(val id: String, val name: String, val kind: MediaKind, val open: () -> InputStream?)
+data class Attachment(
+    val id: String,
+    val name: String,
+    val kind: MediaKind,
+    /** Set for a drawing made in the app: its PNG and the strokes that let it be edited again. */
+    val drawing: PendingDrawing? = null,
+    val open: () -> InputStream?,
+)
 
 /** Why the composer is showing a message instead of silently ignoring something. */
 enum class ComposerMessage { SOME_SKIPPED, NOTHING_ADDED, SAVE_FAILED, RECORDER_BUSY, RECORD_FAILED, RECORDING_STOPPED }
@@ -42,6 +51,9 @@ data class ComposerState(
 ) {
     /** Attaching launches the camera or a picker, which backgrounds the app and would cut a running voice note short. */
     val canAttach: Boolean get() = !recording && !saving
+
+    /** Drawing stays inside the app, so it does not background it and is allowed while a voice note records. */
+    val canDraw: Boolean get() = !saving
 }
 
 /** Whether ON_STOP should end a voice note: only when recording and the app is really leaving, not being recreated. */
@@ -88,7 +100,32 @@ class ComposerViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun remove(id: String) = _state.update { it.copy(attachments = it.attachments.filterNot { a -> a.id == id }) }
+    fun remove(id: String) {
+        _state.value.attachments.firstOrNull { it.id == id }?.drawing?.let { DrawViewModel.delete(it) }
+        _state.update { it.copy(attachments = it.attachments.filterNot { a -> a.id == id }) }
+    }
+
+    /**
+     * Adds a finished drawing. [replacing] is the attachment that was edited, which it takes the
+     * place of. Drawing does not stop a running voice note: the app stays in the foreground.
+     */
+    fun addDrawing(drawing: PendingDrawing, replacing: String? = null) {
+        val app = getApplication<Application>()
+        val previous = _state.value.attachments.firstOrNull { it.id == replacing }
+        val attachment = Attachment(
+            id = "drawing:${drawing.png.name}",
+            name = app.getString(R.string.media_drawing),
+            kind = MediaKind.IMAGE,
+            open = { drawing.png.inputStream() },
+            drawing = drawing,
+        )
+        previous?.drawing?.let { DrawViewModel.delete(it) }
+        _state.update {
+            val without = it.attachments.filterNot { a -> a.id == replacing }
+            val index = it.attachments.indexOfFirst { a -> a.id == replacing }
+            it.copy(attachments = if (index >= 0) without.toMutableList().apply { add(index, attachment) } else without + attachment, message = null)
+        }
+    }
 
     fun dismissMessage() = _state.update { it.copy(message = null) }
 
@@ -150,14 +187,15 @@ class ComposerViewModel(application: Application) : AndroidViewModel(application
         _state.update { it.copy(saving = true, message = null) }
         viewModelScope.launch {
             val repo = container.captures
-            val uris = current.attachments.map { Uri.parse(it.id) }
+            val uris = current.attachments.filter { it.drawing == null }.map { Uri.parse(it.id) }
+            val drawings = current.attachments.mapNotNull { it.drawing }
             val voice = voice
             val duration = recordedMs
             try {
                 if (voice != null && duration != null) {
                     repo.registerVoiceCapture(voice)
                     try {
-                        if (uris.isNotEmpty()) repo.attachMedia(voice.captureId, uris)
+                        if (uris.isNotEmpty() || drawings.isNotEmpty()) repo.attachMedia(voice.captureId, uris, drawings)
                         repo.finishVoiceCapture(voice, duration)
                     } catch (e: Exception) {
                         // Keep the recording so Save can be tried again, and drop the half-saved row.
@@ -165,7 +203,7 @@ class ComposerViewModel(application: Application) : AndroidViewModel(application
                         throw e
                     }
                 } else {
-                    repo.importCapture(uris)
+                    repo.importCapture(uris, drawings = drawings)
                 }
             } catch (e: Exception) {
                 _state.update { it.copy(saving = false, message = ComposerMessage.SAVE_FAILED) }
@@ -173,7 +211,10 @@ class ComposerViewModel(application: Application) : AndroidViewModel(application
             }
             this@ComposerViewModel.voice = null
             recordedMs = null
-            withContext(Dispatchers.IO) { CameraFiles.clear(getApplication()) }
+            withContext(Dispatchers.IO) {
+                CameraFiles.clear(getApplication())
+                DrawViewModel.clearCache(getApplication())
+            }
             _state.value = ComposerState()
             onDone()
         }
@@ -183,6 +224,7 @@ class ComposerViewModel(application: Application) : AndroidViewModel(application
     fun discardAll() {
         discardVoice()
         CameraFiles.clear(getApplication())
+        DrawViewModel.clearCache(getApplication())
         _state.value = ComposerState()
     }
 

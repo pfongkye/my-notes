@@ -24,6 +24,24 @@ abstract class CaptureDao {
     @Query("SELECT * FROM media WHERE captureId = :captureId ORDER BY createdAt, id")
     abstract suspend fun listMedia(captureId: String): List<MediaEntity>
 
+    @Query("SELECT * FROM media WHERE id = :mediaId")
+    abstract suspend fun getMediaById(mediaId: String): MediaEntity?
+
+    @Query("UPDATE media SET sizeBytes = :sizeBytes, updatedAt = :now WHERE id = :mediaId")
+    abstract suspend fun updateMediaSize(mediaId: String, sizeBytes: Long, now: Long)
+
+    /** Forgets what was read from a file, so the next processing run reads it again. */
+    @Query("DELETE FROM extraction WHERE mediaId = :mediaId")
+    abstract suspend fun deleteExtractionsForMedia(mediaId: String)
+
+    /** The image of a capture changed: its old reading is dropped and the capture waits for processing again. */
+    @Transaction
+    open suspend fun markMediaReplaced(captureId: String, mediaId: String, sizeBytes: Long, now: Long) {
+        updateMediaSize(mediaId, sizeBytes, now)
+        deleteExtractionsForMedia(mediaId)
+        updateCaptureStatus(captureId, CaptureStatus.QUEUED, null, now)
+    }
+
     @Query("UPDATE capture SET type = :type, updatedAt = :now WHERE id = :id")
     abstract suspend fun updateCaptureType(id: String, type: CaptureType, now: Long)
 

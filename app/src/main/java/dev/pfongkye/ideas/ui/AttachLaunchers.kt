@@ -18,8 +18,14 @@ import androidx.core.content.ContextCompat
 import dev.pfongkye.ideas.R
 import dev.pfongkye.ideas.capture.CameraFiles
 
-/** The three ways to add images, PDFs or text files. None of them needs a storage permission. */
-class AttachActions(val takePhoto: () -> Unit, val pickImages: () -> Unit, val pickFiles: () -> Unit)
+/** The ways to add images, PDFs or text files, and to draw one. None of them needs a storage permission. */
+class AttachActions(
+    val takePhoto: () -> Unit,
+    val pickImages: () -> Unit,
+    val pickFiles: () -> Unit,
+    /** Opens the drawing canvas. Needs no permission and no other app, so it is allowed during a voice note. */
+    val draw: () -> Unit = {},
+)
 
 /** MIME types offered by the document picker. */
 internal val FILE_PICKER_TYPES = arrayOf("application/pdf", "text/plain", "image/*")
@@ -30,9 +36,10 @@ internal val FILE_PICKER_TYPES = arrayOf("application/pdf", "text/plain", "image
  * when the manifest declares it. Every pick ends in [onPicked].
  */
 @Composable
-fun rememberAttachActions(onPicked: (List<Uri>) -> Unit): AttachActions {
+fun rememberAttachActions(onDraw: () -> Unit = {}, onPicked: (List<Uri>) -> Unit): AttachActions {
     val context = LocalContext.current
     val picked by rememberUpdatedState(onPicked)
+    val drawing by rememberUpdatedState(onDraw)
     var photoUri by rememberSaveable { mutableStateOf<Uri?>(null) }
 
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
@@ -62,5 +69,6 @@ fun rememberAttachActions(onPicked: (List<Uri>) -> Unit): AttachActions {
         },
         pickImages = { images.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
         pickFiles = { files.launch(FILE_PICKER_TYPES) },
+        draw = { drawing() },
     )
 }

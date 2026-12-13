@@ -123,7 +123,7 @@ private fun RecordCard(recording: Boolean, elapsedMs: Long, error: String?, onTo
     }
 }
 
-/** Import entry points: camera, Photo Picker, document picker, and the mixed capture composer. */
+/** Import entry points: camera, Photo Picker, document picker, drawing canvas, and the mixed capture composer. */
 @Composable
 private fun ImportCard(attach: AttachActions, onCompose: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth()) {

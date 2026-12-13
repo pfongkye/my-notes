@@ -10,6 +10,7 @@ import dev.pfongkye.ideas.data.CardStatus
 import dev.pfongkye.ideas.data.CardWithDetails
 import dev.pfongkye.ideas.data.ExtractionKind
 import dev.pfongkye.ideas.data.MediaKind
+import dev.pfongkye.ideas.draw.DrawingFiles
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -43,6 +44,8 @@ data class CardSource(
     /** Source images that still exist on disk, oldest first. */
     val images: List<File> = emptyList(),
     val pdfCount: Int = 0,
+    /** Stored id of each image that was drawn in the app and can be edited, by file path. */
+    val drawings: Map<String, String> = emptyMap(),
 )
 
 /** Text read from images and PDFs (R3.4): the OCR text per file and Mermaid code of diagrams. */
@@ -90,6 +93,10 @@ class CardDetailViewModel(application: Application, private val cardId: String) 
                             images = it.media.filter { m -> m.kind == MediaKind.IMAGE }
                                 .map { m -> container.captures.mediaFile(m) }.filter { f -> f.exists() },
                             pdfCount = it.media.count { m -> m.kind == MediaKind.PDF },
+                            drawings = it.media.filter { m -> m.kind == MediaKind.IMAGE }
+                                .map { m -> container.captures.mediaFile(m) to m.id }
+                                .filter { (file, _) -> file.exists() && DrawingFiles.strokesOf(file) != null }
+                                .associate { (file, id) -> file.path to id },
                         )
                     }
                 }

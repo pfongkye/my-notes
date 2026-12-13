@@ -55,6 +55,7 @@ fun CardDetailScreen(
     initialView: CardView = CardView.STRUCTURED,
     initialEditing: Boolean = false,
     extras: CardExtras = CardExtras(),
+    onEditDrawing: (mediaId: String) -> Unit = {},
 ) {
     var view by rememberSaveable { mutableStateOf(initialView) }
     var editing by rememberSaveable { mutableStateOf(initialEditing) }
@@ -129,7 +130,7 @@ fun CardDetailScreen(
             }
             if (view == CardView.STRUCTURED && !editing) DiagramSection(extras.diagrams)
             SourceSection(source, playingId, onPlay)
-            SourceImages(source)
+            SourceImages(source, onEditDrawing)
             OutlinedButton(onClick = { confirmDelete = true }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.action_delete))
             }

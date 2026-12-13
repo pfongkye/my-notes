@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -74,7 +75,7 @@ internal fun DiagramSection(diagrams: List<String>) {
 
 /** Thumbnails of the source images. Tapping one opens it larger. */
 @Composable
-internal fun SourceImages(source: CardSource?) {
+internal fun SourceImages(source: CardSource?, onEditDrawing: (mediaId: String) -> Unit = {}) {
     if (source == null || (source.images.isEmpty() && source.pdfCount == 0)) return
     var enlarged by rememberSaveable { mutableStateOf<String?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -91,14 +92,19 @@ internal fun SourceImages(source: CardSource?) {
         ) {
             source.images.forEach { file ->
                 val bitmap = rememberBitmap(file.path, 320) { file.inputStream() }
-                Box(modifier = Modifier.size(96.dp).clickable { enlarged = file.path }) {
-                    if (bitmap != null) {
-                        Image(
-                            bitmap = bitmap.asImageBitmap(),
-                            contentDescription = stringResource(R.string.card_image_description),
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
-                        )
+                Column {
+                    Box(modifier = Modifier.size(96.dp).clickable { enlarged = file.path }) {
+                        if (bitmap != null) {
+                            Image(
+                                bitmap = bitmap.asImageBitmap(),
+                                contentDescription = stringResource(R.string.card_image_description),
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                    }
+                    source.drawings[file.path]?.let { mediaId ->
+                        TextButton(onClick = { onEditDrawing(mediaId) }) { Text(stringResource(R.string.card_edit_drawing)) }
                     }
                 }
             }

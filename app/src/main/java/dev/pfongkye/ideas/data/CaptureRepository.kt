@@ -3,6 +3,8 @@ package dev.pfongkye.ideas.data
 import android.content.Context
 import android.net.Uri
 import dev.pfongkye.ideas.ai.pipeline.ProcessingQueue
+import dev.pfongkye.ideas.draw.DrawingFiles
+import dev.pfongkye.ideas.draw.PendingDrawing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
@@ -94,13 +96,13 @@ class CaptureRepository(
      * Creates a capture from picked or shared content (images, PDFs, text) and queues it.
      * Content is copied into `files/media/<captureId>/`; the originals are only read.
      * [sharedText] is stored as a `.txt` media file. Throws [ImportException] and stores nothing
-     * when an item is unsupported or too large.
+     * when an item is unsupported or too large. [drawings] are stored as images with their strokes.
      */
-    suspend fun importCapture(uris: List<Uri>, sharedText: String? = null): String {
+    suspend fun importCapture(uris: List<Uri>, sharedText: String? = null, drawings: List<PendingDrawing> = emptyList()): String {
         val captureId = UUID.randomUUID().toString()
         val now = System.currentTimeMillis()
         val media = try {
-            copyIn(captureId, uris, sharedText, now)
+            copyIn(captureId, uris, sharedText, now, drawings)
         } catch (e: Exception) {
             withContext(Dispatchers.IO) { File(filesDir, "media/$captureId").deleteRecursively() }
             throw e
@@ -125,13 +127,19 @@ class CaptureRepository(
      * Adds images or PDFs to an existing capture, for example a photo taken while recording.
      * Does not queue processing: the voice capture is queued when the recording finishes.
      */
-    suspend fun attachMedia(captureId: String, uris: List<Uri>) {
+    suspend fun attachMedia(captureId: String, uris: List<Uri>, drawings: List<PendingDrawing> = emptyList()) {
         val now = System.currentTimeMillis()
-        val media = copyIn(captureId, uris, null, now)
+        val media = copyIn(captureId, uris, null, now, drawings)
         dao.attachMedia(captureId, media, now)
     }
 
-    private suspend fun copyIn(captureId: String, uris: List<Uri>, sharedText: String?, now: Long): List<MediaEntity> =
+    private suspend fun copyIn(
+        captureId: String,
+        uris: List<Uri>,
+        sharedText: String?,
+        now: Long,
+        drawings: List<PendingDrawing> = emptyList(),
+    ): List<MediaEntity> =
         withContext(Dispatchers.IO) {
             val dir = File(filesDir, "media/$captureId").apply { mkdirs() }
             val result = mutableListOf<MediaEntity>()
@@ -149,6 +157,13 @@ class CaptureRepository(
                     input.use { source -> copyCapped(source, target) }
                     result += mediaEntity(id, captureId, kind, "media/$captureId/${target.name}", target.length(), now)
                 }
+                drawings.forEach { drawing ->
+                    val id = UUID.randomUUID().toString()
+                    val target = File(dir, "$id.png")
+                    drawing.png.inputStream().use { source -> copyCapped(source, target) }
+                    drawing.strokes.copyTo(DrawingFiles.sidecarOf(target), overwrite = true)
+                    result += mediaEntity(id, captureId, MediaKind.IMAGE, "media/$captureId/${target.name}", target.length(), now)
+                }
                 if (!sharedText.isNullOrBlank()) {
                     val bytes = sharedText.toByteArray(Charsets.UTF_8)
                     if (bytes.size > MediaFiles.MAX_IMPORT_BYTES) throw ImportException("The text is too large")
@@ -159,7 +174,11 @@ class CaptureRepository(
                 }
             } catch (e: Exception) {
                 // Leave no half-imported files behind. Files of other media in the folder are not touched.
-                result.forEach { File(filesDir, it.relativePath).delete() }
+                result.forEach {
+                    val file = File(filesDir, it.relativePath)
+                    file.delete()
+                    DrawingFiles.sidecarOf(file).delete()
+                }
                 throw e
             }
             result
@@ -184,6 +203,39 @@ class CaptureRepository(
 
     private fun mediaEntity(id: String, captureId: String, kind: MediaKind, path: String, size: Long, now: Long) =
         MediaEntity(id, captureId, kind, path, durationMs = null, sizeBytes = size, createdAt = now, updatedAt = now)
+
+    /** The editable strokes of a stored drawing, or null when [mediaId] is a photo or an imported picture. */
+    suspend fun drawingStrokes(mediaId: String): File? = withContext(Dispatchers.IO) {
+        dao.getMediaById(mediaId)?.takeIf { it.kind == MediaKind.IMAGE }?.let { DrawingFiles.strokesOf(mediaFile(it)) }
+    }
+
+    /**
+     * Replaces a stored drawing with an edited one and has the capture processed again. The new
+     * files are written next to the old ones and moved over them, so a failure keeps the old drawing.
+     * Returns false when the drawing no longer exists.
+     */
+    suspend fun replaceDrawing(mediaId: String, drawing: PendingDrawing): Boolean {
+        val media = dao.getMediaById(mediaId)?.takeIf { it.kind == MediaKind.IMAGE } ?: return false
+        val target = mediaFile(media)
+        val sidecar = DrawingFiles.sidecarOf(target)
+        val size = withContext(Dispatchers.IO) {
+            val newPng = File(target.parentFile, "${target.name}.new")
+            val newStrokes = File(sidecar.parentFile, "${sidecar.name}.new")
+            try {
+                drawing.png.inputStream().use { copyCapped(it, newPng) }
+                drawing.strokes.copyTo(newStrokes, overwrite = true)
+                java.nio.file.Files.move(newPng.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                java.nio.file.Files.move(newStrokes.toPath(), sidecar.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            } finally {
+                newPng.delete()
+                newStrokes.delete()
+            }
+            target.length()
+        }
+        dao.markMediaReplaced(media.captureId, mediaId, size, System.currentTimeMillis())
+        queue.retry(media.captureId)
+        return true
+    }
 
     /** Runs a FAILED capture again, resuming at the step that failed (R3.2). */
     suspend fun retry(captureId: String) {

@@ -37,6 +37,18 @@ import androidx.compose.ui.unit.dp
 import dev.pfongkye.ideas.R
 import dev.pfongkye.ideas.data.MediaKind
 
+/** Runs [onStop] on every ON_STOP of the current lifecycle owner. */
+@Composable
+internal fun OnLifecycleStop(onStop: () -> Unit) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val currentOnStop by rememberUpdatedState(onStop)
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) currentOnStop() }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+}
+
 /**
  * Mixed capture composer (R2.3). Attach images, PDFs or text files, optionally record a voice
  * note, and save everything as one capture that becomes one card.
@@ -52,14 +64,9 @@ fun ComposerScreen(
     onSave: () -> Unit,
     onBack: () -> Unit,
     onStop: () -> Unit = {},
+    onEditDrawing: (String) -> Unit = {},
 ) {
-    val lifecycleOwner = LocalLifecycleOwner.current
-    val currentOnStop by rememberUpdatedState(onStop)
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) currentOnStop() }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
+    OnLifecycleStop(onStop)
     val canSave = !state.saving && !state.recording && (state.attachments.isNotEmpty() || state.voiceDurationMs != null)
     Scaffold(
         topBar = {
@@ -78,11 +85,11 @@ fun ComposerScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(stringResource(R.string.composer_intro), style = MaterialTheme.typography.bodyMedium)
-            AttachButtons(attach, enabled = state.canAttach)
+            AttachButtons(attach, enabled = state.canAttach, drawEnabled = state.canDraw)
             if (state.attachments.isEmpty()) {
                 Text(stringResource(R.string.composer_no_attachments), style = MaterialTheme.typography.bodySmall)
             }
-            state.attachments.forEach { AttachmentRow(it, onRemove = { onRemove(it.id) }) }
+            state.attachments.forEach { AttachmentRow(it, onRemove = { onRemove(it.id) }, onEdit = { onEditDrawing(it.id) }) }
             VoiceCard(state, onToggleVoice, onDiscardVoice)
             state.message?.let {
                 Text(stringResource(composerMessageText(it)), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -103,9 +110,12 @@ internal fun composerMessageText(message: ComposerMessage): Int = when (message)
     ComposerMessage.RECORDING_STOPPED -> R.string.composer_recording_stopped
 }
 
-/** Take photo, pick images, pick files. Shared by the library and the composer. */
+/**
+ * Take photo, pick images, pick files and draw. Shared by the library and the composer. Drawing
+ * has its own flag because it stays inside the app and can run while a voice note records.
+ */
 @Composable
-fun AttachButtons(attach: AttachActions, modifier: Modifier = Modifier, enabled: Boolean = true) {
+fun AttachButtons(attach: AttachActions, modifier: Modifier = Modifier, enabled: Boolean = true, drawEnabled: Boolean = true) {
     Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onClick = attach.takePhoto, enabled = enabled, modifier = Modifier.weight(1f)) {
             Text(stringResource(R.string.action_take_photo), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -116,11 +126,14 @@ fun AttachButtons(attach: AttachActions, modifier: Modifier = Modifier, enabled:
         OutlinedButton(onClick = attach.pickFiles, enabled = enabled, modifier = Modifier.weight(1f)) {
             Text(stringResource(R.string.action_pick_files), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        OutlinedButton(onClick = attach.draw, enabled = drawEnabled, modifier = Modifier.weight(1f)) {
+            Text(stringResource(R.string.action_draw), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 
 @Composable
-private fun AttachmentRow(attachment: Attachment, onRemove: () -> Unit) {
+private fun AttachmentRow(attachment: Attachment, onRemove: () -> Unit, onEdit: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.padding(8.dp),
@@ -142,7 +155,10 @@ private fun AttachmentRow(attachment: Attachment, onRemove: () -> Unit) {
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(attachment.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(stringResource(mediaKindLabel(attachment.kind)), style = MaterialTheme.typography.labelSmall)
+                Text(stringResource(if (attachment.drawing != null) R.string.media_drawing else mediaKindLabel(attachment.kind)), style = MaterialTheme.typography.labelSmall)
+            }
+            if (attachment.drawing != null) {
+                TextButton(onClick = onEdit) { Text(stringResource(R.string.action_edit)) }
             }
             TextButton(onClick = onRemove) { Text(stringResource(R.string.action_remove)) }
         }

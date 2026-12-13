@@ -15,6 +15,7 @@ import dev.pfongkye.ideas.data.CardWithDetails
 import dev.pfongkye.ideas.data.MediaKind
 import dev.pfongkye.ideas.data.importCandidates
 import dev.pfongkye.ideas.data.planImport
+import dev.pfongkye.ideas.draw.PendingDrawing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -86,6 +87,33 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             withContext(Dispatchers.IO) { CameraFiles.clear(getApplication()) }
             onResult(outcome)
+        }
+    }
+
+    /** Saves a finished drawing as a new capture and queues it. [onResult] says whether it was saved. */
+    fun importDrawing(drawing: PendingDrawing, onResult: (ImportOutcome) -> Unit) {
+        viewModelScope.launch {
+            val outcome = try {
+                container.captures.importCapture(emptyList(), drawings = listOf(drawing))
+                ImportOutcome.SAVED
+            } catch (e: Exception) {
+                ImportOutcome.FAILED
+            }
+            withContext(Dispatchers.IO) { DrawViewModel.delete(drawing) }
+            onResult(outcome)
+        }
+    }
+
+    /** Stores an edited drawing over the old one and has its capture read again. [onResult] is true when it was saved. */
+    fun replaceDrawing(mediaId: String, drawing: PendingDrawing, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val saved = try {
+                container.captures.replaceDrawing(mediaId, drawing)
+            } catch (e: Exception) {
+                false
+            }
+            withContext(Dispatchers.IO) { DrawViewModel.delete(drawing) }
+            onResult(saved)
         }
     }
 
