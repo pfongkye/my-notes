@@ -215,4 +215,29 @@ class CaptureRepositoryTest {
         assertFalse(repo.replaceDrawing("nope", drawing()))
         assertTrue(retried.isEmpty())
     }
+
+    @Test
+    fun replaceDrawing_failureWhileSwappingKeepsTheOldPairAndReadsItAgain() = runBlocking {
+        val id = repo.importCapture(emptyList(), drawings = listOf(drawing(png = 10, strokes = "old")))
+        val media = repo.listMedia(id).single()
+        val file = repo.mediaFile(media)
+        val sidecar = DrawingFiles.sidecarOf(file)
+        // A non-empty directory in place of the strokes file makes the second move fail.
+        sidecar.delete()
+        sidecar.mkdirs()
+        File(sidecar, "blocker").writeText("x")
+
+        try {
+            repo.replaceDrawing(media.id, drawing(png = 40, strokes = "new"))
+            fail("expected the swap to fail")
+        } catch (e: java.io.IOException) {
+            // expected
+        }
+
+        assertEquals(10, file.length())
+        assertEquals(10L, repo.listMedia(id).single().sizeBytes)
+        assertEquals(CaptureStatus.QUEUED, db.captureDao().getCapture(id)!!.status)
+        assertEquals(listOf(id), retried)
+        assertEquals(setOf(file.name, sidecar.name), file.parentFile!!.list()!!.toSet())
+    }
 }

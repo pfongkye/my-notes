@@ -210,31 +210,59 @@ class CaptureRepository(
     }
 
     /**
-     * Replaces a stored drawing with an edited one and has the capture processed again. The new
-     * files are written next to the old ones and moved over them, so a failure keeps the old drawing.
-     * Returns false when the drawing no longer exists.
+     * Replaces a stored drawing with an edited one and has the capture processed again. The capture
+     * is marked as waiting first, so a crash during the swap still ends in a new reading (startup
+     * re-queues waiting captures). The new files are written next to the old ones and swapped in
+     * with the old PNG kept until the strokes are in place, so a failure restores the old drawing
+     * and the PNG never ends up paired with other strokes. Returns false when the drawing no longer exists.
      */
     suspend fun replaceDrawing(mediaId: String, drawing: PendingDrawing): Boolean {
         val media = dao.getMediaById(mediaId)?.takeIf { it.kind == MediaKind.IMAGE } ?: return false
         val target = mediaFile(media)
         val sidecar = DrawingFiles.sidecarOf(target)
-        val size = withContext(Dispatchers.IO) {
-            val newPng = File(target.parentFile, "${target.name}.new")
-            val newStrokes = File(sidecar.parentFile, "${sidecar.name}.new")
+        val newPng = File(target.parentFile, "${target.name}.new")
+        val newStrokes = File(sidecar.parentFile, "${sidecar.name}.new")
+        val oldPng = File(target.parentFile, "${target.name}.old")
+        withContext(Dispatchers.IO) {
             try {
                 drawing.png.inputStream().use { copyCapped(it, newPng) }
                 drawing.strokes.copyTo(newStrokes, overwrite = true)
-                java.nio.file.Files.move(newPng.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
-                java.nio.file.Files.move(newStrokes.toPath(), sidecar.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
-            } finally {
+            } catch (e: Exception) {
                 newPng.delete()
                 newStrokes.delete()
+                throw e
             }
-            target.length()
         }
-        dao.markMediaReplaced(media.captureId, mediaId, size, System.currentTimeMillis())
+        val now = System.currentTimeMillis()
+        dao.markMediaReplaced(media.captureId, mediaId, newPng.length(), now)
+        try {
+            withContext(Dispatchers.IO) { swapDrawing(target, sidecar, newPng, newStrokes, oldPng) }
+        } catch (e: Exception) {
+            // The old drawing is back. Its reading was dropped, so read it again.
+            dao.markMediaReplaced(media.captureId, mediaId, media.sizeBytes ?: target.length(), System.currentTimeMillis())
+            queue.retry(media.captureId)
+            throw e
+        }
         queue.retry(media.captureId)
         return true
+    }
+
+    private fun swapDrawing(target: File, sidecar: File, newPng: File, newStrokes: File, oldPng: File) {
+        val replace = java.nio.file.StandardCopyOption.REPLACE_EXISTING
+        var backedUp = false
+        try {
+            java.nio.file.Files.move(target.toPath(), oldPng.toPath(), replace)
+            backedUp = true
+            java.nio.file.Files.move(newPng.toPath(), target.toPath(), replace)
+            java.nio.file.Files.move(newStrokes.toPath(), sidecar.toPath(), replace)
+            oldPng.delete()
+        } catch (e: Exception) {
+            if (backedUp) java.nio.file.Files.move(oldPng.toPath(), target.toPath(), replace)
+            throw e
+        } finally {
+            newPng.delete()
+            newStrokes.delete()
+        }
     }
 
     /** Runs a FAILED capture again, resuming at the step that failed (R3.2). */
