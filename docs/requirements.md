@@ -24,12 +24,14 @@ Android app that captures ideas by voice and image, structures them with AI, mak
 - R1.5 Maximum single recording length: 30 minutes. Longer recordings are split.
 
 ### R2 Image capture and import
+M3 status: R2.1, R2.2 and R2.3 are built. Device test pending: camera, Photo Picker, document picker, share target and recording a voice note in the composer.
+
 - R2.1 Take a photo in the app, or pick images and PDFs from the gallery.
 - R2.2 The app is an Android share target for images, PDFs and plain text, so exports from a tablet app can be sent to it.
 - R2.3 A capture may combine one voice note and several images (for example, a whiteboard photo with a spoken explanation).
 
 ### R3 Processing
-M2 status: R3.1 (audio only), R3.2 and R3.3 are built. R3.4 and image reading are not built (M3).
+M3 status: R3.1 (audio, images, PDFs and text), R3.2 and R3.3 are built. R3.4 is built as copyable Mermaid text, not a rendered diagram. Image reading has only run against fake replies (device test pending).
 
 - R3.1 Each capture is queued and processed in the background: transcribe audio, read images (text and diagrams), then structure.
 - R3.2 Processing retries on failure with backoff. A failed capture stays visible with its error and a retry button.
@@ -60,7 +62,7 @@ M2 status: R4.1 to R4.3 are built. R4.4 (merge and split) is not built. Cards ha
 - R7.3 Specs can be exported or shared as Markdown.
 
 ### R8 Processing mode (hybrid)
-M2 status: R8.2 and R8.4 are built, and R8.1 for speech-to-text and structuring (On-device is shown but disabled). On-device engines (R8.3) are not built (M6).
+M3 status: R8.2 and R8.4 are built, and R8.1 for speech-to-text, image reading and structuring (On-device is shown but disabled). Embeddings are not built yet. On-device engines (R8.3) are not built (M6).
 
 - R8.1 Settings let the user choose, per capability, between On-device and Cloud: speech-to-text, image reading, structuring and embeddings.
 - R8.2 A "Privacy: on-device only" switch disables all cloud calls.

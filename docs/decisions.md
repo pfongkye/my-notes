@@ -39,3 +39,15 @@ These come from review sites, not our own testing. We have not verified that any
 Two limits to plan around:
 - **The phone microphone records in M1.** Put the phone where the microphone port is not covered (armband or belt, not a tight pocket). Using the earbuds' microphone is task M1b.
 - **The button also controls music.** While a podcast or music app is playing, it may keep the button. If that happens, options are: pause music before recording, remap a gesture in the earbuds' own app if it allows, or use a watch button (Galaxy Watch for the S23, Pixel Watch for the Pixel 8) with a small Wear OS app later.
+
+## Image reading (M3)
+
+- **Same providers, new capability.** Image reading is a separate capability (`IMAGE_READING`) with its own mode, provider and model, defaulting to Cloud and Gemini like the others. Defaults are in `ai_defaults.xml`: Gemini `gemini-3.8-flash`, OpenAI `gpt-5.4-mini`. Nothing is sent unless it is set to Cloud (N4).
+- **Mermaid as text.** Diagrams come back as Mermaid source, stored as a DIAGRAM extraction and shown as selectable text with a Copy button. No rendering library: it would add weight for something the user can paste elsewhere.
+- **Mixed capture design.** A composer screen collects images and PDFs plus an optional voice note and saves them as one MIXED capture. It records with `VoiceRecorder` directly rather than `RecordingService`, which is built for background, headset-triggered sessions. The cost is that a draft is lost if the process dies before Save, and recording stops when the app leaves the foreground.
+- **Shared text as a file.** Shared text is saved as a `MediaKind.TEXT` file so every capture keeps its original on disk, and it skips reading.
+- **Size limits.** Import is capped at 15 MB per file, the read call at 14 MB, which keeps the base64 request under the 20 MB inline limit. A 14 to 15 MB file imports and then fails with a clear error. Left as is for now.
+- **HEIC only on Gemini.** The OpenAI reader refuses HEIC and HEIF with an `UnsupportedFile` error.
+- **Photo Picker and document picker, not storage permissions.** The pickers and the share target hand over URIs, so the app needs no `READ_EXTERNAL_STORAGE` or `READ_MEDIA_*`. `CAMERA` is the only permission added, and the camera writes through a `FileProvider`.
+- **Room v3 by AutoMigration.** Only the extraction unique index changed, so Room derives the migration. Enums are stored as strings.
+- **Prompt versions.** `structure.v2.txt` is the default and `structure.v1.txt` stays for old cards. `read-image.v1.txt` is new.

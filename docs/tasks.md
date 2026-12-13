@@ -32,9 +32,11 @@ Legend: [x] built and checked by build and lint. "Device test pending" means it 
 - [x] Library list and card detail with raw vs structured view and editing. (R4.1 to R4.3) Device test pending. Not built: merge and split (R4.4).
 
 ## M3 Images
-- [x] Camera (TakePicture and FileProvider), Photo Picker, document picker and share target for images, PDFs and text. (R2) Device test pending: camera, pickers and share target.
-- [x] Cloud image reading, with Mermaid output for diagrams shown as copyable text. (R3.4) Device test pending: only run against fake replies.
-- [x] Mixed captures: voice plus images in one card, from a composer screen that records the voice note with VoiceRecorder (not RecordingService). (R2.3) Device test pending.
+- [x] Camera (TakePicture and FileProvider), Photo Picker, document picker and share target for images, PDFs and text. (R2) Device test pending: camera, Photo Picker, document picker and share target (`ShareReceiverActivity`).
+- [x] Cloud image reading, with Mermaid output for diagrams shown as copyable text. (R3.4) Device test pending: real Gemini and OpenAI image calls (only run against fake replies).
+- [x] Mixed captures: voice plus images in one card, from a composer screen that records the voice note with VoiceRecorder (not RecordingService). (R2.3) Device test pending: recording in the composer.
+- [x] M3 screenshots in English and French in `docs/pr-screenshots/m3-images/` (`-PscreenshotDir`).
+- Known limitations: card detail shows only the first capture, and the composer draft is lost if the process dies.
 
 ## M4 Search
 - [ ] FTS keyword search. (R5.1)

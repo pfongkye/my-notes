@@ -43,10 +43,45 @@ Deviations from the model below: `capture.card_id` does not exist, the link is t
 ### UI (M2)
 Single activity with a small sealed `Route` (Library, Settings, CardDetail) saved with `rememberSaveable`, no navigation library. The library shows cards newest first plus captures without a card (queued, processing, failed with Retry). Card detail has a Structured and Raw toggle and an edit mode. Saving writes only the changed fields and records their names in `userEditedFields`. The headset and language cards moved from the home screen into Settings. Deleting a card also deletes its source recording (R9.3).
 
+## Images and import (M3)
+Everything below is built and unit tested where it is pure logic. Device test pending: camera, Photo Picker, document picker, share target, voice note in the composer, and real Gemini or OpenAI image calls (only MockWebServer replies so far).
+
+### Data model v3
+`CaptureType` gains IMAGE, PDF, TEXT and MIXED. `MediaKind` gains IMAGE, PDF and TEXT. `ExtractionKind` gains OCR and DIAGRAM. The unique index on `extraction` changed from `(captureId, kind)` to `(captureId, kind, mediaId)`, so each image keeps its own extraction. Room version 3 is an `AutoMigration(2, 3)`, with `app/schemas/.../3.json` committed. `MigrationTest` checks that v2 rows (capture, media, transcript extraction, card, tag, question) survive and that two images can then be attached. A capture with AUDIO plus IMAGE or PDF media is MIXED. The media MIME type comes from the stored file extension (`MediaFiles`), there is no column for it.
+
+### Import
+- `CaptureRepository.importCapture(uris, sharedText)` copies content URIs into `files/media/<captureId>/` on a background dispatcher and queues the capture. `attachMedia` adds media to an existing capture without queueing. Originals are never modified. Errors are `ImportException`.
+- `planImport` (`data/ImportPlan.kt`) is a pure filter: supported MIME types only, at most 20 items, at most 15 MB each (`MediaFiles.MAX_IMPORT_BYTES`).
+- Shared text is stored as a `MediaKind.TEXT` file (`<mediaId>.txt`). The pipeline puts it straight into the structuring input. It has no extraction row and no provider call. When a share carries both a stream and `EXTRA_TEXT`, the text is ignored.
+- Entry points: `ShareReceiverActivity` (ACTION_SEND and ACTION_SEND_MULTIPLE for `image/*`, `application/pdf`, `text/plain`), and library buttons for Take photo (TakePicture), Pick images (PickMultipleVisualMedia) and Pick files (OpenMultipleDocuments). Picked items become one capture.
+- Camera: `FileProvider` (`res/xml/file_paths.xml`) over `cache/camera`, cleared after import. `uses-feature camera` is `required=false`.
+- Permissions: `CAMERA` is the only permission added in M3, requested at first use. There is no `READ_EXTERNAL_STORAGE` or `READ_MEDIA_*`, because the pickers hand over URIs.
+
+### Composer (mixed capture)
+`Route.Composer` with `ComposerViewModel`. The user attaches images and PDFs and may record one voice note. The composer records with `VoiceRecorder` directly, not through `RecordingService`, because the service is built for background, long, headset-triggered recording and its lifecycle is tied to the library. Nothing is written to the database until Save, which calls `registerVoiceCapture`, `attachMedia` and `finishVoiceCapture` (type MIXED) and queues the capture. Recording stops if the app leaves the foreground, and the record button is disabled while `RecordingService` is recording.
+
+### Image reading
+- `ImageReader.read(file, mimeType, lang): ImageContent(text, mermaid, provider, model)`, with the `IMAGE_READING` capability and `ProviderRegistry.imageReader()` under the same `requireCloud` rule as the other capabilities (N4). Default models are in `res/values/ai_defaults.xml`.
+- `GeminiImageReader`: `generateContent` with inline base64 data and a JSON schema `{text, mermaid}`. Accepts JPEG, PNG, WebP, HEIC, HEIF and PDF. HEIC and HEIF work only on Gemini. `OpenAiImageReader` rejects them with `UnsupportedFile`.
+- `OpenAiImageReader`: chat completions with an `image_url` data URI for images and a `file` content part (`file_data` data URI) for PDFs.
+- Size guards: a file over 14 MB is refused locally with `FileTooLarge` (inline requests are capped at 20 MB after base64). Import accepts up to 15 MB, so a 14 to 15 MB file is stored but fails at read time with that error. This gap is known.
+- Prompt `read-image.v1.txt`: extract all text verbatim in its original language, put diagrams in `mermaid`, null otherwise.
+
+### Pipeline changes
+`ProcessingPipeline` transcribes the AUDIO media if any, reads each IMAGE and PDF media (one OCR extraction per media, and a separate DIAGRAM extraction when Mermaid is returned), then structures. Existing outputs are skipped on retry. The DIAGRAM row is written before the OCR row, so OCR marks the step as done. An empty OCR result is still saved. Silent audio next to images is tolerated. A voice-only capture with no speech fails with `EmptyTranscript`, and a capture where everything is empty fails with `EmptyContent`. `CaptureContent` gained `documents` and `diagrams`. `toPromptText()` sends the bare transcript for voice-only captures and labeled sections otherwise. The structuring prompt is now `structure.v2.txt`, which may put a fenced `mermaid` block in the body. `structure.v1.txt` stays for old cards, and `promptVersion` records which was used. `queuedReason` takes the capabilities a capture needs (`requiredCapabilities(kinds)`), so a keyless image-reading setting no longer blocks a voice capture.
+
+### Card detail
+Source images show as downsampled thumbnails (`ui/Thumbnails.kt`, no image library) and enlarge on tap. The Raw view lists OCR text beside the transcript. DIAGRAM extractions show as selectable Mermaid text with a Copy action. There is no Mermaid renderer. Deleting a card deletes its media files.
+
+### Known limitations
+- Card detail shows only the first capture of a card.
+- The composer draft (attachments and recording) is lost if the process dies before Save.
+- No device run yet for the items listed at the top of this section.
+
 ## Provider interfaces (core-ai)
 ```kotlin
 interface SpeechToText { suspend fun transcribe(audio: File, lang: String?): Transcript }
-interface ImageReader  { suspend fun read(image: File): ImageContent }   // text + optional Mermaid
+interface ImageReader  { suspend fun read(file: File, mimeType: String, lang: String?): ImageContent }   // text + optional Mermaid
 interface Structurer   { suspend fun structure(input: CaptureContent): IdeaDraft }
 interface Embedder     { suspend fun embed(text: String): FloatArray }
 interface SpecWriter   { suspend fun questions(card: IdeaCard): List<String>
@@ -88,19 +123,20 @@ Raw files live in app-private storage under `files/media/<capture_id>/`. Derived
 - If the embedding model changes, re-embed in the background. Store the model name per vector.
 
 ## Capture service
+(The M3 composer does not use this service. See "Composer (mixed capture)".)
 - `RecordingService` is a foreground service with `foregroundServiceType="microphone"`. Android only lets a service use the microphone in the background if the service was started while the app was visible. So the service is started from the app screen or from `QuickCaptureActivity`, and it then keeps the microphone for later headset-button presses.
 - Triggers: app button, `AppWidget` and `TileService` (both open the invisible `QuickCaptureActivity`, which starts the service and closes), and a `MediaSession` inside the service that handles headset media-button events when the "Headset button" switch is on.
 - Headset button routing is the least certain part. Android sends media keys to the most recently active media session, so music or podcast apps can take the button from this app. This is tested on a real phone and earbuds in M1 (see `tasks.md`).
 - M1 records with the phone microphone (`MediaRecorder`, mono, 16 kHz, 48 kbps AAC in M4A). Using the earbuds' microphone needs a Bluetooth communication device and is a separate task (M1b), because it lowers audio quality and must be tested on a device.
 - Recordings longer than 30 minutes are split into separate captures.
 - Whisper-class on-device models need 16 kHz PCM, so decode the M4A before use.
-- Permissions: `RECORD_AUDIO` and `POST_NOTIFICATIONS` (asked at first record or arm), `CAMERA` from M3.
+- Permissions: `RECORD_AUDIO` and `POST_NOTIFICATIONS` (asked at first record or arm), `CAMERA` from M3 (the only M3 permission).
 
 ## Processing pipeline
 - One unique WorkManager chain per capture, constrained by the settings (network required only if a step uses cloud).
 - Steps are idempotent. Output of each step is stored, so a failure resumes at the failed step.
 - Structuring prompt returns JSON validated against a schema: `{title, summary, body_md, tags[], open_questions[]}`. On invalid JSON, retry once, then mark failed.
-- Prompts are versioned files in `app/src/main/assets/prompts/` (for example `structure.v1.txt`), not inline strings. The prompt version is stored on the card.
+- Prompts are versioned files in `app/src/main/assets/prompts/` (for example `structure.v2.txt`, `read-image.v1.txt`), not inline strings. The prompt version is stored on the card.
 - Retryable errors (network, HTTP 408, 429, 5xx) are retried by WorkManager with exponential backoff, up to 5 attempts. Other errors mark the capture FAILED with a short message, and the user can retry it.
 - A step set to on-device fails with a clear message until M6. It never falls back to the cloud silently.
 - Creating a card from a capture never overwrites a card the user has edited (R4.3). Reprocessing creates a new draft that the user can accept per field.
@@ -112,8 +148,8 @@ Raw files live in app-private storage under `files/media/<capture_id>/`. Derived
 - Before commercial release: replace direct calls with a backend that holds provider keys, authenticates users and rate-limits.
 
 ## Testing approach
-- JVM unit tests (`./gradlew testDebugUnitTest`): `CloudGateway` blocking rules and error mapping, the four providers against MockWebServer with recorded-style replies, the draft parser and the pipeline state machine with fakes (including unexpected exceptions, which fail the capture with a fixed message). Room runs on the JVM under Robolectric: `CardDaoTest` covers the never-overwrite guard and edit tracking, and `MigrationTest` builds a v1 database from `schemas/.../1.json` and opens it with the v2 class. Gemini audio above 14 MB is refused locally, because inline requests are capped at 20 MB in total after base64. UI state mappers (edit parsing, queued reasons) are unit tested. Planned: ranking tests.
-- Screenshots: `./gradlew testDebugUnitTest -Pscreenshots --tests "*ScreenshotTest*"` renders the screens with Robolectric and Roborazzi into `docs/pr-screenshots/m2-cloud-processing/`. It is excluded from the normal test run.
+- JVM unit tests (`./gradlew testDebugUnitTest`): `CloudGateway` blocking rules and error mapping, the four providers against MockWebServer with recorded-style replies, the draft parser and the pipeline state machine with fakes (including unexpected exceptions, which fail the capture with a fixed message). Room runs on the JVM under Robolectric: `CardDaoTest` covers the never-overwrite guard and edit tracking, and `MigrationTest` builds a v1 database from `schemas/.../1.json` and opens it with the current class, and a v2 database from `2.json` to check the v3 migration. M3 adds MockWebServer tests for both image readers, an N4 test for image reading, pipeline tests (image, PDF, text, mixed, resume, empty, Mermaid) and `ImportPlanTest`. Gemini audio above 14 MB is refused locally, because inline requests are capped at 20 MB in total after base64. UI state mappers (edit parsing, queued reasons) are unit tested. Planned: ranking tests.
+- Screenshots: `./gradlew testDebugUnitTest -Pscreenshots --tests "*ScreenshotTest*"` renders the screens with Robolectric and Roborazzi into `docs/pr-screenshots/m2-cloud-processing/` by default. `-PscreenshotDir=<dir>` overrides the folder, and M3 images are in `docs/pr-screenshots/m3-images/` (English and French). It is excluded from the normal test run.
 - Instrumented tests for the capture service. They need an emulator or device.
 - A manual device checklist for headset button triggers, screen-off recording and battery (N6).
 - A small fixture set of voice notes and whiteboard photos used to compare cloud and on-device output quality.

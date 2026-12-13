@@ -66,6 +66,13 @@ This route needs no "unknown apps" permission. It also keeps working when Google
 
 Option B does not let you check the hash on the phone itself. Prefer Option A, or check the hash on a computer first.
 
+## Importing and sharing images (from M3)
+- The library has Take photo, Pick images and Pick files. Camera asks for the camera permission the first time. The other pickers need no permission.
+- From the gallery, a file manager or a tablet app, use **Share** and choose this app. It accepts images, PDFs and plain text, and makes one capture from everything shared.
+- The composer combines several images or PDFs with an optional voice note into one card.
+- Image reading is a cloud step: images and PDFs go to the provider you chose in Settings. It needs a key and the capability set to Cloud. Files over 14 MB cannot be read, and HEIC photos need Gemini.
+- Not yet tested on a phone: camera, pickers, share target, composer recording and real provider calls.
+
 ## Google developer verification
 
 Since 30 September 2026, certified Android phones in Brazil, Indonesia, Singapore and Thailand only install apps from registered developers. Google plans to extend this globally in 2027 ([Google support](https://support.google.com/android/answer/17065026)). This app is not registered.
