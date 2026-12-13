@@ -1,0 +1,306 @@
+package dev.pfongkye.ideas.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import dev.pfongkye.ideas.R
+import dev.pfongkye.ideas.ai.Capability
+import dev.pfongkye.ideas.ai.ProcessingMode
+import dev.pfongkye.ideas.ai.Provider
+import dev.pfongkye.ideas.data.LanguageChoice
+
+/** Everything the settings screen can change, so the composable stays free of view models. */
+class SettingsActions(
+    val onBack: () -> Unit,
+    val onOnDeviceOnly: (Boolean) -> Unit,
+    val onMode: (Capability, ProcessingMode) -> Unit,
+    val onProvider: (Capability, Provider) -> Unit,
+    val onModel: (Capability, String) -> Unit,
+    val onResetModel: (Capability) -> Unit,
+    val onSaveKey: (Provider, String) -> Unit,
+    val onRemoveKey: (Provider) -> Unit,
+    val onHeadsetChange: (Boolean) -> Unit,
+    val onAppLanguage: (LanguageChoice) -> Unit,
+    val onSpeechLanguage: (LanguageChoice) -> Unit,
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreen(
+    state: SettingsUiState,
+    headsetEnabled: Boolean,
+    headsetLastKey: String?,
+    appLanguage: LanguageChoice,
+    speechLanguage: LanguageChoice,
+    actions: SettingsActions,
+) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.settings_title)) },
+                navigationIcon = { TextButton(onClick = actions.onBack) { Text(stringResource(R.string.action_back)) } },
+            )
+        },
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(horizontal = 16.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Spacer(Modifier.height(4.dp))
+            Text(stringResource(R.string.settings_ai_title), style = MaterialTheme.typography.titleMedium)
+            PrivacyCard(state.onDeviceOnly, actions.onOnDeviceOnly)
+            Capability.entries.forEach { capability ->
+                CapabilityCard(capability, state.of(capability), state.resetCount, actions)
+            }
+            Text(stringResource(R.string.settings_keys_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.settings_keys_description), style = MaterialTheme.typography.bodySmall)
+            Provider.entries.forEach { provider ->
+                KeyCard(provider, state.keySaved[provider] == true, actions.onSaveKey, actions.onRemoveKey)
+            }
+            Text(stringResource(R.string.settings_device_title), style = MaterialTheme.typography.titleMedium)
+            HeadsetTriggerCard(headsetEnabled, headsetLastKey, actions.onHeadsetChange)
+            LanguageCard(appLanguage, speechLanguage, actions.onAppLanguage, actions.onSpeechLanguage)
+            Spacer(Modifier.height(12.dp))
+        }
+    }
+}
+
+@Composable
+private fun PrivacyCard(onDeviceOnly: Boolean, onChange: (Boolean) -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.settings_on_device_only_title), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.settings_on_device_only_description), style = MaterialTheme.typography.bodySmall)
+            }
+            Switch(checked = onDeviceOnly, onCheckedChange = onChange)
+        }
+    }
+}
+
+@Composable
+private fun CapabilityCard(
+    capability: Capability,
+    state: CapabilityState,
+    resetCount: Int,
+    actions: SettingsActions,
+) {
+    val title = when (capability) {
+        Capability.SPEECH_TO_TEXT -> R.string.settings_capability_stt
+        Capability.STRUCTURING -> R.string.settings_capability_structuring
+    }
+    val disclosure = when (capability) {
+        Capability.SPEECH_TO_TEXT -> R.string.settings_disclosure_stt
+        Capability.STRUCTURING -> R.string.settings_disclosure_structuring
+    }
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(title), style = MaterialTheme.typography.titleSmall)
+            ChoiceRow(
+                selected = state.mode == ProcessingMode.CLOUD,
+                enabled = true,
+                label = stringResource(R.string.settings_mode_cloud),
+                onSelect = { actions.onMode(capability, ProcessingMode.CLOUD) },
+            )
+            ChoiceRow(
+                selected = state.mode == ProcessingMode.ON_DEVICE,
+                enabled = false,
+                label = stringResource(R.string.settings_mode_on_device_unavailable),
+                onSelect = { actions.onMode(capability, ProcessingMode.ON_DEVICE) },
+            )
+            Text(stringResource(R.string.settings_provider_label), style = MaterialTheme.typography.labelMedium)
+            Row(modifier = Modifier.fillMaxWidth().selectableGroup()) {
+                Provider.entries.forEach { provider ->
+                    Row(modifier = Modifier.weight(1f)) {
+                        ChoiceRow(
+                            selected = state.provider == provider,
+                            enabled = true,
+                            label = stringResource(providerLabel(provider)),
+                            onSelect = { actions.onProvider(capability, provider) },
+                        )
+                    }
+                }
+            }
+            var model by remember(capability, state.provider, state.model, resetCount) { mutableStateOf(state.model) }
+            OutlinedTextField(
+                value = model,
+                onValueChange = {
+                    model = it
+                    actions.onModel(capability, it)
+                },
+                label = { Text(stringResource(R.string.settings_model_label)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            TextButton(onClick = { actions.onResetModel(capability) }) { Text(stringResource(R.string.action_reset)) }
+            Text(stringResource(disclosure), style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
+private fun ChoiceRow(selected: Boolean, enabled: Boolean, label: String, onSelect: () -> Unit) {
+    Row(
+        modifier = Modifier.selectable(selected = selected, enabled = enabled, onClick = onSelect, role = Role.RadioButton),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = null, enabled = enabled)
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 8.dp, top = 4.dp, bottom = 4.dp),
+        )
+    }
+}
+
+private fun providerLabel(provider: Provider): Int = when (provider) {
+    Provider.GEMINI -> R.string.provider_gemini
+    Provider.OPENAI -> R.string.provider_openai
+}
+
+@Composable
+private fun KeyCard(
+    provider: Provider,
+    saved: Boolean,
+    onSave: (Provider, String) -> Unit,
+    onRemove: (Provider) -> Unit,
+) {
+    // Never persisted by rememberSaveable and cleared after save, so a key is not kept in UI state.
+    var input by remember(provider) { mutableStateOf("") }
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(providerLabel(provider)),
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    stringResource(if (saved) R.string.settings_key_saved else R.string.settings_key_none),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (saved) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            OutlinedTextField(
+                value = input,
+                onValueChange = { input = it },
+                label = { Text(stringResource(R.string.settings_key_field_label)) },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(enabled = input.isNotBlank(), onClick = {
+                    onSave(provider, input)
+                    input = ""
+                }) { Text(stringResource(R.string.action_save)) }
+                OutlinedButton(enabled = saved, onClick = { onRemove(provider) }) {
+                    Text(stringResource(R.string.action_remove))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun HeadsetTriggerCard(enabled: Boolean, lastKey: String?, onChange: (Boolean) -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.headset_title), style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.headset_description), style = MaterialTheme.typography.bodySmall)
+                }
+                Switch(checked = enabled, onCheckedChange = onChange)
+            }
+            Text(
+                stringResource(R.string.headset_last_event, lastKey ?: stringResource(R.string.headset_none_yet)),
+                style = MaterialTheme.typography.labelSmall,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun LanguageCard(
+    appLanguage: LanguageChoice,
+    speechLanguage: LanguageChoice,
+    onAppLanguage: (LanguageChoice) -> Unit,
+    onSpeechLanguage: (LanguageChoice) -> Unit,
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            LanguageSelector(stringResource(R.string.language_app_title), appLanguage, onAppLanguage)
+            LanguageSelector(stringResource(R.string.language_speech_title), speechLanguage, onSpeechLanguage)
+        }
+    }
+}
+
+@Composable
+private fun LanguageSelector(title: String, selected: LanguageChoice, onSelect: (LanguageChoice) -> Unit) {
+    Text(title, style = MaterialTheme.typography.titleSmall)
+    Row(modifier = Modifier.fillMaxWidth().selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
+        LanguageChoice.entries.forEach { choice ->
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .selectable(selected = choice == selected, onClick = { onSelect(choice) }, role = Role.RadioButton),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(selected = choice == selected, onClick = null)
+                Text(
+                    stringResource(
+                        when (choice) {
+                            LanguageChoice.AUTO -> R.string.language_auto
+                            LanguageChoice.EN -> R.string.language_english
+                            LanguageChoice.FR -> R.string.language_french
+                        },
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(start = 4.dp),
+                )
+            }
+        }
+    }
+}

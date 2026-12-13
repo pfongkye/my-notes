@@ -1,0 +1,8 @@
+Transcribe the attached audio recording verbatim.
+
+Rules:
+- Return only the transcript text. No commentary, no title, no timestamps, no speaker labels.
+- Write the words in the language they are spoken. Never translate.
+- Language hint (BCP-47 tag): {{language}}. If it is "auto", detect the spoken language yourself.
+- Add normal punctuation and paragraph breaks.
+- If the recording contains no speech, return an empty text.

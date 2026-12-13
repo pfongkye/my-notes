@@ -52,7 +52,7 @@ jobs:
           IDEAS_KEYSTORE_PASSWORD: ${{ secrets.IDEAS_KEYSTORE_PASSWORD }}
           IDEAS_KEY_ALIAS: ${{ secrets.IDEAS_KEY_ALIAS }}
           IDEAS_KEY_PASSWORD: ${{ secrets.IDEAS_KEY_PASSWORD }}
-        run: ./gradlew assembleDebug lintDebug
+        run: ./gradlew assembleDebug lintDebug testDebugUnitTest
 
       - name: Name APK and write checksums
         id: apk

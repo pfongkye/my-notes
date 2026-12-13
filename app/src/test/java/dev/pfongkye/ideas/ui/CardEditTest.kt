@@ -1,0 +1,66 @@
+package dev.pfongkye.ideas.ui
+
+import dev.pfongkye.ideas.ai.AiConfig
+import dev.pfongkye.ideas.ai.Capability
+import dev.pfongkye.ideas.ai.ProcessingMode
+import dev.pfongkye.ideas.ai.Provider
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CardEditTest {
+    private val base = CardEditForm("T", "S", "B", "a, b", "q1\nq2")
+
+    @Test
+    fun parseTagsTrimsDropsBlanksAndDuplicates() {
+        assertEquals(listOf("a", "b", "c d"), parseTags(" a, b ,, A,\n c d "))
+        assertTrue(parseTags("  ,, ").isEmpty())
+    }
+
+    @Test
+    fun parseQuestionsSplitsLines() {
+        assertEquals(listOf("q1", "q2"), parseQuestions("q1\n\n  q2  \r\n"))
+        assertTrue(parseQuestions("").isEmpty())
+    }
+
+    @Test
+    fun textRoundTrips() {
+        assertEquals(listOf("x", "y"), parseTags(tagsToText(listOf("x", "y"))))
+        assertEquals(listOf("one", "two"), parseQuestions(questionsToText(listOf("one", "two"))))
+    }
+
+    @Test
+    fun nothingChangedGivesEmptySet() {
+        assertTrue(changedFields(base, base.copy(tags = "a,  b", questions = "q1\n\nq2")).isEmpty())
+    }
+
+    @Test
+    fun changedFieldsNamesEachEditedField() {
+        assertEquals(setOf("title"), changedFields(base, base.copy(title = "New")))
+        assertEquals(setOf("summary", "body"), changedFields(base, base.copy(summary = "x", body = "y")))
+        assertEquals(setOf("tags"), changedFields(base, base.copy(tags = "a, b, c")))
+        assertEquals(setOf("questions"), changedFields(base, base.copy(questions = "q1")))
+        assertEquals(
+            setOf("title", "summary", "body", "tags", "questions"),
+            changedFields(base, CardEditForm("1", "2", "3", "4", "5")),
+        )
+    }
+
+    private class FakeConfig(
+        override val onDeviceOnly: Boolean = false,
+        private val mode: ProcessingMode = ProcessingMode.CLOUD,
+    ) : AiConfig {
+        override val speechLanguageTag: String? = null
+        override fun mode(capability: Capability) = mode
+        override fun provider(capability: Capability) = Provider.GEMINI
+        override fun model(capability: Capability, provider: Provider) = "m"
+    }
+
+    @Test
+    fun queuedReasonPicksTheMostSpecificCause() {
+        assertEquals(QueuedReason.ON_DEVICE_ONLY, queuedReason(FakeConfig(onDeviceOnly = true)) { true })
+        assertEquals(QueuedReason.ON_DEVICE_MODE, queuedReason(FakeConfig(mode = ProcessingMode.ON_DEVICE)) { true })
+        assertEquals(QueuedReason.MISSING_KEY, queuedReason(FakeConfig()) { false })
+        assertEquals(QueuedReason.WAITING, queuedReason(FakeConfig()) { true })
+    }
+}

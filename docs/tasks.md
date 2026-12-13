@@ -9,7 +9,7 @@ Legend: [x] built and checked by build and lint. "Device test pending" means it 
 - [x] README with build steps.
 - [x] CI: build, lint and APK artifact on every push to `main` and every pull request (`.github/workflows/android.yml`). Signing secrets to be added by the repo owner (`docs/install.md`).
 - [x] French and English UI strings, app language selector and stored speech language setting (A4). The speech language is used from M2. Device test pending.
-- [ ] Add a unit test setup when the first logic worth testing exists (M2).
+- [x] Add a unit test setup when the first logic worth testing exists (M2).
 
 ## M1 Voice capture (tests the riskiest part first)
 - [x] Foreground recording service, saves M4A. (R1.2, R1.3) Device test pending: screen-off recording.
@@ -26,10 +26,10 @@ Legend: [x] built and checked by build and lint. "Device test pending" means it 
 - [ ] If the button conflicts with music, decide between a remapped gesture and a watch trigger.
 
 ## M2 Cloud processing and idea cards
-- [ ] Provider interfaces and `CloudGateway`. (R8)
-- [ ] Settings screen with API key entry in Keystore.
-- [ ] Cloud speech-to-text and structuring. Pipeline with retries. (R3)
-- [ ] Library list and card detail with raw vs structured view and editing. (R4)
+- [x] Provider interfaces and `CloudGateway`. (R8)
+- [x] Settings screen with API key entry in Keystore, provider, model and mode choice, and the on-device-only switch. (R8.2, R8.4) Device test pending.
+- [x] Cloud speech-to-text and structuring. Pipeline with retries. (R3) Device test pending: only run against recorded fake replies, never against real Gemini or OpenAI.
+- [x] Library list and card detail with raw vs structured view and editing. (R4.1 to R4.3) Device test pending. Not built: merge and split (R4.4).
 
 ## M3 Images
 - [ ] Camera, gallery import and share target for images, PDFs and text. (R2)

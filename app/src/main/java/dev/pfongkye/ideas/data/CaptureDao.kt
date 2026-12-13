@@ -45,6 +45,16 @@ abstract class CaptureDao {
     @Query("SELECT * FROM capture ORDER BY createdAt DESC")
     abstract fun observeAll(): Flow<List<CaptureWithMedia>>
 
+    @Query("SELECT * FROM capture WHERE id = :id")
+    abstract suspend fun getCapture(id: String): CaptureEntity?
+
+    @Query("SELECT * FROM media WHERE captureId = :captureId AND kind = :kind LIMIT 1")
+    abstract suspend fun getMedia(captureId: String, kind: MediaKind): MediaEntity?
+
+    /** Captures that were waiting or were being processed when the app last stopped. */
+    @Query("SELECT id FROM capture WHERE status IN ('QUEUED', 'PROCESSING')")
+    abstract suspend fun pendingCaptureIds(): List<String>
+
     @Query("DELETE FROM capture WHERE id = :id")
     abstract suspend fun deleteCapture(id: String)
 

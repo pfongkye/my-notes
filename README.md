@@ -2,7 +2,7 @@
 
 Android app to capture ideas by voice and image, organize them with AI, search them, and turn them into prototypes. Working title.
 
-Status: M0 (project setup) and M1 (voice capture) are implemented. AI processing, images and search are not built yet. See `docs/tasks.md`.
+Status: M0 (project setup), M1 (voice capture) and M2 (cloud processing and idea cards) are implemented. M2 has not been run against real Gemini or OpenAI yet. Images and search are not built yet. See `docs/tasks.md`.
 
 ## Documents
 - `docs/requirements.md`: what the app does.
@@ -11,12 +11,13 @@ Status: M0 (project setup) and M1 (voice capture) are implemented. AI processing
 - `docs/decisions.md`: provider and hardware recommendations.
 - `docs/install.md`: how to download a test build from GitHub Actions and install it safely.
 
-## What works now (M1)
+## What works now (M1 and M2)
 - Record a voice note from the app, a home-screen widget, a quick-settings tile, or a headset button.
 - Recording continues with the screen off. Files are saved on the phone as M4A, with a row in a local database.
 - List, play and delete captures.
-
-Nothing leaves the phone in this version.
+- Cloud processing: each recording is transcribed and turned into an idea card (title, summary, body, tags, open questions) by Gemini or OpenAI. You need your own API key, entered in Settings. Audio goes to the provider for speech-to-text, and the transcript text goes to it for structuring.
+- Library of cards with a Structured and Raw view, editing, status (inbox, kept, archived) and Retry for failed captures.
+- A "Privacy: on-device only" switch stops all cloud calls. On-device processing is not available yet, so recordings wait in the queue while it is on.
 
 ## Build
 Requirements: JDK 21 and the Android SDK with platform `android-37.1` and build-tools 37.

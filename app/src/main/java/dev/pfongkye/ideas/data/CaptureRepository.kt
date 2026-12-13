@@ -1,6 +1,7 @@
 package dev.pfongkye.ideas.data
 
 import android.content.Context
+import dev.pfongkye.ideas.ai.pipeline.ProcessingQueue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
@@ -18,6 +19,7 @@ data class NewVoiceCapture(
 class CaptureRepository(
     context: Context,
     private val dao: CaptureDao,
+    private val queue: ProcessingQueue,
 ) {
     private val filesDir: File = context.applicationContext.filesDir
 
@@ -69,6 +71,18 @@ class CaptureRepository(
             sizeBytes = capture.file.length(),
             now = System.currentTimeMillis(),
         )
+        queue.enqueue(capture.captureId)
+    }
+
+    /** Runs a FAILED capture again, resuming at the step that failed (R3.2). */
+    suspend fun retry(captureId: String) {
+        dao.updateCaptureStatus(captureId, CaptureStatus.QUEUED, null, System.currentTimeMillis())
+        queue.retry(captureId)
+    }
+
+    /** Queues captures left unprocessed when the app last stopped. Safe to call repeatedly. */
+    suspend fun enqueuePending() {
+        dao.pendingCaptureIds().forEach { queue.enqueue(it) }
     }
 
     suspend fun markFailed(captureId: String, error: String) {

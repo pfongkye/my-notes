@@ -2,6 +2,11 @@ package dev.pfongkye.ideas.data
 
 import android.content.Context
 import androidx.core.content.edit
+import dev.pfongkye.ideas.R
+import dev.pfongkye.ideas.ai.AiConfig
+import dev.pfongkye.ideas.ai.Capability
+import dev.pfongkye.ideas.ai.ProcessingMode
+import dev.pfongkye.ideas.ai.Provider
 
 /** A language preference. [tag] is a BCP-47 tag, or null to follow the device language. */
 enum class LanguageChoice(val tag: String?) {
@@ -17,8 +22,9 @@ enum class LanguageChoice(val tag: String?) {
     }
 }
 
-class Settings(context: Context) {
-    private val prefs = context.applicationContext.getSharedPreferences("settings", Context.MODE_PRIVATE)
+class Settings(context: Context) : AiConfig {
+    private val appContext = context.applicationContext
+    private val prefs = appContext.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
     /** True when the user wants the headset button to start and stop recording. */
     var headsetTriggerEnabled: Boolean
@@ -30,7 +36,57 @@ class Settings(context: Context) {
         get() = LanguageChoice.fromName(prefs.getString(KEY_SPEECH_LANGUAGE, null))
         set(value) = prefs.edit { putString(KEY_SPEECH_LANGUAGE, value.name) }
 
+    override val speechLanguageTag: String? get() = speechLanguage.tag
+
+    /** The "Privacy: on-device only" switch. When on, nothing is sent to the cloud. */
+    override var onDeviceOnly: Boolean
+        get() = prefs.getBoolean(KEY_ON_DEVICE_ONLY, false)
+        set(value) = prefs.edit { putBoolean(KEY_ON_DEVICE_ONLY, value) }
+
+    override fun mode(capability: Capability): ProcessingMode =
+        ProcessingMode.entries.firstOrNull { it.name == prefs.getString(modeKey(capability), null) }
+            ?: ProcessingMode.CLOUD
+
+    fun setMode(capability: Capability, mode: ProcessingMode) =
+        prefs.edit { putString(modeKey(capability), mode.name) }
+
+    override fun provider(capability: Capability): Provider =
+        Provider.entries.firstOrNull { it.name == prefs.getString(providerKey(capability), null) }
+            ?: Provider.GEMINI
+
+    fun setProvider(capability: Capability, provider: Provider) =
+        prefs.edit { putString(providerKey(capability), provider.name) }
+
+    override fun model(capability: Capability, provider: Provider): String =
+        prefs.getString(modelKey(capability, provider), null)?.takeIf { it.isNotBlank() }
+            ?: appContext.getString(defaultModelRes(capability, provider))
+
+    /** Blank resets to the default from `ai_defaults.xml`. */
+    fun setModel(capability: Capability, provider: Provider, model: String) =
+        prefs.edit {
+            if (model.isBlank()) remove(modelKey(capability, provider)) else putString(modelKey(capability, provider), model.trim())
+        }
+
+    private fun modeKey(capability: Capability) = "ai_mode_${capability.name.lowercase()}"
+
+    private fun providerKey(capability: Capability) = "ai_provider_${capability.name.lowercase()}"
+
+    private fun modelKey(capability: Capability, provider: Provider) =
+        "ai_model_${capability.name.lowercase()}_${provider.name.lowercase()}"
+
+    private fun defaultModelRes(capability: Capability, provider: Provider): Int = when (provider) {
+        Provider.GEMINI -> when (capability) {
+            Capability.SPEECH_TO_TEXT -> R.string.ai_default_model_gemini_speech_to_text
+            Capability.STRUCTURING -> R.string.ai_default_model_gemini_structuring
+        }
+        Provider.OPENAI -> when (capability) {
+            Capability.SPEECH_TO_TEXT -> R.string.ai_default_model_openai_speech_to_text
+            Capability.STRUCTURING -> R.string.ai_default_model_openai_structuring
+        }
+    }
+
     private companion object {
+        const val KEY_ON_DEVICE_ONLY = "on_device_only"
         const val KEY_SPEECH_LANGUAGE = "speech_language"
         const val KEY_HEADSET_TRIGGER = "headset_trigger_enabled"
     }

@@ -1,0 +1,94 @@
+package dev.pfongkye.ideas.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import dev.pfongkye.ideas.IdeasApp
+import dev.pfongkye.ideas.ai.Capability
+import dev.pfongkye.ideas.ai.ProcessingMode
+import dev.pfongkye.ideas.ai.Provider
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+data class CapabilityState(val mode: ProcessingMode, val provider: Provider, val model: String)
+
+data class SettingsUiState(
+    val onDeviceOnly: Boolean,
+    val speechToText: CapabilityState,
+    val structuring: CapabilityState,
+    /** Only whether a key exists. A saved key is never exposed to the UI. */
+    val keySaved: Map<Provider, Boolean>,
+    /** Bumped when a model name is reset, so the text field reloads the default. */
+    val resetCount: Int = 0,
+) {
+    fun of(capability: Capability) = when (capability) {
+        Capability.SPEECH_TO_TEXT -> speechToText
+        Capability.STRUCTURING -> structuring
+    }
+}
+
+private val PRINTABLE_ASCII = 0x21..0x7E
+
+class SettingsViewModel(application: Application) : AndroidViewModel(application) {
+    private val container = (application as IdeasApp).container
+    private val settings = container.settings
+    private val secrets = container.secrets
+
+    private val _state = MutableStateFlow(read(0))
+    val state: StateFlow<SettingsUiState> = _state.asStateFlow()
+
+    fun setOnDeviceOnly(value: Boolean) {
+        settings.onDeviceOnly = value
+        refresh()
+    }
+
+    fun setMode(capability: Capability, mode: ProcessingMode) {
+        settings.setMode(capability, mode)
+        refresh()
+    }
+
+    fun setProvider(capability: Capability, provider: Provider) {
+        settings.setProvider(capability, provider)
+        refresh()
+    }
+
+    /** Does not refresh, so the text field keeps what the user is typing. Blank is ignored here. */
+    fun setModel(capability: Capability, model: String) {
+        if (model.isBlank()) return
+        settings.setModel(capability, settings.provider(capability), model)
+    }
+
+    fun resetModel(capability: Capability) {
+        settings.setModel(capability, settings.provider(capability), "")
+        refresh(bumpReset = true)
+    }
+
+    fun saveKey(provider: Provider, key: String) {
+        val trimmed = key.trim()
+        if (trimmed.isEmpty() || !trimmed.all { it.code in PRINTABLE_ASCII }) return
+        secrets.set(provider, trimmed)
+        refresh()
+    }
+
+    fun removeKey(provider: Provider) {
+        secrets.clear(provider)
+        refresh()
+    }
+
+    private fun refresh(bumpReset: Boolean = false) {
+        _state.value = read(_state.value.resetCount + if (bumpReset) 1 else 0)
+    }
+
+    private fun read(resetCount: Int) = SettingsUiState(
+        onDeviceOnly = settings.onDeviceOnly,
+        speechToText = capabilityState(Capability.SPEECH_TO_TEXT),
+        structuring = capabilityState(Capability.STRUCTURING),
+        keySaved = Provider.entries.associateWith { secrets.has(it) },
+        resetCount = resetCount,
+    )
+
+    private fun capabilityState(capability: Capability): CapabilityState {
+        val provider = settings.provider(capability)
+        return CapabilityState(settings.mode(capability), provider, settings.model(capability, provider))
+    }
+}
