@@ -53,6 +53,7 @@ Two limits to plan around:
 - **Prompt versions.** `structure.v2.txt` is the default and `structure.v1.txt` stays for old cards. `read-image.v1.txt` is new.
 
 ## Mermaid viewer (M3)
+- **CSP keeps `'unsafe-eval'`.** The bundled mermaid engine needs it. The other CSP rules (`default-src 'none'`, no inline script, `img-src data:`), strict security level, no JS bridge and no INTERNET permission limit the impact. Do not add INTERNET without re-reviewing the viewer.
 
 - **Bundled mermaid.js 12.4.1, MIT.** From npm (latest stable), file `dist/mermaid.min.js`, SHA-256 `9b5293fd4b93ee841010d1089147c585d2a29a7f9605070d2a0d8d3c32f90820`. Licence text in `assets/licenses/mermaid-LICENSE.txt` (SHA-256 `ec9fb67dcb25eccc416ed56e1aab819222c805a2a4bfe4cb19e7556bf2ffde80`). It supersedes the earlier "no rendering library" decision, because the user asked for a viewer. Never loaded from a CDN.
 - **androidx.webkit 1.18.0** (latest stable; 1.19.0-alpha03 rejected as unstable) for `WebViewAssetLoader`.

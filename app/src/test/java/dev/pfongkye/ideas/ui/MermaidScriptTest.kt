@@ -12,7 +12,7 @@ import org.junit.Test
 class MermaidScriptTest {
     @Test
     fun plainCodeIsQuoted() {
-        assertEquals("renderDiagram(\"graph TD\\n  A-->B\");".replace("-->", "--\\u003e"), MermaidScript.renderCall("graph TD\n  A-->B"))
+        assertEquals("renderDiagram(\"graph TD\\n  A--\\u003eB\");", MermaidScript.renderCall("graph TD\n  A-->B"))
     }
 
     @Test

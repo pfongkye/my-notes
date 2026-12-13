@@ -74,10 +74,10 @@ Everything below is built and unit tested where it is pure logic. Device test pe
 Source images show as downsampled thumbnails (`ui/Thumbnails.kt`, no image library) and enlarge on tap. The Raw view lists OCR text beside the transcript. DIAGRAM extractions show as selectable Mermaid text with a Copy action. Each diagram is also drawn by a bundled mermaid.js (see "Mermaid viewer"). Deleting a card deletes its media files.
 
 ## Mermaid viewer (M3)
-- **Offline.** `assets/mermaid/` holds mermaid 12.4.1 (`mermaid.min.js`), `viewer.html` and `viewer.js`. The page is served through `WebViewAssetLoader` (androidx.webkit 1.18.0). `shouldInterceptRequest` blocks anything not bundled, so there is no network use.
+- **Offline.** `assets/mermaid/` holds mermaid 12.4.1 (`mermaid.min.js`), `viewer.html` and `viewer.js`. The page is served through `WebViewAssetLoader` (androidx.webkit 1.18.0). `shouldInterceptRequest` blocks anything not bundled, so there is no network use. The asset handler is scoped to `assets/mermaid/`. A render that does not report within 15 s, or a page load error, counts as a failure and shows the error line. Renders wait for the page to finish loading.
 - **Untrusted code.** The Mermaid code comes from an LLM, so it is passed as data (JSON-escaped by a pure function, unit tested), never concatenated into HTML. Mermaid runs with `securityLevel: 'strict'` and `startOnLoad: false`. JS is enabled only in this WebView, with no JavaScript bridge. The page reports success or failure through `document.title`.
 - **UI.** `DiagramSection` shows the drawing, the code and a Copy button. Tap opens a full-screen dialog using the WebView's own pinch-zoom and pan. On failure it shows an error and keeps the code.
-- **Duplicate fence.** `MermaidFences.strip` removes mermaid fences from the displayed body only when a DIAGRAM extraction is shown. Unterminated fences are kept. `body_md` in the database is untouched.
+- **Duplicate fence.** `MermaidFences.strip` removes a closed mermaid fence from the displayed body only when its code equals a shown DIAGRAM extraction (whitespace-trimmed). Fences nested in another fenced block are kept. Unterminated fences are kept. `body_md` in the database is untouched.
 - **Testing.** WebView does not render under Robolectric, so JVM tests cover the escaping and fence functions only. Screenshots in `docs/pr-screenshots/mermaid-viewer` show the layout with a blank diagram area. Drawing and the error path need a device (device test pending).
 
 ## Drawing (M3)
