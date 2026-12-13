@@ -44,6 +44,10 @@ data class ComposerState(
     val canAttach: Boolean get() = !recording && !saving
 }
 
+/** Whether ON_STOP should end a voice note: only when recording and the app is really leaving, not being recreated. */
+internal fun shouldStopVoiceOnStop(recording: Boolean, changingConfigurations: Boolean): Boolean =
+    recording && !changingConfigurations
+
 /**
  * State of the mixed capture composer (R2.3): attach images or PDFs and optionally record one voice
  * note, then save everything as one capture.
@@ -51,7 +55,7 @@ data class ComposerState(
  * The voice note is recorded with [VoiceRecorder] straight from this screen, not through
  * RecordingService. The service exists to keep recording with the screen off and to react to the
  * headset button; here the user is looking at the composer, so a plain recorder is enough and
- * nothing is registered in the database until Save. Leaving the app stops the note: the screen calls [stopVoiceForBackground] on ON_STOP, which is why attach buttons are disabled while recording.
+ * nothing is registered in the database until Save. Leaving the app stops the note: the screen calls [stopVoiceForBackground] on ON_STOP (unless the activity is only being recreated, e.g. by rotation), which is why attach buttons are disabled while recording.
  */
 class ComposerViewModel(application: Application) : AndroidViewModel(application) {
     private val container = (application as IdeasApp).container
@@ -119,9 +123,13 @@ class ComposerViewModel(application: Application) : AndroidViewModel(application
         _state.update { it.copy(recording = false, voiceDurationMs = duration) }
     }
 
-    /** Called when the app leaves the foreground: stops a running note and tells the user why it ended. */
-    fun stopVoiceForBackground() {
-        if (!recorder.isRecording) return
+    /**
+     * Called on ON_STOP: stops a running note and tells the user why it ended. A configuration change
+     * such as rotation also stops the activity, but the recorder lives in this ViewModel and survives
+     * the recreation, so the note keeps running.
+     */
+    fun stopVoiceForBackground(changingConfigurations: Boolean = false) {
+        if (!shouldStopVoiceOnStop(recorder.isRecording, changingConfigurations)) return
         stopVoice()
         if (_state.value.message == null) _state.update { it.copy(message = ComposerMessage.RECORDING_STOPPED) }
     }

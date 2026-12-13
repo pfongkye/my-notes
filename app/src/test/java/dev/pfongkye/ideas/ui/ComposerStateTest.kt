@@ -26,4 +26,11 @@ class ComposerStateTest {
         assertEquals(R.string.import_saved_some_skipped, importOutcomeText(ImportOutcome.SAVED_SOME_SKIPPED))
         assertEquals(R.string.import_failed, importOutcomeText(ImportOutcome.FAILED))
     }
+
+    @Test
+    fun rotationKeepsRecordingButARealStopEndsIt() {
+        assertFalse(shouldStopVoiceOnStop(recording = true, changingConfigurations = true))
+        assertTrue(shouldStopVoiceOnStop(recording = true, changingConfigurations = false))
+        assertFalse(shouldStopVoiceOnStop(recording = false, changingConfigurations = false))
+    }
 }

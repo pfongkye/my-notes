@@ -39,7 +39,7 @@ Legend: [x] built and checked by build and lint. "Device test pending" means it 
 - Known limitations: card detail shows only the first capture, and the composer draft is lost if the process dies.
 - Known limitation: HEIC/HEIF files are imported but only Gemini reads them. With OpenAI selected the capture fails with a clear "unsupported file type" error. Not converted on import because that needs Android bitmap decoding that cannot be tested on the JVM here; switching the image reading provider and retrying works.
 - Known limitation: a 14 MB file is read into memory and base64 encoded, so several copies exist briefly. Not streamed or lowered because the request must be sent as one JSON body; check peak memory on a low-end device (device test pending).
-- Known limitation: the composer recorder stops when the app goes to the background (ON_STOP), keeps what was recorded so far and shows a message. The attach buttons are disabled while recording because the camera and pickers would trigger that stop. It does not use the foreground service.
+- Known limitation: the composer recorder stops when the app goes to the background (ON_STOP, but not on a configuration change such as rotation, where the recorder in the ViewModel keeps running), keeps what was recorded so far and shows a message. The attach buttons are disabled while recording because the camera and pickers would trigger that stop. It does not use the foreground service.
 
 ## M4 Search
 - [ ] FTS keyword search. (R5.1)

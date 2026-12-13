@@ -1,8 +1,11 @@
 package dev.pfongkye.ideas.ui
 
 import android.Manifest
+import android.app.Activity
 import android.app.Application
 import android.app.LocaleManager
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.pm.PackageManager
 import android.os.LocaleList
 import android.os.SystemClock
@@ -34,6 +37,12 @@ import dev.pfongkye.ideas.capture.RecorderState
 import dev.pfongkye.ideas.capture.RecordingService
 import dev.pfongkye.ideas.data.LanguageChoice
 import kotlinx.coroutines.delay
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
 
 /** Hosts the three screens and the recording and permission plumbing they share. */
 @Composable
@@ -181,7 +190,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                 onDiscardVoice = composer::discardVoice,
                 onRemove = composer::remove,
                 onSave = { composer.save { route = Route.Library } },
-                onStop = composer::stopVoiceForBackground,
+                onStop = { composer.stopVoiceForBackground(context.findActivity()?.isChangingConfigurations == true) },
                 onBack = {
                     composer.discardAll()
                     route = Route.Library
