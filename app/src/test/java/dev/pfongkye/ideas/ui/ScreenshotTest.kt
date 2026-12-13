@@ -1,5 +1,9 @@
 package dev.pfongkye.ideas.ui
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
@@ -7,9 +11,11 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import dev.pfongkye.ideas.ai.ProcessingMode
 import dev.pfongkye.ideas.ai.Provider
 import dev.pfongkye.ideas.data.CaptureStatus
+import dev.pfongkye.ideas.data.CaptureType
 import dev.pfongkye.ideas.data.CardEntity
 import dev.pfongkye.ideas.data.CardStatus
 import dev.pfongkye.ideas.data.LanguageChoice
+import dev.pfongkye.ideas.data.MediaKind
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -64,19 +70,92 @@ class ScreenshotTest {
     )
     private val noActions = SettingsActions({}, {}, { _, _ -> }, { _, _ -> }, { _, _ -> }, {}, { _, _ -> }, {}, {}, {}, {})
 
-    private fun shoot(name: String, content: @Composable () -> Unit) {
+    /** A synthetic picture, so the thumbnails have something to show without bundling a photo. */
+    private fun picture(name: String, color: Int): File {
+        val file = File(RuntimeEnvironment.getApplication().cacheDir, "$name.png")
+        if (file.exists()) return file
+        val bitmap = Bitmap.createBitmap(640, 480, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(color)
+        val paint = Paint().apply { this.color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 12f }
+        canvas.drawRect(80f, 80f, 280f, 200f, paint)
+        canvas.drawRect(360f, 80f, 560f, 200f, paint)
+        canvas.drawRect(220f, 280f, 420f, 400f, paint)
+        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        return file
+    }
+
+    private val mermaid = "flowchart TD\n    A[Capture] --> B{Network?}\n    B -- yes --> C[Send to provider]\n    B -- no --> D[Keep in queue]\n    D --> B"
+
+    private fun shoot(name: String, height: Int = 891, content: @Composable () -> Unit) {
         assumeTrue(System.getProperty("screenshots") == "true")
         val dir = File(System.getProperty("screenshotDir")!!).apply { mkdirs() }
         for (lang in listOf("en", "fr")) {
-            RuntimeEnvironment.setQualifiers("+$lang")
+            RuntimeEnvironment.setQualifiers("+$lang-h${height}dp")
             compose.setContent { IdeasTheme { content() } }
             compose.onRoot().captureRoboImage(File(dir, "$name-$lang.png").path)
         }
     }
 
+    private val attach = AttachActions({}, {}, {})
+
     @Test
     fun library() = shoot("library") {
-        LibraryScreen(false, 0, null, cards, pending, null, QueuedReason.MISSING_KEY, {}, {}, {}, {}, {}, {})
+        LibraryScreen(
+            false, 0, null, cards, pending, null, { QueuedReason.MISSING_KEY }, attach, {}, {}, {}, {}, {}, {}, {},
+        )
+    }
+
+    @Test
+    fun libraryImageCaptures() = shoot("library-image-error") {
+        val photo = picture("lib-photo", Color.rgb(40, 90, 160))
+        val items = listOf(
+            CaptureItem("i1", now + 3000, CaptureStatus.FAILED, "Image reading failed: the file is too large for the provider", null, null, CaptureType.IMAGE, setOf(MediaKind.IMAGE), photo),
+            CaptureItem("i2", now + 2000, CaptureStatus.QUEUED, null, 30_000, null, CaptureType.MIXED, setOf(MediaKind.AUDIO, MediaKind.IMAGE), photo),
+            CaptureItem("i3", now + 1000, CaptureStatus.PROCESSING, null, null, null, CaptureType.PDF, setOf(MediaKind.PDF)),
+        )
+        LibraryScreen(
+            false, 0, null, emptyList(), items, null, { QueuedReason.WAITING }, attach, {}, {}, {}, {}, {}, {}, {},
+        )
+    }
+
+    @Test
+    fun composer() = shoot("composer") {
+        val files = listOf(
+            Attachment("a", "whiteboard.png", MediaKind.IMAGE) { picture("c1", Color.rgb(40, 90, 160)).inputStream() },
+            Attachment("b", "receipt.png", MediaKind.IMAGE) { picture("c2", Color.rgb(160, 80, 40)).inputStream() },
+            Attachment("c", "paper.pdf", MediaKind.PDF) { null },
+        )
+        ComposerScreen(ComposerState(files, voiceDurationMs = 23_000), attach, {}, {}, {}, {}, {})
+    }
+
+    @Test
+    fun cardMixed() = shoot("card-mixed") {
+        val images = listOf(picture("m1", Color.rgb(40, 90, 160)), picture("m2", Color.rgb(160, 80, 40)))
+        CardDetailScreen(
+            detail, "So I was thinking about the offline sync...", CardSource("c1", now, 42_000, null, images, 1),
+            null, {}, {}, { _, _ -> }, {}, {},
+            extras = CardExtras(listOf("Local queue\nReplay in order"), emptyList()),
+        )
+    }
+
+    @Test
+    fun cardMixedRaw() = shoot("card-mixed-raw") {
+        CardDetailScreen(
+            detail, "So I was thinking about the offline sync...", CardSource("c1", now, 42_000, null),
+            null, {}, {}, { _, _ -> }, {}, {}, initialView = CardView.RAW,
+            extras = CardExtras(listOf("Local queue\nReplay in order", ""), emptyList()),
+        )
+    }
+
+    @Test
+    fun cardDiagram() = shoot("card-diagram", height = 1100) {
+        val images = listOf(picture("d1", Color.rgb(40, 120, 90)))
+        CardDetailScreen(
+            detail.copy(card = detail.card.copy(title = "Sync flow from the whiteboard", summary = "The queue is kept until the network returns.", bodyMd = "")),
+            null, CardSource("c1", now, null, null, images), null, {}, {}, { _, _ -> }, {}, {},
+            extras = CardExtras(listOf("Capture, Network?, Send to provider, Keep in queue"), listOf(mermaid)),
+        )
     }
 
     @Test
@@ -108,7 +187,7 @@ class ScreenshotTest {
     }
 
     @Test
-    fun settingsScreen() = shoot("settings") {
+    fun settingsScreen() = shoot("settings", height = 1500) {
         SettingsScreen(settings, false, null, LanguageChoice.AUTO, LanguageChoice.FR, noActions)
     }
 }
