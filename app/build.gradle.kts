@@ -61,7 +61,7 @@ android {
                 // Screenshot tests only run with -Pscreenshots (they write PNGs into docs/).
                 it.systemProperty("screenshots", providers.gradleProperty("screenshots").isPresent.toString())
                 it.systemProperty("roborazzi.test.record", providers.gradleProperty("screenshots").isPresent.toString())
-                it.systemProperty("screenshotDir", rootProject.file("docs/pr-screenshots/m2-cloud-processing").path)
+                it.systemProperty("screenshotDir", rootProject.file(providers.gradleProperty("screenshotDir").getOrElse("docs/pr-screenshots/m2-cloud-processing")).path)
                 if (!providers.gradleProperty("screenshots").isPresent) it.exclude("**/ScreenshotTest*")
                 // Robolectric downloads its Android jar through Maven, so it needs the proxy settings.
                 System.getenv("HOME")?.let { home -> it.systemProperty("user.home", home) }

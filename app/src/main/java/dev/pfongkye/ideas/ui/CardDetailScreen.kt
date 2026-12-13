@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.pfongkye.ideas.R
 import dev.pfongkye.ideas.data.CardStatus
@@ -52,15 +53,26 @@ fun CardDetailScreen(
     onPlay: () -> Unit,
     onDelete: () -> Unit,
     initialView: CardView = CardView.STRUCTURED,
+    initialEditing: Boolean = false,
 ) {
     var view by rememberSaveable { mutableStateOf(initialView) }
-    var editing by rememberSaveable { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf(initialEditing) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(card?.card?.title?.ifBlank { null } ?: stringResource(R.string.library_card_untitled), maxLines = 1) },
+                // The structured view and the edit form already show the full title, so the bar
+                // repeats it only in the raw view, on one line with an ellipsis.
+                title = {
+                    if (card != null && view == CardView.RAW) {
+                        Text(
+                            card.card.title.ifBlank { stringResource(R.string.library_card_untitled) },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                },
                 navigationIcon = { TextButton(onClick = onBack) { Text(stringResource(R.string.action_back)) } },
                 actions = {
                     if (card != null && !editing && view == CardView.STRUCTURED) {
