@@ -51,6 +51,9 @@ class ScreenshotTest {
         questions = listOf("What happens on conflicting edits?", "How long is the queue kept?"),
         edited = emptySet(),
     )
+    private val longDetail = detail.copy(
+        card = detail.card.copy(title = "Offline-first sync for the notes app with a local queue and replay on reconnect"),
+    )
     private val source = CardSource("c1", now, 42_000, null)
     private val settings = SettingsUiState(
         onDeviceOnly = false,
@@ -86,6 +89,21 @@ class ScreenshotTest {
             detail, "So I was thinking about the offline sync, we could keep a local queue and replay it when the network comes back.",
             source, null, {}, {}, { _, _ -> }, {}, {}, initialView = CardView.RAW,
         )
+    }
+
+    @Test
+    fun cardLongTitleStructured() = shoot("card-structured") {
+        CardDetailScreen(longDetail, "So I was thinking...", source, null, {}, {}, { _, _ -> }, {}, {})
+    }
+
+    @Test
+    fun cardLongTitleEdit() = shoot("card-edit") {
+        CardDetailScreen(longDetail, "So I was thinking...", source, null, {}, {}, { _, _ -> }, {}, {}, initialEditing = true)
+    }
+
+    @Test
+    fun cardLongTitleRaw() = shoot("card-raw") {
+        CardDetailScreen(longDetail, "So I was thinking...", source, null, {}, {}, { _, _ -> }, {}, {}, initialView = CardView.RAW)
     }
 
     @Test
