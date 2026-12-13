@@ -80,6 +80,8 @@
     <string name="settings_mode_on_device_unavailable">On-device: available in a later version</string>
     <string name="settings_provider_label">Provider</string>
     <string name="settings_model_label">Model name</string>
+    <string name="settings_capability_image_reading">Image and PDF reading</string>
+    <string name="settings_disclosure_image_reading">Cloud image reading sends your images and PDFs to the selected provider.</string>
     <string name="settings_disclosure_stt">Cloud speech-to-text sends the audio of your recording to the selected provider.</string>
     <string name="settings_disclosure_structuring">Cloud structuring sends the transcript text to the selected provider. No audio is sent in this step.</string>
     <string name="settings_keys_title">API keys</string>
@@ -90,4 +92,74 @@
     <string name="settings_device_title">This device</string>
     <string name="provider_gemini" translatable="false">Gemini</string>
     <string name="provider_openai" translatable="false">OpenAI</string>
+
+    <!-- M3 images -->
+    <string name="import_title">Import</string>
+    <string name="action_compose">New mixed capture (voice and images)</string>
+    <string name="action_take_photo">Photo</string>
+    <string name="action_pick_images">Images</string>
+    <string name="action_pick_files">Files</string>
+    <string name="action_copy">Copy</string>
+    <string name="import_saved">Saved, waiting to be processed</string>
+    <string name="import_saved_some_skipped">Saved. Some files were left out (unsupported type or over 15 MB)</string>
+    <string name="import_failed">Could not import. Check that the files are images, PDFs or text and under 15 MB</string>
+    <string name="import_nothing">Nothing to import. Images, PDFs and text up to 15 MB are supported</string>
+    <string name="camera_permission_denied">The camera permission is needed to take a photo</string>
+    <string name="composer_title">New capture</string>
+    <string name="composer_intro">Add images, PDFs or text files, and optionally a voice note. Everything is saved as one idea.</string>
+    <string name="composer_no_attachments">No files added yet</string>
+    <string name="composer_some_skipped">Some files were left out (unsupported type, over 15 MB, or too many files)</string>
+    <string name="composer_nothing_added">Nothing was added. Images, PDFs and text up to 15 MB are supported</string>
+    <string name="composer_recorder_busy">A recording is already running. Stop it first</string>
+    <string name="composer_record_failed">Could not record the voice note</string>
+    <string name="composer_recording_stopped">The voice note was stopped because the app went to the background</string>
+    <string name="composer_save">Save capture</string>
+    <string name="composer_voice_title">Voice note (optional)</string>
+    <string name="composer_voice_note">Recorded here while this screen is open. Leaving the app stops it. Drawing keeps it going.</string>
+    <string name="composer_voice_redo">Record again</string>
+    <string name="composer_voice_ready">Voice note %1$s</string>
+    <string name="media_image">Image</string>
+    <string name="media_pdf">PDF</string>
+    <string name="media_text">Text</string>
+    <string name="media_audio">Audio</string>
+    <string name="capture_type_voice">Voice note</string>
+    <string name="capture_type_image">Images</string>
+    <string name="capture_type_pdf">PDF</string>
+    <string name="capture_type_text">Shared text</string>
+    <string name="capture_type_mixed">Voice and files</string>
+    <string name="card_raw_ocr_title">Text read from file %1$d</string>
+    <string name="card_raw_ocr_empty">No text found in this file.</string>
+    <string name="card_diagram_title">Diagram (Mermaid)</string>
+    <string name="card_diagram_note">Mermaid code read from a diagram in your images. Paste it into any Mermaid viewer.</string>
+    <string name="card_diagram_copied">Copied</string>
+    <string name="card_images_title">Source files</string>
+    <string name="card_image_description">Source image</string>
+    <plurals name="card_pdf_count">
+        <item quantity="one">%d PDF</item>
+        <item quantity="other">%d PDFs</item>
+    </plurals>
+    <string name="action_draw">Draw</string>
+    <string name="media_drawing">Drawing</string>
+    <string name="card_edit_drawing">Edit drawing</string>
+    <string name="draw_title">Draw</string>
+    <string name="draw_pen">Pen</string>
+    <string name="draw_highlighter">Highlighter</string>
+    <string name="draw_eraser">Eraser</string>
+    <string name="draw_thin">Thin</string>
+    <string name="draw_thick">Thick</string>
+    <string name="draw_undo">Undo</string>
+    <string name="draw_redo">Redo</string>
+    <string name="draw_clear">Clear</string>
+    <string name="draw_color_black">Black</string>
+    <string name="draw_color_red">Red</string>
+    <string name="draw_color_blue">Blue</string>
+    <string name="draw_color_green">Green</string>
+    <string name="draw_color_yellow">Yellow</string>
+    <string name="draw_discard_title">Discard drawing?</string>
+    <string name="draw_discard_message">Your changes to this drawing will be lost.</string>
+    <string name="draw_discard_confirm">Discard</string>
+    <string name="draw_keep_drawing">Keep drawing</string>
+    <string name="draw_load_failed">Could not open the saved strokes. You can draw a new page</string>
+    <string name="draw_save_failed">Could not save the drawing</string>
+    <string name="draw_saved_reprocessing">Drawing saved. The idea will be updated once it is read again</string>
 </resources>

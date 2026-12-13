@@ -125,4 +125,66 @@ class CloudGatewayTest {
         assertTrue(e.retryable)
         assertFalse(e.message.orEmpty().contains(TEST_KEY))
     }
+
+    private fun imageFile() = java.io.File.createTempFile("img", ".jpg").apply { writeBytes(byteArrayOf(1, 2)); deleteOnExit() }
+
+    private suspend fun readerRequests(config: FakeConfig, provider: Provider): Pair<AiException, Int> {
+        val server = newServer(json("{}"))
+        config.providers[Capability.IMAGE_READING] = provider
+        val base = server.url("/").toString()
+        val reader: ImageReader = when (provider) {
+            Provider.GEMINI -> dev.pfongkye.ideas.ai.gemini.GeminiImageReader(gatewayFor(config), config, FakePromptLoader(), base)
+            Provider.OPENAI -> dev.pfongkye.ideas.ai.openai.OpenAiImageReader(gatewayFor(config), config, FakePromptLoader(), base)
+        }
+        val e = expectFailure { reader.read(imageFile(), "image/jpeg", null) }
+        val count = server.requestCount
+        server.close()
+        return e to count
+    }
+
+    @Test
+    fun imageReading_blockedWhenOnDeviceOnlySwitchIsOn_noRequestSent() = runTest {
+        for (provider in Provider.entries) {
+            val (e, count) = readerRequests(FakeConfig(onDeviceOnly = true), provider)
+            assertTrue(e is AiException.CloudBlocked)
+            assertEquals(0, count)
+        }
+    }
+
+    @Test
+    fun imageReading_blockedWhenCapabilityIsOnDevice_noRequestSent() = runTest {
+        for (provider in Provider.entries) {
+            val config = FakeConfig(modes = mutableMapOf(Capability.IMAGE_READING to ProcessingMode.ON_DEVICE))
+            val (e, count) = readerRequests(config, provider)
+            assertTrue(e is AiException.CloudBlocked)
+            assertEquals(0, count)
+        }
+    }
+
+    @Test
+    fun imageReading_modeIsIndependentOfOtherCapabilities() = runTest {
+        // Only the speech step is on the device: image reading still goes to the cloud.
+        val server = newServer(json("""{"candidates":[{"content":{"parts":[{"text":"{\"text\":\"hi\",\"mermaid\":null}"}]},"finishReason":"STOP"}]}"""))
+        val config = FakeConfig(modes = mutableMapOf(Capability.SPEECH_TO_TEXT to ProcessingMode.ON_DEVICE))
+        val result = dev.pfongkye.ideas.ai.gemini.GeminiImageReader(gatewayFor(config), config, FakePromptLoader(), server.url("/").toString())
+            .read(imageFile(), "image/jpeg", null)
+        assertEquals("hi", result.text)
+        assertEquals(1, server.requestCount)
+        server.close()
+    }
+
+    @Test
+    fun registry_imageReaderOnDeviceThrowsModelNotInstalled_andPicksProvider() {
+        val config = FakeConfig(modes = mutableMapOf(Capability.IMAGE_READING to ProcessingMode.ON_DEVICE))
+        val registry = SettingsProviderRegistry(config, gatewayFor(config), FakePromptLoader())
+        try {
+            registry.imageReader()
+            fail("expected ModelNotInstalled")
+        } catch (_: AiException.ModelNotInstalled) {
+        }
+        config.modes[Capability.IMAGE_READING] = ProcessingMode.CLOUD
+        assertTrue(registry.imageReader() is dev.pfongkye.ideas.ai.gemini.GeminiImageReader)
+        config.providers[Capability.IMAGE_READING] = Provider.OPENAI
+        assertTrue(registry.imageReader() is dev.pfongkye.ideas.ai.openai.OpenAiImageReader)
+    }
 }

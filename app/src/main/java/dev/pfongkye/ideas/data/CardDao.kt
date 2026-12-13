@@ -84,14 +84,42 @@ abstract class CardDao {
     }
 
     @Transaction
-    open suspend fun replaceQuestions(cardId: String, questions: List<String>) {
+    open suspend fun replaceQuestions(cardId: String, questions: List<String>, resolvedTexts: Set<String> = emptySet()) {
         clearQuestions(cardId)
         insertQuestions(
             questions.mapIndexed { index, text ->
-                QuestionEntity(java.util.UUID.randomUUID().toString(), cardId, text, resolved = false, position = index)
+                QuestionEntity(java.util.UUID.randomUUID().toString(), cardId, text, text in resolvedTexts, position = index)
             },
         )
     }
+
+    @Query("SELECT * FROM card WHERE id = :id")
+    abstract suspend fun getCard(id: String): CardEntity?
+
+    @Query("SELECT * FROM question WHERE cardId = :cardId ORDER BY position")
+    abstract suspend fun questionsOf(cardId: String): List<QuestionEntity>
+
+    /**
+     * Applies a new draft to the card of [captureId] without touching what the user edited (see
+     * [reconcileDraft]). Questions that were already resolved stay resolved when the new draft asks
+     * the same thing. Returns false when the capture has no card.
+     */
+    @Transaction
+    open suspend fun refreshFromDraft(captureId: String, draft: dev.pfongkye.ideas.ai.IdeaDraft, now: Long): Boolean {
+        val cardId = cardIdForCapture(captureId) ?: return false
+        val card = getCard(cardId) ?: return false
+        val refresh = reconcileDraft(card, draft)
+        updateCardFields(card.id, refresh.title, refresh.summary, refresh.bodyMd, card.userEditedFields, now)
+        if (refresh.replaceTags) replaceTags(card.id, draft.tags)
+        if (refresh.replaceQuestions) {
+            val resolved = questionsOf(card.id).filter { it.resolved }.map { it.text }.toSet()
+            replaceQuestions(card.id, draft.openQuestions, resolved)
+        }
+        return true
+    }
+
+    @Query("SELECT cardId FROM card_capture WHERE captureId = :captureId LIMIT 1")
+    abstract suspend fun cardIdForCapture(captureId: String): String?
 
     @Query(
         "UPDATE card SET title = :title, summary = :summary, bodyMd = :bodyMd, " +
@@ -121,8 +149,11 @@ abstract class CardDao {
     @Query("DELETE FROM card WHERE id = :id")
     abstract suspend fun deleteCard(id: String)
 
-    @Query("SELECT * FROM extraction WHERE captureId = :captureId AND kind = :kind")
+    @Query("SELECT * FROM extraction WHERE captureId = :captureId AND kind = :kind LIMIT 1")
     abstract suspend fun getExtraction(captureId: String, kind: ExtractionKind): ExtractionEntity?
+
+    @Query("SELECT * FROM extraction WHERE captureId = :captureId ORDER BY createdAt, id")
+    abstract suspend fun getExtractions(captureId: String): List<ExtractionEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun upsertExtraction(extraction: ExtractionEntity)

@@ -5,4 +5,6 @@
     <string name="ai_default_model_gemini_structuring" translatable="false">gemini-3.8-flash</string>
     <string name="ai_default_model_openai_speech_to_text" translatable="false">gpt-transcribe</string>
     <string name="ai_default_model_openai_structuring" translatable="false">gpt-5.4-mini</string>
+    <string name="ai_default_model_gemini_image_reading" translatable="false">gemini-3.8-flash</string>
+    <string name="ai_default_model_openai_image_reading" translatable="false">gpt-5.4-mini</string>
 </resources>

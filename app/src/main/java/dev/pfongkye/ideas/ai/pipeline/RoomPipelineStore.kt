@@ -1,6 +1,7 @@
 package dev.pfongkye.ideas.ai.pipeline
 
 import dev.pfongkye.ideas.ai.IdeaDraft
+import dev.pfongkye.ideas.ai.ImageContent
 import dev.pfongkye.ideas.ai.Transcript
 import dev.pfongkye.ideas.data.CaptureDao
 import dev.pfongkye.ideas.data.CaptureStatus
@@ -9,7 +10,7 @@ import dev.pfongkye.ideas.data.CardEntity
 import dev.pfongkye.ideas.data.CardStatus
 import dev.pfongkye.ideas.data.ExtractionEntity
 import dev.pfongkye.ideas.data.ExtractionKind
-import dev.pfongkye.ideas.data.MediaKind
+import dev.pfongkye.ideas.data.MediaFiles
 import java.io.File
 import java.util.UUID
 
@@ -18,22 +19,44 @@ class RoomPipelineStore(
     private val captureDao: CaptureDao,
     private val cardDao: CardDao,
 ) : PipelineStore {
-    override suspend fun audioFile(captureId: String): File? =
-        captureDao.getMedia(captureId, MediaKind.AUDIO)?.let { File(filesDir, it.relativePath) }
+    override suspend fun media(captureId: String): List<StoredMedia> =
+        captureDao.listMedia(captureId).map {
+            val file = File(filesDir, it.relativePath)
+            StoredMedia(it.id, it.kind, file, MediaFiles.mimeOfFileName(file.name))
+        }
 
-    override suspend fun transcript(captureId: String): StoredTranscript? =
-        cardDao.getExtraction(captureId, ExtractionKind.TRANSCRIPT)?.let { StoredTranscript(it.text, it.language) }
+    override suspend fun extractions(captureId: String): List<StoredExtraction> =
+        cardDao.getExtractions(captureId).map { StoredExtraction(it.mediaId, it.kind, it.text, it.language) }
 
-    override suspend fun saveTranscript(captureId: String, transcript: Transcript, language: String?) {
+    override suspend fun saveTranscript(captureId: String, mediaId: String, transcript: Transcript, language: String?) {
+        save(captureId, mediaId, ExtractionKind.TRANSCRIPT, transcript.text, transcript.provider.name, transcript.model, language)
+    }
+
+    override suspend fun saveImageContent(captureId: String, mediaId: String, content: ImageContent, language: String?) {
+        content.mermaid?.let {
+            save(captureId, mediaId, ExtractionKind.DIAGRAM, it, content.provider.name, content.model, language)
+        }
+        save(captureId, mediaId, ExtractionKind.OCR, content.text, content.provider.name, content.model, language)
+    }
+
+    private suspend fun save(
+        captureId: String,
+        mediaId: String,
+        kind: ExtractionKind,
+        text: String,
+        provider: String,
+        model: String,
+        language: String?,
+    ) {
         cardDao.upsertExtraction(
             ExtractionEntity(
                 id = UUID.randomUUID().toString(),
                 captureId = captureId,
-                mediaId = captureDao.getMedia(captureId, MediaKind.AUDIO)?.id,
-                kind = ExtractionKind.TRANSCRIPT,
-                text = transcript.text,
-                provider = transcript.provider.name,
-                model = transcript.model,
+                mediaId = mediaId,
+                kind = kind,
+                text = text,
+                provider = provider,
+                model = model,
                 language = language,
                 createdAt = System.currentTimeMillis(),
             ),
@@ -61,6 +84,9 @@ class RoomPipelineStore(
             questions = draft.openQuestions,
         )
     }
+
+    override suspend fun refreshCard(captureId: String, draft: IdeaDraft): Boolean =
+        cardDao.refreshFromDraft(captureId, draft, System.currentTimeMillis())
 
     override suspend fun setStatus(captureId: String, status: CaptureStatus, error: String?) {
         captureDao.updateCaptureStatus(captureId, status, error, System.currentTimeMillis())

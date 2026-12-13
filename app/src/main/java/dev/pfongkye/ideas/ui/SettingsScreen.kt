@@ -126,10 +126,12 @@ private fun CapabilityCard(
     val title = when (capability) {
         Capability.SPEECH_TO_TEXT -> R.string.settings_capability_stt
         Capability.STRUCTURING -> R.string.settings_capability_structuring
+        Capability.IMAGE_READING -> R.string.settings_capability_image_reading
     }
     val disclosure = when (capability) {
         Capability.SPEECH_TO_TEXT -> R.string.settings_disclosure_stt
         Capability.STRUCTURING -> R.string.settings_disclosure_structuring
+        Capability.IMAGE_READING -> R.string.settings_disclosure_image_reading
     }
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

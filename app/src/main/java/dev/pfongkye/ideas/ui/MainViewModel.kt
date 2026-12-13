@@ -1,19 +1,28 @@
 package dev.pfongkye.ideas.ui
 
 import android.app.Application
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.pfongkye.ideas.IdeasApp
 import dev.pfongkye.ideas.ai.Provider
+import dev.pfongkye.ideas.capture.CameraFiles
 import dev.pfongkye.ideas.data.CaptureStatus
+import dev.pfongkye.ideas.data.CaptureType
 import dev.pfongkye.ideas.data.CaptureWithMedia
 import dev.pfongkye.ideas.data.CardStatus
 import dev.pfongkye.ideas.data.CardWithDetails
+import dev.pfongkye.ideas.data.MediaKind
+import dev.pfongkye.ideas.data.importCandidates
+import dev.pfongkye.ideas.data.planImport
+import dev.pfongkye.ideas.draw.PendingDrawing
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 data class CaptureItem(
@@ -23,6 +32,10 @@ data class CaptureItem(
     val error: String?,
     val durationMs: Long?,
     val audioFile: File?,
+    val type: CaptureType = CaptureType.VOICE,
+    val mediaKinds: Set<MediaKind> = setOf(MediaKind.AUDIO),
+    /** First image of the capture, shown as a small thumbnail. */
+    val thumbnail: File? = null,
 )
 
 data class CardListItem(
@@ -51,8 +64,58 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         .map { list -> list.filter { it.capture.status != CaptureStatus.DONE }.map { it.toItem() } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    fun queuedReason(): QueuedReason =
-        queuedReason(container.settings) { provider: Provider -> container.secrets.has(provider) }
+    /** Only the AI steps this capture needs are checked, so an image-reading setting does not hold up a voice note. */
+    fun queuedReason(item: CaptureItem): QueuedReason =
+        queuedReason(container.settings, requiredCapabilities(item.mediaKinds)) { provider: Provider ->
+            container.secrets.has(provider)
+        }
+
+    /** Imports picked or shared files as one capture and queues it. [onResult] says whether it was saved and whether items were left out. */
+    fun importUris(uris: List<Uri>, onResult: (ImportOutcome) -> Unit) {
+        viewModelScope.launch {
+            val outcome = try {
+                val candidates = withContext(Dispatchers.IO) { importCandidates(getApplication(), uris) }
+                val plan = planImport(candidates)
+                if (plan.isEmpty) {
+                    ImportOutcome.FAILED
+                } else {
+                    container.captures.importCapture(plan.items)
+                    if (plan.skipped > 0) ImportOutcome.SAVED_SOME_SKIPPED else ImportOutcome.SAVED
+                }
+            } catch (e: Exception) {
+                ImportOutcome.FAILED
+            }
+            withContext(Dispatchers.IO) { CameraFiles.clear(getApplication()) }
+            onResult(outcome)
+        }
+    }
+
+    /** Saves a finished drawing as a new capture and queues it. [onResult] says whether it was saved. */
+    fun importDrawing(drawing: PendingDrawing, onResult: (ImportOutcome) -> Unit) {
+        viewModelScope.launch {
+            val outcome = try {
+                container.captures.importCapture(emptyList(), drawings = listOf(drawing))
+                ImportOutcome.SAVED
+            } catch (e: Exception) {
+                ImportOutcome.FAILED
+            }
+            withContext(Dispatchers.IO) { DrawViewModel.delete(drawing) }
+            onResult(outcome)
+        }
+    }
+
+    /** Stores an edited drawing over the old one and has its capture read again. [onResult] is true when it was saved. */
+    fun replaceDrawing(mediaId: String, drawing: PendingDrawing, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val saved = try {
+                container.captures.replaceDrawing(mediaId, drawing)
+            } catch (e: Exception) {
+                false
+            }
+            withContext(Dispatchers.IO) { DrawViewModel.delete(drawing) }
+            onResult(saved)
+        }
+    }
 
     fun togglePlayback(item: CaptureItem) {
         item.audioFile?.let { audioPlayer.toggle(item.id, it) }
@@ -81,7 +144,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     )
 
     private fun CaptureWithMedia.toItem(): CaptureItem {
-        val audio = media.firstOrNull()
+        val audio = media.firstOrNull { it.kind == MediaKind.AUDIO }
+        val firstImage = media.firstOrNull { it.kind == MediaKind.IMAGE }
         return CaptureItem(
             id = capture.id,
             createdAt = capture.createdAt,
@@ -89,6 +153,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             error = capture.error,
             durationMs = audio?.durationMs,
             audioFile = audio?.let { container.captures.mediaFile(it) },
+            type = capture.type,
+            mediaKinds = media.map { it.kind }.toSet(),
+            thumbnail = firstImage?.let { container.captures.mediaFile(it) },
         )
     }
 }

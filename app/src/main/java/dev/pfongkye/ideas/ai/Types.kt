@@ -4,12 +4,36 @@ import java.io.File
 
 enum class Provider { GEMINI, OPENAI }
 
-enum class Capability { SPEECH_TO_TEXT, STRUCTURING }
+enum class Capability { SPEECH_TO_TEXT, STRUCTURING, IMAGE_READING }
 
 data class Transcript(val text: String, val provider: Provider, val model: String)
 
-/** What the structuring step reads. [languageHint] is a BCP-47 tag, or null when unknown. */
-data class CaptureContent(val transcript: String, val languageHint: String?)
+/** What reading one image or PDF produced. [mermaid] is set only when the picture is a diagram. */
+data class ImageContent(val text: String, val mermaid: String?, val provider: Provider, val model: String)
+
+/**
+ * What the structuring step reads. [languageHint] is a BCP-47 tag, or null when unknown.
+ * [transcript] is empty for captures without voice. [documents] holds the text read from each
+ * image or PDF and any shared text. [diagrams] holds Mermaid sources.
+ */
+data class CaptureContent(
+    val transcript: String,
+    val languageHint: String?,
+    val documents: List<String> = emptyList(),
+    val diagrams: List<String> = emptyList(),
+) {
+    /** The user message for the structuring prompt. A voice-only capture is sent as the bare transcript. */
+    fun toPromptText(): String {
+        if (documents.isEmpty() && diagrams.isEmpty()) return transcript
+        return buildString {
+            if (transcript.isNotBlank()) append("## Voice transcript\n").append(transcript.trim()).append("\n\n")
+            documents.forEachIndexed { i, text -> append("## Text from image or document ${i + 1}\n").append(text.trim()).append("\n\n") }
+            diagrams.forEachIndexed { i, src ->
+                append("## Diagram ${i + 1} (Mermaid)\n```mermaid\n").append(src.trim()).append("\n```\n\n")
+            }
+        }.trim()
+    }
+}
 
 data class IdeaDraft(
     val title: String,
@@ -23,6 +47,11 @@ data class IdeaDraft(
 
 interface SpeechToText {
     suspend fun transcribe(audio: File, lang: String?): Transcript
+}
+
+interface ImageReader {
+    /** Reads an image or a PDF. [mimeType] is the MIME type of [file]; [lang] is a BCP-47 hint or null. */
+    suspend fun read(file: File, mimeType: String, lang: String?): ImageContent
 }
 
 interface Structurer {

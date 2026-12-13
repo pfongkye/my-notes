@@ -2,6 +2,7 @@ package dev.pfongkye.ideas.ui
 
 import android.content.Context
 import android.text.format.DateUtils
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
@@ -25,12 +27,15 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.pfongkye.ideas.R
 import dev.pfongkye.ideas.data.CaptureStatus
+import dev.pfongkye.ideas.data.CaptureType
 import dev.pfongkye.ideas.data.CardStatus
 
 /** Home screen: the Record button, idea cards, and captures that are not cards yet. */
@@ -43,7 +48,9 @@ fun LibraryScreen(
     cards: List<CardListItem>,
     pending: List<CaptureItem>,
     playingId: String?,
-    queuedReason: QueuedReason,
+    queuedReason: (CaptureItem) -> QueuedReason,
+    attach: AttachActions,
+    onCompose: () -> Unit,
     onToggleRecord: () -> Unit,
     onOpenCard: (String) -> Unit,
     onOpenSettings: () -> Unit,
@@ -68,6 +75,7 @@ fun LibraryScreen(
         ) {
             item { Spacer(Modifier.height(4.dp)) }
             item { RecordCard(recording, elapsedMs, recorderError, onToggleRecord) }
+            item { ImportCard(attach, onCompose) }
             if (cards.isEmpty() && pending.isEmpty()) {
                 item {
                     Text(stringResource(R.string.captures_empty), style = MaterialTheme.typography.bodyMedium)
@@ -82,7 +90,7 @@ fun LibraryScreen(
                 items(pending, key = { "capture-${it.id}" }) { item ->
                     CaptureRow(
                         item = item,
-                        queuedReason = queuedReason,
+                        queuedReason = queuedReason(item),
                         playing = playingId == item.id,
                         onPlay = { onPlay(item) },
                         onRetry = { onRetry(item) },
@@ -111,6 +119,18 @@ private fun RecordCard(recording: Boolean, elapsedMs: Long, error: String?, onTo
             if (error != null) {
                 Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
+        }
+    }
+}
+
+/** Import entry points: camera, Photo Picker, document picker, drawing canvas, and the mixed capture composer. */
+@Composable
+private fun ImportCard(attach: AttachActions, onCompose: () -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.import_title), style = MaterialTheme.typography.titleSmall)
+            AttachButtons(attach)
+            TextButton(onClick = onCompose) { Text(stringResource(R.string.action_compose)) }
         }
     }
 }
@@ -158,7 +178,23 @@ private fun CaptureRow(
     val context = LocalContext.current
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(formatDate(context, item.createdAt), style = MaterialTheme.typography.bodyMedium)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                item.thumbnail?.let { file ->
+                    val bitmap = rememberBitmap(file.path, 160) { file.takeIf { it.exists() }?.inputStream() }
+                    if (bitmap != null) {
+                        Image(
+                            bitmap = bitmap.asImageBitmap(),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(48.dp),
+                        )
+                    }
+                }
+                Column {
+                    Text(formatDate(context, item.createdAt), style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(captureTypeLabel(item.type)), style = MaterialTheme.typography.labelSmall)
+                }
+            }
             Text(captureStatusText(item, queuedReason, context), style = MaterialTheme.typography.bodySmall)
             item.error?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
@@ -176,6 +212,14 @@ private fun CaptureRow(
             }
         }
     }
+}
+
+internal fun captureTypeLabel(type: CaptureType): Int = when (type) {
+    CaptureType.VOICE -> R.string.capture_type_voice
+    CaptureType.IMAGE -> R.string.capture_type_image
+    CaptureType.PDF -> R.string.capture_type_pdf
+    CaptureType.TEXT -> R.string.capture_type_text
+    CaptureType.MIXED -> R.string.capture_type_mixed
 }
 
 internal fun cardStatusLabel(status: CardStatus): Int = when (status) {

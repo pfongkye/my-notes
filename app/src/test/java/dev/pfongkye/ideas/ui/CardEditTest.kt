@@ -4,6 +4,7 @@ import dev.pfongkye.ideas.ai.AiConfig
 import dev.pfongkye.ideas.ai.Capability
 import dev.pfongkye.ideas.ai.ProcessingMode
 import dev.pfongkye.ideas.ai.Provider
+import dev.pfongkye.ideas.data.MediaKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -62,5 +63,28 @@ class CardEditTest {
         assertEquals(QueuedReason.ON_DEVICE_MODE, queuedReason(FakeConfig(mode = ProcessingMode.ON_DEVICE)) { true })
         assertEquals(QueuedReason.MISSING_KEY, queuedReason(FakeConfig()) { false })
         assertEquals(QueuedReason.WAITING, queuedReason(FakeConfig()) { true })
+    }
+
+    @Test
+    fun queuedReasonOnlyChecksTheStepsACaptureNeeds() {
+        val imageOff = object : AiConfig by FakeConfig() {
+            override fun mode(capability: Capability) =
+                if (capability == Capability.IMAGE_READING) ProcessingMode.ON_DEVICE else ProcessingMode.CLOUD
+        }
+        val voice = requiredCapabilities(listOf(MediaKind.AUDIO))
+        val image = requiredCapabilities(listOf(MediaKind.IMAGE))
+        assertEquals(QueuedReason.WAITING, queuedReason(imageOff, voice) { true })
+        assertEquals(QueuedReason.ON_DEVICE_MODE, queuedReason(imageOff, image) { true })
+        assertEquals(QueuedReason.ON_DEVICE_MODE, queuedReason(imageOff) { true })
+    }
+
+    @Test
+    fun requiredCapabilitiesFollowTheMedia() {
+        assertEquals(setOf(Capability.STRUCTURING, Capability.SPEECH_TO_TEXT), requiredCapabilities(listOf(MediaKind.AUDIO)))
+        assertEquals(setOf(Capability.STRUCTURING), requiredCapabilities(listOf(MediaKind.TEXT)))
+        assertEquals(
+            setOf(Capability.STRUCTURING, Capability.SPEECH_TO_TEXT, Capability.IMAGE_READING),
+            requiredCapabilities(listOf(MediaKind.AUDIO, MediaKind.PDF)),
+        )
     }
 }

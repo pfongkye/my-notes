@@ -23,5 +23,6 @@ class AssetPromptLoader(private val context: Context) : PromptLoader {
 
 object PromptNames {
     const val TRANSCRIBE = "transcribe.v1"
-    const val STRUCTURE = "structure.v1"
+    const val STRUCTURE = "structure.v2"
+    const val READ_IMAGE = "read-image.v1"
 }

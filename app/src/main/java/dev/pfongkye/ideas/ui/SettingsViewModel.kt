@@ -16,6 +16,7 @@ data class SettingsUiState(
     val onDeviceOnly: Boolean,
     val speechToText: CapabilityState,
     val structuring: CapabilityState,
+    val imageReading: CapabilityState,
     /** Only whether a key exists. A saved key is never exposed to the UI. */
     val keySaved: Map<Provider, Boolean>,
     /** Bumped when a model name is reset, so the text field reloads the default. */
@@ -24,6 +25,7 @@ data class SettingsUiState(
     fun of(capability: Capability) = when (capability) {
         Capability.SPEECH_TO_TEXT -> speechToText
         Capability.STRUCTURING -> structuring
+        Capability.IMAGE_READING -> imageReading
     }
 }
 
@@ -83,6 +85,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         onDeviceOnly = settings.onDeviceOnly,
         speechToText = capabilityState(Capability.SPEECH_TO_TEXT),
         structuring = capabilityState(Capability.STRUCTURING),
+        imageReading = capabilityState(Capability.IMAGE_READING),
         keySaved = Provider.entries.associateWith { secrets.has(it) },
         resetCount = resetCount,
     )

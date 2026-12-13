@@ -55,7 +55,7 @@ class OpenAiStructurer(
                     add(
                         buildJsonObject {
                             put("role", "user")
-                            put("content", input.transcript)
+                            put("content", input.toPromptText())
                         },
                     )
                 },

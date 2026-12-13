@@ -16,17 +16,17 @@ import org.robolectric.annotation.Config
 import java.io.File
 
 /**
- * Builds a real v1 database from the exported schema 1.json, fills it with rows, then opens it
- * with the current database class. Room runs the v1 to v2 auto-migration and validates the
- * result against the v2 schema, so a wrong migration fails here.
+ * Builds a real v1 or v2 database from the exported schema, fills it with rows, then opens it
+ * with the current database class. Room runs the auto-migrations and validates the result
+ * against the current schema, so a wrong migration fails here.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class MigrationTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
 
-    private fun createV1Database(file: File) {
-        val schema = JSONObject(File(System.getProperty("roomSchemaDir")!!, "1.json").readText()).getJSONObject("database")
+    private fun createDatabase(file: File, version: Int, fill: (SQLiteDatabase) -> Unit) {
+        val schema = JSONObject(File(System.getProperty("roomSchemaDir")!!, "$version.json").readText()).getJSONObject("database")
         val db = SQLiteDatabase.openOrCreateDatabase(file, null)
         db.use {
             val entities = schema.getJSONArray("entities")
@@ -40,9 +40,83 @@ class MigrationTest {
             }
             val setup = schema.getJSONArray("setupQueries")
             for (i in 0 until setup.length()) it.execSQL(setup.getString(i))
-            it.execSQL("INSERT INTO capture (id, type, createdAt, updatedAt, status, error) VALUES ('c1', 'VOICE', 1, 2, 'QUEUED', NULL)")
-            it.execSQL("INSERT INTO media (id, captureId, kind, relativePath, durationMs, sizeBytes, createdAt, updatedAt) VALUES ('m1', 'c1', 'AUDIO', 'a.m4a', 1000, 10, 1, 2)")
-            it.version = 1
+            fill(it)
+            it.version = version
+        }
+    }
+
+    private fun createV1Database(file: File) = createDatabase(file, 1) {
+        it.execSQL("INSERT INTO capture (id, type, createdAt, updatedAt, status, error) VALUES ('c1', 'VOICE', 1, 2, 'QUEUED', NULL)")
+        it.execSQL("INSERT INTO media (id, captureId, kind, relativePath, durationMs, sizeBytes, createdAt, updatedAt) VALUES ('m1', 'c1', 'AUDIO', 'a.m4a', 1000, 10, 1, 2)")
+    }
+
+    /** A v2 database with a finished voice capture: media, transcript extraction, card, tag and question. */
+    private fun createV2Database(file: File) = createDatabase(file, 2) {
+        it.execSQL("INSERT INTO capture (id, type, createdAt, updatedAt, status, error) VALUES ('c1', 'VOICE', 1, 2, 'DONE', NULL)")
+        it.execSQL("INSERT INTO media (id, captureId, kind, relativePath, durationMs, sizeBytes, createdAt, updatedAt) VALUES ('m1', 'c1', 'AUDIO', 'media/c1/audio.m4a', 1000, 10, 1, 2)")
+        it.execSQL("INSERT INTO extraction (id, captureId, mediaId, kind, text, provider, model, language, createdAt) VALUES ('e1', 'c1', 'm1', 'TRANSCRIPT', 'hello idea', 'GEMINI', 'm', 'en', 3)")
+        it.execSQL("INSERT INTO card (id, title, summary, bodyMd, status, createdAt, updatedAt, userEditedFields, promptVersion) VALUES ('card1', 'T', 'S', 'B', 'INBOX', 4, 5, 'title', 'structure.v1')")
+        it.execSQL("INSERT INTO card_capture (cardId, captureId) VALUES ('card1', 'c1')")
+        it.execSQL("INSERT INTO tag (id, name) VALUES (1, 'solar')")
+        it.execSQL("INSERT INTO card_tag (cardId, tagId) VALUES ('card1', 1)")
+        it.execSQL("INSERT INTO question (id, cardId, text, resolved, position) VALUES ('q1', 'card1', 'Cost?', 0, 0)")
+    }
+
+    @Test
+    fun migrate2To3_keepsExistingRows_andAllowsOneExtractionPerImage() = runBlocking {
+        val file = context.getDatabasePath("migration-test-v2.db").apply { parentFile!!.mkdirs() }
+        createV2Database(file)
+
+        val db = Room.databaseBuilder(context, IdeasDatabase::class.java, file.path).allowMainThreadQueries().build()
+        try {
+            val sqlite = db.openHelper.writableDatabase
+            sqlite.query("SELECT type, status FROM capture WHERE id = 'c1'").use {
+                assertTrue(it.moveToFirst())
+                assertEquals("VOICE", it.getString(0))
+                assertEquals("DONE", it.getString(1))
+            }
+            sqlite.query("SELECT kind, relativePath, sizeBytes FROM media WHERE captureId = 'c1'").use {
+                assertTrue(it.moveToFirst())
+                assertEquals("AUDIO", it.getString(0))
+                assertEquals("media/c1/audio.m4a", it.getString(1))
+                assertEquals(10, it.getInt(2))
+            }
+            sqlite.query("SELECT kind, text, mediaId, language FROM extraction WHERE captureId = 'c1'").use {
+                assertEquals(1, it.count)
+                it.moveToFirst()
+                assertEquals("TRANSCRIPT", it.getString(0))
+                assertEquals("hello idea", it.getString(1))
+                assertEquals("m1", it.getString(2))
+                assertEquals("en", it.getString(3))
+            }
+            val card = db.cardDao().observeCards().first().single()
+            assertEquals("card1", card.card.id)
+            assertEquals("structure.v1", card.card.promptVersion)
+            assertEquals("title", card.card.userEditedFields)
+            assertEquals(listOf("solar"), card.tags.map { it.name })
+            assertEquals(listOf("Cost?"), card.questions.map { it.text })
+            assertEquals("hello idea", db.cardDao().getExtraction("c1", ExtractionKind.TRANSCRIPT)?.text)
+
+            // New in v3: several images per capture, one extraction per media file.
+            val captureDao = db.captureDao()
+            captureDao.attachMedia(
+                "c1",
+                listOf(
+                    MediaEntity("m2", "c1", MediaKind.IMAGE, "media/c1/m2.jpg", null, 5, 6, 6),
+                    MediaEntity("m3", "c1", MediaKind.IMAGE, "media/c1/m3.png", null, 5, 7, 7),
+                ),
+                now = 8,
+            )
+            assertEquals(CaptureType.MIXED, captureDao.getCapture("c1")?.type)
+            assertEquals(listOf("m1", "m2", "m3"), captureDao.listMedia("c1").map { it.id })
+            listOf("m2", "m3").forEachIndexed { i, mediaId ->
+                db.cardDao().upsertExtraction(
+                    ExtractionEntity("x$i", "c1", mediaId, ExtractionKind.OCR, "text $i", "GEMINI", "m", null, 9),
+                )
+            }
+            assertEquals(3, db.cardDao().getExtractions("c1").size)
+        } finally {
+            db.close()
         }
     }
 

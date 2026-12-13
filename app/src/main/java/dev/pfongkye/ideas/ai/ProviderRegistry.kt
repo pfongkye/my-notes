@@ -1,7 +1,9 @@
 package dev.pfongkye.ideas.ai
 
+import dev.pfongkye.ideas.ai.gemini.GeminiImageReader
 import dev.pfongkye.ideas.ai.gemini.GeminiSpeechToText
 import dev.pfongkye.ideas.ai.gemini.GeminiStructurer
+import dev.pfongkye.ideas.ai.openai.OpenAiImageReader
 import dev.pfongkye.ideas.ai.openai.OpenAiSpeechToText
 import dev.pfongkye.ideas.ai.openai.OpenAiStructurer
 
@@ -10,6 +12,8 @@ interface ProviderRegistry {
     fun speechToText(): SpeechToText
 
     fun structurer(): Structurer
+
+    fun imageReader(): ImageReader
 }
 
 /** Picks the implementation from the settings at call time. Never falls back to the cloud silently. */
@@ -31,6 +35,14 @@ class SettingsProviderRegistry(
         return when (config.provider(Capability.STRUCTURING)) {
             Provider.GEMINI -> GeminiStructurer(gateway, config, prompts)
             Provider.OPENAI -> OpenAiStructurer(gateway, config, prompts)
+        }
+    }
+
+    override fun imageReader(): ImageReader {
+        requireCloud(Capability.IMAGE_READING)
+        return when (config.provider(Capability.IMAGE_READING)) {
+            Provider.GEMINI -> GeminiImageReader(gateway, config, prompts)
+            Provider.OPENAI -> OpenAiImageReader(gateway, config, prompts)
         }
     }
 

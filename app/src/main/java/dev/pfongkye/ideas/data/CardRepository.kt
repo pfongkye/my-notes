@@ -28,6 +28,9 @@ class CardRepository(
     suspend fun transcript(captureId: String): ExtractionEntity? =
         dao.getExtraction(captureId, ExtractionKind.TRANSCRIPT)
 
+    /** OCR and diagram extractions of a capture, oldest first. */
+    suspend fun extractions(captureId: String): List<ExtractionEntity> = dao.getExtractions(captureId)
+
     /** Saves the user's edit of the three text fields and remembers which ones changed. */
     suspend fun editText(current: CardEntity, title: String, summary: String, bodyMd: String) {
         val edited = editedSet(current.userEditedFields).toMutableSet()

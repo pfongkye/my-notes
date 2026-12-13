@@ -39,7 +39,7 @@ class GeminiStructurer(
                             put("role", "user")
                             put(
                                 "parts",
-                                buildJsonArray { add(buildJsonObject { put("text", input.transcript) }) },
+                                buildJsonArray { add(buildJsonObject { put("text", input.toPromptText()) }) },
                             )
                         },
                     )

@@ -8,13 +8,14 @@ import androidx.room.Junction
 import androidx.room.PrimaryKey
 import androidx.room.Relation
 
-enum class CaptureType { VOICE }
+enum class CaptureType { VOICE, IMAGE, PDF, TEXT, MIXED }
 
 enum class CaptureStatus { RECORDING, QUEUED, PROCESSING, DONE, FAILED }
 
-enum class MediaKind { AUDIO }
+/** TEXT is a shared text stored as a `.txt` file, so the original is kept like any other media. */
+enum class MediaKind { AUDIO, IMAGE, PDF, TEXT }
 
-enum class ExtractionKind { TRANSCRIPT }
+enum class ExtractionKind { TRANSCRIPT, OCR, DIAGRAM }
 
 enum class CardStatus { INBOX, KEPT, ARCHIVED }
 
@@ -58,7 +59,7 @@ data class CaptureWithMedia(
     val media: List<MediaEntity>,
 )
 
-/** Text extracted from a capture. One row per capture and kind, so a step can be skipped on resume. */
+/** Text extracted from a capture. One row per capture, kind and media file, so a step can be skipped on resume. */
 @Entity(
     tableName = "extraction",
     foreignKeys = [
@@ -69,7 +70,7 @@ data class CaptureWithMedia(
             onDelete = ForeignKey.CASCADE,
         ),
     ],
-    indices = [Index(value = ["captureId", "kind"], unique = true)],
+    indices = [Index(value = ["captureId", "kind", "mediaId"], unique = true)],
 )
 data class ExtractionEntity(
     @PrimaryKey val id: String,
@@ -178,3 +179,21 @@ data class CardWithDetails(
     @Relation(parentColumn = "id", entityColumn = "cardId")
     val questions: List<QuestionEntity>,
 )
+
+/**
+ * The capture type for a set of media. AUDIO with IMAGE or PDF is MIXED. A shared text next to
+ * other media is stored as media too, but it does not change the type of an image or voice capture.
+ */
+fun captureTypeOf(kinds: Collection<MediaKind>): CaptureType? {
+    val audio = MediaKind.AUDIO in kinds
+    val visual = kinds.any { it == MediaKind.IMAGE || it == MediaKind.PDF }
+    return when {
+        audio && visual -> CaptureType.MIXED
+        audio -> CaptureType.VOICE
+        MediaKind.IMAGE in kinds && MediaKind.PDF in kinds -> CaptureType.MIXED
+        MediaKind.IMAGE in kinds -> CaptureType.IMAGE
+        MediaKind.PDF in kinds -> CaptureType.PDF
+        MediaKind.TEXT in kinds -> CaptureType.TEXT
+        else -> null
+    }
+}

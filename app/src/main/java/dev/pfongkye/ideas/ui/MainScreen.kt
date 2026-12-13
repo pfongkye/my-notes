@@ -1,11 +1,15 @@
 package dev.pfongkye.ideas.ui
 
 import android.Manifest
+import android.app.Activity
 import android.app.Application
 import android.app.LocaleManager
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.pm.PackageManager
 import android.os.LocaleList
 import android.os.SystemClock
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -28,11 +32,18 @@ import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.AP
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import dev.pfongkye.ideas.IdeasApp
 import dev.pfongkye.ideas.R
 import dev.pfongkye.ideas.capture.RecorderState
 import dev.pfongkye.ideas.capture.RecordingService
 import dev.pfongkye.ideas.data.LanguageChoice
 import kotlinx.coroutines.delay
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
 
 /** Hosts the three screens and the recording and permission plumbing they share. */
 @Composable
@@ -77,6 +88,12 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
         }
     }
 
+    val attach = rememberAttachActions(onDraw = { route = Route.Draw(DrawTarget.NewCapture) }) { uris ->
+        viewModel.importUris(uris) { outcome ->
+            Toast.makeText(context, importOutcomeText(outcome), Toast.LENGTH_LONG).show()
+        }
+    }
+
     // The service can only be re-armed while the app is visible (see RecordingService).
     LaunchedEffect(Unit) {
         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
@@ -102,7 +119,9 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
             cards = cards,
             pending = pending,
             playingId = playingId,
-            queuedReason = viewModel.queuedReason(),
+            queuedReason = viewModel::queuedReason,
+            attach = attach,
+            onCompose = { route = Route.Composer },
             onToggleRecord = {
                 withMicPermission { RecordingService.send(context, RecordingService.ACTION_TOGGLE) }
             },
@@ -151,6 +170,36 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
             )
         }
 
+        Route.Composer -> {
+            val composer: ComposerViewModel = viewModel()
+            val composerState by composer.state.collectAsStateWithLifecycle()
+            val composerAttach = rememberAttachActions(onDraw = { route = Route.Draw(DrawTarget.Composer()) }, onPicked = composer::add)
+            BackHandler {
+                composer.discardAll()
+                route = Route.Library
+            }
+            ComposerScreen(
+                state = composerState,
+                attach = composerAttach,
+                onToggleVoice = {
+                    if (composerState.recording) {
+                        composer.stopVoice()
+                    } else {
+                        withMicPermission { composer.startVoice() }
+                    }
+                },
+                onDiscardVoice = composer::discardVoice,
+                onRemove = composer::remove,
+                onSave = { composer.save { route = Route.Library } },
+                onStop = { composer.stopVoiceForBackground(context.findActivity()?.isChangingConfigurations == true) },
+                onEditDrawing = { id -> route = Route.Draw(DrawTarget.Composer(id)) },
+                onBack = {
+                    composer.discardAll()
+                    route = Route.Library
+                },
+            )
+        }
+
         is Route.CardDetail -> {
             val detailViewModel: CardDetailViewModel = viewModel(
                 key = "card-${current.cardId}",
@@ -163,17 +212,98 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
             val card by detailViewModel.card.collectAsStateWithLifecycle()
             val transcript by detailViewModel.transcript.collectAsStateWithLifecycle()
             val source by detailViewModel.source.collectAsStateWithLifecycle()
+            val extras by detailViewModel.extras.collectAsStateWithLifecycle()
             val detailPlayingId by detailViewModel.playingId.collectAsStateWithLifecycle()
             CardDetailScreen(
                 card = card,
                 transcript = transcript,
                 source = source,
+                extras = extras,
                 playingId = detailPlayingId,
                 onBack = { route = Route.Library },
                 onSetStatus = detailViewModel::setStatus,
                 onSave = { form, onDone -> detailViewModel.save(form, onDone) },
                 onPlay = detailViewModel::togglePlayback,
                 onDelete = { detailViewModel.delete { route = Route.Library } },
+                onEditDrawing = { mediaId -> route = Route.Draw(DrawTarget.Card(current.cardId, mediaId)) },
+            )
+        }
+
+        is Route.Draw -> {
+            val target = current.target
+            val draw: DrawViewModel = viewModel()
+            // The composer's ViewModel is the same one the composer screen uses, so a voice note
+            // that is recording there keeps recording while the canvas is open.
+            val composer: ComposerViewModel? = if (target is DrawTarget.Composer) viewModel() else null
+            val composerState = composer?.state?.collectAsStateWithLifecycle()?.value
+            if (composer != null) {
+                // The composer screen is not shown, so it cannot react to the app going to the background. Do it here.
+                OnLifecycleStop { composer.stopVoiceForBackground(context.findActivity()?.isChangingConfigurations == true) }
+            }
+            val sessionKey = target.toString()
+            val captures = remember { (context.applicationContext as IdeasApp).container.captures }
+            LaunchedEffect(sessionKey) {
+                draw.open(sessionKey) {
+                    when (target) {
+                        DrawTarget.NewCapture -> null
+                        is DrawTarget.Composer ->
+                            composerState?.attachments?.firstOrNull { it.id == target.attachmentId }?.drawing?.strokes
+                        is DrawTarget.Card -> captures.drawingStrokes(target.mediaId)
+                    }
+                }
+            }
+            val returnTo: Route = when (target) {
+                DrawTarget.NewCapture -> Route.Library
+                is DrawTarget.Composer -> Route.Composer
+                is DrawTarget.Card -> Route.CardDetail(target.cardId)
+            }
+            fun finish() {
+                draw.close()
+                route = returnTo
+            }
+            DrawScreen(
+                state = draw.state,
+                loading = draw.loading,
+                saving = draw.saving,
+                message = draw.message,
+                actions = DrawActions(
+                    onTool = draw::setTool,
+                    onColor = draw::setColor,
+                    onThick = draw::setThick,
+                    onUndo = draw::undo,
+                    onRedo = draw::redo,
+                    onClear = draw::clear,
+                    onStrokesFinished = draw::onStrokesFinished,
+                    onEraseStart = draw::beginErase,
+                    onEraseAt = draw::eraseAt,
+                    onSave = {
+                        draw.save { pending ->
+                            // The canvas closes only once the drawing is stored. On failure the strokes stay for another try.
+                            fun stored(ok: Boolean, done: Int) {
+                                if (ok) {
+                                    Toast.makeText(context, done, Toast.LENGTH_LONG).show()
+                                    finish()
+                                } else {
+                                    draw.saveFailed()
+                                }
+                            }
+                            when (target) {
+                                DrawTarget.NewCapture -> viewModel.importDrawing(pending) { outcome ->
+                                    stored(outcome != ImportOutcome.FAILED, importOutcomeText(outcome))
+                                }
+                                is DrawTarget.Composer -> {
+                                    composer?.addDrawing(pending, target.attachmentId)
+                                    finish()
+                                }
+                                is DrawTarget.Card -> viewModel.replaceDrawing(target.mediaId, pending) { saved ->
+                                    stored(saved, R.string.draw_saved_reprocessing)
+                                }
+                            }
+                        }
+                    },
+                    onDiscard = ::finish,
+                    onDismissMessage = draw::dismissMessage,
+                ),
             )
         }
     }

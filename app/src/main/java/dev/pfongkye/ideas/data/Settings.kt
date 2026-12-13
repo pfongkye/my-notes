@@ -78,10 +78,12 @@ class Settings(context: Context) : AiConfig {
         Provider.GEMINI -> when (capability) {
             Capability.SPEECH_TO_TEXT -> R.string.ai_default_model_gemini_speech_to_text
             Capability.STRUCTURING -> R.string.ai_default_model_gemini_structuring
+            Capability.IMAGE_READING -> R.string.ai_default_model_gemini_image_reading
         }
         Provider.OPENAI -> when (capability) {
             Capability.SPEECH_TO_TEXT -> R.string.ai_default_model_openai_speech_to_text
             Capability.STRUCTURING -> R.string.ai_default_model_openai_structuring
+            Capability.IMAGE_READING -> R.string.ai_default_model_openai_image_reading
         }
     }
 

@@ -1,7 +1,9 @@
 package dev.pfongkye.ideas.ai
 
+import dev.pfongkye.ideas.ai.gemini.GeminiImageReader
 import dev.pfongkye.ideas.ai.gemini.GeminiSpeechToText
 import dev.pfongkye.ideas.ai.gemini.GeminiStructurer
+import dev.pfongkye.ideas.ai.openai.OpenAiImageReader
 import dev.pfongkye.ideas.ai.openai.OpenAiSpeechToText
 import dev.pfongkye.ideas.ai.openai.OpenAiStructurer
 import kotlinx.coroutines.test.runTest
@@ -31,6 +33,8 @@ class ProvidersTest {
             (Capability.STRUCTURING to Provider.GEMINI) to "g-struct",
             (Capability.SPEECH_TO_TEXT to Provider.OPENAI) to "o-stt",
             (Capability.STRUCTURING to Provider.OPENAI) to "o-struct",
+            (Capability.IMAGE_READING to Provider.GEMINI) to "g-img",
+            (Capability.IMAGE_READING to Provider.OPENAI) to "o-img",
         ),
     )
 
@@ -121,7 +125,7 @@ class ProvidersTest {
             .structure(CaptureContent("some transcript", "fr"))
         assertEquals("Solar bench", draft.title)
         assertEquals(listOf("solar", "urban"), draft.tags)
-        assertEquals("structure.v1", draft.promptVersion)
+        assertEquals("structure.v2", draft.promptVersion)
         val request = server.takeRequest()
         assertEquals("/v1beta/models/g-struct:generateContent", request.url.encodedPath)
         assertEquals(TEST_KEY, request.headers["x-goog-api-key"])
@@ -191,7 +195,7 @@ class ProvidersTest {
         val draft = OpenAiStructurer(gatewayFor(config), config, FakePromptLoader(), base(server))
             .structure(CaptureContent("some transcript", null))
         assertEquals("Solar bench", draft.title)
-        assertEquals("structure.v1", draft.promptVersion)
+        assertEquals("structure.v2", draft.promptVersion)
         val request = server.takeRequest()
         assertEquals("/v1/chat/completions", request.url.encodedPath)
         assertEquals("Bearer $TEST_KEY", request.headers["Authorization"])
@@ -222,6 +226,190 @@ class ProvidersTest {
         )
         val structurer = OpenAiStructurer(gatewayFor(config), config, FakePromptLoader(), base(server))
         repeat(4) { expectInvalid { structurer.structure(CaptureContent("t", null)) } }
+        server.close()
+    }
+
+    // Image reading
+
+    private val imageReply = """{"text":"Hello board","mermaid":"flowchart TD\n  A --> B"}"""
+    private val plainReply = """{"text":"Just words","mermaid":null}"""
+
+    private fun image(name: String = "p.jpg") = File(tmp.newFolder(), name).apply { writeBytes(byteArrayOf(1, 2, 3, 4)) }
+
+    private fun partsOf(body: JsonObject) = body["contents"]!!.jsonArray[0].jsonObject["parts"]!!.jsonArray
+
+    @Test
+    fun geminiImageReader_sendsInlineImageAndParsesTextAndMermaid() = runTest {
+        val server = newServer(json(geminiBody(imageReply)), json(geminiBody(plainReply)))
+        val reader = GeminiImageReader(gatewayFor(config), config, FakePromptLoader(), base(server))
+        val result = reader.read(image(), "image/png", "fr")
+        assertEquals(ImageContent("Hello board", "flowchart TD\n  A --> B", Provider.GEMINI, "g-img"), result)
+        val request = server.takeRequest()
+        assertEquals("/v1beta/models/g-img:generateContent", request.url.encodedPath)
+        assertEquals(TEST_KEY, request.headers["x-goog-api-key"])
+        val body = bodyJson(server, request)
+        val parts = partsOf(body)
+        assertTrue(parts[0].jsonObject["text"]!!.jsonPrimitive.content.contains("lang=fr"))
+        val inline = parts[1].jsonObject["inlineData"]!!.jsonObject
+        assertEquals("image/png", inline["mimeType"]!!.jsonPrimitive.content)
+        assertEquals("AQIDBA==", inline["data"]!!.jsonPrimitive.content)
+        val generation = body["generationConfig"]!!.jsonObject
+        assertEquals("application/json", generation["responseMimeType"]!!.jsonPrimitive.content)
+        assertTrue(generation["responseJsonSchema"]!!.jsonObject["properties"]!!.jsonObject.containsKey("mermaid"))
+
+        val plain = reader.read(image(), "image/jpeg", null)
+        assertNull(plain.mermaid)
+        assertEquals("Just words", plain.text)
+        assertTrue(partsOf(bodyJson(server, server.takeRequest()))[0].jsonObject["text"]!!.jsonPrimitive.content.contains("lang=auto"))
+        server.close()
+    }
+
+    @Test
+    fun geminiImageReader_sendsPdfAsInlineData() = runTest {
+        val server = newServer(json(geminiBody(plainReply)))
+        GeminiImageReader(gatewayFor(config), config, FakePromptLoader(), base(server)).read(image("d.pdf"), "application/pdf", null)
+        val inline = partsOf(bodyJson(server, server.takeRequest()))[1].jsonObject["inlineData"]!!.jsonObject
+        assertEquals("application/pdf", inline["mimeType"]!!.jsonPrimitive.content)
+        server.close()
+    }
+
+    @Test
+    fun geminiImageReader_stripsCodeFenceFromMermaidAndDropsBlank() = runTest {
+        val fenced = """{"text":"t","mermaid":"```mermaid\ngraph LR\n A-->B\n```"}"""
+        val blank = """{"text":"t","mermaid":"  "}"""
+        val server = newServer(json(geminiBody(fenced)), json(geminiBody(blank)))
+        val reader = GeminiImageReader(gatewayFor(config), config, FakePromptLoader(), base(server))
+        assertEquals("graph LR\n A-->B", reader.read(image(), "image/jpeg", null).mermaid)
+        assertNull(reader.read(image(), "image/jpeg", null).mermaid)
+        server.close()
+    }
+
+    @Test
+    fun geminiImageReader_refusesOversizedAndUnsupportedFilesWithoutSending() = runTest {
+        val server = newServer(json(geminiBody(plainReply)))
+        val big = File(tmp.newFolder(), "big.jpg").apply {
+            java.io.RandomAccessFile(this, "rw").use { it.setLength(15L * 1024 * 1024) }
+        }
+        val reader = GeminiImageReader(gatewayFor(config), config, FakePromptLoader(), base(server))
+        try {
+            reader.read(big, "image/jpeg", null)
+            fail("expected FileTooLarge")
+        } catch (e: AiException.FileTooLarge) {
+            assertFalse(e.retryable)
+        }
+        try {
+            reader.read(image(), "image/gif", null)
+            fail("expected UnsupportedFile")
+        } catch (e: AiException.UnsupportedFile) {
+            assertFalse(e.retryable)
+        }
+        assertEquals(0, server.requestCount)
+        server.close()
+    }
+
+    @Test
+    fun geminiImageReader_badRepliesAreInvalidOutput() = runTest {
+        val server = newServer(
+            json(geminiBody("not json")),
+            json(geminiBody("""{"mermaid":null}""")),
+            json("""{"promptFeedback":{"blockReason":"SAFETY"}}"""),
+        )
+        val reader = GeminiImageReader(gatewayFor(config), config, FakePromptLoader(), base(server))
+        repeat(3) { expectInvalid { reader.read(image(), "image/jpeg", null) } }
+        server.close()
+    }
+
+    @Test
+    fun openAiImageReader_sendsImageUrlDataUriAndParsesReply() = runTest {
+        val server = newServer(json(openAiChat(imageReply)), json(openAiChat(plainReply)))
+        val reader = OpenAiImageReader(gatewayFor(config), config, FakePromptLoader(), base(server))
+        val result = reader.read(image(), "image/webp", "en")
+        assertEquals(ImageContent("Hello board", "flowchart TD\n  A --> B", Provider.OPENAI, "o-img"), result)
+        val request = server.takeRequest()
+        assertEquals("/v1/chat/completions", request.url.encodedPath)
+        assertEquals("Bearer $TEST_KEY", request.headers["Authorization"])
+        val body = bodyJson(server, request)
+        assertEquals("o-img", body["model"]!!.jsonPrimitive.content)
+        val content = body["messages"]!!.jsonArray[0].jsonObject["content"]!!.jsonArray
+        assertEquals("text", content[0].jsonObject["type"]!!.jsonPrimitive.content)
+        assertTrue(content[0].jsonObject["text"]!!.jsonPrimitive.content.contains("lang=en"))
+        assertEquals("image_url", content[1].jsonObject["type"]!!.jsonPrimitive.content)
+        assertEquals(
+            "data:image/webp;base64,AQIDBA==",
+            content[1].jsonObject["image_url"]!!.jsonObject["url"]!!.jsonPrimitive.content,
+        )
+        val format = body["response_format"]!!.jsonObject
+        assertEquals("json_schema", format["type"]!!.jsonPrimitive.content)
+        assertNull(reader.read(image(), "image/jpeg", null).mermaid)
+        server.close()
+    }
+
+    @Test
+    fun openAiImageReader_sendsPdfAsFilePart() = runTest {
+        val server = newServer(json(openAiChat(plainReply)))
+        OpenAiImageReader(gatewayFor(config), config, FakePromptLoader(), base(server)).read(image("d.pdf"), "application/pdf", null)
+        val part = bodyJson(server, server.takeRequest())["messages"]!!.jsonArray[0].jsonObject["content"]!!.jsonArray[1].jsonObject
+        assertEquals("file", part["type"]!!.jsonPrimitive.content)
+        val file = part["file"]!!.jsonObject
+        assertEquals("data:application/pdf;base64,AQIDBA==", file["file_data"]!!.jsonPrimitive.content)
+        assertTrue(file["filename"]!!.jsonPrimitive.content.endsWith(".pdf"))
+        server.close()
+    }
+
+    @Test
+    fun openAiImageReader_guardsAndBadReplies() = runTest {
+        val server = newServer(json(openAiChat(null, refusal = "no")), json(openAiChat("{bad")))
+        val reader = OpenAiImageReader(gatewayFor(config), config, FakePromptLoader(), base(server))
+        try {
+            reader.read(image(), "image/heic", null)
+            fail("expected UnsupportedFile")
+        } catch (_: AiException.UnsupportedFile) {
+        }
+        val big = File(tmp.newFolder(), "big.pdf").apply {
+            java.io.RandomAccessFile(this, "rw").use { it.setLength(15L * 1024 * 1024) }
+        }
+        try {
+            reader.read(big, "application/pdf", null)
+            fail("expected FileTooLarge")
+        } catch (_: AiException.FileTooLarge) {
+        }
+        assertEquals(0, server.requestCount)
+        repeat(2) { expectInvalid { reader.read(image(), "image/jpeg", null) } }
+        server.close()
+    }
+
+    @Test
+    fun imageReaders_mapHttpErrors() = runTest {
+        val gemini = newServer(json("{}", 429), json("{}", 429))
+        val g = expectHttp { GeminiImageReader(gatewayFor(config), config, FakePromptLoader(), base(gemini)).read(image(), "image/jpeg", null) }
+        assertTrue(g.retryable)
+        gemini.close()
+        val openai = newServer(json("{}", 401))
+        val o = expectHttp { OpenAiImageReader(gatewayFor(config), config, FakePromptLoader(), base(openai)).read(image(), "image/jpeg", null) }
+        assertFalse(o.retryable)
+        assertEquals(401, o.code)
+        openai.close()
+    }
+
+    private suspend fun expectHttp(block: suspend () -> Unit): AiException.Http {
+        try {
+            block()
+        } catch (e: AiException.Http) {
+            return e
+        }
+        fail("expected Http")
+        throw AssertionError()
+    }
+
+    @Test
+    fun structurersSendLabeledSectionsWhenThereAreImages() = runTest {
+        val server = newServer(json(geminiBody(DRAFT_JSON)))
+        GeminiStructurer(gatewayFor(config), config, FakePromptLoader(), base(server))
+            .structure(CaptureContent("spoken", null, listOf("page one"), listOf("graph TD\n A-->B")))
+        val text = partsOf(bodyJson(server, server.takeRequest()))[0].jsonObject["text"]!!.jsonPrimitive.content
+        assertTrue(text.contains("spoken"))
+        assertTrue(text.contains("page one"))
+        assertTrue(text.contains("```mermaid\ngraph TD\n A-->B\n```"))
         server.close()
     }
 }

@@ -2,7 +2,7 @@
 
 Android app to capture ideas by voice and image, organize them with AI, search them, and turn them into prototypes. Working title.
 
-Status: M0 (project setup), M1 (voice capture) and M2 (cloud processing and idea cards) are implemented. M2 has not been run against real Gemini or OpenAI yet. Images and search are not built yet. See `docs/tasks.md`.
+Status: M0 (project setup), M1 (voice capture), M2 (cloud processing and idea cards) and M3 (images and drawing) are implemented. M2 and M3 have not been run against real Gemini or OpenAI, and the M3 camera, pickers, share target and composer recording are device test pending. Search is not built yet. See `docs/tasks.md`.
 
 ## Documents
 - `docs/requirements.md`: what the app does.
@@ -11,12 +11,16 @@ Status: M0 (project setup), M1 (voice capture) and M2 (cloud processing and idea
 - `docs/decisions.md`: provider and hardware recommendations.
 - `docs/install.md`: how to download a test build from GitHub Actions and install it safely.
 
-## What works now (M1 and M2)
+## What works now (M1 to M3)
 - Record a voice note from the app, a home-screen widget, a quick-settings tile, or a headset button.
 - Recording continues with the screen off. Files are saved on the phone as M4A, with a row in a local database.
 - List, play and delete captures.
 - Cloud processing: each recording is transcribed and turned into an idea card (title, summary, body, tags, open questions) by Gemini or OpenAI. You need your own API key, entered in Settings. Audio goes to the provider for speech-to-text, and the transcript text goes to it for structuring.
 - Library of cards with a Structured and Raw view, editing, status (inbox, kept, archived) and Retry for failed captures.
+- Images and files (M3): take a photo, pick images or PDFs, or share images, PDFs and text to the app from another app. Each import becomes one capture. A composer screen combines images or PDFs with a voice note into one card.
+- Image reading: text in images and PDFs is read by Gemini or OpenAI (your key, set in Settings). Diagrams come back as Mermaid text you can copy. Images and PDFs go to the provider. Files over 14 MB cannot be read.
+- Drawing (M3): draw on a canvas with finger or stylus (Jetpack Ink), save it as an image that is read like any other, add one while a voice note records, and edit it again from its card. Editing re-reads the image and refreshes the card without overwriting your own edits. Device test pending: the canvas has not run on a device. No pan or zoom. Screenshots are in `docs/pr-screenshots/drawing/`; they show the screens around the canvas and the canvas bars with an empty placeholder surface, not real Ink rendering.
+- The only new permission is the camera. Screenshots are in `docs/pr-screenshots/m3-images/`.
 - A "Privacy: on-device only" switch stops all cloud calls. On-device processing is not available yet, so recordings wait in the queue while it is on.
 
 ## Build

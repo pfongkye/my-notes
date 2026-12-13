@@ -54,6 +54,8 @@ fun CardDetailScreen(
     onDelete: () -> Unit,
     initialView: CardView = CardView.STRUCTURED,
     initialEditing: Boolean = false,
+    extras: CardExtras = CardExtras(),
+    onEditDrawing: (mediaId: String) -> Unit = {},
 ) {
     var view by rememberSaveable { mutableStateOf(initialView) }
     var editing by rememberSaveable { mutableStateOf(initialEditing) }
@@ -118,7 +120,7 @@ fun CardDetailScreen(
                 }
             }
             when {
-                view == CardView.RAW -> RawView(transcript)
+                view == CardView.RAW -> RawView(transcript, extras.ocr)
                 editing -> EditForm(
                     initial = card.toForm(),
                     onCancel = { editing = false },
@@ -126,7 +128,9 @@ fun CardDetailScreen(
                 )
                 else -> StructuredView(card)
             }
+            if (view == CardView.STRUCTURED && !editing) DiagramSection(extras.diagrams)
             SourceSection(source, playingId, onPlay)
+            SourceImages(source, onEditDrawing)
             OutlinedButton(onClick = { confirmDelete = true }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.action_delete))
             }
@@ -204,14 +208,19 @@ private fun LabeledText(label: String, value: String) {
 }
 
 @Composable
-private fun RawView(transcript: String?) {
+private fun RawView(transcript: String?, ocr: List<String>) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.card_raw_title), style = MaterialTheme.typography.titleSmall)
         Text(stringResource(R.string.card_raw_note), style = MaterialTheme.typography.bodySmall)
-        if (transcript.isNullOrBlank()) {
+        if (transcript.isNullOrBlank() && ocr.isEmpty()) {
             Text(stringResource(R.string.card_raw_missing), style = MaterialTheme.typography.bodyMedium)
-        } else {
+        }
+        if (!transcript.isNullOrBlank()) {
             SelectionContainer { Text(transcript, style = MaterialTheme.typography.bodyMedium) }
+        }
+        ocr.forEachIndexed { index, text ->
+            Text(stringResource(R.string.card_raw_ocr_title, index + 1), style = MaterialTheme.typography.labelMedium)
+            SelectionContainer { Text(text.ifBlank { stringResource(R.string.card_raw_ocr_empty) }, style = MaterialTheme.typography.bodyMedium) }
         }
     }
 }
