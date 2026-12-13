@@ -2,7 +2,10 @@ package dev.pfongkye.ideas.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -116,6 +119,7 @@ private fun PrivacyCard(onDeviceOnly: Boolean, onChange: (Boolean) -> Unit) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CapabilityCard(
     capability: Capability,
@@ -149,16 +153,14 @@ private fun CapabilityCard(
                 onSelect = { actions.onMode(capability, ProcessingMode.ON_DEVICE) },
             )
             Text(stringResource(R.string.settings_provider_label), style = MaterialTheme.typography.labelMedium)
-            Row(modifier = Modifier.fillMaxWidth().selectableGroup()) {
+            FlowRow(modifier = Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Provider.entries.forEach { provider ->
-                    Row(modifier = Modifier.weight(1f)) {
-                        ChoiceRow(
-                            selected = state.provider == provider,
-                            enabled = true,
-                            label = stringResource(providerLabel(provider)),
-                            onSelect = { actions.onProvider(capability, provider) },
-                        )
-                    }
+                    ChoiceRow(
+                        selected = state.provider == provider,
+                        enabled = true,
+                        label = stringResource(providerLabel(provider)),
+                        onSelect = { actions.onProvider(capability, provider) },
+                    )
                 }
             }
             var model by remember(capability, state.provider, state.model, resetCount) { mutableStateOf(state.model) }
@@ -279,14 +281,15 @@ internal fun LanguageCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LanguageSelector(title: String, selected: LanguageChoice, onSelect: (LanguageChoice) -> Unit) {
     Text(title, style = MaterialTheme.typography.titleSmall)
-    Row(modifier = Modifier.fillMaxWidth().selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
+    FlowRow(modifier = Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(16.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         LanguageChoice.entries.forEach { choice ->
             Row(
                 modifier = Modifier
-                    .weight(1f)
+                    .heightIn(min = 48.dp)
                     .selectable(selected = choice == selected, onClick = { onSelect(choice) }, role = Role.RadioButton),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

@@ -6,6 +6,11 @@ import android.graphics.Color
 import android.graphics.Paint
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -93,6 +98,15 @@ class ScreenshotTest {
     }
 
     private val mermaid = "flowchart TD\n    A[Capture] --> B{Network?}\n    B -- yes --> C[Send to provider]\n    B -- no --> D[Keep in queue]\n    D --> B"
+
+    /** Same as [shoot], on a 360dp wide screen with the font scaled by [fontScale], to check that labels still fit. */
+    private fun shootScaled(name: String, fontScale: Float, height: Int = 891, content: @Composable () -> Unit) =
+        shoot(name, height) {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+                Box(Modifier.width(360.dp)) { content() }
+            }
+        }
 
     private fun shoot(name: String, height: Int = 891, content: @Composable () -> Unit) {
         assumeTrue(System.getProperty("screenshots") == "true")
@@ -234,5 +248,40 @@ class ScreenshotTest {
             DrawingState<DrawnStroke>(), loading = false, saving = false, message = null, actions = actions,
             canvas = { _, _ -> Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.White)) },
         )
+    }
+
+    private val drawAttach = AttachActions({}, {}, {}, {})
+
+    private fun importLibrary() = @Composable {
+        LibraryScreen(false, 0, null, cards, pending, null, { QueuedReason.MISSING_KEY }, drawAttach, {}, {}, {}, {}, {}, {}, {})
+    }
+
+    private fun importComposer() = @Composable {
+        ComposerScreen(ComposerState(emptyList()), drawAttach, {}, {}, {}, {}, {})
+    }
+
+    @Test
+    fun importLibraryFont10() = shootScaled("import-library-font1.0", 1.0f, content = importLibrary())
+
+    @Test
+    fun importLibraryFont13() = shootScaled("import-library-font1.3", 1.3f, content = importLibrary())
+
+    @Test
+    fun importLibraryFont20() = shootScaled("import-library-font2.0", 2.0f, content = importLibrary())
+
+    @Test
+    fun importComposerFont10() = shootScaled("import-composer-font1.0", 1.0f, content = importComposer())
+
+    @Test
+    fun importComposerFont13() = shootScaled("import-composer-font1.3", 1.3f, content = importComposer())
+
+    @Test
+    fun settingsFont13() = shootScaled("settings-font1.3", 1.3f, height = 1800) {
+        SettingsScreen(settings, false, null, LanguageChoice.AUTO, LanguageChoice.FR, noActions)
+    }
+
+    @Test
+    fun cardDetailFont13() = shootScaled("card-detail-font1.3", 1.3f) {
+        CardDetailScreen(detail, null, source, null, {}, {}, { _, _ -> }, {}, {})
     }
 }
