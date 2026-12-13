@@ -33,12 +33,15 @@ M3 status: R2.1, R2.2 and R2.3 are built. Device test pending: camera, Photo Pic
 - R2.5 Add text to a drawing with a Text tool: tap the canvas to create a text box and type, tap a box to edit it, drag it to move it, delete it with a button. Text uses the selected colour and the Thin or Thick size, is covered by undo and redo, is saved in the `.ink` sidecar, reopens at the same place when the drawing is edited, and is drawn into the exported PNG so it is read like the rest of the image (R3.1). A drawing with only text can be saved. The export bounds use the measured text width. Touch areas use an estimate (0.6 em per character, 1 em for wide characters, 1.2 line height). Text that is typed but not yet committed counts as unsaved changes when leaving. Device test pending: keyboard, dragging, overlay alignment with the drawn text and the exported PNG have not run on a device or emulator.
 
 ### R3 Processing
-M3 status: R3.1 (audio, images, PDFs and text), R3.2 and R3.3 are built. R3.4 is built as copyable Mermaid text, not a rendered diagram. Image reading has only run against fake replies (device test pending).
+M3 status: R3.1 (audio, images, PDFs and text), R3.2 and R3.3 are built. R3.4 is built as copyable Mermaid text, and R3.5 to R3.7 render it on the device (device test pending). Image reading has only run against fake replies (device test pending).
 
 - R3.1 Each capture is queued and processed in the background: transcribe audio, read images (text and diagrams), then structure.
 - R3.2 Processing retries on failure with backoff. A failed capture stays visible with its error and a retry button.
 - R3.3 The original audio and images are never modified or deleted by processing.
 - R3.4 Diagrams in images are converted to Mermaid when the model can do so. The image stays attached.
+- R3.5 A diagram is drawn from its Mermaid code on the device, offline, with no network request. Tapping it opens a full-screen view with pinch-zoom and pan.
+- R3.6 If the code cannot be drawn, a clear error is shown and the code stays visible and copyable.
+- R3.7 The card body does not repeat the Mermaid code block when the card shows a diagram. The stored body is never changed.
 
 ### R4 Idea card
 M2 status: R4.1 to R4.3 are built. R4.4 (merge and split) is not built. Cards have no `updated` display yet beyond storage.

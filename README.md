@@ -18,7 +18,7 @@ Status: M0 (project setup), M1 (voice capture), M2 (cloud processing and idea ca
 - Cloud processing: each recording is transcribed and turned into an idea card (title, summary, body, tags, open questions) by Gemini or OpenAI. You need your own API key, entered in Settings. Audio goes to the provider for speech-to-text, and the transcript text goes to it for structuring.
 - Library of cards with a Structured and Raw view, editing, status (inbox, kept, archived) and Retry for failed captures.
 - Images and files (M3): take a photo, pick images or PDFs, or share images, PDFs and text to the app from another app. Each import becomes one capture. A composer screen combines images or PDFs with a voice note into one card.
-- Image reading: text in images and PDFs is read by Gemini or OpenAI (your key, set in Settings). Diagrams come back as Mermaid text you can copy. Images and PDFs go to the provider. Files over 14 MB cannot be read.
+- Image reading: text in images and PDFs is read by Gemini or OpenAI (your key, set in Settings). Diagrams come back as Mermaid text you can copy, and are also drawn offline on your device (tap to enlarge and zoom). Images and PDFs go to the provider. Files over 14 MB cannot be read.
 - Drawing (M3): draw on a canvas with finger or stylus (Jetpack Ink), save it as an image that is read like any other, add one while a voice note records, add text boxes you can move around, and edit it again from its card. Editing re-reads the image and refreshes the card without overwriting your own edits. Device test pending: the canvas and the text tool have not run on a device. The export crops to the measured text width; touch areas use an estimate (full-width characters count one em). Text screenshots are in `docs/pr-screenshots/draw-text/`. No pan or zoom. Screenshots are in `docs/pr-screenshots/drawing/`; they show the screens around the canvas and the canvas bars with an empty placeholder surface, not real Ink rendering.
 - The only new permission is the camera. Screenshots are in `docs/pr-screenshots/m3-images/`.
 - A "Privacy: on-device only" switch stops all cloud calls. On-device processing is not available yet, so recordings wait in the queue while it is on.
@@ -38,3 +38,6 @@ CI builds an APK for every push to `main` and every pull request. See `docs/inst
 
 ## Secrets
 This repository is public. Never commit API keys. Keys are entered in the app and stored in the Android Keystore (from M2).
+
+## Third-party licences
+The app bundles [mermaid](https://github.com/mermaid-js/mermaid) 12.4.1 (MIT) to draw diagrams offline. The licence text is in `app/src/main/assets/licenses/mermaid-LICENSE.txt`.
