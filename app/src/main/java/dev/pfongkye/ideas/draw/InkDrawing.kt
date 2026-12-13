@@ -118,6 +118,12 @@ object InkDrawing {
      * and the box corner, font size and line height are all world units. [skipId] leaves out the
      * box that is being edited, because the text field draws it.
      */
+    /** The width of the box in dp as the font draws it, the widest line. */
+    fun measuredWidth(box: TextBox): Float {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = box.sizeDp }
+        return TextBoxes.lines(box.text).maxOf { paint.measureText(it) }
+    }
+
     fun drawTexts(canvas: Canvas, texts: List<TextBox>, pxPerUnit: Float, skipId: Int? = null) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         val saved = canvas.save()
@@ -185,7 +191,7 @@ object InkDrawing {
             }
         }
         val strokeBounds = if (left > right) null else WorldBounds(left, top, right, bottom)
-        val area = TextBoxes.exportBounds(strokeBounds, texts) ?: WorldBounds(0f, 0f, 1f, 1f)
+        val area = TextBoxes.exportBounds(strokeBounds, texts, ::measuredWidth) ?: WorldBounds(0f, 0f, 1f, 1f)
         left = area.left; top = area.top; right = area.right; bottom = area.bottom
         val layout = ExportLayout.of(left, top, right, bottom)
         val bitmap = createBitmap(layout.widthPx, layout.heightPx)

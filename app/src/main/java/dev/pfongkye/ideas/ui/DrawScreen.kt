@@ -16,6 +16,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.LineHeightStyle
@@ -113,7 +114,9 @@ fun DrawScreen(
     canvas: @Composable (DrawingState<DrawnStroke>, DrawActions) -> Unit = { s, a -> DrawingCanvas(s, a, editing) },
 ) {
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
-    val requestLeave = { if (state.dirty) confirmDiscard = true else actions.onDiscard() }
+    val typing = editing != null && editing.text.isNotBlank() &&
+        (editing.id == null || state.history.texts.firstOrNull { it.id == editing.id }?.text != editing.text)
+    val requestLeave = { if (state.dirty || typing) confirmDiscard = true else actions.onDiscard() }
     BackHandler(onBack = requestLeave)
     Scaffold(
         topBar = {
@@ -225,6 +228,7 @@ private fun DrawingCanvas(state: DrawingState<DrawnStroke>, actions: DrawActions
 private fun TextEditor(edit: TextEdit, actions: DrawActions) {
     val focus = remember { FocusRequester() }
     val density = LocalDensity.current
+    var hadFocus by remember(edit.id, edit.x, edit.y) { mutableStateOf(false) }
     LaunchedEffect(edit.id, edit.x, edit.y) { focus.requestFocus() }
     BasicTextField(
         value = edit.text,
@@ -241,7 +245,11 @@ private fun TextEditor(edit: TextEdit, actions: DrawActions) {
             // Unbounded width keeps long lines unwrapped, like the lines that drawTexts paints.
             .wrapContentWidth(Alignment.Start, unbounded = true)
             .widthIn(min = TextBoxes.MIN_TOUCH_DP.dp)
-            .focusRequester(focus),
+            .focusRequester(focus)
+            // Losing focus ends the typing. The initial unfocused state is not a loss.
+            .onFocusChanged {
+                if (it.isFocused) hadFocus = true else if (hadFocus) actions.onTextCommit()
+            },
     )
 }
 

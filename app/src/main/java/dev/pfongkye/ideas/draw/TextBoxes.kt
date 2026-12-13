@@ -46,11 +46,26 @@ object TextBoxes {
 
     fun clampText(text: String): String = if (text.length > MAX_TEXT_CHARS) text.take(MAX_TEXT_CHARS) else text
 
-    fun widthOf(box: TextBox): Float = lines(box.text).maxOf { it.length } * box.sizeDp * GLYPH_WIDTH
+    /** Full-width scripts and emoji are about one font size wide, not [GLYPH_WIDTH]. */
+    private fun isWide(cp: Int) = cp >= 0x2E80 || cp in 0x1100..0x11FF
+
+    private fun lineWidthEm(line: String): Float {
+        var em = 0f
+        var i = 0
+        while (i < line.length) {
+            val cp = line.codePointAt(i)
+            em += if (isWide(cp)) 1f else GLYPH_WIDTH
+            i += Character.charCount(cp)
+        }
+        return em
+    }
+
+    /** An estimate of the drawn width. The export measures the real font instead. */
+    fun widthOf(box: TextBox): Float = lines(box.text).maxOf { lineWidthEm(it) } * box.sizeDp
 
     fun heightOf(box: TextBox): Float = lines(box.text).size * box.sizeDp * LINE_HEIGHT
 
-    fun bounds(box: TextBox) = WorldBounds(box.x, box.y, box.x + widthOf(box), box.y + heightOf(box))
+    fun bounds(box: TextBox, width: Float = widthOf(box)) = WorldBounds(box.x, box.y, box.x + width, box.y + heightOf(box))
 
     /** Bounds grown to the touch target size, used for hit testing. */
     fun touchBounds(box: TextBox): WorldBounds {
@@ -64,9 +79,13 @@ object TextBoxes {
     fun move(box: TextBox, dx: Float, dy: Float) = box.copy(x = box.x + dx, y = box.y + dy)
 
     /** The export area: [strokes] (null when there are none) grown by the text boxes. Null when the page is empty. */
-    fun exportBounds(strokes: WorldBounds?, boxes: List<TextBox>): WorldBounds? =
+    fun exportBounds(
+        strokes: WorldBounds?,
+        boxes: List<TextBox>,
+        width: (TextBox) -> Float = ::widthOf,
+    ): WorldBounds? =
         boxes.filter { it.text.isNotBlank() }.fold(strokes) { acc, box ->
-            val b = bounds(box)
+            val b = bounds(box, width(box))
             acc?.union(b) ?: b
         }
 }
