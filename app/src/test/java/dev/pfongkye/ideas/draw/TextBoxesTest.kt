@@ -128,8 +128,24 @@ class TextBoxesTest {
         val back = StrokeRecordCodec.drawingFromBytes(old)
         assertEquals(records(), back.strokes)
         assertTrue(back.texts.isEmpty())
-        // The old reader function still sees the strokes of a file that has text.
-        assertEquals(records(), StrokeRecordCodec.fromBytes(StrokeRecordCodec.toBytes(records(), listOf(box()))))
+        // A file without text is byte-identical to the old format, and a file with text starts with those bytes.
+        assertTrue(StrokeRecordCodec.toBytes(records(), emptyList()).contentEquals(old))
+        val withText = StrokeRecordCodec.toBytes(records(), listOf(box()))
+        assertTrue(withText.copyOf(old.size).contentEquals(old))
+    }
+
+    @Test
+    fun wideCharactersGetWiderEstimates() {
+        val latin = TextBoxes.widthOf(box(text = "abcd"))
+        val cjk = TextBoxes.widthOf(box(text = "\u3042\u3044\u3046\u3048"))
+        assertTrue(cjk > latin)
+        assertEquals(4 * 20f, cjk, 0.01f)
+    }
+
+    @Test
+    fun exportBoundsUseTheGivenWidth() {
+        val b = TextBoxes.exportBounds(null, listOf(box(text = "abcd"))) { 500f }!!
+        assertEquals(600f, b.right, 0.01f)
     }
 
     @Test
