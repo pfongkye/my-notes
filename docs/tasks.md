@@ -37,6 +37,9 @@ Legend: [x] built and checked by build and lint. "Device test pending" means it 
 - [x] Mixed captures: voice plus images in one card, from a composer screen that records the voice note with VoiceRecorder (not RecordingService). (R2.3) Device test pending: recording in the composer.
 - [x] M3 screenshots in English and French in `docs/pr-screenshots/m3-images/` (`-PscreenshotDir`).
 - Known limitations: card detail shows only the first capture, and the composer draft is lost if the process dies.
+- Known limitation: HEIC/HEIF files are imported but only Gemini reads them. With OpenAI selected the capture fails with a clear "unsupported file type" error. Not converted on import because that needs Android bitmap decoding that cannot be tested on the JVM here; switching the image reading provider and retrying works.
+- Known limitation: a 14 MB file is read into memory and base64 encoded, so several copies exist briefly. Not streamed or lowered because the request must be sent as one JSON body; check peak memory on a low-end device (device test pending).
+- Known limitation: the composer recorder stops when the app goes to the background (ON_STOP) and keeps what was recorded so far. It does not use the foreground service.
 
 ## M4 Search
 - [ ] FTS keyword search. (R5.1)

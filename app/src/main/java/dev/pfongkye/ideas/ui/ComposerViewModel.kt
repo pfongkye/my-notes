@@ -17,6 +17,7 @@ import dev.pfongkye.ideas.data.NewVoiceCapture
 import dev.pfongkye.ideas.data.importCandidates
 import dev.pfongkye.ideas.data.planImport
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -47,7 +48,7 @@ data class ComposerState(
  * The voice note is recorded with [VoiceRecorder] straight from this screen, not through
  * RecordingService. The service exists to keep recording with the screen off and to react to the
  * headset button; here the user is looking at the composer, so a plain recorder is enough and
- * nothing is registered in the database until Save. Leaving the app stops the note.
+ * nothing is registered in the database until Save. Leaving the app stops the note: the screen calls [stopVoice] on ON_STOP.
  */
 class ComposerViewModel(application: Application) : AndroidViewModel(application) {
     private val container = (application as IdeasApp).container
@@ -139,11 +140,12 @@ class ComposerViewModel(application: Application) : AndroidViewModel(application
                     repo.registerVoiceCapture(voice)
                     try {
                         if (uris.isNotEmpty()) repo.attachMedia(voice.captureId, uris)
+                        repo.finishVoiceCapture(voice, duration)
                     } catch (e: Exception) {
-                        repo.delete(voice.captureId)
+                        // Keep the recording so Save can be tried again, and drop the half-saved row.
+                        withContext(NonCancellable) { repo.rollbackVoiceCapture(voice) }
                         throw e
                     }
-                    repo.finishVoiceCapture(voice, duration)
                 } else {
                     repo.importCapture(uris)
                 }

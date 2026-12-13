@@ -134,8 +134,10 @@ class ProcessingPipeline(
         val transcript = providers.speechToText().transcribe(audio.file, lang)
         if (transcript.text.length < MIN_TRANSCRIPT_CHARS) {
             // A silent recording next to images is fine. A voice-only capture has nothing to work with.
-            if (hasOtherContent) return ""
-            throw AiException.EmptyTranscript()
+            if (!hasOtherContent) throw AiException.EmptyTranscript()
+            // Saved empty so a retry does not pay for transcription again.
+            store.saveTranscript(captureId, audio.id, transcript, lang)
+            return ""
         }
         store.saveTranscript(captureId, audio.id, transcript, lang)
         return transcript.text

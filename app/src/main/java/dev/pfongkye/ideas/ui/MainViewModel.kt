@@ -13,6 +13,8 @@ import dev.pfongkye.ideas.data.CaptureWithMedia
 import dev.pfongkye.ideas.data.CardStatus
 import dev.pfongkye.ideas.data.CardWithDetails
 import dev.pfongkye.ideas.data.MediaKind
+import dev.pfongkye.ideas.data.importCandidates
+import dev.pfongkye.ideas.data.planImport
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -71,8 +73,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun importUris(uris: List<Uri>, onResult: (Boolean) -> Unit) {
         viewModelScope.launch {
             val ok = try {
-                container.captures.importCapture(uris)
-                true
+                val candidates = withContext(Dispatchers.IO) { importCandidates(getApplication(), uris) }
+                val plan = planImport(candidates)
+                if (plan.isEmpty) {
+                    false
+                } else {
+                    container.captures.importCapture(plan.items)
+                    true
+                }
             } catch (e: Exception) {
                 false
             }

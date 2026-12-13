@@ -181,6 +181,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                 onDiscardVoice = composer::discardVoice,
                 onRemove = composer::remove,
                 onSave = { composer.save { route = Route.Library } },
+                onStop = composer::stopVoice,
                 onBack = {
                     composer.discardAll()
                     route = Route.Library

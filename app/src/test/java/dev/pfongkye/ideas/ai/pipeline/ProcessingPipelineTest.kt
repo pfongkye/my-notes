@@ -364,6 +364,25 @@ class ProcessingPipelineTest {
     }
 
     @Test
+    fun silentRecordingIsSavedSoRetryDoesNotTranscribeAgain() = runTest {
+        val store = FakeStore(
+            listOf(
+                media("audio.m4a", MediaKind.AUDIO, "audio/mp4").copy(id = "a1"),
+                media("i1.jpg", MediaKind.IMAGE, "image/jpeg"),
+            ),
+        )
+        var failing = true
+        val providers = FakeProviders(
+            sttFn = { _, _ -> Transcript("", Provider.GEMINI, "m") },
+            structureFn = { if (failing) throw AiException.Http(503, true) else DRAFT },
+        )
+        assertTrue(pipeline(store, providers).run("c1") is PipelineOutcome.Retry)
+        failing = false
+        assertEquals(PipelineOutcome.Done, pipeline(store, providers).run("c1"))
+        assertEquals(1, providers.sttCalls)
+    }
+
+    @Test
     fun imageReadingOnDevice_failsClearlyWithoutFallbackOrStructuring() = runTest {
         val store = FakeStore(listOf(media("i1.jpg", MediaKind.IMAGE, "image/jpeg")))
         val providers = FakeProviders(imageOnDevice = true)

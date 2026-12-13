@@ -76,6 +76,17 @@ class CaptureRepository(
         queue.enqueue(capture.captureId)
     }
 
+    /**
+     * Undoes [registerVoiceCapture] and [attachMedia] after a failed save: removes the rows and the
+     * attached files but keeps the recording, so the user can save again.
+     */
+    suspend fun rollbackVoiceCapture(capture: NewVoiceCapture) {
+        dao.deleteCapture(capture.captureId)
+        withContext(Dispatchers.IO) {
+            capture.file.parentFile?.listFiles()?.filter { it != capture.file }?.forEach { it.deleteRecursively() }
+        }
+    }
+
     /** Media files of a capture, oldest first. */
     suspend fun listMedia(captureId: String): List<MediaEntity> = dao.listMedia(captureId)
 

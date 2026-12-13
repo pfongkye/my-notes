@@ -51,7 +51,7 @@ Everything below is built and unit tested where it is pure logic. Device test pe
 
 ### Import
 - `CaptureRepository.importCapture(uris, sharedText)` copies content URIs into `files/media/<captureId>/` on a background dispatcher and queues the capture. `attachMedia` adds media to an existing capture without queueing. Originals are never modified. Errors are `ImportException`.
-- `planImport` (`data/ImportPlan.kt`) is a pure filter: supported MIME types only, at most 20 items, at most 15 MB each (`MediaFiles.MAX_IMPORT_BYTES`).
+- `planImport` (`data/ImportPlan.kt`) is a pure filter: supported MIME types only, at most 20 items, at most 14 MB each (`MediaFiles.MAX_IMPORT_BYTES`).
 - Shared text is stored as a `MediaKind.TEXT` file (`<mediaId>.txt`). The pipeline puts it straight into the structuring input. It has no extraction row and no provider call. When a share carries both a stream and `EXTRA_TEXT`, the text is ignored.
 - Entry points: `ShareReceiverActivity` (ACTION_SEND and ACTION_SEND_MULTIPLE for `image/*`, `application/pdf`, `text/plain`), and library buttons for Take photo (TakePicture), Pick images (PickMultipleVisualMedia) and Pick files (OpenMultipleDocuments). Picked items become one capture.
 - Camera: `FileProvider` (`res/xml/file_paths.xml`) over `cache/camera`, cleared after import. `uses-feature camera` is `required=false`.
@@ -64,7 +64,7 @@ Everything below is built and unit tested where it is pure logic. Device test pe
 - `ImageReader.read(file, mimeType, lang): ImageContent(text, mermaid, provider, model)`, with the `IMAGE_READING` capability and `ProviderRegistry.imageReader()` under the same `requireCloud` rule as the other capabilities (N4). Default models are in `res/values/ai_defaults.xml`.
 - `GeminiImageReader`: `generateContent` with inline base64 data and a JSON schema `{text, mermaid}`. Accepts JPEG, PNG, WebP, HEIC, HEIF and PDF. HEIC and HEIF work only on Gemini. `OpenAiImageReader` rejects them with `UnsupportedFile`.
 - `OpenAiImageReader`: chat completions with an `image_url` data URI for images and a `file` content part (`file_data` data URI) for PDFs.
-- Size guards: a file over 14 MB is refused locally with `FileTooLarge` (inline requests are capped at 20 MB after base64). Import accepts up to 15 MB, so a 14 to 15 MB file is stored but fails at read time with that error. This gap is known.
+- Size guards: a file over 14 MB is refused locally with `FileTooLarge` (inline requests are capped at 20 MB after base64). Import uses the same 14 MB cap, so such a file is refused before it is stored.
 - Prompt `read-image.v1.txt`: extract all text verbatim in its original language, put diagrams in `mermaid`, null otherwise.
 
 ### Pipeline changes

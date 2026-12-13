@@ -46,7 +46,7 @@ Two limits to plan around:
 - **Mermaid as text.** Diagrams come back as Mermaid source, stored as a DIAGRAM extraction and shown as selectable text with a Copy button. No rendering library: it would add weight for something the user can paste elsewhere.
 - **Mixed capture design.** A composer screen collects images and PDFs plus an optional voice note and saves them as one MIXED capture. It records with `VoiceRecorder` directly rather than `RecordingService`, which is built for background, headset-triggered sessions. The cost is that a draft is lost if the process dies before Save, and recording stops when the app leaves the foreground.
 - **Shared text as a file.** Shared text is saved as a `MediaKind.TEXT` file so every capture keeps its original on disk, and it skips reading.
-- **Size limits.** Import is capped at 15 MB per file, the read call at 14 MB, which keeps the base64 request under the 20 MB inline limit. A 14 to 15 MB file imports and then fails with a clear error. Left as is for now.
+- **Size limits.** Import and the read call share one cap of 14 MB per file (`MediaFiles.MAX_IMPORT_BYTES`), which keeps the base64 request under the 20 MB inline limit. A larger file is refused at import.
 - **HEIC only on Gemini.** The OpenAI reader refuses HEIC and HEIF with an `UnsupportedFile` error.
 - **Photo Picker and document picker, not storage permissions.** The pickers and the share target hand over URIs, so the app needs no `READ_EXTERNAL_STORAGE` or `READ_MEDIA_*`. `CAMERA` is the only permission added, and the camera writes through a `FileProvider`.
 - **Room v3 by AutoMigration.** Only the extraction unique index changed, so Room derives the migration. Enums are stored as strings.

@@ -2,8 +2,11 @@ package dev.pfongkye.ideas.data
 
 /** Maps between MIME types, media kinds and the file extensions used in `files/media/<captureId>/`. */
 object MediaFiles {
-    /** Largest file copied into private storage. It also stays under the 20 MB inline request cap of the providers. */
-    const val MAX_IMPORT_BYTES = 15L * 1024 * 1024
+    /**
+     * Largest file copied into private storage. Same as the read limit (`ImageContentParser.MAX_INLINE_FILE_BYTES`),
+     * which keeps the base64 request under the 20 MB inline cap of the providers.
+     */
+    const val MAX_IMPORT_BYTES = 14L * 1024 * 1024
 
     private val extensions = mapOf(
         "image/jpeg" to "jpg",
