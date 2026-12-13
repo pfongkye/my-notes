@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
+import android.graphics.Paint
 import androidx.core.graphics.createBitmap
 import androidx.ink.brush.Brush
 import androidx.ink.brush.StockBrushes
@@ -81,7 +82,7 @@ object InkDrawing {
     fun brushFor(settings: ToolSettings): Brush? = when (settings.tool) {
         DrawTool.PEN -> brushFor(PenTool.PEN, settings.strokeColorArgb, settings.widthDp)
         DrawTool.HIGHLIGHTER -> brushFor(PenTool.HIGHLIGHTER, settings.strokeColorArgb, settings.widthDp)
-        DrawTool.ERASER -> null
+        DrawTool.ERASER, DrawTool.TEXT -> null
     }
 
     /** Wraps a finished Ink stroke. The tool is read from the brush family, so a tool change while the stroke was finishing cannot mislabel it. */
@@ -100,12 +101,44 @@ object InkDrawing {
         DrawnStroke(Stroke(brushFor(it.tool, it.colorArgb, it.widthDp), inputs), it.tool, it.widthDp)
     }
 
-    fun save(strokes: List<DrawnStroke>, file: File) {
-        file.outputStream().buffered().use { StrokeRecordCodec.encode(toRecords(strokes), it) }
+    fun save(strokes: List<DrawnStroke>, file: File, texts: List<TextBox> = emptyList()) {
+        file.outputStream().buffered().use { StrokeRecordCodec.encode(toRecords(strokes), it, texts) }
     }
 
-    fun load(file: File): List<DrawnStroke> =
-        fromRecords(file.inputStream().buffered().use { StrokeRecordCodec.decode(it) })
+    fun load(file: File): List<DrawnStroke> = loadDrawing(file).first
+
+    /** The strokes and the text boxes of a stored drawing. */
+    fun loadDrawing(file: File): Pair<List<DrawnStroke>, List<TextBox>> {
+        val stored = file.inputStream().buffered().use { StrokeRecordCodec.decodeDrawing(it) }
+        return fromRecords(stored.strokes) to stored.texts
+    }
+
+    /**
+     * Draws [texts] with the same transform as [draw]: one world unit (dp) is [pxPerUnit] pixels,
+     * and the box corner, font size and line height are all world units. [skipId] leaves out the
+     * box that is being edited, because the text field draws it.
+     */
+    fun drawTexts(canvas: Canvas, texts: List<TextBox>, pxPerUnit: Float, skipId: Int? = null) {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val saved = canvas.save()
+        try {
+            canvas.scale(pxPerUnit, pxPerUnit)
+            texts.forEach { box ->
+                if (box.id == skipId) return@forEach
+                paint.color = box.colorArgb
+                paint.textSize = box.sizeDp
+                val lineHeight = box.sizeDp * TextBoxes.LINE_HEIGHT
+                // Center the glyphs in the line, so the text sits where the text field shows it.
+                val metrics = paint.fontMetrics
+                val baseline = (lineHeight - (metrics.descent - metrics.ascent)) / 2 - metrics.ascent
+                TextBoxes.lines(box.text).forEachIndexed { i, line ->
+                    canvas.drawText(line, box.x, box.y + i * lineHeight + baseline, paint)
+                }
+            }
+        } finally {
+            canvas.restoreToCount(saved)
+        }
+    }
 
     /**
      * Draws [strokes] on [canvas], where one world unit (dp) is [pxPerUnit] pixels.
@@ -137,8 +170,8 @@ object InkDrawing {
      * Renders the strokes on white, cropped to the drawing plus a margin, and writes a PNG.
      * The longest side is limited to 2048 px so the file stays far below the 14 MB read limit.
      */
-    fun exportPng(strokes: List<DrawnStroke>, file: File) {
-        require(strokes.isNotEmpty()) { "Nothing to export" }
+    fun exportPng(strokes: List<DrawnStroke>, file: File, texts: List<TextBox> = emptyList()) {
+        require(strokes.isNotEmpty() || texts.isNotEmpty()) { "Nothing to export" }
         var left = Float.MAX_VALUE
         var top = Float.MAX_VALUE
         var right = -Float.MAX_VALUE
@@ -151,9 +184,9 @@ object InkDrawing {
                 bottom = max(bottom, it.yMax)
             }
         }
-        if (left > right) {
-            left = 0f; top = 0f; right = 1f; bottom = 1f
-        }
+        val strokeBounds = if (left > right) null else WorldBounds(left, top, right, bottom)
+        val area = TextBoxes.exportBounds(strokeBounds, texts) ?: WorldBounds(0f, 0f, 1f, 1f)
+        left = area.left; top = area.top; right = area.right; bottom = area.bottom
         val layout = ExportLayout.of(left, top, right, bottom)
         val bitmap = createBitmap(layout.widthPx, layout.heightPx)
         try {
@@ -161,6 +194,7 @@ object InkDrawing {
             canvas.drawColor(Color.WHITE)
             canvas.translate(layout.translateXPx, layout.translateYPx)
             draw(canvas, strokes, layout.pxPerDp, CanvasStrokeRenderer.create())
+            drawTexts(canvas, texts, layout.pxPerDp)
             file.outputStream().buffered().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) { "PNG encoding failed" } }
         } finally {
             bitmap.recycle()
