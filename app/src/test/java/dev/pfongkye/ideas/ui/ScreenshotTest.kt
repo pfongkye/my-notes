@@ -58,6 +58,7 @@ class ScreenshotTest {
     private val settings = SettingsUiState(
         onDeviceOnly = false,
         speechToText = CapabilityState(ProcessingMode.CLOUD, Provider.GEMINI, "gemini-3.8-flash"),
+        imageReading = CapabilityState(ProcessingMode.CLOUD, Provider.GEMINI, "gemini-3.8-flash"),
         structuring = CapabilityState(ProcessingMode.CLOUD, Provider.OPENAI, "gpt-5.4-mini"),
         keySaved = mapOf(Provider.GEMINI to true, Provider.OPENAI to false),
     )
