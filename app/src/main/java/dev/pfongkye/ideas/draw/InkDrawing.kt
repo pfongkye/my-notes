@@ -28,16 +28,47 @@ import kotlin.math.min
 class DrawnStroke(val stroke: Stroke, val tool: PenTool, val widthDp: Float)
 
 /**
+ * Where the drawing sits in the exported PNG. The bounds are in world units (dp). A world point
+ * (x, y) lands at (x * [pxPerDp] + [translateXPx], y * [pxPerDp] + [translateYPx]) in the bitmap.
+ */
+data class ExportLayout(
+    val widthPx: Int,
+    val heightPx: Int,
+    val pxPerDp: Float,
+    val translateXPx: Float,
+    val translateYPx: Float,
+) {
+    companion object {
+        const val MARGIN_DP = 24f
+        const val MIN_SIDE_PX = 256
+        const val MAX_SIDE_PX = 2048
+        const val PX_PER_DP = 2f
+
+        fun of(left: Float, top: Float, right: Float, bottom: Float): ExportLayout {
+            val widthUnits = right - left + 2 * MARGIN_DP
+            val heightUnits = bottom - top + 2 * MARGIN_DP
+            val scale = min(PX_PER_DP, MAX_SIDE_PX / max(widthUnits, heightUnits))
+            val widthPx = max(MIN_SIDE_PX, (widthUnits * scale).toInt())
+            val heightPx = max(MIN_SIDE_PX, (heightUnits * scale).toInt())
+            // A drawing smaller than the minimum size is centered instead of pushed into a corner.
+            return ExportLayout(
+                widthPx = widthPx,
+                heightPx = heightPx,
+                pxPerDp = scale,
+                translateXPx = -(left - MARGIN_DP) * scale + (widthPx - widthUnits * scale) / 2,
+                translateYPx = -(top - MARGIN_DP) * scale + (heightPx - heightUnits * scale) / 2,
+            )
+        }
+    }
+}
+
+/**
  * Everything that touches the native Ink library. World units are dp, so the same drawing looks
  * the same on every screen density and the PNG does not depend on the device.
  */
 object InkDrawing {
     /** Smoothing tolerance in world units (dp). */
     private const val EPSILON = 0.1f
-    private const val EXPORT_MARGIN_DP = 24f
-    private const val EXPORT_MIN_SIDE_PX = 256
-    private const val EXPORT_MAX_SIDE_PX = 2048
-    private const val EXPORT_PX_PER_DP = 2f
 
     fun brushFor(tool: PenTool, colorArgb: Int, widthDp: Float): Brush {
         val family = when (tool) {
@@ -76,10 +107,23 @@ object InkDrawing {
     fun load(file: File): List<DrawnStroke> =
         fromRecords(file.inputStream().buffered().use { StrokeRecordCodec.decode(it) })
 
-    /** Draws [strokes] on [canvas], where one world unit (dp) is [pxPerUnit] pixels. */
+    /**
+     * Draws [strokes] on [canvas], where one world unit (dp) is [pxPerUnit] pixels.
+     *
+     * Ink does not apply the transform it is given to the canvas. It only uses the transform to
+     * pick the right shading and anti-aliasing, and expects the caller to have set up the canvas
+     * already. Without the canvas scale, strokes are painted with their dp values as pixels, which
+     * puts them closer to the top-left corner and smaller by the screen density.
+     */
     fun draw(canvas: Canvas, strokes: List<DrawnStroke>, pxPerUnit: Float, renderer: CanvasStrokeRenderer) {
         val transform = Matrix().apply { setScale(pxPerUnit, pxPerUnit) }
-        strokes.forEach { renderer.draw(canvas, it.stroke, transform) }
+        val saved = canvas.save()
+        try {
+            canvas.scale(pxPerUnit, pxPerUnit)
+            strokes.forEach { renderer.draw(canvas, it.stroke, transform) }
+        } finally {
+            canvas.restoreToCount(saved)
+        }
     }
 
     /** True when the eraser at ([x], [y]) in world units touches [stroke]. */
@@ -110,17 +154,13 @@ object InkDrawing {
         if (left > right) {
             left = 0f; top = 0f; right = 1f; bottom = 1f
         }
-        val widthUnits = right - left + 2 * EXPORT_MARGIN_DP
-        val heightUnits = bottom - top + 2 * EXPORT_MARGIN_DP
-        val scale = min(EXPORT_PX_PER_DP, EXPORT_MAX_SIDE_PX / max(widthUnits, heightUnits))
-        val widthPx = max(EXPORT_MIN_SIDE_PX, (widthUnits * scale).toInt())
-        val heightPx = max(EXPORT_MIN_SIDE_PX, (heightUnits * scale).toInt())
-        val bitmap = createBitmap(widthPx, heightPx)
+        val layout = ExportLayout.of(left, top, right, bottom)
+        val bitmap = createBitmap(layout.widthPx, layout.heightPx)
         try {
             val canvas = Canvas(bitmap)
             canvas.drawColor(Color.WHITE)
-            canvas.translate(-(left - EXPORT_MARGIN_DP) * scale, -(top - EXPORT_MARGIN_DP) * scale)
-            draw(canvas, strokes, scale, CanvasStrokeRenderer.create())
+            canvas.translate(layout.translateXPx, layout.translateYPx)
+            draw(canvas, strokes, layout.pxPerDp, CanvasStrokeRenderer.create())
             file.outputStream().buffered().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) { "PNG encoding failed" } }
         } finally {
             bitmap.recycle()

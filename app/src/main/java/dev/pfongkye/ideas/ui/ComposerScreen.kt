@@ -4,7 +4,12 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -32,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.pfongkye.ideas.R
@@ -116,19 +122,24 @@ internal fun composerMessageText(message: ComposerMessage): Int = when (message)
  */
 @Composable
 fun AttachButtons(attach: AttachActions, modifier: Modifier = Modifier, enabled: Boolean = true, drawEnabled: Boolean = true) {
-    Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = attach.takePhoto, enabled = enabled, modifier = Modifier.weight(1f)) {
-            Text(stringResource(R.string.action_take_photo), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    // Two rows of two, so each label gets about half the width and may wrap at large font sizes
+    // instead of being cut off. Rows grow with the text and keep the 48dp touch target.
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+            AttachButton(R.string.action_take_photo, attach.takePhoto, enabled)
+            AttachButton(R.string.action_pick_images, attach.pickImages, enabled)
         }
-        OutlinedButton(onClick = attach.pickImages, enabled = enabled, modifier = Modifier.weight(1f)) {
-            Text(stringResource(R.string.action_pick_images), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+            AttachButton(R.string.action_pick_files, attach.pickFiles, enabled)
+            AttachButton(R.string.action_draw, attach.draw, drawEnabled)
         }
-        OutlinedButton(onClick = attach.pickFiles, enabled = enabled, modifier = Modifier.weight(1f)) {
-            Text(stringResource(R.string.action_pick_files), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        OutlinedButton(onClick = attach.draw, enabled = drawEnabled, modifier = Modifier.weight(1f)) {
-            Text(stringResource(R.string.action_draw), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+    }
+}
+
+@Composable
+private fun RowScope.AttachButton(label: Int, onClick: () -> Unit, enabled: Boolean) {
+    OutlinedButton(onClick = onClick, enabled = enabled, modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp)) {
+        Text(stringResource(label), textAlign = TextAlign.Center)
     }
 }
 
