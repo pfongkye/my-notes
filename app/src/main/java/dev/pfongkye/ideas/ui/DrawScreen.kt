@@ -7,16 +7,17 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -192,14 +193,15 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.awaitEra
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DrawToolbar(state: DrawingState<DrawnStroke>, actions: DrawActions) {
     Surface(tonalElevation = 3.dp) {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 4.dp)) {
+            // Chips wrap onto a second line when the labels are long (French) or the screen is narrow.
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
             ) {
                 ToolChip(state, DrawTool.PEN, R.string.draw_pen, actions)
                 ToolChip(state, DrawTool.HIGHLIGHTER, R.string.draw_highlighter, actions)
@@ -216,11 +218,16 @@ private fun DrawToolbar(state: DrawingState<DrawnStroke>, actions: DrawActions) 
                 )
             }
             Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 DRAW_COLORS.forEach { color -> ColorDot(color, selected = state.settings.colorArgb == color, onClick = { actions.onColor(color) }) }
+            }
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 TextButton(onClick = actions.onUndo, enabled = state.history.canUndo) { Text(stringResource(R.string.draw_undo)) }
                 TextButton(onClick = actions.onRedo, enabled = state.history.canRedo) { Text(stringResource(R.string.draw_redo)) }
                 TextButton(onClick = actions.onClear, enabled = state.history.items.isNotEmpty()) { Text(stringResource(R.string.draw_clear)) }

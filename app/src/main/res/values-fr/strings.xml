@@ -145,7 +145,7 @@
     <string name="draw_eraser">Gomme</string>
     <string name="draw_thin">Fin</string>
     <string name="draw_thick">Épais</string>
-    <string name="draw_undo">Annuler</string>
+    <string name="draw_undo">Défaire</string>
     <string name="draw_redo">Rétablir</string>
     <string name="draw_clear">Effacer tout</string>
     <string name="draw_color_black">Noir</string>
