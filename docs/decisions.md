@@ -51,3 +51,15 @@ Two limits to plan around:
 - **Photo Picker and document picker, not storage permissions.** The pickers and the share target hand over URIs, so the app needs no `READ_EXTERNAL_STORAGE` or `READ_MEDIA_*`. `CAMERA` is the only permission added, and the camera writes through a `FileProvider`.
 - **Room v3 by AutoMigration.** Only the extraction unique index changed, so Room derives the migration. Enums are stored as strings.
 - **Prompt versions.** `structure.v2.txt` is the default and `structure.v1.txt` stays for old cards. `read-image.v1.txt` is new.
+
+## In-app drawing (M3)
+
+- **Jetpack Ink 1.0.0.** Official AndroidX library with low-latency stroke input, brushes and a stroke renderer, stable since its 1.0.0 release. Used: `ink-authoring-compose`, `ink-rendering`, `ink-strokes`, `ink-brush`, `ink-geometry`, `ink-storage`.
+- **Alternatives.**
+  - Plain Compose `Canvas` with our own path smoothing: no dependency, but no wet-stroke low-latency rendering and more code to get right. Not chosen.
+  - Third-party drawing libraries: rejected, the project only uses legitimate, well-known, stable libraries.
+  - Ink 1.1.0-alpha13: rejected as unstable.
+- **Own `.ink` container.** `ink-storage` only encodes stroke input batches and brush families, not whole strokes, so strokes are saved in `draw/StrokeRecords.kt` and the brush is rebuilt from stock brushes. Stored next to the PNG, so there is no Room schema change and no migration.
+- **Edit reprocesses the card, never overwrites user edits.** See "Editing a saved drawing" in `design.md`.
+- **APK size cost.** Debug 38,131,432 to 46,985,813 bytes (+8.9 MB). Release, unsigned and unminified, 28,824,184 to 36,053,673 bytes (+7.2 MB). Ink alone was +6.8 MB debug. Both include all ABIs. Minification and ABI splits are not set up.
+- **Untested natively.** Ink's native library does not load on the host JVM, so the canvas has only been compiled, not run (device test pending).

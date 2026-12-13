@@ -29,6 +29,7 @@ M3 status: R2.1, R2.2 and R2.3 are built. Device test pending: camera, Photo Pic
 - R2.1 Take a photo in the app, or pick images and PDFs from the gallery.
 - R2.2 The app is an Android share target for images, PDFs and plain text, so exports from a tablet app can be sent to it.
 - R2.3 A capture may combine one voice note and several images (for example, a whiteboard photo with a spoken explanation).
+- R2.4 Draw in the app on a full-screen canvas with finger or stylus (pen, highlighter, eraser, colors, two widths, undo, redo, clear). The drawing is saved as an image and processed like any other image (R3.1). A drawing can be attached while a voice note is recording in the composer, and the recording keeps going. A saved drawing can be edited again from its card, which re-reads it and refreshes the card without overwriting fields the user edited (R4.2). Device test pending: the canvas, stylus and finger input, and recording while drawing have not run on a device or emulator. No pan or zoom.
 
 ### R3 Processing
 M3 status: R3.1 (audio, images, PDFs and text), R3.2 and R3.3 are built. R3.4 is built as copyable Mermaid text, not a rendered diagram. Image reading has only run against fake replies (device test pending).

@@ -73,7 +73,36 @@ Everything below is built and unit tested where it is pure logic. Device test pe
 ### Card detail
 Source images show as downsampled thumbnails (`ui/Thumbnails.kt`, no image library) and enlarge on tap. The Raw view lists OCR text beside the transcript. DIAGRAM extractions show as selectable Mermaid text with a Copy action. There is no Mermaid renderer. Deleting a card deletes its media files.
 
+## Drawing (M3)
+Built and unit tested where the logic does not need Ink's native library. Device test pending: the canvas, finger and stylus input, eraser hit testing, PNG export, and recording while drawing. Ink's native library does not load on the host JVM (`UnsatisfiedLinkError: ink`), so none of that ran, including `InkDrawingTest` (stroke round trip), which is skipped under Robolectric.
+
+### Library and canvas
+Jetpack Ink 1.0.0 (stable): `InProgressStrokes` (Compose) handles pointer input and wet strokes, `CanvasStrokeRenderer` draws finished strokes and exports the PNG. World units are dp, so a drawing looks the same on every density. `DrawScreen` is a full-screen white canvas with a toolbar: pen, highlighter, eraser, 5 colors, thin and thick, undo, redo, clear. The eraser removes whole strokes (hit test with `PartitionedMesh.computeCoverageIsGreaterThan`). `DrawingState` and `DrawingHistory` (`draw/DrawingSession.kt`) are generic over the stroke type, so undo, redo and clear are tested on the JVM. `DrawViewModel` is activity scoped and keeps the strokes across rotation. The PNG is cropped to the drawing bounds on white, at most 2048 px on the long side.
+
+### Storage
+Saving writes `<mediaId>.png` and a sidecar `<mediaId>.ink` in `files/media/<captureId>/`. The PNG is a normal `MediaKind.IMAGE`, so it goes through the existing IMAGE pipeline (OCR, diagrams). `ink-storage` only serializes stroke input batches and brush families, not whole strokes, so the `.ink` file is our own container (`draw/StrokeRecords.kt`): magic, version, then per stroke the tool, color, width and a gzip-compressed input batch. The brush is rebuilt from the stock brushes. **No Room schema change**, so there is no v3 to v4 migration and `MigrationTest` is unchanged. Deleting a capture deletes its folder, so the sidecar goes with it. A drawing is editable only while its sidecar exists.
+
+### Entry points and recording
+- Library Import card: Draw saves a new IMAGE capture. Composer: Draw adds an attachment, with an Edit button on drawing attachments. Card detail: source images that have a sidecar show Edit drawing.
+- Routes: `Route.Draw(DrawTarget.NewCapture | Composer(attachmentId?) | Card(cardId, mediaId))`, saved in `RouteSaver`.
+- `ComposerViewModel` owns the `VoiceRecorder` and is activity scoped, so opening the canvas (a route change, no ON_STOP) and rotating keep recording. `ComposerScreen` leaves composition on the Draw route, so `MainScreen` registers `OnLifecycleStop` for the composer view model while on Draw(Composer). A real background still stops the note (`shouldStopVoiceOnStop` unchanged). `ComposerState.canDraw` is `!saving`, so drawing is allowed during recording, unlike attaching. The library `RecordingService` recording is independent.
+
+### Editing a saved drawing: reprocessing rule
+Saving an edited drawing replaces the PNG and sidecar, deletes that media's OCR and DIAGRAM extractions, sets the capture to QUEUED and calls `queue.retry`. The pipeline reprocesses a capture that already has a card when an IMAGE or PDF has no OCR extraction. It re-reads only that image, reuses the stored voice transcript and other readings, and re-structures with all content. `ProcessingPipeline` then calls `store.refreshCard` which calls `CardDao.refreshFromDraft` and `reconcileDraft` (`data/CardReconcile.kt`):
+- Title, summary and body are regenerated unless their names are in `userEditedFields`.
+- Tags and questions are replaced unless the user edited them.
+- A question the user resolved stays resolved when the model asks it again.
+- Card status and creation time are untouched.
+- If reprocessing fails, the card stays as it was and the capture shows in the pending list as failed or queued with Retry, like any capture.
+
 ### Known limitations
+- No pan or zoom. The page is one screen.
+- Process death while on the canvas loses the unsaved strokes.
+- WorkManager `REPLACE` can let an in-flight older read finish and write a stale OCR row. The next run is still correct, because extractions are keyed per media and are deleted on edit.
+- The eraser and highlighter act per stroke.
+- Ink natives and the canvas are untested on a device and on the JVM.
+
+### Known limitations (images)
 - Card detail shows only the first capture of a card.
 - The composer draft (attachments and recording) is lost if the process dies before Save.
 - No device run yet for the items listed at the top of this section.
