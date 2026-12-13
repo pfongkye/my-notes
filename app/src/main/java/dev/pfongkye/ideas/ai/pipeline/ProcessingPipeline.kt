@@ -3,23 +3,35 @@ package dev.pfongkye.ideas.ai.pipeline
 import dev.pfongkye.ideas.ai.AiException
 import dev.pfongkye.ideas.ai.CaptureContent
 import dev.pfongkye.ideas.ai.IdeaDraft
+import dev.pfongkye.ideas.ai.ImageContent
 import dev.pfongkye.ideas.ai.ProviderRegistry
 import dev.pfongkye.ideas.ai.Transcript
 import dev.pfongkye.ideas.data.CaptureStatus
+import dev.pfongkye.ideas.data.ExtractionKind
+import dev.pfongkye.ideas.data.MediaKind
 import java.io.File
 import kotlin.coroutines.cancellation.CancellationException
 
-/** A transcript that was saved by an earlier run. */
-data class StoredTranscript(val text: String, val language: String?)
+/** A media file of a capture, with the MIME type implied by its stored file name. */
+data class StoredMedia(val id: String, val kind: MediaKind, val file: File, val mimeType: String)
+
+/** A text extraction saved by an earlier run. [mediaId] is null for extractions not tied to a file. */
+data class StoredExtraction(val mediaId: String?, val kind: ExtractionKind, val text: String, val language: String?)
 
 /** Everything the pipeline reads and writes. Implemented over Room in the app and faked in tests. */
 interface PipelineStore {
-    /** The recording of the capture, or null when the capture or its audio is unknown. */
-    suspend fun audioFile(captureId: String): File?
+    /** The media files of the capture, oldest first. Empty when the capture is unknown. */
+    suspend fun media(captureId: String): List<StoredMedia>
 
-    suspend fun transcript(captureId: String): StoredTranscript?
+    suspend fun extractions(captureId: String): List<StoredExtraction>
 
-    suspend fun saveTranscript(captureId: String, transcript: Transcript, language: String?)
+    suspend fun saveTranscript(captureId: String, mediaId: String, transcript: Transcript, language: String?)
+
+    /**
+     * Saves what was read from one image or PDF: an OCR extraction, plus a DIAGRAM extraction when
+     * [content] has Mermaid. The OCR row is written last, so it marks the step as done.
+     */
+    suspend fun saveImageContent(captureId: String, mediaId: String, content: ImageContent, language: String?)
 
     suspend fun hasCard(captureId: String): Boolean
 
@@ -39,7 +51,8 @@ sealed interface PipelineOutcome {
 }
 
 /**
- * Turns a recording into a card in two steps, transcribe then structure. Each step saves its
+ * Turns a capture into a card: transcribe the recording, read each image or PDF, then structure.
+ * Shared text skips reading. Each step saves its
  * output before the next one starts, and a step whose output exists is skipped, so a failed run
  * resumes where it stopped. The audio file is only ever read.
  */
@@ -76,19 +89,66 @@ class ProcessingPipeline(
     }
 
     private suspend fun process(captureId: String) {
-        val lang = speechLanguageTag()
-        val transcript = store.transcript(captureId)?.text ?: transcribe(captureId, lang)
         if (store.hasCard(captureId)) return
-        val draft = structure(CaptureContent(transcript, lang))
+        val lang = speechLanguageTag()
+        val media = store.media(captureId)
+        if (media.isEmpty() || media.any { !it.file.exists() }) {
+            throw if (media.any { it.kind == MediaKind.AUDIO } || media.isEmpty()) AiException.MissingAudio() else AiException.MissingMedia()
+        }
+        val saved = store.extractions(captureId)
+        val hasVisual = media.any { it.kind == MediaKind.IMAGE || it.kind == MediaKind.PDF || it.kind == MediaKind.TEXT }
+
+        var transcript = ""
+        media.firstOrNull { it.kind == MediaKind.AUDIO }?.let { audio ->
+            transcript = saved.firstOrNull { it.kind == ExtractionKind.TRANSCRIPT }?.text
+                ?: transcribe(captureId, audio, lang, hasVisual)
+        }
+
+        val documents = mutableListOf<String>()
+        val diagrams = mutableListOf<String>()
+        for (item in media) {
+            when (item.kind) {
+                MediaKind.TEXT -> item.file.readText().trim().takeIf { it.isNotEmpty() }?.let { documents += it }
+                MediaKind.IMAGE, MediaKind.PDF -> {
+                    val done = saved.firstOrNull { it.kind == ExtractionKind.OCR && it.mediaId == item.id }
+                    if (done != null) {
+                        done.text.takeIf { it.isNotBlank() }?.let { documents += it }
+                        saved.firstOrNull { it.kind == ExtractionKind.DIAGRAM && it.mediaId == item.id }
+                            ?.let { diagrams += it.text }
+                    } else {
+                        val content = readImage(item, lang)
+                        store.saveImageContent(captureId, item.id, content, lang)
+                        content.text.takeIf { it.isNotBlank() }?.let { documents += it }
+                        content.mermaid?.let { diagrams += it }
+                    }
+                }
+                MediaKind.AUDIO -> Unit
+            }
+        }
+        if (transcript.isBlank() && documents.isEmpty() && diagrams.isEmpty()) throw AiException.EmptyContent()
+        val draft = structure(CaptureContent(transcript, lang, documents, diagrams))
         store.createCard(captureId, draft)
     }
 
-    private suspend fun transcribe(captureId: String, lang: String?): String {
-        val audio = store.audioFile(captureId)?.takeIf { it.exists() } ?: throw AiException.MissingAudio()
-        val transcript = providers.speechToText().transcribe(audio, lang)
-        if (transcript.text.length < MIN_TRANSCRIPT_CHARS) throw AiException.EmptyTranscript()
-        store.saveTranscript(captureId, transcript, lang)
+    private suspend fun transcribe(captureId: String, audio: StoredMedia, lang: String?, hasOtherContent: Boolean): String {
+        val transcript = providers.speechToText().transcribe(audio.file, lang)
+        if (transcript.text.length < MIN_TRANSCRIPT_CHARS) {
+            // A silent recording next to images is fine. A voice-only capture has nothing to work with.
+            if (hasOtherContent) return ""
+            throw AiException.EmptyTranscript()
+        }
+        store.saveTranscript(captureId, audio.id, transcript, lang)
         return transcript.text
+    }
+
+    /** Invalid model output is retried once, like structuring. */
+    private suspend fun readImage(item: StoredMedia, lang: String?): ImageContent {
+        val reader = providers.imageReader()
+        return try {
+            reader.read(item.file, item.mimeType, lang)
+        } catch (e: AiException.InvalidOutput) {
+            reader.read(item.file, item.mimeType, lang)
+        }
     }
 
     /** Invalid model output is retried once, then the capture fails (docs/design.md). */

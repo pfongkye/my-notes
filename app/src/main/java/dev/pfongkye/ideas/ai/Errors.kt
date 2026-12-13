@@ -36,6 +36,18 @@ sealed class AiException(message: String, val retryable: Boolean, cause: Throwab
     /** A failure the app did not anticipate. The message is fixed so nothing sensitive leaks. */
     class Unexpected(cause: Throwable) : AiException("Processing failed unexpectedly", retryable = false, cause = cause)
 
+    /** The image or PDF is too big to send inline to the provider. */
+    class FileTooLarge : AiException("The file is too large to send for reading", retryable = false)
+
+    /** The provider cannot read this file type. */
+    class UnsupportedFile(mimeType: String) :
+        AiException("This provider cannot read files of type $mimeType", retryable = false)
+
+    /** Nothing readable was found in the capture. */
+    class EmptyContent : AiException("No text was found in the capture", retryable = false)
+
+    class MissingMedia : AiException("A media file of the capture is missing", retryable = false)
+
     class MissingAudio : AiException("The recording file is missing", retryable = false)
 
     private companion object {

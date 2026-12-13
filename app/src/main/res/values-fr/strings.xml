@@ -80,6 +80,8 @@
     <string name="settings_mode_on_device_unavailable">Sur l\'appareil : disponible dans une prochaine version</string>
     <string name="settings_provider_label">Fournisseur</string>
     <string name="settings_model_label">Nom du modèle</string>
+    <string name="settings_capability_image_reading">Lecture d\'images et de PDF</string>
+    <string name="settings_disclosure_image_reading">La lecture d\'images dans le cloud envoie vos images et PDF au fournisseur choisi.</string>
     <string name="settings_disclosure_stt">La transcription vocale dans le cloud envoie l\'audio de votre enregistrement au fournisseur choisi.</string>
     <string name="settings_disclosure_structuring">La structuration dans le cloud envoie le texte de la transcription au fournisseur choisi. Aucun audio n\'est envoyé à cette étape.</string>
     <string name="settings_keys_title">Clés d\'API</string>

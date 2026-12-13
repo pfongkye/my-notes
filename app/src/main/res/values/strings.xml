@@ -80,6 +80,8 @@
     <string name="settings_mode_on_device_unavailable">On-device: available in a later version</string>
     <string name="settings_provider_label">Provider</string>
     <string name="settings_model_label">Model name</string>
+    <string name="settings_capability_image_reading">Image and PDF reading</string>
+    <string name="settings_disclosure_image_reading">Cloud image reading sends your images and PDFs to the selected provider.</string>
     <string name="settings_disclosure_stt">Cloud speech-to-text sends the audio of your recording to the selected provider.</string>
     <string name="settings_disclosure_structuring">Cloud structuring sends the transcript text to the selected provider. No audio is sent in this step.</string>
     <string name="settings_keys_title">API keys</string>
