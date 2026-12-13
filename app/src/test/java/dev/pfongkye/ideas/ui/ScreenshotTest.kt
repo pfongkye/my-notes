@@ -4,7 +4,11 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -16,6 +20,9 @@ import dev.pfongkye.ideas.data.CardEntity
 import dev.pfongkye.ideas.data.CardStatus
 import dev.pfongkye.ideas.data.LanguageChoice
 import dev.pfongkye.ideas.data.MediaKind
+import dev.pfongkye.ideas.draw.DrawingState
+import dev.pfongkye.ideas.draw.DrawnStroke
+import dev.pfongkye.ideas.draw.PendingDrawing
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -189,5 +196,43 @@ class ScreenshotTest {
     @Test
     fun settingsScreen() = shoot("settings", height = 1500) {
         SettingsScreen(settings, false, null, LanguageChoice.AUTO, LanguageChoice.FR, noActions)
+    }
+
+    @Test
+    fun drawingLibrary() = shoot("library") {
+        LibraryScreen(
+            false, 0, null, cards, pending, null, { QueuedReason.MISSING_KEY }, AttachActions({}, {}, {}, {}), {}, {}, {}, {}, {}, {}, {},
+        )
+    }
+
+    @Test
+    fun drawingComposerRecording() = shoot("composer-recording") {
+        val sketch = picture("sketch", Color.rgb(250, 250, 250))
+        val files = listOf(
+            Attachment("a", "drawing.png", MediaKind.IMAGE, PendingDrawing(sketch, File(sketch.parentFile, "sketch.ink"))) { sketch.inputStream() },
+        )
+        ComposerScreen(ComposerState(files, recording = true), AttachActions({}, {}, {}, {}), {}, {}, {}, {}, {})
+    }
+
+    @Test
+    fun drawingCardEditAction() = shoot("card-drawing") {
+        val image = picture("card-sketch", Color.rgb(250, 250, 250))
+        CardDetailScreen(
+            detail, null, CardSource("c1", now, null, null, listOf(image), 0, mapOf(image.path to "m1")),
+            null, {}, {}, { _, _ -> }, {}, {},
+        )
+    }
+
+    /**
+     * Only the bars of the canvas screen. Ink's native library does not load under Robolectric
+     * (UnsatisfiedLinkError), so the drawing surface is an empty white box, not a rendering of Ink.
+     */
+    @Test
+    fun drawingScreenChromeOnly() = shoot("draw-chrome-only") {
+        val actions = DrawActions({}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }, {}, {}, {})
+        DrawScreen(
+            DrawingState<DrawnStroke>(), loading = false, saving = false, message = null, actions = actions,
+            canvas = { _, _ -> Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.White)) },
+        )
     }
 }

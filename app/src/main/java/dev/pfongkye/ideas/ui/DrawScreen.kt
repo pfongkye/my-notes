@@ -86,6 +86,8 @@ fun DrawScreen(
     saving: Boolean,
     message: DrawMessage?,
     actions: DrawActions,
+    /** The drawing surface. Replaceable so the toolbar and bars can be rendered where Ink's native library cannot load. */
+    canvas: @Composable (DrawingState<DrawnStroke>, DrawActions) -> Unit = { s, a -> DrawingCanvas(s, a) },
 ) {
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     val requestLeave = { if (state.dirty) confirmDiscard = true else actions.onDiscard() }
@@ -117,7 +119,7 @@ fun DrawScreen(
                 if (loading || saving) {
                     CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
                 } else {
-                    DrawingCanvas(state, actions)
+                    canvas(state, actions)
                 }
             }
         }
