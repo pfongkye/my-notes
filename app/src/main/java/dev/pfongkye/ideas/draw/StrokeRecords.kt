@@ -33,6 +33,7 @@ object StrokeRecordCodec {
     private const val MAGIC = 0x494E4B31 // "INK1"
     private const val VERSION = 1
     private const val MAX_STROKES = 100_000
+    private const val CHUNK_BYTES = 64 * 1024
     private const val MAX_INPUT_BYTES = 32 * 1024 * 1024
 
     fun encode(records: List<StrokeRecord>, output: OutputStream) {
@@ -63,13 +64,25 @@ object StrokeRecordCodec {
                 val width = data.readFloat()
                 val size = data.readInt()
                 if (size !in 0..MAX_INPUT_BYTES) throw IOException("Invalid stroke size")
-                val bytes = ByteArray(size)
-                data.readFully(bytes)
-                StrokeRecord(tool, color, width, bytes)
+                StrokeRecord(tool, color, width, readBytes(data, size))
             }
         } catch (e: java.io.EOFException) {
             throw IOException("Truncated drawing file", e)
         }
+    }
+
+    /** Reads [size] bytes in chunks, so a corrupt length field fails at the end of the data instead of allocating it all. */
+    private fun readBytes(data: DataInputStream, size: Int): ByteArray {
+        val out = ByteArrayOutputStream(minOf(size, CHUNK_BYTES))
+        val chunk = ByteArray(minOf(size, CHUNK_BYTES))
+        var left = size
+        while (left > 0) {
+            val n = data.read(chunk, 0, minOf(left, chunk.size))
+            if (n < 0) throw java.io.EOFException()
+            out.write(chunk, 0, n)
+            left -= n
+        }
+        return out.toByteArray()
     }
 
     fun toBytes(records: List<StrokeRecord>): ByteArray = ByteArrayOutputStream().also { encode(records, it) }.toByteArray()

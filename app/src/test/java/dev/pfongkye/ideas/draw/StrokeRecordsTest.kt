@@ -57,4 +57,14 @@ class StrokeRecordsTest {
         DrawingFiles.sidecarOf(png).writeBytes(StrokeRecordCodec.toBytes(records))
         assertEquals(DrawingFiles.sidecarOf(png), DrawingFiles.strokesOf(png))
     }
+
+    @Test
+    fun hugeLengthFieldInATinyFileIsRejectedWithoutAllocatingIt() {
+        val bytes = StrokeRecordCodec.toBytes(listOf(StrokeRecord(PenTool.PEN, 0, 1f, byteArrayOf(1, 2))))
+        // The last four bytes before the 2 input bytes are the length. Claim 30 MB.
+        val at = bytes.size - 2 - 4
+        val claimed = 30 * 1024 * 1024
+        for (k in 0..3) bytes[at + k] = (claimed shr (24 - 8 * k)).toByte()
+        assertRejected(bytes)
+    }
 }
