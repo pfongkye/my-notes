@@ -100,6 +100,10 @@ Saving an edited drawing replaces the PNG and sidecar, deletes that media's OCR 
 - Process death while on the canvas loses the unsaved strokes.
 - WorkManager `REPLACE` can let an in-flight older read finish and write a stale OCR row. The next run is still correct, because extractions are keyed per media and are deleted on edit.
 - The eraser and highlighter act per stroke.
+- A drawing that fails to save (library or card detail) stays on the canvas and the screen shows an error. A drawing whose stored strokes failed to load cannot be saved, so it cannot overwrite the old one.
+- A drawing edited while its capture is processing relies on the WorkManager `REPLACE` behaviour above: the older run can finish first, and the queued run then corrects the card.
+- The highlighter is told from the pen by comparing the stored brush family. This is untested on a device. Check a save, reopen and compare.
+- The composer drawing edit looks up its attachment in the shared composer state, so after process death a save adds an attachment instead of replacing one.
 - Ink natives and the canvas are untested on a device and on the JVM.
 
 ### Known limitations (images)

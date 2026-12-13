@@ -40,6 +40,7 @@ class DrawViewModel(application: Application) : AndroidViewModel(application) {
 
     private var sessionKey: String? = null
     private var erasing = false
+    private var loadFailed = false
 
     /**
      * Opens a drawing session. Calling it again with the same [key], for example after rotation,
@@ -51,6 +52,7 @@ class DrawViewModel(application: Application) : AndroidViewModel(application) {
         state = DrawingState()
         message = null
         saving = false
+        loadFailed = false
         loading = true
         viewModelScope.launch {
             try {
@@ -60,7 +62,11 @@ class DrawViewModel(application: Application) : AndroidViewModel(application) {
                     if (sessionKey == key) state = DrawingState(history = DrawingHistory(loaded))
                 }
             } catch (e: Exception) {
-                if (sessionKey == key) message = DrawMessage.LOAD_FAILED
+                if (sessionKey == key) {
+                    // Saving a blank page would overwrite the stored drawing, so saving stays off.
+                    loadFailed = true
+                    message = DrawMessage.LOAD_FAILED
+                }
             } finally {
                 if (sessionKey == key) loading = false
             }
@@ -71,9 +77,15 @@ class DrawViewModel(application: Application) : AndroidViewModel(application) {
     fun close() {
         sessionKey = null
         state = DrawingState()
+        loadFailed = false
         loading = false
         saving = false
         message = null
+    }
+
+    /** The stored drawing could not be written. The strokes stay on the canvas so the user can save again. */
+    fun saveFailed() {
+        message = DrawMessage.SAVE_FAILED
     }
 
     fun dismissMessage() {
@@ -123,7 +135,7 @@ class DrawViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Writes the PNG and the strokes to the cache and hands them to [onSaved]. */
     fun save(onSaved: (PendingDrawing) -> Unit) {
-        if (saving || loading || !state.canSave) return
+        if (saving || loading || loadFailed || !state.canSave) return
         saving = true
         message = null
         val strokes = state.history.items

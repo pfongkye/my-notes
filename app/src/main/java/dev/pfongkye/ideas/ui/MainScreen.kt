@@ -278,17 +278,27 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                     onEraseAt = draw::eraseAt,
                     onSave = {
                         draw.save { pending ->
-                            when (target) {
-                                DrawTarget.NewCapture -> viewModel.importDrawing(pending) { outcome ->
-                                    Toast.makeText(context, importOutcomeText(outcome), Toast.LENGTH_LONG).show()
-                                }
-                                is DrawTarget.Composer -> composer?.addDrawing(pending, target.attachmentId)
-                                is DrawTarget.Card -> viewModel.replaceDrawing(target.mediaId, pending) { saved ->
-                                    val text = if (saved) R.string.draw_saved_reprocessing else R.string.import_failed
-                                    Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+                            // The canvas closes only once the drawing is stored. On failure the strokes stay for another try.
+                            fun stored(ok: Boolean, done: Int) {
+                                if (ok) {
+                                    Toast.makeText(context, done, Toast.LENGTH_LONG).show()
+                                    finish()
+                                } else {
+                                    draw.saveFailed()
                                 }
                             }
-                            finish()
+                            when (target) {
+                                DrawTarget.NewCapture -> viewModel.importDrawing(pending) { outcome ->
+                                    stored(outcome != ImportOutcome.FAILED, importOutcomeText(outcome))
+                                }
+                                is DrawTarget.Composer -> {
+                                    composer?.addDrawing(pending, target.attachmentId)
+                                    finish()
+                                }
+                                is DrawTarget.Card -> viewModel.replaceDrawing(target.mediaId, pending) { saved ->
+                                    stored(saved, R.string.draw_saved_reprocessing)
+                                }
+                            }
                         }
                     },
                     onDiscard = ::finish,
