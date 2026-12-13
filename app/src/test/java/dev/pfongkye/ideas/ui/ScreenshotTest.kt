@@ -25,6 +25,7 @@ import dev.pfongkye.ideas.data.CardEntity
 import dev.pfongkye.ideas.data.CardStatus
 import dev.pfongkye.ideas.data.LanguageChoice
 import dev.pfongkye.ideas.data.MediaKind
+import dev.pfongkye.ideas.draw.DrawTool
 import dev.pfongkye.ideas.draw.DrawingState
 import dev.pfongkye.ideas.draw.DrawnStroke
 import dev.pfongkye.ideas.draw.PendingDrawing
@@ -283,5 +284,28 @@ class ScreenshotTest {
     @Test
     fun cardDetailFont13() = shootScaled("card-detail-font1.3", 1.3f) {
         CardDetailScreen(detail, null, source, null, {}, {}, { _, _ -> }, {}, {})
+    }
+
+    private val drawActions = DrawActions({}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }, {}, {}, {})
+    private val whiteCanvas = @Composable { _: DrawingState<DrawnStroke>, _: DrawActions ->
+        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.White))
+    }
+
+    /** Ink does not load under Robolectric, so the canvas is a white box: only the toolbar with the Text tool is shown. */
+    @Test
+    fun drawTextToolbar() = shootScaled("draw-text-toolbar", 1.3f) {
+        DrawScreen(
+            DrawingState<DrawnStroke>().withTool(DrawTool.TEXT), loading = false, saving = false, message = null,
+            actions = drawActions, canvas = whiteCanvas,
+        )
+    }
+
+    /** Text editing state: the toolbar shows the delete action. The text on the canvas is not rendered (needs Ink). */
+    @Test
+    fun drawTextEditing() = shootScaled("draw-text-editing", 1.3f) {
+        DrawScreen(
+            DrawingState<DrawnStroke>().withTool(DrawTool.TEXT), loading = false, saving = false, message = null,
+            actions = drawActions, editing = TextEdit(1, "Idea", 40f, 80f, 18f, android.graphics.Color.BLACK), canvas = whiteCanvas,
+        )
     }
 }

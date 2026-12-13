@@ -266,6 +266,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                 loading = draw.loading,
                 saving = draw.saving,
                 message = draw.message,
+                editing = draw.editing,
                 actions = DrawActions(
                     onTool = draw::setTool,
                     onColor = draw::setColor,
@@ -303,6 +304,13 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                     },
                     onDiscard = ::finish,
                     onDismissMessage = draw::dismissMessage,
+                    onTextTap = draw::tapText,
+                    onTextEdit = draw::editText,
+                    onTextCommit = draw::commitText,
+                    onTextDelete = draw::deleteText,
+                    onTextDragStart = draw::beginTextDrag,
+                    onTextDrag = draw::dragText,
+                    onTextDragEnd = draw::endTextDrag,
                 ),
             )
         }

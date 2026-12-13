@@ -145,6 +145,8 @@
     <string name="draw_pen">Pen</string>
     <string name="draw_highlighter">Highlighter</string>
     <string name="draw_eraser">Eraser</string>
+    <string name="draw_text">Text</string>
+    <string name="draw_text_delete">Delete text</string>
     <string name="draw_thin">Thin</string>
     <string name="draw_thick">Thick</string>
     <string name="draw_undo">Undo</string>

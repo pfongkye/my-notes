@@ -143,6 +143,8 @@
     <string name="draw_pen">Stylo</string>
     <string name="draw_highlighter">Surligneur</string>
     <string name="draw_eraser">Gomme</string>
+    <string name="draw_text">Texte</string>
+    <string name="draw_text_delete">Supprimer le texte</string>
     <string name="draw_thin">Fin</string>
     <string name="draw_thick">Épais</string>
     <string name="draw_undo">Défaire</string>

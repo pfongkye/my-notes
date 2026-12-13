@@ -60,6 +60,7 @@ Two limits to plan around:
   - Third-party drawing libraries: rejected, the project only uses legitimate, well-known, stable libraries.
   - Ink 1.1.0-alpha13: rejected as unstable.
 - **Own `.ink` container.** `ink-storage` only encodes stroke input batches and brush families, not whole strokes, so strokes are saved in `draw/StrokeRecords.kt` and the brush is rebuilt from stock brushes. Stored next to the PNG, so there is no Room schema change and no migration.
+- **Text in the same `.ink` file, as a trailing section.** One file keeps strokes and text saved and deleted together, and old files and old readers are unaffected (no Room change, no migration). A separate sidecar would need its own cleanup and could get out of sync. Text is drawn with `android.graphics` because Ink has no text primitive; the export measures width with `Paint.measureText` (so wide glyphs are not cropped), while hit testing uses a per-character estimate that counts CJK and similar characters as one em, which keeps it pure and JVM-testable. Rejected: a third-party text library.
 - **Edit reprocesses the card, never overwrites user edits.** See "Editing a saved drawing" in `design.md`.
 - **APK size cost.** Debug 38,131,432 to 46,985,813 bytes (+8.9 MB). Release, unsigned and unminified, 28,824,184 to 36,053,673 bytes (+7.2 MB). Ink alone was +6.8 MB debug. Both include all ABIs. Minification and ABI splits are not set up.
 - **Untested natively.** Ink's native library does not load on the host JVM, so the canvas has only been compiled, not run (device test pending).

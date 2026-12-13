@@ -7,6 +7,20 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.LineHeightStyle
+import dev.pfongkye.ideas.draw.TextBoxes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -72,6 +86,13 @@ class DrawActions(
     val onSave: () -> Unit,
     val onDiscard: () -> Unit,
     val onDismissMessage: () -> Unit,
+    val onTextTap: (Float, Float) -> Unit = { _, _ -> },
+    val onTextEdit: (String) -> Unit = {},
+    val onTextCommit: () -> Unit = {},
+    val onTextDelete: () -> Unit = {},
+    val onTextDragStart: (Float, Float) -> Unit = { _, _ -> },
+    val onTextDrag: (Float, Float) -> Unit = { _, _ -> },
+    val onTextDragEnd: () -> Unit = {},
 )
 
 /**
@@ -87,11 +108,15 @@ fun DrawScreen(
     saving: Boolean,
     message: DrawMessage?,
     actions: DrawActions,
+    /** The text box open in the keyboard, if any. */
+    editing: TextEdit? = null,
     /** The drawing surface. Replaceable so the toolbar and bars can be rendered where Ink's native library cannot load. */
-    canvas: @Composable (DrawingState<DrawnStroke>, DrawActions) -> Unit = { s, a -> DrawingCanvas(s, a) },
+    canvas: @Composable (DrawingState<DrawnStroke>, DrawActions) -> Unit = { s, a -> DrawingCanvas(s, a, editing) },
 ) {
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
-    val requestLeave = { if (state.dirty) confirmDiscard = true else actions.onDiscard() }
+    val typing = editing != null && editing.text.isNotBlank() &&
+        (editing.id == null || state.history.texts.firstOrNull { it.id == editing.id }?.text != editing.text)
+    val requestLeave = { if (state.dirty || typing) confirmDiscard = true else actions.onDiscard() }
     BackHandler(onBack = requestLeave)
     Scaffold(
         topBar = {
@@ -105,7 +130,7 @@ fun DrawScreen(
                 },
             )
         },
-        bottomBar = { DrawToolbar(state, actions) },
+        bottomBar = { DrawToolbar(state, actions, editing != null) },
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
             message?.let {
@@ -142,13 +167,14 @@ fun DrawScreen(
 }
 
 @Composable
-private fun DrawingCanvas(state: DrawingState<DrawnStroke>, actions: DrawActions) {
+private fun DrawingCanvas(state: DrawingState<DrawnStroke>, actions: DrawActions, editing: TextEdit?) {
     val density = LocalDensity.current.density
     val renderer = remember { CanvasStrokeRenderer.create() }
     // Ink works in dp, so pointer positions (px) are scaled down by the density.
     val pointerToWorld = remember(density) { Matrix().apply { scale(1f / density, 1f / density) } }
     val brush = remember(state.settings) { InkDrawing.brushFor(state.settings) }
     val eraser = state.settings.tool == DrawTool.ERASER
+    val textTool = state.settings.tool == DrawTool.TEXT
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -158,20 +184,73 @@ private fun DrawingCanvas(state: DrawingState<DrawnStroke>, actions: DrawActions
                     Modifier.pointerInput(density) {
                         awaitEraserGestures(density, actions.onEraseStart, actions.onEraseAt)
                     }
+                } else if (textTool) {
+                    // A tap opens or creates a box, a drag moves the box under the finger. Keyed on the density only,
+                    // because the actions read the current state themselves and a restart would cut a gesture.
+                    Modifier
+                        .pointerInput(density) {
+                            detectTapGestures { actions.onTextTap(it.x / density, it.y / density) }
+                        }
+                        .pointerInput(density) {
+                            detectDragGestures(
+                                onDragStart = { actions.onTextDragStart(it.x / density, it.y / density) },
+                                onDragEnd = actions.onTextDragEnd,
+                                onDragCancel = actions.onTextDragEnd,
+                            ) { change, delta ->
+                                change.consume()
+                                actions.onTextDrag(delta.x / density, delta.y / density)
+                            }
+                        }
                 } else {
                     Modifier
                 },
             ),
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            drawIntoCanvas { InkDrawing.draw(it.nativeCanvas, state.history.items, density, renderer) }
+            drawIntoCanvas {
+                InkDrawing.draw(it.nativeCanvas, state.history.items, density, renderer)
+                InkDrawing.drawTexts(it.nativeCanvas, state.history.texts, density, skipId = editing?.id)
+            }
         }
-        InProgressStrokes(
-            defaultBrush = brush,
-            pointerEventToWorldTransform = pointerToWorld,
-            onStrokesFinished = actions.onStrokesFinished,
-        )
+        if (!textTool) {
+            InProgressStrokes(
+                defaultBrush = brush,
+                pointerEventToWorldTransform = pointerToWorld,
+                onStrokesFinished = actions.onStrokesFinished,
+            )
+        }
+        if (editing != null && textTool) TextEditor(editing, actions)
     }
+}
+
+/** The text field over the box being typed. It sits at the box position and uses the font size of the drawn text. */
+@Composable
+private fun TextEditor(edit: TextEdit, actions: DrawActions) {
+    val focus = remember { FocusRequester() }
+    val density = LocalDensity.current
+    var hadFocus by remember(edit.id, edit.x, edit.y) { mutableStateOf(false) }
+    LaunchedEffect(edit.id, edit.x, edit.y) { focus.requestFocus() }
+    BasicTextField(
+        value = edit.text,
+        onValueChange = actions.onTextEdit,
+        textStyle = TextStyle(
+            color = Color(edit.colorArgb),
+            fontSize = with(density) { edit.sizeDp.dp.toSp() },
+            lineHeight = with(density) { (edit.sizeDp * TextBoxes.LINE_HEIGHT).dp.toSp() },
+            lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+        ),
+        cursorBrush = SolidColor(Color(edit.colorArgb)),
+        modifier = Modifier
+            .offset(edit.x.dp, edit.y.dp)
+            // Unbounded width keeps long lines unwrapped, like the lines that drawTexts paints.
+            .wrapContentWidth(Alignment.Start, unbounded = true)
+            .widthIn(min = TextBoxes.MIN_TOUCH_DP.dp)
+            .focusRequester(focus)
+            // Losing focus ends the typing. The initial unfocused state is not a loss.
+            .onFocusChanged {
+                if (it.isFocused) hadFocus = true else if (hadFocus) actions.onTextCommit()
+            },
+    )
 }
 
 /** Reports every pointer position of a drag without consuming it, in dp. */
@@ -195,7 +274,7 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.awaitEra
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DrawToolbar(state: DrawingState<DrawnStroke>, actions: DrawActions) {
+private fun DrawToolbar(state: DrawingState<DrawnStroke>, actions: DrawActions, editingText: Boolean) {
     Surface(tonalElevation = 3.dp) {
         Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 4.dp)) {
             // Chips wrap onto a second line when the labels are long (French) or the screen is narrow.
@@ -206,6 +285,7 @@ private fun DrawToolbar(state: DrawingState<DrawnStroke>, actions: DrawActions) 
                 ToolChip(state, DrawTool.PEN, R.string.draw_pen, actions)
                 ToolChip(state, DrawTool.HIGHLIGHTER, R.string.draw_highlighter, actions)
                 ToolChip(state, DrawTool.ERASER, R.string.draw_eraser, actions)
+                ToolChip(state, DrawTool.TEXT, R.string.draw_text, actions)
                 FilterChip(
                     selected = !state.settings.thick,
                     onClick = { actions.onThick(false) },
@@ -230,7 +310,8 @@ private fun DrawToolbar(state: DrawingState<DrawnStroke>, actions: DrawActions) 
             ) {
                 TextButton(onClick = actions.onUndo, enabled = state.history.canUndo) { Text(stringResource(R.string.draw_undo)) }
                 TextButton(onClick = actions.onRedo, enabled = state.history.canRedo) { Text(stringResource(R.string.draw_redo)) }
-                TextButton(onClick = actions.onClear, enabled = state.history.items.isNotEmpty()) { Text(stringResource(R.string.draw_clear)) }
+                TextButton(onClick = actions.onTextDelete, enabled = editingText) { Text(stringResource(R.string.draw_text_delete)) }
+                TextButton(onClick = actions.onClear, enabled = state.canSave) { Text(stringResource(R.string.draw_clear)) }
             }
         }
     }
