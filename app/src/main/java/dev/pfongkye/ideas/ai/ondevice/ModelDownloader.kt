@@ -52,7 +52,7 @@ sealed class ModelDownloadException(message: String) : Exception(message) {
  *  - checks free space (size to fetch plus [spaceMarginBytes]) before writing;
  *  - hashes the whole file with SHA-256 and compares it to the catalogue hash, or when that is null to
  *    the Hugging Face `X-Linked-Etag` header (the LFS etag is the SHA-256 of the file);
- *  - fails closed: with no catalogue hash and no valid `X-Linked-Etag` the file is deleted, not installed;
+ *  - fails closed: with no catalogue hash and no valid `X-Linked-Etag` it stops before reading the body;
  *  - deletes a file whose hash differs and renames the verified file to its final name atomically.
  */
 class ModelDownloader(
@@ -73,13 +73,15 @@ class ModelDownloader(
             try {
                 val meta = ResponseMeta()
                 fetch(model, part, meta, onProgress)
-                verifyAndInstall(model, part, expectedHash(model, meta))
+                val expected = expectedHash(model, meta)
+                if (expected == null) {
+                    part.delete() // only reached when the part file was already complete: nothing left to resume
+                    throw ModelDownloadException.Unverifiable()
+                }
+                verifyAndInstall(model, part, expected)
             } catch (e: CancellationException) {
                 throw e // keep the .part file so a later start resumes
             } catch (e: ModelDownloadException.ChecksumMismatch) {
-                part.delete()
-                throw e
-            } catch (e: ModelDownloadException.Unverifiable) {
                 part.delete()
                 throw e
             } catch (e: ModelDownloadException.Storage) {
@@ -122,6 +124,9 @@ class ModelDownloader(
                     }
                     r.code == 401 || r.code == 403 -> throw ModelDownloadException.AuthRequired(r.code)
                     r.code == 206 || r.code == 200 -> {
+                        // Fail closed before the first body byte: the expected hash is known from the headers.
+                        // An existing .part file is left untouched.
+                        if (expectedHash(model, meta) == null) throw ModelDownloadException.Unverifiable()
                         val resumed = r.code == 206 && offset > 0 && rangeStart(r) == offset
                         if (!resumed) {
                             if (r.code == 206 && offset > 0) throw ModelDownloadException.Http(206)
@@ -219,8 +224,7 @@ class ModelDownloader(
         throw ModelDownloadException.Network(e)
     }
 
-    private suspend fun verifyAndInstall(model: CatalogueModel, part: File, expected: String?): File {
-        if (expected == null) throw ModelDownloadException.Unverifiable()
+    private suspend fun verifyAndInstall(model: CatalogueModel, part: File, expected: String): File {
         try {
             val context = coroutineContext
             val actual = sha256(part) { context.ensureActive() }

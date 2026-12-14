@@ -125,6 +125,33 @@ class ModelDownloaderTest {
     }
 
     @Test
+    fun unverifiableFailsBeforeReadingTheBody() = runTest {
+        serve { full() }
+        val m = model(sha = null)
+        var progressCalls = 0
+        try {
+            downloader().download(m) { _, _ -> progressCalls++ }
+            fail("expected unverifiable")
+        } catch (_: ModelDownloadException.Unverifiable) {
+        }
+        assertEquals(0, progressCalls)
+        assertFalse(store.partFile(m).exists())
+    }
+
+    @Test
+    fun unverifiableKeepsAnExistingPartFile() = runTest {
+        serve { rangeAware(it) }
+        val m = model(sha = null)
+        writePart(m, 4000)
+        try {
+            downloader().download(m)
+            fail("expected unverifiable")
+        } catch (_: ModelDownloadException.Unverifiable) {
+        }
+        assertEquals(4000L, store.partFile(m).length())
+    }
+
+    @Test
     fun localFileErrorIsStorageNotNetwork() = runTest {
         serve { full() }
         val m = model()
