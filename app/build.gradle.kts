@@ -21,6 +21,8 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
+        // The app targets phones (minSdk 34). arm64 only keeps the LiteRT-LM and Ink natives from doubling the APK (no x86_64 emulator).
+        ndk { abiFilters += "arm64-v8a" }
     }
 
     // Test builds are signed with a stable key when the CI secrets are set, so a new
@@ -109,6 +111,10 @@ dependencies {
     implementation(libs.androidx.ink.storage)
     implementation(libs.androidx.ink.strokes)
     implementation(libs.androidx.webkit)
+    implementation(libs.litertlm.android)
+    // litertlm-android pulls Fragment 1.1.0 onto the compile classpath (through Play services), which
+    // trips the InvalidFragmentVersionForActivityResult lint error. Pin a current version.
+    implementation(libs.androidx.fragment)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
