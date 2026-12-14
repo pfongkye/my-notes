@@ -12,6 +12,7 @@ import dev.pfongkye.ideas.ai.ondevice.DownloadStatus
 import dev.pfongkye.ideas.ai.ondevice.ModelBenchmarkService
 import dev.pfongkye.ideas.ai.ondevice.ModelFileState
 import dev.pfongkye.ideas.ai.ondevice.RunningBenchmark
+import dev.pfongkye.ideas.ai.ondevice.ThermalLevel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -37,6 +38,8 @@ data class ModelsUiState(
     val usedBytes: Long = 0,
     val freeBytes: Long = 0,
     val totalRamBytes: Long = 0,
+    val availableRamBytes: Long = 0,
+    val thermal: ThermalLevel = ThermalLevel.NONE,
     val tokenSaved: Boolean = false,
     val allowMobileData: Boolean = false,
     val benchmarkRunning: RunningBenchmark? = null,
@@ -74,6 +77,8 @@ class ModelsViewModel(application: Application) : AndroidViewModel(application) 
             usedBytes = store.totalUsedBytes(),
             freeBytes = container.deviceProbe.freeStorageBytes(store.root),
             totalRamBytes = container.deviceProbe.totalRamBytes,
+            availableRamBytes = container.deviceProbe.availableRamBytes,
+            thermal = DeviceInfo.thermalLevel(container.deviceProbe.thermalStatus),
             tokenSaved = !container.secrets.getNamed(AppContainer.HF_TOKEN_NAME).isNullOrBlank(),
             allowMobileData = settings.allowMobileData,
             benchmarkRunning = running,

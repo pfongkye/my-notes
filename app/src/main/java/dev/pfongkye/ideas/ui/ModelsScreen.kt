@@ -47,6 +47,7 @@ import dev.pfongkye.ideas.ai.ondevice.DownloadStatus
 import dev.pfongkye.ideas.ai.ondevice.ModelBenchmark
 import dev.pfongkye.ideas.ai.ondevice.ModelDownloadKeys
 import dev.pfongkye.ideas.ai.ondevice.ModelFileState
+import dev.pfongkye.ideas.ai.ondevice.ThermalLevel
 import dev.pfongkye.ideas.ai.ondevice.Verdict
 
 class ModelsActions(
@@ -85,15 +86,7 @@ fun ModelsScreen(state: ModelsUiState, actions: ModelsActions) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(stringResource(R.string.models_intro), style = MaterialTheme.typography.bodySmall)
-            Text(
-                stringResource(
-                    R.string.models_storage_summary,
-                    DeviceInfo.formatBytes(state.usedBytes),
-                    DeviceInfo.formatBytes(state.freeBytes),
-                    DeviceInfo.formatBytes(state.totalRamBytes),
-                ),
-                style = MaterialTheme.typography.labelMedium,
-            )
+            DeviceCard(state)
             OptionsCard(state, actions)
             state.rows.forEach { row -> ModelCard(row, state, actions) }
             OutlinedButton(
@@ -117,6 +110,40 @@ fun ModelsScreen(state: ModelsUiState, actions: ModelsActions) {
             },
             dismissButton = { TextButton(onClick = { confirmDeleteAll = false }) { Text(stringResource(R.string.action_cancel)) } },
         )
+    }
+}
+
+@Composable
+private fun DeviceCard(state: ModelsUiState) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.models_device_title), style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.models_device_used, DeviceInfo.formatBytes(state.usedBytes)), style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.models_device_storage, DeviceInfo.formatBytes(state.freeBytes)), style = MaterialTheme.typography.bodySmall)
+            Text(
+                stringResource(
+                    R.string.models_device_ram,
+                    DeviceInfo.formatBytes(state.totalRamBytes),
+                    DeviceInfo.formatBytes(state.availableRamBytes),
+                ),
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Text(
+                stringResource(
+                    R.string.models_device_thermal,
+                    stringResource(
+                        when (state.thermal) {
+                            ThermalLevel.NONE -> R.string.models_thermal_none
+                            ThermalLevel.LIGHT -> R.string.models_thermal_light
+                            ThermalLevel.MODERATE -> R.string.models_thermal_moderate
+                            ThermalLevel.SEVERE -> R.string.models_thermal_severe
+                            ThermalLevel.CRITICAL -> R.string.models_thermal_critical
+                        },
+                    ),
+                ),
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
     }
 }
 

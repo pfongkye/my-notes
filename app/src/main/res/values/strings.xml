@@ -171,7 +171,16 @@
     <string name="settings_open_models">AI models on this device</string>
     <string name="models_title">AI models</string>
     <string name="models_intro">Models run on this device. Downloading one sends no recording, photo or note: only the model file is fetched, and the optional Hugging Face token is sent to Hugging Face. They are not used to process your notes yet.</string>
-    <string name="models_storage_summary">Models use %1$s. Free space: %2$s. Memory: %3$s</string>
+    <string name="models_device_title">This phone</string>
+    <string name="models_device_used">Space used by models: %1$s</string>
+    <string name="models_device_storage">Free storage: %1$s</string>
+    <string name="models_device_ram">Memory: %1$s in total, %2$s available</string>
+    <string name="models_device_thermal">Temperature: %1$s</string>
+    <string name="models_thermal_none">normal</string>
+    <string name="models_thermal_light">slightly warm</string>
+    <string name="models_thermal_moderate">warm</string>
+    <string name="models_thermal_severe">hot</string>
+    <string name="models_thermal_critical">too hot</string>
     <string name="models_mobile_data_title">Download on mobile data</string>
     <string name="models_mobile_data_description">Off: models download on Wi-Fi only. They are large</string>
     <string name="models_token_title">Hugging Face token</string>

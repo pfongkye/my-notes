@@ -169,7 +169,16 @@
     <string name="settings_open_models">Modèles d\'IA sur cet appareil</string>
     <string name="models_title">Modèles d\'IA</string>
     <string name="models_intro">Les modèles tournent sur cet appareil. Le téléchargement n\'envoie aucun enregistrement, photo ou note : seul le fichier du modèle est récupéré, et le jeton Hugging Face facultatif est envoyé à Hugging Face. Ils ne servent pas encore à traiter vos notes.</string>
-    <string name="models_storage_summary">Les modèles occupent %1$s. Espace libre : %2$s. Mémoire : %3$s</string>
+    <string name="models_device_title">Ce téléphone</string>
+    <string name="models_device_used">Espace utilisé par les modèles : %1$s</string>
+    <string name="models_device_storage">Stockage libre : %1$s</string>
+    <string name="models_device_ram">Mémoire : %1$s au total, %2$s disponibles</string>
+    <string name="models_device_thermal">Température : %1$s</string>
+    <string name="models_thermal_none">normale</string>
+    <string name="models_thermal_light">légèrement chaud</string>
+    <string name="models_thermal_moderate">chaud</string>
+    <string name="models_thermal_severe">très chaud</string>
+    <string name="models_thermal_critical">trop chaud</string>
     <string name="models_mobile_data_title">Télécharger en données mobiles</string>
     <string name="models_mobile_data_description">Désactivé : les modèles se téléchargent en Wi-Fi uniquement. Ils sont volumineux</string>
     <string name="models_token_title">Jeton Hugging Face</string>
