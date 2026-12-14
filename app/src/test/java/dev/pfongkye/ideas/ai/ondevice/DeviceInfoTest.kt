@@ -1,5 +1,6 @@
 package dev.pfongkye.ideas.ai.ondevice
 
+import java.util.Locale
 import android.os.PowerManager
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -9,12 +10,23 @@ import org.junit.Test
 class DeviceInfoTest {
     @Test
     fun formatsBytes() {
-        assertEquals("0 B", DeviceInfo.formatBytes(0))
-        assertEquals("1023 B", DeviceInfo.formatBytes(1023))
-        assertEquals("1.0 KB", DeviceInfo.formatBytes(1024))
-        assertEquals("75.0 MB", DeviceInfo.formatBytes(75L * 1024 * 1024))
-        assertEquals("2.4 GB", DeviceInfo.formatBytes(2_588_147_712))
-        assertEquals("3.4 GB", DeviceInfo.formatBytes(3_655_827_456))
+        assertEquals("0 B", DeviceInfo.formatBytes(0, Locale.ENGLISH))
+        assertEquals("1023 B", DeviceInfo.formatBytes(1023, Locale.ENGLISH))
+        assertEquals("1.0 KB", DeviceInfo.formatBytes(1024, Locale.ENGLISH))
+        assertEquals("75.0 MB", DeviceInfo.formatBytes(75L * 1024 * 1024, Locale.ENGLISH))
+        assertEquals("2.4 GB", DeviceInfo.formatBytes(2_588_147_712, Locale.ENGLISH))
+        assertEquals("3.4 GB", DeviceInfo.formatBytes(3_655_827_456, Locale.ENGLISH))
+    }
+
+    @Test
+    fun formatsBytesInFrench() {
+        val fr = Locale.FRENCH
+        assertEquals("0 o", DeviceInfo.formatBytes(0, fr))
+        assertEquals("1023 o", DeviceInfo.formatBytes(1023, fr))
+        assertEquals("1,0 Ko", DeviceInfo.formatBytes(1024, fr))
+        assertEquals("75,0 Mo", DeviceInfo.formatBytes(75L * 1024 * 1024, fr))
+        assertEquals("2,4 Go", DeviceInfo.formatBytes(2_588_147_712, fr))
+        assertEquals("2.4 GB", DeviceInfo.formatBytes(2_588_147_712, Locale.US))
     }
 
     @Test

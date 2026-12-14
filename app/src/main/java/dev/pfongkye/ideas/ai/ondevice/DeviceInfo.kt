@@ -58,17 +58,22 @@ object DeviceInfo {
         else -> if (status > PowerManager.THERMAL_STATUS_SEVERE) ThermalLevel.CRITICAL else ThermalLevel.NONE
     }
 
-    /** Binary units with one decimal, for example `2.4 GB` or `75.0 MB`. Always uses a dot. */
-    fun formatBytes(bytes: Long): String {
-        if (bytes < 1024) return "$bytes B"
-        val units = listOf("KB", "MB", "GB", "TB")
+    /**
+     * Binary units with one decimal, for example `2.4 GB` or `75.0 MB`. French uses its own unit
+     * symbols and decimal comma (`2,4 Go`, `75,0 Mo`, `3 o`).
+     */
+    fun formatBytes(bytes: Long, locale: Locale = Locale.getDefault()): String {
+        val french = locale.language == "fr"
+        val byteUnit = if (french) "o" else "B"
+        if (bytes < 1024) return "$bytes $byteUnit"
+        val units = if (french) listOf("Ko", "Mo", "Go", "To") else listOf("KB", "MB", "GB", "TB")
         var value = bytes.toDouble()
         var unit = -1
         while (value >= 1024 && unit < units.lastIndex) {
             value /= 1024
             unit++
         }
-        return String.format(Locale.ROOT, "%.1f %s", value, units[unit])
+        return String.format(if (french) Locale.FRANCE else Locale.ROOT, "%.1f %s", value, units[unit])
     }
 
     /** True when the device has clearly less memory than the model's hint. Marketed RAM sizes read lower than nominal, so 10% slack. */

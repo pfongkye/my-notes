@@ -34,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -100,7 +101,7 @@ fun ModelsScreen(state: ModelsUiState, actions: ModelsActions) {
         AlertDialog(
             onDismissRequest = { confirmDeleteAll = false },
             title = { Text(stringResource(R.string.models_delete_all)) },
-            text = { Text(stringResource(R.string.models_delete_all_message, DeviceInfo.formatBytes(state.usedBytes))) },
+            text = { Text(stringResource(R.string.models_delete_all_message, localizedBytes(state.usedBytes))) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDeleteAll = false
@@ -117,13 +118,13 @@ private fun DeviceCard(state: ModelsUiState) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(R.string.models_device_title), style = MaterialTheme.typography.titleSmall)
-            Text(stringResource(R.string.models_device_used, DeviceInfo.formatBytes(state.usedBytes)), style = MaterialTheme.typography.bodySmall)
-            Text(stringResource(R.string.models_device_storage, DeviceInfo.formatBytes(state.freeBytes)), style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.models_device_used, localizedBytes(state.usedBytes)), style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.models_device_storage, localizedBytes(state.freeBytes)), style = MaterialTheme.typography.bodySmall)
             Text(
                 stringResource(
                     R.string.models_device_ram,
-                    DeviceInfo.formatBytes(state.totalRamBytes),
-                    DeviceInfo.formatBytes(state.availableRamBytes),
+                    localizedBytes(state.totalRamBytes),
+                    localizedBytes(state.availableRamBytes),
                 ),
                 style = MaterialTheme.typography.bodySmall,
             )
@@ -193,7 +194,7 @@ private fun ModelCard(row: ModelRow, state: ModelsUiState, actions: ModelsAction
             Text(
                 listOfNotNull(
                     stringResource(taskLabel(model)),
-                    size?.let { DeviceInfo.formatBytes(it) },
+                    size?.let { localizedBytes(it) },
                     model.minRamGb?.let { stringResource(R.string.models_min_ram, it) },
                 ).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
@@ -203,9 +204,9 @@ private fun ModelCard(row: ModelRow, state: ModelsUiState, actions: ModelsAction
             }
             Text(
                 when {
-                    installed != null -> stringResource(R.string.models_state_installed, DeviceInfo.formatBytes(installed.bytes))
+                    installed != null -> stringResource(R.string.models_state_installed, localizedBytes(installed.bytes))
                     downloading -> stringResource(R.string.models_state_downloading)
-                    partial != null -> stringResource(R.string.models_state_partial, DeviceInfo.formatBytes(partial.bytes))
+                    partial != null -> stringResource(R.string.models_state_partial, localizedBytes(partial.bytes))
                     else -> stringResource(R.string.models_state_not_installed)
                 },
                 style = MaterialTheme.typography.labelMedium,
@@ -218,8 +219,8 @@ private fun ModelCard(row: ModelRow, state: ModelsUiState, actions: ModelsAction
                         Text(
                             stringResource(
                                 R.string.models_progress,
-                                DeviceInfo.formatBytes(d.bytes),
-                                DeviceInfo.formatBytes(d.total),
+                                localizedBytes(d.bytes),
+                                localizedBytes(d.total),
                                 d.progressPercent() ?: 0,
                             ),
                             style = MaterialTheme.typography.bodySmall,
@@ -289,7 +290,7 @@ private fun ModelCard(row: ModelRow, state: ModelsUiState, actions: ModelsAction
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text(stringResource(R.string.models_delete_title, model.displayName)) },
-            text = { Text(stringResource(R.string.models_delete_message, DeviceInfo.formatBytes(row.freedBytes))) },
+            text = { Text(stringResource(R.string.models_delete_message, localizedBytes(row.freedBytes))) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false
@@ -358,10 +359,14 @@ private fun BenchmarkResultBlock(report: BenchmarkReport) {
         Text(stringResource(R.string.models_bench_load, report.loadSeconds), style = small)
         Text(stringResource(R.string.models_bench_first, report.firstTokenSeconds), style = small)
         Text(stringResource(R.string.models_bench_speed, report.tokensPerSecond), style = small)
-        Text(stringResource(R.string.models_bench_memory, DeviceInfo.formatBytes(report.peakMemoryBytes)), style = small)
+        Text(stringResource(R.string.models_bench_memory, localizedBytes(report.peakMemoryBytes)), style = small)
         Text(
             stringResource(R.string.models_bench_thermal, thermalLabel(report.thermalBefore), thermalLabel(report.thermalAfter)),
             style = small,
         )
     }
 }
+
+@Composable
+private fun localizedBytes(bytes: Long): String =
+    DeviceInfo.formatBytes(bytes, LocalConfiguration.current.locales[0])
