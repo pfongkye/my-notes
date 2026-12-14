@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.widget.Toast
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -24,9 +26,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -40,17 +46,36 @@ import dev.pfongkye.ideas.R
 import java.io.File
 
 /**
- * Mermaid code of diagrams found in the images (R3.4). It is shown as selectable text with a Copy
- * button, not rendered, so the app needs no rendering library.
+ * Diagrams found in the images (R3.4). Each one is rendered offline by the bundled mermaid.js
+ * (tap to open full screen with pinch-zoom), with its code kept visible and copyable. When the
+ * code does not parse, an error is shown and the code stays copyable.
  */
 @Composable
 internal fun DiagramSection(diagrams: List<String>) {
     if (diagrams.isEmpty()) return
     val context = LocalContext.current
+    var enlarged by rememberSaveable { mutableStateOf<String?>(null) }
+    var failed by remember { mutableStateOf(setOf<String>()) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.card_diagram_title), style = MaterialTheme.typography.titleSmall)
         Text(stringResource(R.string.card_diagram_note), style = MaterialTheme.typography.bodySmall)
         diagrams.forEach { code ->
+            if (code in failed) {
+                Text(
+                    stringResource(R.string.card_diagram_error),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            } else {
+                Box(modifier = Modifier.fillMaxWidth().height(240.dp).clip(MaterialTheme.shapes.small)) {
+                    MermaidView(code, Modifier.fillMaxSize(), onResult = { ok -> if (!ok) failed = failed + code })
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clickable(onClickLabel = stringResource(R.string.card_diagram_open)) { enlarged = code },
+                    )
+                }
+            }
             Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.small) {
                 SelectionContainer {
                     Text(
@@ -69,6 +94,16 @@ internal fun DiagramSection(diagrams: List<String>) {
                 clipboard.setPrimaryClip(ClipData.newPlainText("mermaid", code))
                 Toast.makeText(context, R.string.card_diagram_copied, Toast.LENGTH_SHORT).show()
             }) { Text(stringResource(R.string.action_copy)) }
+        }
+    }
+    enlarged?.let { code ->
+        Dialog(onDismissRequest = { enlarged = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Box(modifier = Modifier.fillMaxSize().background(Color.White)) {
+                MermaidView(code, Modifier.fillMaxSize(), zoomable = true)
+                TextButton(onClick = { enlarged = null }, modifier = Modifier.align(Alignment.TopEnd)) {
+                    Text(stringResource(R.string.action_close))
+                }
+            }
         }
     }
 }

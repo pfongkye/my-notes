@@ -130,7 +130,10 @@
     <string name="card_raw_ocr_title">Text read from file %1$d</string>
     <string name="card_raw_ocr_empty">No text found in this file.</string>
     <string name="card_diagram_title">Diagram (Mermaid)</string>
-    <string name="card_diagram_note">Mermaid code read from a diagram in your images. Paste it into any Mermaid viewer.</string>
+    <string name="card_diagram_note">Mermaid code read from a diagram in your images. It is drawn on your device; tap the picture to enlarge and pinch to zoom.</string>
+    <string name="card_diagram_error">This diagram could not be drawn. The code below may contain an error, and you can still copy it.</string>
+    <string name="card_diagram_open">Open diagram full screen</string>
+    <string name="action_close">Close</string>
     <string name="card_diagram_copied">Copied</string>
     <string name="card_images_title">Source files</string>
     <string name="card_image_description">Source image</string>

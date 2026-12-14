@@ -128,7 +128,7 @@ fun CardDetailScreen(
                     onCancel = { editing = false },
                     onSave = { form -> onSave(form) { editing = false } },
                 )
-                else -> StructuredView(card)
+                else -> StructuredView(card, shownDiagrams = extras.diagrams)
             }
             if (view == CardView.STRUCTURED && !editing) DiagramSection(extras.diagrams)
             SourceSection(source, playingId, onPlay)
@@ -175,7 +175,7 @@ private fun StatusSelector(selected: CardStatus, onSelect: (CardStatus) -> Unit)
 }
 
 @Composable
-private fun StructuredView(card: CardDetail) {
+private fun StructuredView(card: CardDetail, shownDiagrams: List<String>) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SelectionContainer {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -186,8 +186,9 @@ private fun StructuredView(card: CardDetail) {
                 if (card.card.summary.isNotBlank()) {
                     Text(card.card.summary, style = MaterialTheme.typography.bodyLarge)
                 }
-                if (card.card.bodyMd.isNotBlank()) {
-                    Text(card.card.bodyMd, style = MaterialTheme.typography.bodyMedium)
+                val body = MermaidFences.strip(card.card.bodyMd, shownDiagrams)
+                if (body.isNotBlank()) {
+                    Text(body, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }

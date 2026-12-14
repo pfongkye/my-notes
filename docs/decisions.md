@@ -52,6 +52,16 @@ Two limits to plan around:
 - **Room v3 by AutoMigration.** Only the extraction unique index changed, so Room derives the migration. Enums are stored as strings.
 - **Prompt versions.** `structure.v2.txt` is the default and `structure.v1.txt` stays for old cards. `read-image.v1.txt` is new.
 
+## Mermaid viewer (M3)
+
+- **Bundled mermaid.js 12.4.1, MIT.** From npm (latest stable), file `dist/mermaid.min.js`, SHA-256 `9b5293fd4b93ee841010d1089147c585d2a29a7f9605070d2a0d8d3c32f90820`. Licence text in `assets/licenses/mermaid-LICENSE.txt` (SHA-256 `ec9fb67dcb25eccc416ed56e1aab819222c805a2a4bfe4cb19e7556bf2ffde80`). It supersedes the earlier "no rendering library" decision, because the user asked for a viewer. Never loaded from a CDN.
+- **androidx.webkit 1.18.0** (latest stable; 1.19.0-alpha03 rejected as unstable) for `WebViewAssetLoader`.
+- **APK size cost.** Debug 45,195,951 to 47,422,020 bytes (+2.2 MB).
+- **Fence duplicate: option (b), strip at display time.** The body would otherwise show the same code twice. Rendering fences inside the body (option a) needs a Markdown renderer for one feature. Stripping is a pure function, applied only when a DIAGRAM extraction is shown, and `body_md` is never modified (user edit rules in `CardReconcile` stay intact).
+- **CSP keeps `'unsafe-eval'`.** A search of the bundle found no `eval(` and no `new Function`, only 25 `Function("return this")` calls, the usual lodash global lookup. These are normally skipped because `self` exists in a WebView, but that cannot be confirmed without running it. With no emulator here, the directive stays. Try removing it on a device and check that diagrams still draw.
+- **Zoom** uses the WebView's built-in pinch-zoom and pan.
+- **Not verified:** actual rendering, zoom, the error path (device test pending).
+
 ## In-app drawing (M3)
 
 - **Jetpack Ink 1.0.0.** Official AndroidX library with low-latency stroke input, brushes and a stroke renderer, stable since its 1.0.0 release. Used: `ink-authoring-compose`, `ink-rendering`, `ink-strokes`, `ink-brush`, `ink-geometry`, `ink-storage`.

@@ -308,4 +308,19 @@ class ScreenshotTest {
             actions = drawActions, editing = TextEdit(1, "Idea", 40f, 80f, 18f, android.graphics.Color.BLACK), canvas = whiteCanvas,
         )
     }
+
+    /** WebView does not render under Robolectric, so the diagram area stays blank. This captures the section layout (title, intro, code, Copy) only. */
+    private fun mermaidCard() = @Composable {
+        CardDetailScreen(
+            detail.copy(card = detail.card.copy(title = "Sync flow from the whiteboard", summary = "The queue is kept until the network returns.", bodyMd = "")),
+            null, CardSource("c1", now, null, null, emptyList()), null, {}, {}, { _, _ -> }, {}, {},
+            extras = CardExtras(emptyList(), listOf(mermaid)),
+        )
+    }
+
+    @Test
+    fun mermaidSectionFont10() = shootScaled("mermaid-section-font1.0", 1.0f, height = 1100, content = mermaidCard())
+
+    @Test
+    fun mermaidSectionFont13() = shootScaled("mermaid-section-font1.3", 1.3f, height = 1300, content = mermaidCard())
 }

@@ -128,7 +128,10 @@
     <string name="card_raw_ocr_title">Texte lu dans le fichier %1$d</string>
     <string name="card_raw_ocr_empty">Aucun texte trouvé dans ce fichier.</string>
     <string name="card_diagram_title">Diagramme (Mermaid)</string>
-    <string name="card_diagram_note">Code Mermaid lu depuis un diagramme de vos images. Collez-le dans n\'importe quel lecteur Mermaid.</string>
+    <string name="card_diagram_note">Code Mermaid lu depuis un diagramme de vos images. Il est dessiné sur votre appareil ; touchez l\'image pour l\'agrandir et pincez pour zoomer.</string>
+    <string name="card_diagram_error">Ce diagramme n\'a pas pu être dessiné. Le code ci-dessous contient peut-être une erreur, et vous pouvez quand même le copier.</string>
+    <string name="card_diagram_open">Ouvrir le diagramme en plein écran</string>
+    <string name="action_close">Fermer</string>
     <string name="card_diagram_copied">Copié</string>
     <string name="card_images_title">Fichiers source</string>
     <string name="card_image_description">Image source</string>
