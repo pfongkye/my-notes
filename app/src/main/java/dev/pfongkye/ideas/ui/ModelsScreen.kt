@@ -40,11 +40,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import dev.pfongkye.ideas.R
-import dev.pfongkye.ideas.ai.ondevice.BenchmarkMath
+import dev.pfongkye.ideas.ai.ondevice.BenchmarkBackend
 import dev.pfongkye.ideas.ai.ondevice.CatalogueModel
 import dev.pfongkye.ideas.ai.ondevice.DeviceInfo
 import dev.pfongkye.ideas.ai.ondevice.DownloadStatus
-import dev.pfongkye.ideas.ai.ondevice.ModelBenchmark
 import dev.pfongkye.ideas.ai.ondevice.ModelDownloadKeys
 import dev.pfongkye.ideas.ai.ondevice.ModelFileState
 import dev.pfongkye.ideas.ai.ondevice.ThermalLevel
@@ -129,18 +128,7 @@ private fun DeviceCard(state: ModelsUiState) {
                 style = MaterialTheme.typography.bodySmall,
             )
             Text(
-                stringResource(
-                    R.string.models_device_thermal,
-                    stringResource(
-                        when (state.thermal) {
-                            ThermalLevel.NONE -> R.string.models_thermal_none
-                            ThermalLevel.LIGHT -> R.string.models_thermal_light
-                            ThermalLevel.MODERATE -> R.string.models_thermal_moderate
-                            ThermalLevel.SEVERE -> R.string.models_thermal_severe
-                            ThermalLevel.CRITICAL -> R.string.models_thermal_critical
-                        },
-                    ),
-                ),
+                stringResource(R.string.models_device_thermal, thermalLabel(state.thermal)),
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -162,7 +150,7 @@ private fun OptionsCard(state: ModelsUiState, actions: ModelsActions) {
             Text(stringResource(R.string.models_token_title), style = MaterialTheme.typography.titleSmall)
             Text(stringResource(R.string.models_token_description), style = MaterialTheme.typography.bodySmall)
             Text(
-                stringResource(if (state.tokenSaved) R.string.settings_key_saved else R.string.settings_key_none),
+                stringResource(if (state.tokenSaved) R.string.models_token_saved else R.string.models_token_none),
                 style = MaterialTheme.typography.labelMedium,
             )
             // Not persisted and cleared after save, like the API keys.
@@ -196,9 +184,8 @@ private fun ModelCard(row: ModelRow, state: ModelsUiState, actions: ModelsAction
     val uriHandler = LocalUriHandler.current
     val installed = row.file as? ModelFileState.Installed
     val partial = row.file as? ModelFileState.Partial
-    val downloading = row.download is DownloadStatus.Running || row.download is DownloadStatus.Waiting
+    val downloading = row.isDownloading
     val needsToken = model.hfTokenRequired && !state.tokenSaved
-    val needsLicense = model.licenseGated && !row.licenseAccepted
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(model.displayName, style = MaterialTheme.typography.titleSmall)
@@ -217,16 +204,26 @@ private fun ModelCard(row: ModelRow, state: ModelsUiState, actions: ModelsAction
             Text(
                 when {
                     installed != null -> stringResource(R.string.models_state_installed, DeviceInfo.formatBytes(installed.bytes))
-                    partial != null && !downloading -> stringResource(R.string.models_state_partial, DeviceInfo.formatBytes(partial.bytes))
+                    downloading -> stringResource(R.string.models_state_downloading)
+                    partial != null -> stringResource(R.string.models_state_partial, DeviceInfo.formatBytes(partial.bytes))
                     else -> stringResource(R.string.models_state_not_installed)
                 },
                 style = MaterialTheme.typography.labelMedium,
             )
             when (val d = row.download) {
                 is DownloadStatus.Running -> {
-                    if (d.total > 0) {
-                        LinearProgressIndicator(progress = { (d.bytes.toFloat() / d.total).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
-                        Text("${DeviceInfo.formatBytes(d.bytes)} / ${DeviceInfo.formatBytes(d.total)}", style = MaterialTheme.typography.bodySmall)
+                    val fraction = d.progressFraction()
+                    if (fraction != null) {
+                        LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
+                        Text(
+                            stringResource(
+                                R.string.models_progress,
+                                DeviceInfo.formatBytes(d.bytes),
+                                DeviceInfo.formatBytes(d.total),
+                                d.progressPercent() ?: 0,
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                     } else {
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     }
@@ -251,7 +248,7 @@ private fun ModelCard(row: ModelRow, state: ModelsUiState, actions: ModelsAction
             if (installed == null && needsToken) {
                 Text(stringResource(R.string.models_needs_token), style = MaterialTheme.typography.bodySmall)
             }
-            row.benchmark?.let { Text(benchmarkSummary(it), style = MaterialTheme.typography.bodySmall) }
+            row.benchmark?.let { BenchmarkResultBlock(benchmarkReport(it)) }
             if (state.benchmarkRunning?.modelId == model.id) {
                 Text(
                     stringResource(R.string.models_benchmark_running, state.benchmarkRunning.stage),
@@ -260,7 +257,7 @@ private fun ModelCard(row: ModelRow, state: ModelsUiState, actions: ModelsAction
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (installed == null && !downloading) {
-                    Button(enabled = !needsToken && !needsLicense, onClick = { actions.onDownload(model) }) {
+                    Button(enabled = row.canDownload(state.tokenSaved), onClick = { actions.onDownload(model) }) {
                         Text(stringResource(if (partial != null) R.string.models_resume else R.string.models_download))
                     }
                 }
@@ -289,11 +286,10 @@ private fun ModelCard(row: ModelRow, state: ModelsUiState, actions: ModelsAction
         }
     }
     if (confirmDelete) {
-        val bytes = (installed?.bytes ?: 0L) + (partial?.bytes ?: 0L)
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text(stringResource(R.string.models_delete_title, model.displayName)) },
-            text = { Text(stringResource(R.string.models_delete_message, DeviceInfo.formatBytes(bytes))) },
+            text = { Text(stringResource(R.string.models_delete_message, DeviceInfo.formatBytes(row.freedBytes))) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false
@@ -320,22 +316,52 @@ private fun downloadErrorLabel(error: String?): Int = when (error) {
 }
 
 @Composable
-private fun benchmarkSummary(result: dev.pfongkye.ideas.ai.ondevice.BenchmarkResult): String {
-    val verdict = BenchmarkMath.verdict(result, ModelBenchmark.PROMPT_CHARS)
-    if (verdict == Verdict.FAILED) return stringResource(R.string.models_benchmark_failed, result.failure ?: "")
-    val seconds = BenchmarkMath.estimateNoteSeconds(result, ModelBenchmark.PROMPT_CHARS) ?: 0.0
-    return stringResource(
-        R.string.models_benchmark_summary,
-        result.backend?.name ?: "",
-        result.loadTimeMs / 1000.0,
-        BenchmarkMath.averageDecodeTokensPerSecond(result),
-        seconds,
-        stringResource(
-            when (verdict) {
-                Verdict.GOOD -> R.string.models_verdict_good
-                Verdict.SLOW -> R.string.models_verdict_slow
-                else -> R.string.models_verdict_too_slow
-            },
-        ),
-    )
+private fun thermalLabel(level: ThermalLevel): String = stringResource(
+    when (level) {
+        ThermalLevel.NONE -> R.string.models_thermal_none
+        ThermalLevel.LIGHT -> R.string.models_thermal_light
+        ThermalLevel.MODERATE -> R.string.models_thermal_moderate
+        ThermalLevel.SEVERE -> R.string.models_thermal_severe
+        ThermalLevel.CRITICAL -> R.string.models_thermal_critical
+    },
+)
+
+/** The last benchmark in plain language: a verdict against the 60 s target, then the measured figures. */
+@Composable
+private fun BenchmarkResultBlock(report: BenchmarkReport) {
+    val small = MaterialTheme.typography.bodySmall
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(stringResource(R.string.models_benchmark_title), style = MaterialTheme.typography.labelMedium)
+        if (report.verdict == Verdict.FAILED) {
+            Text(stringResource(R.string.models_benchmark_failed, report.failure ?: ""), style = small, color = MaterialTheme.colorScheme.error)
+            return
+        }
+        val seconds = report.noteSeconds ?: 0.0
+        Text(
+            stringResource(
+                when (report.verdict) {
+                    Verdict.GOOD -> R.string.models_verdict_good
+                    Verdict.SLOW -> R.string.models_verdict_slow
+                    else -> R.string.models_verdict_too_slow
+                },
+                seconds,
+            ),
+            style = small,
+            color = if (report.verdict == Verdict.GOOD) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
+        )
+        val backend = when {
+            report.gpuFellBack -> R.string.models_bench_backend_cpu_fallback
+            report.backend == BenchmarkBackend.GPU -> R.string.models_bench_backend_gpu
+            else -> R.string.models_bench_backend_cpu
+        }
+        Text(stringResource(R.string.models_bench_backend, stringResource(backend)), style = small)
+        Text(stringResource(R.string.models_bench_load, report.loadSeconds), style = small)
+        Text(stringResource(R.string.models_bench_first, report.firstTokenSeconds), style = small)
+        Text(stringResource(R.string.models_bench_speed, report.tokensPerSecond), style = small)
+        Text(stringResource(R.string.models_bench_memory, DeviceInfo.formatBytes(report.peakMemoryBytes)), style = small)
+        Text(
+            stringResource(R.string.models_bench_thermal, thermalLabel(report.thermalBefore), thermalLabel(report.thermalAfter)),
+            style = small,
+        )
+    }
 }
