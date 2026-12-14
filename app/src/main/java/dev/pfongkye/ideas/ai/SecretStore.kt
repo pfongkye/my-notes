@@ -19,11 +19,29 @@ interface SecretStore {
     fun clear(provider: Provider)
 
     fun has(provider: Provider): Boolean = !get(provider).isNullOrBlank()
+
+    /** Secrets that do not belong to a cloud [Provider], such as the Hugging Face token. */
+    fun getNamed(name: String): String?
+
+    fun setNamed(name: String, value: String)
+
+    fun clearNamed(name: String)
 }
 
 /** For tests. */
 class InMemorySecretStore(initial: Map<Provider, String> = emptyMap()) : SecretStore {
     private val values = initial.toMutableMap()
+    private val named = mutableMapOf<String, String>()
+
+    override fun getNamed(name: String): String? = named[name]
+
+    override fun setNamed(name: String, value: String) {
+        named[name] = value
+    }
+
+    override fun clearNamed(name: String) {
+        named.remove(name)
+    }
 
     override fun get(provider: Provider): String? = values[provider]
 
@@ -45,8 +63,20 @@ class InMemorySecretStore(initial: Map<Provider, String> = emptyMap()) : SecretS
 class KeystoreSecretStore(context: Context) : SecretStore {
     private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    override fun get(provider: Provider): String? {
-        val stored = prefs.getString(prefKey(provider), null) ?: return null
+    override fun get(provider: Provider): String? = read(prefKey(provider))
+
+    override fun set(provider: Provider, value: String) = write(prefKey(provider), value)
+
+    override fun clear(provider: Provider) = erase(prefKey(provider))
+
+    override fun getNamed(name: String): String? = read(namedKey(name))
+
+    override fun setNamed(name: String, value: String) = write(namedKey(name), value)
+
+    override fun clearNamed(name: String) = erase(namedKey(name))
+
+    private fun read(key: String): String? {
+        val stored = prefs.getString(key, null) ?: return null
         return try {
             val parts = stored.split(SEPARATOR)
             val iv = Base64.decode(parts[0], Base64.NO_WRAP)
@@ -59,20 +89,22 @@ class KeystoreSecretStore(context: Context) : SecretStore {
         }
     }
 
-    override fun set(provider: Provider, value: String) {
+    private fun write(key: String, value: String) {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, secretKey())
         val encrypted = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
         val iv = Base64.encodeToString(cipher.iv, Base64.NO_WRAP)
         val data = Base64.encodeToString(encrypted, Base64.NO_WRAP)
-        prefs.edit { putString(prefKey(provider), "$iv$SEPARATOR$data") }
+        prefs.edit { putString(key, "$iv$SEPARATOR$data") }
     }
 
-    override fun clear(provider: Provider) {
-        prefs.edit { remove(prefKey(provider)) }
+    private fun erase(key: String) {
+        prefs.edit { remove(key) }
     }
 
     private fun prefKey(provider: Provider) = "key_${provider.name.lowercase()}"
+
+    private fun namedKey(name: String) = "named_$name"
 
     private fun secretKey(): SecretKey {
         val store = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }

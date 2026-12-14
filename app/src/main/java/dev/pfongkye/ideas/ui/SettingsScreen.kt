@@ -49,6 +49,7 @@ import dev.pfongkye.ideas.data.LanguageChoice
 /** Everything the settings screen can change, so the composable stays free of view models. */
 class SettingsActions(
     val onBack: () -> Unit,
+    val onOpenModels: () -> Unit,
     val onOnDeviceOnly: (Boolean) -> Unit,
     val onMode: (Capability, ProcessingMode) -> Unit,
     val onProvider: (Capability, Provider) -> Unit,
@@ -92,6 +93,9 @@ fun SettingsScreen(
             PrivacyCard(state.onDeviceOnly, actions.onOnDeviceOnly)
             Capability.entries.forEach { capability ->
                 CapabilityCard(capability, state.of(capability), state.resetCount, actions)
+            }
+            OutlinedButton(onClick = actions.onOpenModels, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.settings_open_models))
             }
             Text(stringResource(R.string.settings_keys_title), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.settings_keys_description), style = MaterialTheme.typography.bodySmall)

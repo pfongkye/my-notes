@@ -7,6 +7,7 @@ import dev.pfongkye.ideas.ai.AiConfig
 import dev.pfongkye.ideas.ai.Capability
 import dev.pfongkye.ideas.ai.ProcessingMode
 import dev.pfongkye.ideas.ai.Provider
+import dev.pfongkye.ideas.ai.ondevice.ModelPrefs
 
 /** A language preference. [tag] is a BCP-47 tag, or null to follow the device language. */
 enum class LanguageChoice(val tag: String?) {
@@ -22,7 +23,7 @@ enum class LanguageChoice(val tag: String?) {
     }
 }
 
-class Settings(context: Context) : AiConfig {
+class Settings(context: Context) : AiConfig, ModelPrefs {
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
@@ -67,6 +68,21 @@ class Settings(context: Context) : AiConfig {
             if (model.isBlank()) remove(modelKey(capability, provider)) else putString(modelKey(capability, provider), model.trim())
         }
 
+    /** Lets model downloads use mobile data. Off by default: models are large, so Wi-Fi only. */
+    override var allowMobileData: Boolean
+        get() = prefs.getBoolean(KEY_ALLOW_MOBILE_DATA, false)
+        set(value) = prefs.edit { putBoolean(KEY_ALLOW_MOBILE_DATA, value) }
+
+    override fun licenseAccepted(modelId: String): Boolean = prefs.getBoolean("model_license_$modelId", false)
+
+    override fun setLicenseAccepted(modelId: String, accepted: Boolean) =
+        prefs.edit { if (accepted) putBoolean("model_license_$modelId", true) else remove("model_license_$modelId") }
+
+    override fun lastBenchmarkJson(modelId: String): String? = prefs.getString("model_benchmark_$modelId", null)
+
+    override fun setLastBenchmarkJson(modelId: String, json: String?) =
+        prefs.edit { if (json == null) remove("model_benchmark_$modelId") else putString("model_benchmark_$modelId", json) }
+
     private fun modeKey(capability: Capability) = "ai_mode_${capability.name.lowercase()}"
 
     private fun providerKey(capability: Capability) = "ai_provider_${capability.name.lowercase()}"
@@ -90,6 +106,7 @@ class Settings(context: Context) : AiConfig {
     private companion object {
         const val KEY_ON_DEVICE_ONLY = "on_device_only"
         const val KEY_SPEECH_LANGUAGE = "speech_language"
+        const val KEY_ALLOW_MOBILE_DATA = "models_allow_mobile_data"
         const val KEY_HEADSET_TRIGGER = "headset_trigger_enabled"
     }
 }

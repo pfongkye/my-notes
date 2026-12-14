@@ -8,6 +8,9 @@ sealed interface Route {
 
     data object Settings : Route
 
+    /** Download, benchmark and remove on-device AI models. */
+    data object Models : Route
+
     /** Mixed capture composer: images or PDFs plus an optional voice note. */
     data object Composer : Route
 
@@ -35,6 +38,7 @@ val RouteSaver: Saver<Route, String> = Saver(
         when (route) {
             Route.Library -> "library"
             Route.Settings -> "settings"
+            Route.Models -> "models"
             Route.Composer -> "composer"
             is Route.CardDetail -> "card:${route.cardId}"
             is Route.Draw -> when (val target = route.target) {
@@ -47,6 +51,7 @@ val RouteSaver: Saver<Route, String> = Saver(
     restore = { saved ->
         when {
             saved == "settings" -> Route.Settings
+            saved == "models" -> Route.Models
             saved == "composer" -> Route.Composer
             saved == "draw:new" -> Route.Draw(DrawTarget.NewCapture)
             saved.startsWith("draw:composer:") ->

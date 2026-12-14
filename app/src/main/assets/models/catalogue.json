@@ -1,0 +1,92 @@
+{
+  "version": 1,
+  "models": [
+    {
+      "id": "gemma-4-e2b-it",
+      "displayName": "Gemma 4 E2B",
+      "task": "text+image",
+      "runtime": "litert-lm",
+      "url": "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm",
+      "fileName": "gemma-4-E2B-it.litertlm",
+      "approxSizeBytes": 2588147712,
+      "licenseName": "See the model page",
+      "licenseUrl": "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm",
+      "licenseGated": false,
+      "hfTokenRequired": false,
+      "minRamGb": 8,
+      "benchmarkSupported": true
+    },
+    {
+      "id": "gemma-4-e4b-it",
+      "displayName": "Gemma 4 E4B",
+      "task": "text+image",
+      "runtime": "litert-lm",
+      "url": "https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/main/gemma-4-E4B-it.litertlm",
+      "fileName": "gemma-4-E4B-it.litertlm",
+      "approxSizeBytes": 3659530240,
+      "licenseName": "See the model page",
+      "licenseUrl": "https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm",
+      "licenseGated": false,
+      "hfTokenRequired": false,
+      "minRamGb": 12,
+      "benchmarkSupported": true
+    },
+    {
+      "id": "gemma-3n-e2b-it",
+      "displayName": "Gemma 3n E2B",
+      "task": "text+image",
+      "runtime": "litert-lm",
+      "url": "https://huggingface.co/google/gemma-3n-E2B-it-litert-lm/resolve/main/gemma-3n-E2B-it-int4.litertlm",
+      "fileName": "gemma-3n-E2B-it-int4.litertlm",
+      "approxSizeBytes": 3655827456,
+      "licenseName": "Gemma Terms of Use",
+      "licenseUrl": "https://ai.google.dev/gemma/terms",
+      "licenseGated": true,
+      "hfTokenRequired": true,
+      "minRamGb": 8,
+      "benchmarkSupported": true
+    },
+    {
+      "id": "whisper-tiny",
+      "displayName": "Whisper tiny",
+      "task": "speech-to-text",
+      "runtime": "whisper.cpp",
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin",
+      "fileName": "ggml-tiny.bin",
+      "approxSizeBytes": 78643200,
+      "licenseName": "MIT",
+      "licenseUrl": "https://github.com/ggml-org/whisper.cpp/blob/master/LICENSE",
+      "licenseGated": false,
+      "hfTokenRequired": false,
+      "benchmarkSupported": false
+    },
+    {
+      "id": "whisper-base",
+      "displayName": "Whisper base",
+      "task": "speech-to-text",
+      "runtime": "whisper.cpp",
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin",
+      "fileName": "ggml-base.bin",
+      "approxSizeBytes": 148897792,
+      "licenseName": "MIT",
+      "licenseUrl": "https://github.com/ggml-org/whisper.cpp/blob/master/LICENSE",
+      "licenseGated": false,
+      "hfTokenRequired": false,
+      "benchmarkSupported": false
+    },
+    {
+      "id": "whisper-small",
+      "displayName": "Whisper small",
+      "task": "speech-to-text",
+      "runtime": "whisper.cpp",
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin",
+      "fileName": "ggml-small.bin",
+      "approxSizeBytes": 488636416,
+      "licenseName": "MIT",
+      "licenseUrl": "https://github.com/ggml-org/whisper.cpp/blob/master/LICENSE",
+      "licenseGated": false,
+      "hfTokenRequired": false,
+      "benchmarkSupported": false
+    }
+  ]
+}

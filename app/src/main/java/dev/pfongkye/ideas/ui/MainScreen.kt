@@ -55,7 +55,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
     val playingId by viewModel.playingId.collectAsStateWithLifecycle()
 
     var route by rememberSaveable(stateSaver = RouteSaver) { mutableStateOf<Route>(Route.Library) }
-    BackHandler(enabled = route != Route.Library) { route = Route.Library }
+    BackHandler(enabled = route != Route.Library) { route = if (route == Route.Models) Route.Settings else Route.Library }
 
     var appLanguage by remember {
         mutableStateOf(
@@ -143,6 +143,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                 speechLanguage = speechLanguage,
                 actions = SettingsActions(
                     onBack = { route = Route.Library },
+                    onOpenModels = { route = Route.Models },
                     onOnDeviceOnly = settingsViewModel::setOnDeviceOnly,
                     onMode = settingsViewModel::setMode,
                     onProvider = settingsViewModel::setProvider,
@@ -166,6 +167,27 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                         speechLanguage = choice
                         viewModel.settings.speechLanguage = choice
                     },
+                ),
+            )
+        }
+
+        Route.Models -> {
+            val modelsViewModel: ModelsViewModel = viewModel()
+            val modelsState by modelsViewModel.state.collectAsStateWithLifecycle()
+            ModelsScreen(
+                state = modelsState,
+                actions = ModelsActions(
+                    onBack = { route = Route.Settings },
+                    onDownload = modelsViewModel::download,
+                    onCancelDownload = modelsViewModel::cancelDownload,
+                    onDelete = modelsViewModel::delete,
+                    onDeleteAll = modelsViewModel::deleteAll,
+                    onLicenseAccepted = modelsViewModel::setLicenseAccepted,
+                    onSaveToken = modelsViewModel::saveToken,
+                    onRemoveToken = modelsViewModel::removeToken,
+                    onAllowMobileData = modelsViewModel::setAllowMobileData,
+                    onBenchmark = modelsViewModel::benchmark,
+                    onCancelBenchmark = modelsViewModel::cancelBenchmark,
                 ),
             )
         }

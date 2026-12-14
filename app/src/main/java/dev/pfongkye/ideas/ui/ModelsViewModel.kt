@@ -1,0 +1,138 @@
+package dev.pfongkye.ideas.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import dev.pfongkye.ideas.AppContainer
+import dev.pfongkye.ideas.IdeasApp
+import dev.pfongkye.ideas.ai.ondevice.BenchmarkResult
+import dev.pfongkye.ideas.ai.ondevice.CatalogueModel
+import dev.pfongkye.ideas.ai.ondevice.DeviceInfo
+import dev.pfongkye.ideas.ai.ondevice.DownloadStatus
+import dev.pfongkye.ideas.ai.ondevice.ModelBenchmarkService
+import dev.pfongkye.ideas.ai.ondevice.ModelFileState
+import dev.pfongkye.ideas.ai.ondevice.RunningBenchmark
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+data class ModelRow(
+    val model: CatalogueModel,
+    val file: ModelFileState,
+    val download: DownloadStatus,
+    val licenseAccepted: Boolean,
+    val benchmark: BenchmarkResult?,
+    val lacksRam: Boolean,
+)
+
+data class ModelsUiState(
+    val rows: List<ModelRow> = emptyList(),
+    val usedBytes: Long = 0,
+    val freeBytes: Long = 0,
+    val totalRamBytes: Long = 0,
+    val tokenSaved: Boolean = false,
+    val allowMobileData: Boolean = false,
+    val benchmarkRunning: RunningBenchmark? = null,
+)
+
+/** Drives the AI models screen: download, delete, benchmark. Does not touch the processing pipeline. */
+class ModelsViewModel(application: Application) : AndroidViewModel(application) {
+    private val container: AppContainer = (application as IdeasApp).container
+    private val catalogue = container.modelCatalogue
+    private val store = container.modelStore
+    private val settings = container.settings
+
+    /** Bumped after changes that no flow reports: deleting, saving a token, a finished benchmark. */
+    private val version = MutableStateFlow(0)
+
+    val state: StateFlow<ModelsUiState> = combine(
+        catalogue.models.map { model -> container.modelDownloads.status(model.id).map { model.id to it } }
+            .let { flows -> if (flows.isEmpty()) flowOf(emptyList()) else combine(flows) { it.toList() } },
+        container.modelBenchmarkRunner.running,
+        version,
+    ) { statuses, running, _ ->
+        val byId = statuses.toMap()
+        val rows = catalogue.models.map { model ->
+            ModelRow(
+                model = model,
+                file = store.state(model),
+                download = byId[model.id] ?: DownloadStatus.Idle,
+                licenseAccepted = settings.licenseAccepted(model.id),
+                benchmark = container.modelBenchmarkRunner.lastResult(model.id),
+                lacksRam = DeviceInfo.lacksRam(container.deviceProbe.totalRamBytes, model.minRamGb),
+            )
+        }
+        ModelsUiState(
+            rows = rows,
+            usedBytes = store.totalUsedBytes(),
+            freeBytes = container.deviceProbe.freeStorageBytes(store.root),
+            totalRamBytes = container.deviceProbe.totalRamBytes,
+            tokenSaved = !container.secrets.getNamed(AppContainer.HF_TOKEN_NAME).isNullOrBlank(),
+            allowMobileData = settings.allowMobileData,
+            benchmarkRunning = running,
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ModelsUiState())
+
+    fun download(model: CatalogueModel) = container.modelDownloads.start(model.id)
+
+    fun cancelDownload(model: CatalogueModel) {
+        container.modelDownloads.cancel(model.id)
+        version.value++
+    }
+
+    /** Removes the installed file and any partial download of one model, and stops a running download. */
+    fun delete(model: CatalogueModel) {
+        container.modelDownloads.cancel(model.id)
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                store.delete(model)
+                settings.setLastBenchmarkJson(model.id, null)
+            }
+            version.value++
+        }
+    }
+
+    fun deleteAll() {
+        catalogue.models.forEach { container.modelDownloads.cancel(it.id) }
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                store.deleteAll()
+                catalogue.models.forEach { settings.setLastBenchmarkJson(it.id, null) }
+            }
+            version.value++
+        }
+    }
+
+    fun setLicenseAccepted(model: CatalogueModel, accepted: Boolean) {
+        settings.setLicenseAccepted(model.id, accepted)
+        version.value++
+    }
+
+    fun saveToken(token: String) {
+        val trimmed = token.trim()
+        if (trimmed.isEmpty() || !trimmed.all { it.code in 0x21..0x7E }) return
+        container.secrets.setNamed(AppContainer.HF_TOKEN_NAME, trimmed)
+        version.value++
+    }
+
+    fun removeToken() {
+        container.secrets.clearNamed(AppContainer.HF_TOKEN_NAME)
+        version.value++
+    }
+
+    fun setAllowMobileData(value: Boolean) {
+        settings.allowMobileData = value
+        version.value++
+    }
+
+    fun benchmark(model: CatalogueModel) = ModelBenchmarkService.start(getApplication(), model.id)
+
+    fun cancelBenchmark() = ModelBenchmarkService.cancel(getApplication())
+}
