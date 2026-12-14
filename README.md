@@ -2,7 +2,7 @@
 
 Android app to capture ideas by voice and image, organize them with AI, search them, and turn them into prototypes. Working title.
 
-Status: M0 (project setup), M1 (voice capture), M2 (cloud processing and idea cards) and M3 (images and drawing) are implemented. M2 and M3 have not been run against real Gemini or OpenAI, and the M3 camera, pickers, share target and composer recording are device test pending. Search is not built yet. See `docs/tasks.md`.
+Status: M0 (project setup), M1 (voice capture), M2 (cloud processing and idea cards) and M3 (images and drawing) are implemented. M6 step 1 (on-device model manager) is built and device test pending. M2 and M3 have not been run against real Gemini or OpenAI, and the M3 camera, pickers, share target and composer recording are device test pending. Search is not built yet. See `docs/tasks.md`.
 
 ## Documents
 - `docs/requirements.md`: what the app does.
@@ -22,6 +22,7 @@ Status: M0 (project setup), M1 (voice capture), M2 (cloud processing and idea ca
 - Drawing (M3): draw on a canvas with finger or stylus (Jetpack Ink), save it as an image that is read like any other, add one while a voice note records, add text boxes you can move around, and edit it again from its card. Editing re-reads the image and refreshes the card without overwriting your own edits. Device test pending: the canvas and the text tool have not run on a device. The export crops to the measured text width; touch areas use an estimate (full-width characters count one em). Text screenshots are in `docs/pr-screenshots/draw-text/`. No pan or zoom. Screenshots are in `docs/pr-screenshots/drawing/`; they show the screens around the canvas and the canvas bars with an empty placeholder surface, not real Ink rendering.
 - The only new permission is the camera. Screenshots are in `docs/pr-screenshots/m3-images/`.
 - A "Privacy: on-device only" switch stops all cloud calls. On-device processing is not available yet, so recordings wait in the queue while it is on.
+- AI models on this device (M6 step 1): Settings > "AI models on this device" lists Gemma and Whisper models with size, licence and memory hint. Download (with resume and a hash check), cancel, benchmark an installed Gemma model, and remove one model, a partial download or all models to free space. Models live in app-private storage and are not backed up. Nothing uses the models yet: on-device speech-to-text and structuring come in later steps. Downloads are the only network use and send no content, so they work with "on-device only" on. Device test pending, and Hugging Face sizes, hashes and revisions are not verified (see `docs/decisions.md`). Screenshots are in `docs/pr-screenshots/m6-model-manager/`.
 
 ## Build
 Requirements: JDK 21 and the Android SDK with platform `android-37.1` and build-tools 37.
@@ -40,4 +41,6 @@ CI builds an APK for every push to `main` and every pull request. See `docs/inst
 This repository is public. Never commit API keys. Keys are entered in the app and stored in the Android Keystore (from M2).
 
 ## Third-party licences
+Model licences are listed in `docs/decisions.md` (Gemma terms, MIT for Whisper); the models are downloaded by the user, not bundled. LiteRT-LM runs the Gemma models (licence to be confirmed by the maintainer).
+
 The app bundles [mermaid](https://github.com/mermaid-js/mermaid) 12.4.1 (MIT) to draw diagrams offline. The licence text is in `app/src/main/assets/licenses/mermaid-LICENSE.txt`.

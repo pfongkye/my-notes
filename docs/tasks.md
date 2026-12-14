@@ -56,10 +56,18 @@ Legend: [x] built and checked by build and lint. "Device test pending" means it 
 - [ ] Spec versions, export and share.
 
 ## M6 On-device mode
-- [ ] On-device speech-to-text. (R8)
-- [ ] On-device OCR, structuring and embeddings.
-- [ ] Model download manager, "on-device only" switch, settings disclosure text. (R8.2 to R8.4)
-- [ ] Compare cloud and on-device output on the fixture set and write down the findings.
+Step 1: model manager and benchmark (built, device test pending: nothing has been downloaded or run on a phone, and Hugging Face was unreachable from the build sandbox).
+- [x] Model catalogue, download with resume and hash check, storage in `noBackupFilesDir`. (R8.6, R8.7)
+- [x] AI models screen with delete of one model, a partial download or all models, and space used. (R8.5, R8.8)
+- [x] Device info and benchmark of Gemma models with LiteRT-LM. (R8.9)
+- [x] Locale-aware size units (Go/Mo/Ko in French).
+
+Later steps:
+- [ ] Step 2: on-device speech-to-text with Whisper (whisper.cpp, needs NDK and CMake; its benchmark is deferred to here). (R8)
+- [ ] Step 3: on-device structuring and image reading with Gemma. (R8.3)
+- [ ] Step 4: compare cloud and on-device output on the fixture set and write down the findings.
+- [ ] Embeddings on device.
+- [ ] Pin Hugging Face revisions and fill in sizes and hashes in the catalogue after the first device download.
 
 ## M7 Hardening for a second user
 - [ ] Full library export and per-capture delete. (R9)

@@ -43,6 +43,23 @@ Deviations from the model below: `capture.card_id` does not exist, the link is t
 ### UI (M2)
 Single activity with a small sealed `Route` (Library, Settings, CardDetail) saved with `rememberSaveable`, no navigation library. The library shows cards newest first plus captures without a card (queued, processing, failed with Retry). Card detail has a Structured and Raw toggle and an edit mode. Saving writes only the changed fields and records their names in `userEditedFields`. The headset and language cards moved from the home screen into Settings. Deleting a card also deletes its source recording (R9.3).
 
+## On-device models (M6 step 1)
+Package `dev.pfongkye.ideas.ai.ondevice`:
+- `ModelCatalogue` reads `assets/models/catalogue.json` (id, name, task, runtime, URL, file name, approximate size, licence, gating, minimum RAM hint, whether a benchmark is supported). A malformed catalogue fails loudly.
+- `ModelStore` keeps files under `noBackupFilesDir/models`, so they are never copied to a cloud backup. It lists installed models and partial downloads, and deletes one model, one partial file, or all.
+- `ModelDownloader` downloads with HTTP Range resume into a `.part` file. Size comes from `Content-Length` and the SHA-256 from the catalogue, or else from the Hugging Face `X-Linked-Etag` header. After the download the file is hashed and a mismatch is refused and deleted. `ModelDownloadWorker` runs it in WorkManager, as a foreground job with a notification. The Hugging Face token is kept in `SecretStore` (named secret).
+- `ModelBenchmarkRunner` and `ModelBenchmark`: load the model with LiteRT-LM (GPU or CPU backend), generate a fixed prompt, and compute load time, first token, tokens per second, peak memory and thermal level. The engine sits behind an interface so the maths is tested with a fake. It runs in `ModelBenchmarkService`, a foreground service of type `specialUse`.
+- `DeviceInfo` reads total and available RAM, free storage and thermal status. `formatBytes` is locale aware (GB/MB/KB in English, Go/Mo/Ko in French).
+
+### Download flow
+User taps Download, then: licence checkbox (if required), token (if gated), mobile data question (if not on Wi-Fi). WorkManager starts the worker. The worker sends a GET (a Range request when a `.part` file exists, started over if the server ignores Range), checks free space, streams to disk, hashes, compares, and renames atomically to the final file name. The token goes only to huggingface.co, never to the redirected CDN host. Cancel keeps the partial file so it can resume. Errors map to short messages on the card.
+
+### Benchmark flow
+Tap Benchmark on an installed model, the service starts in the foreground, loads the engine, runs the prompt, and stores the last report per model. `ModelsPresentation` turns the report into the lines shown on the card.
+
+### ModelsScreen
+`Route.Models`, reached from Settings ("AI models on this device"). Sections: device info (memory, storage, temperature, space used), Hugging Face token, one card per model (state, size, licence, download or progress, benchmark, Delete), and Delete all. Delete asks for confirmation and shows the freed size. UI holds at font scale 1.3 at 360 dp.
+
 ## Images and import (M3)
 Everything below is built and unit tested where it is pure logic. Device test pending: camera, Photo Picker, document picker, share target, voice note in the composer, and real Gemini or OpenAI image calls (only MockWebServer replies so far).
 
@@ -184,6 +201,7 @@ Raw files live in app-private storage under `files/media/<capture_id>/`. Derived
 
 ## Privacy and security
 - Every outbound call goes through one `CloudGateway` class. It checks the per-capability setting and the "on-device only" switch before sending anything (N4).
+- Model downloads are the one network use outside `CloudGateway`. They send no user content (only the model URL and an optional Hugging Face token), so the "on-device only" switch does not block them.
 - Logs never contain transcripts, image content or keys.
 - Android auto-backup is disabled for the media directory and the API key.
 - Before commercial release: replace direct calls with a backend that holds provider keys, authenticates users and rate-limits.
