@@ -15,10 +15,23 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.pfongkye.ideas.ai.ProcessingMode
 import dev.pfongkye.ideas.ai.Provider
+import dev.pfongkye.ideas.ai.ondevice.BenchmarkBackend
+import dev.pfongkye.ideas.ai.ondevice.BenchmarkResult
+import dev.pfongkye.ideas.ai.ondevice.CatalogueModel
+import dev.pfongkye.ideas.ai.ondevice.DownloadStatus
+import dev.pfongkye.ideas.ai.ondevice.ModelDownloadKeys
+import dev.pfongkye.ideas.ai.ondevice.ModelFileState
+import dev.pfongkye.ideas.ai.ondevice.ModelRuntime
+import dev.pfongkye.ideas.ai.ondevice.ModelTask
+import dev.pfongkye.ideas.ai.ondevice.PromptTiming
+import dev.pfongkye.ideas.ai.ondevice.ThermalLevel
 import dev.pfongkye.ideas.data.CaptureStatus
 import dev.pfongkye.ideas.data.CaptureType
 import dev.pfongkye.ideas.data.CardEntity
@@ -323,4 +336,117 @@ class ScreenshotTest {
 
     @Test
     fun mermaidSectionFont13() = shootScaled("mermaid-section-font1.3", 1.3f, height = 1300, content = mermaidCard())
+
+    private val gemma = CatalogueModel(
+        id = "gemma-3n-e2b", displayName = "Gemma 3n E2B", task = ModelTask.TEXT_IMAGE, runtime = ModelRuntime.LITERT_LM,
+        url = "https://example.com/gemma.litertlm", fileName = "gemma.litertlm", approxSizeBytes = 3_100_000_000,
+        licenseName = "Gemma Terms of Use", licenseUrl = "https://example.com/gemma-license", licenseGated = true,
+        hfTokenRequired = true, minRamGb = 6, benchmarkSupported = true,
+    )
+    private val whisper = CatalogueModel(
+        id = "whisper-small", displayName = "Whisper small", task = ModelTask.SPEECH_TO_TEXT, runtime = ModelRuntime.WHISPER_CPP,
+        url = "https://example.com/whisper.bin", fileName = "whisper.bin", approxSizeBytes = 488_000_000,
+        licenseName = "MIT", licenseUrl = "https://example.com/mit",
+    )
+
+    private fun modelRow(
+        model: CatalogueModel,
+        file: ModelFileState = ModelFileState.NotInstalled,
+        download: DownloadStatus = DownloadStatus.Idle,
+        accepted: Boolean = false,
+        benchmark: BenchmarkResult? = null,
+    ) = ModelRow(model, file, download, accepted, benchmark, lacksRam = false)
+
+    private fun modelsState(vararg rows: ModelRow, used: Long = 0, token: Boolean = true) = ModelsUiState(
+        rows = rows.toList(), usedBytes = used, freeBytes = 24_600_000_000, totalRamBytes = 8_000_000_000,
+        availableRamBytes = 3_400_000_000, thermal = ThermalLevel.LIGHT, tokenSaved = token,
+    )
+
+    private val modelsActions = ModelsActions({}, {}, {}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {})
+
+    private val benchmarkResult = BenchmarkResult(
+        modelId = gemma.id, finishedAtEpochMs = now, backend = BenchmarkBackend.GPU, loadTimeMs = 4_200,
+        prompts = listOf(
+            PromptTiming("fr", 1_100, 96, 14.0),
+            PromptTiming("en", 900, 96, 16.0),
+        ),
+        peakNativeHeapBytes = 2_900_000_000, peakPssBytes = 3_300_000_000, thermalBefore = 0, thermalAfter = 2,
+    )
+
+    private fun modelsScreen(state: ModelsUiState) = @Composable { ModelsScreen(state, modelsActions) }
+
+    @Test
+    fun modelsNone() = shootScaled(
+        "ai-models-none", 1.3f, height = 1450,
+        content = modelsScreen(modelsState(modelRow(gemma), modelRow(whisper), token = false)),
+    )
+
+    @Test
+    fun modelsDownloading() = shootScaled(
+        "ai-models-downloading", 1.3f, height = 1500,
+        content = modelsScreen(
+            modelsState(
+                modelRow(gemma, ModelFileState.Partial(1_240_000_000), DownloadStatus.Running(1_240_000_000, 3_100_000_000), accepted = true),
+                modelRow(whisper),
+                used = 1_240_000_000,
+            ),
+        ),
+    )
+
+    @Test
+    fun modelsInstalled() = shootScaled(
+        "ai-models-installed", 1.3f, height = 1550,
+        content = modelsScreen(
+            modelsState(
+                modelRow(gemma, ModelFileState.Installed(3_100_000_000), accepted = true),
+                modelRow(whisper, ModelFileState.Installed(488_000_000)),
+                used = 3_588_000_000,
+            ),
+        ),
+    )
+
+    @Test
+    fun modelsBenchmarkResult() = shootScaled(
+        "ai-models-benchmark", 1.3f, height = 1550,
+        content = modelsScreen(
+            modelsState(
+                modelRow(gemma, ModelFileState.Installed(3_100_000_000), accepted = true, benchmark = benchmarkResult),
+                used = 3_100_000_000,
+            ),
+        ),
+    )
+
+    @Test
+    fun modelsError() = shootScaled(
+        "ai-models-error", 1.3f, height = 1500,
+        content = modelsScreen(
+            modelsState(
+                modelRow(gemma, ModelFileState.Partial(600_000_000), DownloadStatus.Failed(ModelDownloadKeys.ERROR_AUTH), accepted = true),
+                modelRow(whisper, download = DownloadStatus.Failed(ModelDownloadKeys.ERROR_SPACE)),
+                used = 600_000_000,
+            ),
+        ),
+    )
+
+    /** Opens the delete confirmation of the first installed model and captures the dialog window. */
+    @Test
+    fun modelsDeleteConfirmation() {
+        assumeTrue(System.getProperty("screenshots") == "true")
+        val dir = File(System.getProperty("screenshotDir")!!).apply { mkdirs() }
+        val state = modelsState(modelRow(gemma, ModelFileState.Installed(3_100_000_000), accepted = true), used = 3_100_000_000)
+        for (lang in listOf("en", "fr")) {
+            RuntimeEnvironment.setQualifiers("+$lang-h1100dp")
+            compose.setContent {
+                IdeasTheme {
+                    val density = LocalDensity.current
+                    CompositionLocalProvider(LocalDensity provides Density(density.density, 1.3f)) {
+                        Box(Modifier.width(360.dp)) { ModelsScreen(state, modelsActions) }
+                    }
+                }
+            }
+            val label = if (lang == "en") "Delete model" else "Supprimer le modèle"
+            compose.onNodeWithText(label).performClick()
+            compose.onNode(isDialog()).captureRoboImage(File(dir, "ai-models-delete-confirm-$lang.png").path)
+        }
+    }
 }
