@@ -231,6 +231,8 @@
     <string name="models_error_corrupt">Le fichier ne correspondait pas à sa somme de contrôle et a été supprimé</string>
     <string name="models_error_network">Erreur réseau. Réessayez</string>
     <string name="models_error_http">Le serveur a renvoyé une erreur</string>
+    <string name="models_error_storage">Impossible d\'écrire le fichier sur cet appareil. Vérifiez l\'espace libre</string>
+    <string name="models_error_unverified">Le serveur n\'a fourni aucune somme de contrôle, le fichier n\'a pas été installé</string>
     <string name="models_channel_name">Modèles d\'IA</string>
     <string name="models_download_notification">Téléchargement de %1$s</string>
     <string name="models_benchmark_notification">Test de performance d\'un modèle d\'IA</string>

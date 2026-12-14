@@ -43,7 +43,8 @@ class ModelBenchmarkRunner(
         if (!_running.compareAndSet(null, RunningBenchmark(modelId, ""))) return null
         try {
             val result = benchmark.run(model, store.installedFile(model)) { stage -> _running.value = RunningBenchmark(modelId, stage) }
-            prefs.setLastBenchmarkJson(modelId, result.toJson())
+            // The model may have been deleted while the benchmark ran: do not bring its result back.
+            if (store.isInstalled(model)) prefs.setLastBenchmarkJson(modelId, result.toJson())
             return result
         } finally {
             _running.value = null
@@ -69,12 +70,13 @@ class ModelBenchmarkService : Service() {
             if (job == null) stopSelf()
             return START_NOT_STICKY
         }
+        // Always enter the foreground first: the start came from startForegroundService.
+        startForeground(NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         val modelId = intent?.getStringExtra(EXTRA_MODEL_ID)
         if (modelId == null || job?.isActive == true) {
             if (job?.isActive != true) stopSelf()
             return START_NOT_STICKY
         }
-        startForeground(NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         val runner = (application as IdeasApp).container.modelBenchmarkRunner
         job = scope.launch {
             try {

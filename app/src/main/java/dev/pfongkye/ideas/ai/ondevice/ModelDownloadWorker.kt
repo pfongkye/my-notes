@@ -32,6 +32,8 @@ object ModelDownloadKeys {
     const val ERROR_CORRUPT = "corrupt"
     const val ERROR_HTTP = "http"
     const val ERROR_NETWORK = "network"
+    const val ERROR_STORAGE = "storage"
+    const val ERROR_UNVERIFIED = "unverified"
 }
 
 /** Starts, cancels and observes downloads. One unique work per model id, so a model downloads once. */
@@ -112,6 +114,10 @@ class ModelDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
             failure(ModelDownloadKeys.ERROR_CORRUPT)
         } catch (e: ModelDownloadException.Http) {
             failure(ModelDownloadKeys.ERROR_HTTP)
+        } catch (e: ModelDownloadException.Storage) {
+            failure(ModelDownloadKeys.ERROR_STORAGE)
+        } catch (e: ModelDownloadException.Unverifiable) {
+            failure(ModelDownloadKeys.ERROR_UNVERIFIED)
         }
     }
 

@@ -233,6 +233,8 @@
     <string name="models_error_corrupt">The file did not match its checksum and was deleted</string>
     <string name="models_error_network">Network error. Try again</string>
     <string name="models_error_http">The server returned an error</string>
+    <string name="models_error_storage">Could not write the file on this device. Check free space</string>
+    <string name="models_error_unverified">The server gave no checksum, so the file was not installed</string>
     <string name="models_channel_name">AI models</string>
     <string name="models_download_notification">Downloading %1$s</string>
     <string name="models_benchmark_notification">Running an AI model benchmark</string>

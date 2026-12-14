@@ -95,6 +95,7 @@ class ModelsViewModel(application: Application) : AndroidViewModel(application) 
     /** Removes the installed file and any partial download of one model, and stops a running download. */
     fun delete(model: CatalogueModel) {
         container.modelDownloads.cancel(model.id)
+        if (container.modelBenchmarkRunner.running.value?.modelId == model.id) cancelBenchmark()
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
                 store.delete(model)
@@ -105,6 +106,7 @@ class ModelsViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun deleteAll() {
+        if (container.modelBenchmarkRunner.running.value != null) cancelBenchmark()
         catalogue.models.forEach { container.modelDownloads.cancel(it.id) }
         viewModelScope.launch {
             withContext(Dispatchers.IO) {

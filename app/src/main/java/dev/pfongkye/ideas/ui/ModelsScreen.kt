@@ -313,6 +313,8 @@ private fun downloadErrorLabel(error: String?): Int = when (error) {
     ModelDownloadKeys.ERROR_AUTH -> R.string.models_error_auth
     ModelDownloadKeys.ERROR_CORRUPT -> R.string.models_error_corrupt
     ModelDownloadKeys.ERROR_NETWORK -> R.string.models_error_network
+    ModelDownloadKeys.ERROR_STORAGE -> R.string.models_error_storage
+    ModelDownloadKeys.ERROR_UNVERIFIED -> R.string.models_error_unverified
     else -> R.string.models_error_http
 }
 

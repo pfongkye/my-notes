@@ -31,6 +31,12 @@ sealed class ModelDownloadException(message: String) : Exception(message) {
 
     class ChecksumMismatch : ModelDownloadException("The downloaded file does not match its checksum and was deleted")
 
+    /** The file cannot be verified: the catalogue has no hash and the server sent none. Nothing is installed. */
+    class Unverifiable : ModelDownloadException("No checksum is known for this file, so it was not installed")
+
+    /** A local file error (disk full, file removed, move failed). Retrying the network does not help. */
+    class Storage(cause: IOException) : ModelDownloadException("Storage error: ${cause.javaClass.simpleName}")
+
     class Network(cause: IOException) : ModelDownloadException("Network error: ${cause.javaClass.simpleName}")
 }
 
@@ -46,6 +52,7 @@ sealed class ModelDownloadException(message: String) : Exception(message) {
  *  - checks free space (size to fetch plus [spaceMarginBytes]) before writing;
  *  - hashes the whole file with SHA-256 and compares it to the catalogue hash, or when that is null to
  *    the Hugging Face `X-Linked-Etag` header (the LFS etag is the SHA-256 of the file);
+ *  - fails closed: with no catalogue hash and no valid `X-Linked-Etag` the file is deleted, not installed;
  *  - deletes a file whose hash differs and renames the verified file to its final name atomically.
  */
 class ModelDownloader(
@@ -71,6 +78,13 @@ class ModelDownloader(
                 throw e // keep the .part file so a later start resumes
             } catch (e: ModelDownloadException.ChecksumMismatch) {
                 part.delete()
+                throw e
+            } catch (e: ModelDownloadException.Unverifiable) {
+                part.delete()
+                throw e
+            } catch (e: ModelDownloadException.Storage) {
+                // Deleting a model cancels the work and removes its folder, which looks like a storage error.
+                coroutineContext.ensureActive()
                 throw e
             } finally {
                 dir.takeIf { it.listFiles().isNullOrEmpty() }?.delete()
@@ -139,24 +153,28 @@ class ModelDownloader(
 
     private suspend fun write(r: Response, part: File, offset: Long, total: Long, onProgress: (Long, Long) -> Unit) {
         var written = offset
-        RandomAccessFile(part, "rw").use { file ->
-            file.seek(offset)
-            file.channel.truncate(offset)
-            val buffer = ByteArray(BUFFER_SIZE)
-            val source = r.body.byteStream()
-            try {
+        try {
+            RandomAccessFile(part, "rw").use { file ->
+                file.seek(offset)
+                file.channel.truncate(offset)
+                val buffer = ByteArray(BUFFER_SIZE)
+                val source = r.body.byteStream()
                 while (true) {
                     coroutineContext.ensureActive()
-                    val n = source.read(buffer)
+                    val n = try {
+                        source.read(buffer)
+                    } catch (e: IOException) {
+                        coroutineContext.ensureActive()
+                        throw ModelDownloadException.Network(e)
+                    }
                     if (n < 0) break
                     file.write(buffer, 0, n)
                     written += n
                     onProgress(written, total)
                 }
-            } catch (e: IOException) {
-                coroutineContext.ensureActive()
-                throw ModelDownloadException.Network(e)
             }
+        } catch (e: IOException) {
+            throw ModelDownloadException.Storage(e) // only local file calls reach here: socket reads are mapped above
         }
         if (total >= 0 && written != total) throw ModelDownloadException.Network(IOException("Incomplete download"))
     }
@@ -164,6 +182,7 @@ class ModelDownloader(
     private suspend fun open(model: CatalogueModel, offset: Long, meta: ResponseMeta): Response {
         var url = model.url
         val firstHost = Request.Builder().url(url).build().url.host
+        val firstHttps = Request.Builder().url(url).build().url.isHttps
         var sendToken = firstHost in tokenHosts
         repeat(MAX_REDIRECTS + 1) { hop ->
             val builder = Request.Builder().url(url).header("Accept-Encoding", "identity")
@@ -176,7 +195,8 @@ class ModelDownloader(
                 response.close()
                 if (location == null || hop == MAX_REDIRECTS) throw ModelDownloadException.Http(response.code)
                 val next = response.request.url.resolve(location) ?: throw ModelDownloadException.Http(response.code)
-                if (next.host != firstHost) sendToken = false
+                // Once dropped, the token is never sent again, and never over a downgrade from https.
+                if (sendToken && !keepsToken(firstHost, firstHttps, next)) sendToken = false
                 url = next.toString()
             } else {
                 return response
@@ -199,12 +219,18 @@ class ModelDownloader(
         throw ModelDownloadException.Network(e)
     }
 
-    private fun verifyAndInstall(model: CatalogueModel, part: File, expected: String?): File {
-        val actual = sha256(part)
-        if (expected != null && !actual.equals(expected, ignoreCase = true)) throw ModelDownloadException.ChecksumMismatch()
-        val target = store.installedFile(model)
-        Files.move(part.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-        return target
+    private suspend fun verifyAndInstall(model: CatalogueModel, part: File, expected: String?): File {
+        if (expected == null) throw ModelDownloadException.Unverifiable()
+        try {
+            val context = coroutineContext
+            val actual = sha256(part) { context.ensureActive() }
+            if (!actual.equals(expected, ignoreCase = true)) throw ModelDownloadException.ChecksumMismatch()
+            val target = store.installedFile(model)
+            Files.move(part.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            return target
+        } catch (e: IOException) {
+            throw ModelDownloadException.Storage(e)
+        }
     }
 
     companion object {
@@ -214,11 +240,16 @@ class ModelDownloader(
         private val REDIRECT_CODES = setOf(301, 302, 303, 307, 308)
         private val HEX64 = Regex("[0-9a-f]{64}")
 
-        fun sha256(file: File): String {
+        /** The token stays on the first host, and is dropped on a downgrade from https to http. */
+        internal fun keepsToken(firstHost: String, firstHttps: Boolean, next: okhttp3.HttpUrl): Boolean =
+            next.host == firstHost && (next.isHttps || !firstHttps)
+
+        fun sha256(file: File, check: () -> Unit = {}): String {
             val digest = MessageDigest.getInstance("SHA-256")
             file.inputStream().use { input ->
                 val buffer = ByteArray(BUFFER_SIZE)
                 while (true) {
+                    check()
                     val n = input.read(buffer)
                     if (n < 0) break
                     digest.update(buffer, 0, n)

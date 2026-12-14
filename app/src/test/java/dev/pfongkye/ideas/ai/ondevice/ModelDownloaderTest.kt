@@ -112,11 +112,58 @@ class ModelDownloaderTest {
     }
 
     @Test
-    fun installsWithoutAnyKnownHash() = runTest {
+    fun refusesToInstallWithoutAnyKnownHash() = runTest {
         serve { full() }
         val m = model(sha = null)
-        downloader().download(m)
-        assertTrue(store.isInstalled(m))
+        try {
+            downloader().download(m)
+            fail("expected unverifiable")
+        } catch (_: ModelDownloadException.Unverifiable) {
+        }
+        assertFalse(store.isInstalled(m))
+        assertFalse(store.partFile(m).exists())
+    }
+
+    @Test
+    fun localFileErrorIsStorageNotNetwork() = runTest {
+        serve { full() }
+        val m = model()
+        store.partFile(m).mkdirs() // a non-empty directory where the part file should be
+        store.partFile(m).resolve("child").writeText("x")
+        try {
+            downloader().download(m)
+            fail("expected storage error")
+        } catch (_: ModelDownloadException.Storage) {
+        }
+    }
+
+    @Test
+    fun installFailureIsStorageError() = runTest {
+        serve { full() }
+        val m = model()
+        store.installedFile(m).mkdirs()
+        store.installedFile(m).resolve("child").writeText("x") // non-empty directory blocks the move
+        try {
+            downloader().download(m)
+            fail("expected storage error")
+        } catch (_: ModelDownloadException.Storage) {
+        }
+    }
+
+    @Test
+    fun mismatched206IsRejected() = runTest {
+        serve {
+            MockResponse.Builder().code(206).addHeader("Content-Range", "bytes 0-${content.size - 1}/${content.size}")
+                .body(Buffer().write(content)).build()
+        }
+        val m = model()
+        writePart(m, 4000)
+        try {
+            downloader().download(m)
+            fail("expected http error")
+        } catch (e: ModelDownloadException.Http) {
+            assertEquals(206, e.code)
+        }
     }
 
     @Test
@@ -247,6 +294,21 @@ class ModelDownloaderTest {
     }
 
     @Test
+    fun doesNotSendTokenWhenRedirectedBackToTheOriginalHostAfterLeaving() = runTest {
+        serve { request ->
+            when (request.url.encodedPath) {
+                "/start" -> MockResponse.Builder().code(302).addHeader("Location", "http://127.0.0.1:${server.port}/hop").build()
+                "/hop" -> MockResponse.Builder().code(302).addHeader("Location", "http://localhost:${server.port}/back.bin").build()
+                else -> full()
+            }
+        }
+        downloader(token = "hf_secret").download(model(path = "/start"))
+        assertEquals("Bearer hf_secret", requests[0].headers["Authorization"])
+        assertNull(requests[1].headers["Authorization"])
+        assertNull(requests[2].headers["Authorization"])
+    }
+
+    @Test
     fun cancellationKeepsThePartFileForResume() = runTest {
         serve { full() }
         val m = model()
@@ -264,6 +326,16 @@ class ModelDownloaderTest {
         assertTrue(job.isCompleted)
         assertTrue(store.partFile(m).exists())
         assertFalse(store.isInstalled(m))
+    }
+
+    @Test
+    fun tokenIsDroppedOnHttpsToHttpDowngrade() {
+        val https = okhttp3.HttpUrl.Builder().scheme("https").host("huggingface.co").build()
+        val http = okhttp3.HttpUrl.Builder().scheme("http").host("huggingface.co").build()
+        val other = okhttp3.HttpUrl.Builder().scheme("https").host("cdn.example.com").build()
+        assertTrue(ModelDownloader.keepsToken("huggingface.co", true, https))
+        assertFalse(ModelDownloader.keepsToken("huggingface.co", true, http))
+        assertFalse(ModelDownloader.keepsToken("huggingface.co", true, other))
     }
 
     @Test
