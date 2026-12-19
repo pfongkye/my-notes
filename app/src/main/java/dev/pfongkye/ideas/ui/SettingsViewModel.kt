@@ -2,6 +2,7 @@ package dev.pfongkye.ideas.ui
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
 import dev.pfongkye.ideas.IdeasApp
 import dev.pfongkye.ideas.ai.Capability
 import dev.pfongkye.ideas.ai.ProcessingMode
@@ -9,6 +10,7 @@ import dev.pfongkye.ideas.ai.Provider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 data class CapabilityState(val mode: ProcessingMode, val provider: Provider, val model: String)
 
@@ -19,6 +21,8 @@ data class SettingsUiState(
     val imageReading: CapabilityState,
     /** Only whether a key exists. A saved key is never exposed to the UI. */
     val keySaved: Map<Provider, Boolean>,
+    /** True when a model that can transcribe is installed, so the on-device option can run. */
+    val onDeviceSpeechReady: Boolean = false,
     /** Bumped when a model name is reset, so the text field reloads the default. */
     val resetCount: Int = 0,
 ) {
@@ -42,12 +46,22 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     fun setOnDeviceOnly(value: Boolean) {
         settings.onDeviceOnly = value
         refresh()
+        runWaitingCaptures()
     }
 
     fun setMode(capability: Capability, mode: ProcessingMode) {
         settings.setMode(capability, mode)
         refresh()
+        runWaitingCaptures()
     }
+
+    /** Captures that waited for a setting get another run. Running ones are left alone. */
+    private fun runWaitingCaptures() {
+        viewModelScope.launch { container.captures.enqueuePending() }
+    }
+
+    /** Re-reads the state, for example after a model was installed on the AI models screen. */
+    fun refresh() = refresh(bumpReset = false)
 
     fun setProvider(capability: Capability, provider: Provider) {
         settings.setProvider(capability, provider)
@@ -77,7 +91,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         refresh()
     }
 
-    private fun refresh(bumpReset: Boolean = false) {
+    private fun refresh(bumpReset: Boolean) {
         _state.value = read(_state.value.resetCount + if (bumpReset) 1 else 0)
     }
 
@@ -87,6 +101,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         structuring = capabilityState(Capability.STRUCTURING),
         imageReading = capabilityState(Capability.IMAGE_READING),
         keySaved = Provider.entries.associateWith { secrets.has(it) },
+        onDeviceSpeechReady = container.onDeviceSpeechReady(),
         resetCount = resetCount,
     )
 

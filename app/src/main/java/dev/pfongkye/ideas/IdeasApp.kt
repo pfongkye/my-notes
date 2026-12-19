@@ -8,12 +8,21 @@ import dev.pfongkye.ideas.ai.KeystoreSecretStore
 import dev.pfongkye.ideas.ai.SettingsProviderRegistry
 import dev.pfongkye.ideas.ai.ondevice.AndroidDeviceProbe
 import dev.pfongkye.ideas.ai.ondevice.LiteRtLmEngineFactory
+import dev.pfongkye.ideas.ai.ondevice.LiteRtLmSpeechEngineFactory
+import dev.pfongkye.ideas.ai.ondevice.MediaCodecAudioDecoder
 import dev.pfongkye.ideas.ai.ondevice.ModelBenchmark
 import dev.pfongkye.ideas.ai.ondevice.ModelBenchmarkRunner
 import dev.pfongkye.ideas.ai.ondevice.ModelCatalogue
 import dev.pfongkye.ideas.ai.ondevice.ModelDownloadScheduler
 import dev.pfongkye.ideas.ai.ondevice.ModelDownloader
 import dev.pfongkye.ideas.ai.ondevice.ModelStore
+import dev.pfongkye.ideas.ai.ondevice.OnDeviceSpeechPolicy
+import dev.pfongkye.ideas.ai.ondevice.OnDeviceSpeechRuntime
+import dev.pfongkye.ideas.ai.ondevice.OnDeviceSpeechToText
+import dev.pfongkye.ideas.ai.ondevice.TestAudio
+import dev.pfongkye.ideas.ai.ondevice.TestTranscriptionRunner
+import dev.pfongkye.ideas.ai.ON_DEVICE_PROVIDER
+import dev.pfongkye.ideas.data.MediaKind
 import dev.pfongkye.ideas.ai.pipeline.ProcessingPipeline
 import dev.pfongkye.ideas.ai.pipeline.ProcessingScheduler
 import dev.pfongkye.ideas.ai.pipeline.RoomPipelineStore
@@ -36,7 +45,7 @@ class AppContainer(app: Application) {
 
     val settings = Settings(app)
     val secrets = KeystoreSecretStore(app)
-    val scheduler = ProcessingScheduler(app)
+    val scheduler = ProcessingScheduler(app, settings)
     val captures = CaptureRepository(app, database.captureDao(), scheduler)
     val cards = CardRepository(database, database.cardDao())
 
@@ -46,15 +55,9 @@ class AppContainer(app: Application) {
         .writeTimeout(120, TimeUnit.SECONDS)
         .build()
     val gateway = CloudGateway(okHttpClient, settings, secrets)
-    private val registry = SettingsProviderRegistry(settings, gateway, AssetPromptLoader(app))
-    val pipeline = ProcessingPipeline(
-        store = RoomPipelineStore(app.filesDir, database.captureDao(), database.cardDao()),
-        providers = registry,
-        speechLanguageTag = { settings.speechLanguageTag },
-    )
 
-    // On-device models (M6). Nothing here is used by the processing pipeline yet. Downloading a model
-    // sends no user content, so it stays allowed while "Privacy: on-device only" is on.
+    // On-device models (M6). Downloading a model sends no user content, so it stays allowed while
+    // "Privacy: on-device only" is on.
     val deviceProbe = AndroidDeviceProbe(app)
     val modelCatalogue: ModelCatalogue =
         ModelCatalogue.parse(app.assets.open(ModelCatalogue.ASSET_PATH).bufferedReader().use { it.readText() })
@@ -66,12 +69,45 @@ class AppContainer(app: Application) {
         token = { secrets.getNamed(HF_TOKEN_NAME) },
     )
     val modelDownloads = ModelDownloadScheduler(app, settings)
+    val speechRuntime = OnDeviceSpeechRuntime(LiteRtLmSpeechEngineFactory(), app.cacheDir, deviceProbe)
     val modelBenchmarkRunner = ModelBenchmarkRunner(
         catalogue = modelCatalogue,
         store = modelStore,
         prefs = settings,
         benchmark = ModelBenchmark(LiteRtLmEngineFactory(), deviceProbe, app.cacheDir),
+        speech = speechRuntime,
     )
+
+    private val prompts = AssetPromptLoader(app)
+    private val onDeviceSpeech = OnDeviceSpeechToText(modelCatalogue, modelStore, speechRuntime, MediaCodecAudioDecoder(), prompts)
+
+    /** The "Test transcription" section of the AI models screen. Reads captures, never changes them. */
+    val testTranscription = TestTranscriptionRunner(
+        loadAudio = { captureId ->
+            captures.listMedia(captureId).firstOrNull { it.kind == MediaKind.AUDIO }?.let { media ->
+                // An on-device transcript from the queue is not a cloud reference, so only other providers count.
+                val cloud = cards.transcript(captureId)?.takeIf { it.provider != ON_DEVICE_PROVIDER }?.text
+                TestAudio(captures.mediaFile(media), cloud)
+            }
+        },
+        transcribe = { file, lang, progress -> onDeviceSpeech.transcribeMeasured(file, lang, exclusive = true, onProgress = progress) },
+        benchmarkRunning = { modelBenchmarkRunner.running.value != null },
+        languageTag = { settings.speechLanguageTag },
+    )
+    private val registry = SettingsProviderRegistry(
+        config = settings,
+        gateway = gateway,
+        prompts = prompts,
+        onDeviceSpeechToText = onDeviceSpeech,
+    )
+    val pipeline = ProcessingPipeline(
+        store = RoomPipelineStore(app.filesDir, database.captureDao(), database.cardDao()),
+        providers = registry,
+        speechLanguageTag = { settings.speechLanguageTag },
+    )
+
+    /** True when a model that can transcribe is installed, so on-device speech-to-text can run. */
+    fun onDeviceSpeechReady(): Boolean = OnDeviceSpeechPolicy.pickModel(modelCatalogue, modelStore::isInstalled) != null
 
     companion object {
         /** Name of the Hugging Face token in the [dev.pfongkye.ideas.ai.SecretStore]. */

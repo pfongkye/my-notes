@@ -273,7 +273,8 @@ class CaptureRepository(
 
     /** Queues captures left unprocessed when the app last stopped. Safe to call repeatedly. */
     suspend fun enqueuePending() {
-        dao.pendingCaptureIds().forEach { queue.enqueue(it) }
+        val ids = dao.pendingCaptureIds()
+        withContext(Dispatchers.IO) { ids.forEach { queue.refresh(it) } }
     }
 
     suspend fun markFailed(captureId: String, error: String) {

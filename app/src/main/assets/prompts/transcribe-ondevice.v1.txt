@@ -1,0 +1,8 @@
+Transcribe the speech in this audio clip verbatim.
+
+Rules:
+- Output only the transcript text. No commentary, no title, no quotes, no timestamps, no speaker labels.
+- Write the words in the language they are spoken. Do not translate. Do not summarise or correct the content.
+- Expected language: {{language}}. If it is "auto", detect the spoken language yourself.
+- Use normal punctuation.
+- If the clip contains no speech, output nothing.

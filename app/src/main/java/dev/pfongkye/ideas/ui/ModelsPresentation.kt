@@ -66,3 +66,7 @@ fun benchmarkReport(result: BenchmarkResult): BenchmarkReport = BenchmarkReport(
     thermalAfter = DeviceInfo.thermalLevel(result.thermalAfter),
     failure = result.failure,
 )
+
+/** "Date · mm:ss" for a voice capture in the test picker. The duration is missing for recordings that did not finish. */
+fun testCaptureLabel(date: String, durationMs: Long?): String =
+    if (durationMs == null) date else "$date · ${formatDuration(durationMs)}"

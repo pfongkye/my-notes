@@ -63,7 +63,13 @@ Step 1: model manager and benchmark (built, device test pending: nothing has bee
 - [x] Locale-aware size units (Go/Mo/Ko in French).
 
 Later steps:
-- [ ] Step 2: on-device speech-to-text with Whisper (whisper.cpp, needs NDK and CMake; its benchmark is deferred to here). (R8)
+Step 2: on-device speech-to-text with Gemma audio (built, device test pending: nothing was run on a phone; LiteRT-LM natives do not load on the JVM, so the engine is only tested through fakes).
+- [x] M4A decoding to 16 kHz mono, chunking at quiet points (28 s clips, 1 s overlap), overlap de-duplication. (R8.11)
+- [x] `OnDeviceSpeechToText`, Settings enablement, never falls back to cloud, constraint selection in the scheduler. (R8.11, R8.12)
+- [x] Test transcription on the AI models screen with real-time factor and word error rate against the cloud transcript. (R8.13, R8.14)
+- [ ] Device test: Gemma 4 E2B audio limit, real word error rate, speed, memory headroom, MediaCodec decoding, foreground service behaviour.
+- [ ] Re-enqueue already queued work when the speech and structuring modes change (see decisions.md).
+- [ ] Whisper (whisper.cpp, needs NDK and CMake) stays an option if Gemma audio is not good enough on the device.
 - [ ] Step 3: on-device structuring and image reading with Gemma. (R8.3)
 - [ ] Step 4: compare cloud and on-device output on the fixture set and write down the findings.
 - [ ] Embeddings on device.

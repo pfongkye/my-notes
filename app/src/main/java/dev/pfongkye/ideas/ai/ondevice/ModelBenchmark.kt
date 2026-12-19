@@ -63,6 +63,9 @@ data class BenchmarkResult(
     }
 }
 
+/** True when the benchmark loaded the model and measured speed, so the model runs on this device. */
+val BenchmarkResult?.succeeded: Boolean get() = this != null && failure == null && backend != null
+
 enum class Verdict { GOOD, SLOW, TOO_SLOW, FAILED }
 
 /** Pure arithmetic on a [BenchmarkResult], kept apart from the engine so it is unit tested. */

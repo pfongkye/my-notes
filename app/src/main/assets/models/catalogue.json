@@ -14,7 +14,8 @@
       "licenseGated": false,
       "hfTokenRequired": false,
       "minRamGb": 8,
-      "benchmarkSupported": true
+      "benchmarkSupported": true,
+      "supportsAudio": true
     },
     {
       "id": "gemma-4-e4b-it",
@@ -29,7 +30,8 @@
       "licenseGated": false,
       "hfTokenRequired": false,
       "minRamGb": 12,
-      "benchmarkSupported": true
+      "benchmarkSupported": true,
+      "supportsAudio": true
     },
     {
       "id": "gemma-3n-e2b-it",
@@ -44,7 +46,8 @@
       "licenseGated": true,
       "hfTokenRequired": true,
       "minRamGb": 8,
-      "benchmarkSupported": true
+      "benchmarkSupported": true,
+      "supportsAudio": true
     },
     {
       "id": "whisper-tiny",

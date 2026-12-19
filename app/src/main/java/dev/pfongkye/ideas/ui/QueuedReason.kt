@@ -23,7 +23,8 @@ fun queuedReason(
     hasKey: (Provider) -> Boolean,
 ): QueuedReason {
     if (config.onDeviceOnly) return QueuedReason.ON_DEVICE_ONLY
-    if (capabilities.any { config.mode(it) != ProcessingMode.CLOUD }) return QueuedReason.ON_DEVICE_MODE
-    if (capabilities.any { !hasKey(config.provider(it)) }) return QueuedReason.MISSING_KEY
+    // Speech-to-text can run on the device. The other steps cannot yet.
+    if (capabilities.any { it != Capability.SPEECH_TO_TEXT && config.mode(it) != ProcessingMode.CLOUD }) return QueuedReason.ON_DEVICE_MODE
+    if (capabilities.any { config.mode(it) == ProcessingMode.CLOUD && !hasKey(config.provider(it)) }) return QueuedReason.MISSING_KEY
     return QueuedReason.WAITING
 }

@@ -44,7 +44,7 @@
     <string name="library_ideas_title">Idées</string>
     <string name="library_card_untitled">Idée sans titre</string>
     <string name="status_queued_on_device_only">Enregistré. En attente car « Confidentialité : sur l\'appareil uniquement » est activé</string>
-    <string name="status_queued_on_device_mode">Enregistré. En attente car une étape est réglée sur l\'appareil, ce qui n\'est pas encore disponible</string>
+    <string name="status_queued_on_device_mode">Enregistré. En attente car une étape est réglée sur l\'appareil, ce qui n\'est pas encore disponible pour elle</string>
     <string name="status_queued_missing_key">Enregistré. En attente d\'une clé d\'API (voir Réglages)</string>
     <string name="status_queued_waiting">Enregistré. En attente d\'une connexion réseau</string>
     <string name="card_status_inbox">À trier</string>
@@ -72,7 +72,7 @@
     <string name="settings_title">Réglages</string>
     <string name="settings_ai_title">Traitement par IA</string>
     <string name="settings_on_device_only_title">Confidentialité : sur l\'appareil uniquement</string>
-    <string name="settings_on_device_only_description">Activé, rien n\'est jamais envoyé à un fournisseur cloud. Les enregistrements restent en attente tant que le traitement sur l\'appareil n\'existe pas.</string>
+    <string name="settings_on_device_only_description">Activé, rien n\'est jamais envoyé à un fournisseur cloud. Les notes vocales peuvent quand même être transcrites sur ce téléphone, mais les fiches ne sont pas écrites tant que la structuration ne tourne pas sur l\'appareil : les enregistrements restent en attente.</string>
     <string name="settings_capability_stt">Transcription vocale</string>
     <string name="settings_capability_structuring">Structuration</string>
     <string name="settings_mode_cloud">Cloud</string>
@@ -168,7 +168,7 @@
 
     <string name="settings_open_models">Modèles d\'IA sur cet appareil</string>
     <string name="models_title">Modèles d\'IA</string>
-    <string name="models_intro">Les modèles tournent sur cet appareil. Le téléchargement n\'envoie aucun enregistrement, photo ou note : seul le fichier du modèle est récupéré, et le jeton Hugging Face facultatif est envoyé à Hugging Face. Ils ne servent pas encore à traiter vos notes.</string>
+    <string name="models_intro">Les modèles tournent sur cet appareil. Le téléchargement n\'envoie aucun enregistrement, photo ou note : seul le fichier du modèle est récupéré, et le jeton Hugging Face facultatif est envoyé à Hugging Face. Seule la transcription vocale peut les utiliser pour l\'instant, si elle est réglée sur l\'appareil dans les Réglages.</string>
     <string name="models_device_title">Ce téléphone</string>
     <string name="models_device_used">Espace utilisé par les modèles : %1$s</string>
     <string name="models_device_storage">Stockage libre : %1$s</string>
@@ -237,4 +237,30 @@
     <string name="models_download_notification">Téléchargement de %1$s</string>
     <string name="models_benchmark_notification">Test de performance d\'un modèle d\'IA</string>
     <string name="models_benchmark_cancel">Annuler</string>
+    <string name="models_test_notification">Transcription d\'un enregistrement pour tester un modèle d\'IA</string>
+    <string name="models_test_title">Test de transcription</string>
+    <string name="models_test_intro">Transcrivez l\'une de vos captures vocales sur ce téléphone avec le modèle installé, pour mesurer la vitesse et comparer avec le cloud. Rien ne quitte l\'appareil et la transcription enregistrée n\'est pas modifiée.</string>
+    <string name="models_test_no_model">Installez Gemma 4 E2B ci-dessus pour tester la transcription sur l\'appareil.</string>
+    <string name="models_test_no_captures">Aucune capture vocale pour le moment.</string>
+    <string name="models_test_run">Transcrire</string>
+    <string name="models_test_preparing">Décodage de l\'enregistrement et chargement du modèle…</string>
+    <string name="models_test_progress">Extrait %1$d sur %2$d</string>
+    <string name="models_test_result">Résultat</string>
+    <string name="models_test_audio">Durée de l\'audio : %1$.1f s</string>
+    <string name="models_test_elapsed">Temps de traitement : %1$.1f s, chargement du modèle compris</string>
+    <string name="models_test_rtf">Facteur temps réel : %1$.2f (temps de traitement divisé par la durée de l\'audio, sous 1 c\'est plus rapide que le temps réel)</string>
+    <string name="models_test_on_device">Transcription sur l\'appareil</string>
+    <string name="models_test_cloud">Transcription cloud</string>
+    <string name="models_test_empty">Aucune parole détectée</string>
+    <string name="models_test_no_cloud">Cette capture n\'a pas de transcription cloud à comparer.</string>
+    <string name="models_test_wer">Taux d\'erreur de mots par rapport à la transcription cloud : %1$.0f %%</string>
+    <string name="models_test_wer_note">La transcription cloud n\'est pas la vérité terrain. Ce taux mesure l\'écart entre les deux, pas laquelle a raison.</string>
+    <string name="models_test_error_busy">Le modèle est utilisé par un test de performance ou un traitement. Réessayez à la fin.</string>
+    <string name="models_test_error_memory">Pas assez de mémoire libre pour charger le modèle. Fermez d\'autres applications et réessayez.</string>
+    <string name="models_test_error_no_model">Aucun modèle de reconnaissance vocale n\'est installé.</string>
+    <string name="models_test_error_audio">L\'enregistrement n\'a pas pu être lu.</string>
+    <string name="models_test_error_other">La transcription a échoué.</string>
+    <string name="settings_on_device_stt_missing">Aucun modèle vocal n\'est installé, donc les enregistrements attendent. Installez Gemma 4 E2B dans Modèles d\'IA. Rien n\'est envoyé au cloud en attendant.</string>
+    <string name="settings_on_device_stt_ready">La parole est transcrite sur ce téléphone par un modèle installé. L\'audio ne quitte jamais l\'appareil. La structuration utilise encore le cloud : le texte de la transcription lui est envoyé.</string>
+    <string name="processing_on_device_notification">Transcription sur ce téléphone</string>
 </resources>

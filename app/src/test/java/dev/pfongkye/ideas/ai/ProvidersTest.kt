@@ -88,7 +88,7 @@ class ProvidersTest {
         val server = newServer(json(geminiBody("Bonjour le monde")))
         val result = GeminiSpeechToText(gatewayFor(config), config, FakePromptLoader(), base(server))
             .transcribe(audio(), "fr")
-        assertEquals(Transcript("Bonjour le monde", Provider.GEMINI, "g-stt"), result)
+        assertEquals(Transcript("Bonjour le monde", Provider.GEMINI.name, "g-stt"), result)
         val request = server.takeRequest()
         assertEquals("/v1beta/models/g-stt:generateContent", request.url.encodedPath)
         assertEquals(TEST_KEY, request.headers["x-goog-api-key"])
@@ -163,7 +163,7 @@ class ProvidersTest {
     fun openAiSpeechToText_sendsMultipartWithLanguage() = runTest {
         val server = newServer(json("""{"text":"Hello there","usage":{"type":"duration","seconds":3}}"""))
         val result = OpenAiSpeechToText(gatewayFor(config), config, base(server)).transcribe(audio(), "en")
-        assertEquals(Transcript("Hello there", Provider.OPENAI, "o-stt"), result)
+        assertEquals(Transcript("Hello there", Provider.OPENAI.name, "o-stt"), result)
         val request = server.takeRequest()
         assertEquals("/v1/audio/transcriptions", request.url.encodedPath)
         assertEquals("Bearer $TEST_KEY", request.headers["Authorization"])

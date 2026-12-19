@@ -90,11 +90,15 @@
             android:exported="false"
             android:foregroundServiceType="microphone" />
 
-        <!-- WorkManager runs model downloads in this service type while it shows the download notification. -->
+        <!-- WorkManager runs model downloads (dataSync) and on-device transcription (specialUse) in this service while it shows a notification. -->
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"
-            android:foregroundServiceType="dataSync"
-            tools:node="merge" />
+            android:foregroundServiceType="dataSync|specialUse"
+            tools:node="merge">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="On-device speech-to-text on a recording, started by the user's capture" />
+        </service>
 
         <!-- Keeps the process alive during an on-device model benchmark. -->
         <service
@@ -104,6 +108,16 @@
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="On-device AI model benchmark started by the user" />
+        </service>
+
+        <!-- Keeps the process alive during a test transcription with an on-device model. -->
+        <service
+            android:name=".ai.ondevice.TestTranscriptionService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="On-device speech-to-text test started by the user" />
         </service>
 
         <service

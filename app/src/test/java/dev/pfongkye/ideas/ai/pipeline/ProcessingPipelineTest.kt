@@ -74,7 +74,7 @@ private class FakeStore(var media: List<StoredMedia>) : PipelineStore {
 private data class StoredTranscript(val text: String, val language: String?)
 
 private class FakeProviders(
-    val sttFn: (File, String?) -> Transcript = { _, _ -> Transcript("hello world idea", Provider.GEMINI, "m") },
+    val sttFn: (File, String?) -> Transcript = { _, _ -> Transcript("hello world idea", Provider.GEMINI.name, "m") },
     val structureFn: (CaptureContent) -> IdeaDraft = { DRAFT },
     val readFn: (File, String) -> ImageContent = { f, _ -> ImageContent("text of ${f.name}", null, Provider.GEMINI, "m") },
     val onDevice: Boolean = false,
@@ -140,6 +140,30 @@ class ProcessingPipelineTest {
     }
 
     @Test
+    fun missingSpeechModelLeavesTheCaptureQueued() = runTest {
+        val store = FakeStore(audio())
+        val providers = FakeProviders(sttFn = { _, _ -> throw AiException.ModelNotInstalled(Capability.SPEECH_TO_TEXT) })
+        assertEquals(PipelineOutcome.Waiting, pipeline(store, providers).run("c1"))
+        assertEquals(CaptureStatus.QUEUED, store.status)
+    }
+
+    @Test
+    fun cloudBlockedStructuringKeepsTheTranscriptAndLeavesTheCaptureQueued() = runTest {
+        val store = FakeStore(audio())
+        val providers = FakeProviders(structureFn = { throw AiException.CloudBlocked("privacy") })
+        assertEquals(PipelineOutcome.Waiting, pipeline(store, providers).run("c1"))
+        assertEquals("hello world idea", store.transcript?.text)
+        assertEquals(CaptureStatus.QUEUED, store.status)
+        assertEquals(null, store.error)
+        assertEquals(null, store.card)
+        // The next run resumes at structuring: speech-to-text is not run again.
+        val resumed = FakeProviders()
+        assertEquals(PipelineOutcome.Done, pipeline(store, resumed).run("c1"))
+        assertEquals(0, resumed.sttCalls)
+        assertEquals(DRAFT, store.card)
+    }
+
+    @Test
     fun resumesAtStructuringWhenTranscriptExists() = runTest {
         val store = FakeStore(audio()).apply { transcript = StoredTranscript("saved text", "en") }
         val providers = FakeProviders()
@@ -191,12 +215,11 @@ class ProcessingPipelineTest {
     }
 
     @Test
-    fun onDeviceModeFailsWithoutRetry() = runTest {
+    fun onDeviceModeWithoutModelWaitsInTheQueue() = runTest {
         val store = FakeStore(audio())
         val outcome = pipeline(store, FakeProviders(onDevice = true)).run("c1")
-        assertTrue(outcome is PipelineOutcome.Failed)
-        assertEquals(CaptureStatus.FAILED, store.status)
-        assertTrue(store.error!!.contains("not available"))
+        assertEquals(PipelineOutcome.Waiting, outcome)
+        assertEquals(CaptureStatus.QUEUED, store.status)
     }
 
     @Test
@@ -214,7 +237,7 @@ class ProcessingPipelineTest {
 
     @Test
     fun emptyOrTinyTranscriptFailsWithoutStructuring() = runTest {
-        val providers = FakeProviders(sttFn = { _, _ -> Transcript(" ", Provider.GEMINI, "m") })
+        val providers = FakeProviders(sttFn = { _, _ -> Transcript(" ", Provider.GEMINI.name, "m") })
         val store = FakeStore(audio())
         val outcome = pipeline(store, providers).run("c1")
         assertTrue(outcome is PipelineOutcome.Failed)
@@ -363,7 +386,7 @@ class ProcessingPipelineTest {
                 media("i1.jpg", MediaKind.IMAGE, "image/jpeg"),
             ),
         )
-        val providers = FakeProviders(sttFn = { _, _ -> Transcript("", Provider.GEMINI, "m") })
+        val providers = FakeProviders(sttFn = { _, _ -> Transcript("", Provider.GEMINI.name, "m") })
         assertEquals(PipelineOutcome.Done, pipeline(store, providers).run("c1"))
         assertEquals("", providers.lastContent?.transcript)
         assertEquals(1, providers.lastContent?.documents?.size)
@@ -379,7 +402,7 @@ class ProcessingPipelineTest {
         )
         var failing = true
         val providers = FakeProviders(
-            sttFn = { _, _ -> Transcript("", Provider.GEMINI, "m") },
+            sttFn = { _, _ -> Transcript("", Provider.GEMINI.name, "m") },
             structureFn = { if (failing) throw AiException.Http(503, true) else DRAFT },
         )
         assertTrue(pipeline(store, providers).run("c1") is PipelineOutcome.Retry)

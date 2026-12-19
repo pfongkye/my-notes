@@ -22,11 +22,20 @@ sealed class AiException(message: String, val retryable: Boolean, cause: Throwab
     /** The provider answered, but the answer is unusable (blocked, refused, or not valid JSON). */
     class InvalidOutput(message: String) : AiException(message, retryable = false)
 
-    class ModelNotInstalled(capability: Capability) :
+    class ModelNotInstalled(val capability: Capability) :
         AiException(
-            "On-device ${capability.name.lowercase().replace('_', '-')} is not available yet",
+            "On-device ${capability.name.lowercase().replace('_', '-')} is not available: no model installed (see AI models)",
             retryable = false,
         )
+
+    /** The phone has too little free memory to load the model now. Other apps may free some, so it is retried. */
+    class OnDeviceLowMemory : AiException("Not enough free memory for the on-device model, will retry", retryable = true)
+
+    /** A benchmark or another transcription holds the on-device model. Nothing was started. */
+    class OnDeviceBusy : AiException("The on-device model is in use by another task", retryable = true)
+
+    /** The recording could not be decoded to audio samples, or is longer than on-device transcription accepts. */
+    class AudioDecode : AiException("The recording could not be decoded", retryable = false)
 
     class EmptyTranscript : AiException("No speech was detected in the recording", retryable = false)
 

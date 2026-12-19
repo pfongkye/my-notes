@@ -50,6 +50,8 @@ data class CatalogueModel(
     val hfTokenRequired: Boolean = false,
     val minRamGb: Int? = null,
     val benchmarkSupported: Boolean = false,
+    /** True when the model can transcribe audio (LiteRT-LM audio input). */
+    val supportsAudio: Boolean = false,
 ) {
     /** Best known size for planning: the exact size, else the hint, else null. */
     val expectedSizeBytes: Long? get() = sizeBytes ?: approxSizeBytes
@@ -101,6 +103,7 @@ class ModelCatalogue(val models: List<CatalogueModel>) {
             if (m.sizeBytes != null && m.sizeBytes <= 0) fail("sizeBytes must be positive")
             if (m.approxSizeBytes != null && m.approxSizeBytes <= 0) fail("approxSizeBytes must be positive")
             if (m.minRamGb != null && m.minRamGb <= 0) fail("minRamGb must be positive")
+            if (m.supportsAudio && m.runtime != ModelRuntime.LITERT_LM) fail("only litert-lm models can take audio input")
             if (m.benchmarkSupported && m.runtime != ModelRuntime.LITERT_LM) fail("only litert-lm models can be benchmarked")
         }
     }

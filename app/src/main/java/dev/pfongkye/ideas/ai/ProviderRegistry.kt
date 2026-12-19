@@ -8,7 +8,11 @@ import dev.pfongkye.ideas.ai.openai.OpenAiSpeechToText
 import dev.pfongkye.ideas.ai.openai.OpenAiStructurer
 
 interface ProviderRegistry {
-    /** Throws [AiException.ModelNotInstalled] when the step is set to run on the device. */
+    /**
+     * When speech-to-text is set to run on the device this returns the on-device implementation, which throws
+     * [AiException.ModelNotInstalled] when no model is installed. Never falls back to the cloud.
+     * The other steps throw [AiException.ModelNotInstalled] when set to run on the device.
+     */
     fun speechToText(): SpeechToText
 
     fun structurer(): Structurer
@@ -21,9 +25,11 @@ class SettingsProviderRegistry(
     private val config: AiConfig,
     private val gateway: CloudGateway,
     private val prompts: PromptLoader,
+    private val onDeviceSpeechToText: SpeechToText,
 ) : ProviderRegistry {
+    /** Speech-to-text is the one step that can run on the device so far. */
     override fun speechToText(): SpeechToText {
-        requireCloud(Capability.SPEECH_TO_TEXT)
+        if (config.mode(Capability.SPEECH_TO_TEXT) == ProcessingMode.ON_DEVICE) return onDeviceSpeechToText
         return when (config.provider(Capability.SPEECH_TO_TEXT)) {
             Provider.GEMINI -> GeminiSpeechToText(gateway, config, prompts)
             Provider.OPENAI -> OpenAiSpeechToText(gateway, config)

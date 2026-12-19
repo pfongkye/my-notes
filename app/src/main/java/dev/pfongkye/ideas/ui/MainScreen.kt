@@ -135,6 +135,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
         Route.Settings -> {
             val settingsViewModel: SettingsViewModel = viewModel()
             val state by settingsViewModel.state.collectAsStateWithLifecycle()
+            LaunchedEffect(Unit) { settingsViewModel.refresh() }
             SettingsScreen(
                 state = state,
                 headsetEnabled = recorder.armed,
@@ -188,6 +189,9 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                     onAllowMobileData = modelsViewModel::setAllowMobileData,
                     onBenchmark = modelsViewModel::benchmark,
                     onCancelBenchmark = modelsViewModel::cancelBenchmark,
+                    onTestTranscribe = modelsViewModel::testTranscribe,
+                    onCancelTest = modelsViewModel::cancelTestTranscription,
+                    onCloseTest = modelsViewModel::clearTestTranscription,
                 ),
             )
         }

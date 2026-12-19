@@ -1,6 +1,7 @@
 package dev.pfongkye.ideas.ai.pipeline
 
 import dev.pfongkye.ideas.ai.AiException
+import dev.pfongkye.ideas.ai.Capability
 import dev.pfongkye.ideas.ai.CaptureContent
 import dev.pfongkye.ideas.ai.IdeaDraft
 import dev.pfongkye.ideas.ai.ImageContent
@@ -54,6 +55,12 @@ sealed interface PipelineOutcome {
     data class Retry(val error: String) : PipelineOutcome
 
     data class Failed(val error: String) : PipelineOutcome
+
+    /**
+     * A step needs the cloud and the settings forbid it (privacy switch or a step set to the device).
+     * The capture goes back to QUEUED with what is already saved, and runs again when the settings change.
+     */
+    data object Waiting : PipelineOutcome
 }
 
 /**
@@ -78,6 +85,14 @@ class ProcessingPipeline(
             PipelineOutcome.Done
         } catch (e: CancellationException) {
             throw e
+        } catch (e: AiException.CloudBlocked) {
+            store.setStatus(captureId, CaptureStatus.QUEUED, null)
+            PipelineOutcome.Waiting
+        } catch (e: AiException.ModelNotInstalled) {
+            // A deleted speech model waits like a blocked cloud step: the capture stays queued until the model is back.
+            if (e.capability != Capability.SPEECH_TO_TEXT) return handle(captureId, e, isLastAttempt)
+            store.setStatus(captureId, CaptureStatus.QUEUED, null)
+            PipelineOutcome.Waiting
         } catch (e: Exception) {
             val ai = e as? AiException ?: AiException.Unexpected(e)
             handle(captureId, ai, isLastAttempt)

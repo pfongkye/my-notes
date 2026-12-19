@@ -12,7 +12,12 @@ import dev.pfongkye.ideas.ai.ondevice.DownloadStatus
 import dev.pfongkye.ideas.ai.ondevice.ModelBenchmarkService
 import dev.pfongkye.ideas.ai.ondevice.ModelFileState
 import dev.pfongkye.ideas.ai.ondevice.RunningBenchmark
+import dev.pfongkye.ideas.ai.ondevice.TestCapture
+import dev.pfongkye.ideas.ai.ondevice.TestTranscriptionService
+import dev.pfongkye.ideas.ai.ondevice.TestTranscriptionState
 import dev.pfongkye.ideas.ai.ondevice.ThermalLevel
+import dev.pfongkye.ideas.ai.ondevice.succeeded
+import dev.pfongkye.ideas.data.MediaKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -43,6 +48,11 @@ data class ModelsUiState(
     val tokenSaved: Boolean = false,
     val allowMobileData: Boolean = false,
     val benchmarkRunning: RunningBenchmark? = null,
+    /** True when an installed model can transcribe, so the test can run. */
+    val testReady: Boolean = false,
+    /** Voice captures, newest first. */
+    val testCaptures: List<TestCapture> = emptyList(),
+    val transcription: TestTranscriptionState = TestTranscriptionState.Idle,
 )
 
 /** Drives the AI models screen: download, delete, benchmark. Does not touch the processing pipeline. */
@@ -60,16 +70,19 @@ class ModelsViewModel(application: Application) : AndroidViewModel(application) 
             .let { flows -> if (flows.isEmpty()) flowOf(emptyList()) else combine(flows) { it.toList() } },
         container.modelBenchmarkRunner.running,
         version,
-    ) { statuses, running, _ ->
+        container.captures.observeCaptures(),
+        container.testTranscription.state,
+    ) { statuses, running, _, captures, transcription ->
         val byId = statuses.toMap()
         val rows = catalogue.models.map { model ->
+            val benchmark = container.modelBenchmarkRunner.lastResult(model.id)
             ModelRow(
                 model = model,
                 file = store.state(model),
                 download = byId[model.id] ?: DownloadStatus.Idle,
                 licenseAccepted = settings.licenseAccepted(model.id),
-                benchmark = container.modelBenchmarkRunner.lastResult(model.id),
-                lacksRam = DeviceInfo.lacksRam(container.deviceProbe.totalRamBytes, model.minRamGb),
+                benchmark = benchmark,
+                lacksRam = DeviceInfo.lacksRam(container.deviceProbe.totalRamBytes, model.minRamGb, benchmark.succeeded),
             )
         }
         ModelsUiState(
@@ -82,6 +95,11 @@ class ModelsViewModel(application: Application) : AndroidViewModel(application) 
             tokenSaved = !container.secrets.getNamed(AppContainer.HF_TOKEN_NAME).isNullOrBlank(),
             allowMobileData = settings.allowMobileData,
             benchmarkRunning = running,
+            testReady = container.onDeviceSpeechReady(),
+            testCaptures = captures
+                .mapNotNull { c -> c.media.firstOrNull { it.kind == MediaKind.AUDIO }?.let { TestCapture(c.capture.id, c.capture.createdAt, it.durationMs) } }
+                .take(MAX_TEST_CAPTURES),
+            transcription = transcription,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ModelsUiState())
 
@@ -96,6 +114,7 @@ class ModelsViewModel(application: Application) : AndroidViewModel(application) 
     fun delete(model: CatalogueModel) {
         container.modelDownloads.cancel(model.id)
         if (container.modelBenchmarkRunner.running.value?.modelId == model.id) cancelBenchmark()
+        if (container.testTranscription.state.value is TestTranscriptionState.Running) cancelTestTranscription()
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
                 store.delete(model)
@@ -107,6 +126,7 @@ class ModelsViewModel(application: Application) : AndroidViewModel(application) 
 
     fun deleteAll() {
         if (container.modelBenchmarkRunner.running.value != null) cancelBenchmark()
+        if (container.testTranscription.state.value is TestTranscriptionState.Running) cancelTestTranscription()
         catalogue.models.forEach { container.modelDownloads.cancel(it.id) }
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
@@ -139,7 +159,17 @@ class ModelsViewModel(application: Application) : AndroidViewModel(application) 
         version.value++
     }
 
+    fun testTranscribe(captureId: String) = TestTranscriptionService.start(getApplication(), captureId)
+
+    fun cancelTestTranscription() = TestTranscriptionService.cancel(getApplication())
+
+    fun clearTestTranscription() = container.testTranscription.clear()
+
     fun benchmark(model: CatalogueModel) = ModelBenchmarkService.start(getApplication(), model.id)
 
     fun cancelBenchmark() = ModelBenchmarkService.cancel(getApplication())
+
+    private companion object {
+        const val MAX_TEST_CAPTURES = 10
+    }
 }

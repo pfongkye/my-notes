@@ -40,11 +40,27 @@ class DeviceInfoTest {
     }
 
     @Test
-    fun ramHintAllowsTenPercentSlack() {
+    fun ramHintAllowsForReportedMemoryBelowNominal() {
         val gib = DeviceInfo.GIB
         assertFalse(DeviceInfo.lacksRam(8 * gib, 8))
-        assertFalse(DeviceInfo.lacksRam((7.4 * gib).toLong(), 8)) // an "8 GB" phone reports about 7.4 GiB
-        assertTrue(DeviceInfo.lacksRam(6 * gib, 8))
+        assertFalse(DeviceInfo.lacksRam((7.4 * gib).toLong(), 8)) // an "8 GB" phone can report 7.4 GiB
+        assertFalse(DeviceInfo.lacksRam((6.9 * gib).toLong(), 8)) // or under 7 GiB when firmware keeps more
+        assertTrue(DeviceInfo.lacksRam(6 * gib, 8)) // a "6 GB" phone
         assertFalse(DeviceInfo.lacksRam(1, null))
+    }
+
+    @Test
+    fun successfulBenchmarkSuppressesTheRamWarning() {
+        val gib = DeviceInfo.GIB
+        assertTrue(DeviceInfo.lacksRam(5 * gib, 8, benchmarkSucceeded = false))
+        assertFalse(DeviceInfo.lacksRam(5 * gib, 8, benchmarkSucceeded = true))
+    }
+
+    @Test
+    fun benchmarkSucceededNeedsABackendAndNoFailure() {
+        assertFalse((null as BenchmarkResult?).succeeded)
+        assertTrue(BenchmarkResult("m", 0, BenchmarkBackend.CPU).succeeded)
+        assertFalse(BenchmarkResult("m", 0, null, failure = "OutOfMemoryError").succeeded)
+        assertFalse(BenchmarkResult("m", 0, null).succeeded)
     }
 }

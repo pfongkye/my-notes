@@ -42,6 +42,11 @@ class FakeModelPrefs : ModelPrefs {
     }
 }
 
+fun speechRuntime(
+    probe: DeviceProbe = FakeDeviceProbe(),
+    factory: SpeechEngineFactory = SpeechEngineFactory { _, _ -> error("no speech engine in this test") },
+) = OnDeviceSpeechRuntime(factory, tempDir(), probe)
+
 class FakeDeviceProbe(
     override val totalRamBytes: Long = 8L * DeviceInfo.GIB,
     override val availableRamBytes: Long = 4L * DeviceInfo.GIB,
