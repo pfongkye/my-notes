@@ -1,6 +1,8 @@
 package dev.pfongkye.ideas.ai.ondevice
 
 import com.google.ai.edge.litertlm.Backend
+import com.google.ai.edge.litertlm.Content
+import com.google.ai.edge.litertlm.Contents
 import com.google.ai.edge.litertlm.Conversation
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
@@ -51,6 +53,50 @@ private class LiteRtLmEngine(private val engine: Engine) : LlmEngine {
         try {
             conversation.cancelProcess()
         } catch (_: Exception) {
+        }
+    }
+
+    override fun close() = engine.close()
+}
+
+/**
+ * Loads a model with audio input, as the Google AI Edge Gallery does for Gemma: CPU backend for text
+ * and CPU for the audio encoder. Each clip is sent as WAV bytes followed by the prompt text.
+ */
+class LiteRtLmSpeechEngineFactory : SpeechEngineFactory {
+    override fun load(modelPath: String, cacheDir: String): SpeechEngine {
+        val engine = Engine(
+            EngineConfig(modelPath = modelPath, backend = Backend.CPU(), audioBackend = Backend.CPU(), cacheDir = cacheDir),
+        )
+        try {
+            engine.initialize()
+        } catch (e: Throwable) {
+            engine.close()
+            throw e
+        }
+        return LiteRtLmSpeechEngine(engine)
+    }
+}
+
+private class LiteRtLmSpeechEngine(private val engine: Engine) : SpeechEngine {
+    override suspend fun transcribe(wav: ByteArray, prompt: String): String {
+        // A fresh conversation per clip, so clips do not see each other's text.
+        val conversation = engine.createConversation()
+        try {
+            val reply = StringBuilder()
+            try {
+                conversation.sendMessageAsync(Contents.of(Content.AudioBytes(wav), Content.Text(prompt)))
+                    .collect { message -> reply.append(message.toString()) }
+            } catch (e: CancellationException) {
+                try {
+                    conversation.cancelProcess()
+                } catch (_: Exception) {
+                }
+                throw e
+            }
+            return reply.toString()
+        } finally {
+            conversation.close()
         }
     }
 

@@ -30,23 +30,30 @@ class ModelBenchmarkRunner(
     private val store: ModelStore,
     private val prefs: ModelPrefs,
     private val benchmark: ModelBenchmark,
+    private val speech: OnDeviceSpeechRuntime,
 ) {
     private val _running = MutableStateFlow<RunningBenchmark?>(null)
     val running: StateFlow<RunningBenchmark?> = _running.asStateFlow()
 
     fun lastResult(modelId: String): BenchmarkResult? = BenchmarkResult.fromJson(prefs.lastBenchmarkJson(modelId))
 
-    /** Returns null when the model is unknown, not installed, not benchmarkable, or another benchmark runs. */
+    /** Returns null when the model is unknown, not installed, not benchmarkable, or a benchmark or transcription runs. */
     suspend fun run(modelId: String): BenchmarkResult? {
         val model = catalogue.find(modelId)?.takeIf { it.benchmarkSupported } ?: return null
         if (!store.isInstalled(model)) return null
         if (!_running.compareAndSet(null, RunningBenchmark(modelId, ""))) return null
+        // A transcription holds the speech lock. Two copies of a model would not fit in memory, so wait for a later try.
+        if (!speech.tryLockForBenchmark()) {
+            _running.value = null
+            return null
+        }
         try {
             val result = benchmark.run(model, store.installedFile(model)) { stage -> _running.value = RunningBenchmark(modelId, stage) }
             // The model may have been deleted while the benchmark ran: do not bring its result back.
             if (store.isInstalled(model)) prefs.setLastBenchmarkJson(modelId, result.toJson())
             return result
         } finally {
+            speech.unlockForBenchmark()
             _running.value = null
         }
     }

@@ -92,7 +92,7 @@ fun SettingsScreen(
             Text(stringResource(R.string.settings_ai_title), style = MaterialTheme.typography.titleMedium)
             PrivacyCard(state.onDeviceOnly, actions.onOnDeviceOnly)
             Capability.entries.forEach { capability ->
-                CapabilityCard(capability, state.of(capability), state.resetCount, actions)
+                CapabilityCard(capability, state.of(capability), state.resetCount, state.onDeviceSpeechReady, actions)
             }
             OutlinedButton(onClick = actions.onOpenModels, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.settings_open_models))
@@ -129,8 +129,12 @@ private fun CapabilityCard(
     capability: Capability,
     state: CapabilityState,
     resetCount: Int,
+    onDeviceSpeechReady: Boolean,
     actions: SettingsActions,
 ) {
+    // Only speech-to-text can run on the device so far.
+    val onDeviceAvailable = capability == Capability.SPEECH_TO_TEXT
+    val onDevice = onDeviceAvailable && state.mode == ProcessingMode.ON_DEVICE
     val title = when (capability) {
         Capability.SPEECH_TO_TEXT -> R.string.settings_capability_stt
         Capability.STRUCTURING -> R.string.settings_capability_structuring
@@ -152,10 +156,14 @@ private fun CapabilityCard(
             )
             ChoiceRow(
                 selected = state.mode == ProcessingMode.ON_DEVICE,
-                enabled = false,
-                label = stringResource(R.string.settings_mode_on_device_unavailable),
+                enabled = onDeviceAvailable,
+                label = stringResource(if (onDeviceAvailable) R.string.settings_mode_on_device else R.string.settings_mode_on_device_unavailable),
                 onSelect = { actions.onMode(capability, ProcessingMode.ON_DEVICE) },
             )
+            if (onDevice) {
+                OnDeviceSpeechNote(onDeviceSpeechReady, actions.onOpenModels)
+                return@Column
+            }
             Text(stringResource(R.string.settings_provider_label), style = MaterialTheme.typography.labelMedium)
             FlowRow(modifier = Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Provider.entries.forEach { provider ->
@@ -181,6 +189,20 @@ private fun CapabilityCard(
             )
             TextButton(onClick = { actions.onResetModel(capability) }) { Text(stringResource(R.string.action_reset)) }
             Text(stringResource(disclosure), style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+/** Says whether on-device speech-to-text can run. A missing model is never replaced by the cloud. */
+@Composable
+private fun OnDeviceSpeechNote(ready: Boolean, onOpenModels: () -> Unit) {
+    Text(
+        stringResource(if (ready) R.string.settings_on_device_stt_ready else R.string.settings_on_device_stt_missing),
+        style = MaterialTheme.typography.bodySmall,
+    )
+    if (!ready) {
+        OutlinedButton(onClick = onOpenModels, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.settings_open_models))
         }
     }
 }

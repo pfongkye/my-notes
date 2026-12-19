@@ -44,7 +44,7 @@
     <string name="library_ideas_title">Ideas</string>
     <string name="library_card_untitled">Untitled idea</string>
     <string name="status_queued_on_device_only">Saved. Waiting because \"Privacy: on-device only\" is on</string>
-    <string name="status_queued_on_device_mode">Saved. Waiting because a step is set to on-device, which is not available yet</string>
+    <string name="status_queued_on_device_mode">Saved. Waiting because a step is set to on-device, which is not available yet for it</string>
     <string name="status_queued_missing_key">Saved. Waiting for an API key (see Settings)</string>
     <string name="status_queued_waiting">Saved. Waiting for a network connection</string>
     <string name="card_status_inbox">Inbox</string>
@@ -72,7 +72,7 @@
     <string name="settings_title">Settings</string>
     <string name="settings_ai_title">AI processing</string>
     <string name="settings_on_device_only_title">Privacy: on-device only</string>
-    <string name="settings_on_device_only_description">When on, nothing is ever sent to a cloud provider. Recordings stay queued until on-device processing exists.</string>
+    <string name="settings_on_device_only_description">When on, nothing is ever sent to a cloud provider. Voice notes can still be transcribed on this phone, but cards are not written until structuring can run on the device, so recordings stay queued.</string>
     <string name="settings_capability_stt">Speech-to-text</string>
     <string name="settings_capability_structuring">Structuring</string>
     <string name="settings_mode_cloud">Cloud</string>
@@ -239,4 +239,7 @@
     <string name="models_download_notification">Downloading %1$s</string>
     <string name="models_benchmark_notification">Running an AI model benchmark</string>
     <string name="models_benchmark_cancel">Cancel</string>
+    <string name="settings_on_device_stt_missing">No speech model is installed, so recordings wait. Install Gemma 4 E2B in AI models. Nothing is sent to the cloud meanwhile.</string>
+    <string name="settings_on_device_stt_ready">Speech is transcribed on this phone by an installed model. The audio never leaves the device. Structuring still uses the cloud, so the transcript text is sent to it.</string>
+    <string name="processing_on_device_notification">Transcribing on this phone</string>
 </resources>

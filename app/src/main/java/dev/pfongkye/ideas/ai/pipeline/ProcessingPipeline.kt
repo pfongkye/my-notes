@@ -54,6 +54,12 @@ sealed interface PipelineOutcome {
     data class Retry(val error: String) : PipelineOutcome
 
     data class Failed(val error: String) : PipelineOutcome
+
+    /**
+     * A step needs the cloud and the settings forbid it (privacy switch or a step set to the device).
+     * The capture goes back to QUEUED with what is already saved, and runs again when the settings change.
+     */
+    data object Waiting : PipelineOutcome
 }
 
 /**
@@ -78,6 +84,9 @@ class ProcessingPipeline(
             PipelineOutcome.Done
         } catch (e: CancellationException) {
             throw e
+        } catch (e: AiException.CloudBlocked) {
+            store.setStatus(captureId, CaptureStatus.QUEUED, null)
+            PipelineOutcome.Waiting
         } catch (e: Exception) {
             val ai = e as? AiException ?: AiException.Unexpected(e)
             handle(captureId, ai, isLastAttempt)

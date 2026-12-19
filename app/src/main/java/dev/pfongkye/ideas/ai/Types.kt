@@ -6,7 +6,11 @@ enum class Provider { GEMINI, OPENAI }
 
 enum class Capability { SPEECH_TO_TEXT, STRUCTURING, IMAGE_READING }
 
-data class Transcript(val text: String, val provider: Provider, val model: String)
+/** [provider] is the name of a cloud [Provider], or [ON_DEVICE_PROVIDER] when the device produced it. */
+data class Transcript(val text: String, val provider: String, val model: String)
+
+/** Stored as the provider of an extraction made by an on-device model (LiteRT-LM). */
+const val ON_DEVICE_PROVIDER = "ON_DEVICE"
 
 /** What reading one image or PDF produced. [mermaid] is set only when the picture is a diagram. */
 data class ImageContent(val text: String, val mermaid: String?, val provider: Provider, val model: String)

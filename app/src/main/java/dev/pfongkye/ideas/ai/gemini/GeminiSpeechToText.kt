@@ -62,7 +62,7 @@ class GeminiSpeechToText(
         val response = gateway.send(Capability.SPEECH_TO_TEXT, Provider.GEMINI) { key ->
             geminiRequest(baseUrl, model, key, body)
         }
-        return Transcript(parseGeminiText(response.body).trim(), Provider.GEMINI, model)
+        return Transcript(parseGeminiText(response.body).trim(), Provider.GEMINI.name, model)
     }
 }
 

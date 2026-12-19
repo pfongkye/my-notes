@@ -76,7 +76,16 @@ object DeviceInfo {
         return String.format(if (french) Locale.FRANCE else Locale.ROOT, "%.1f %s", value, units[unit])
     }
 
-    /** True when the device has clearly less memory than the model's hint. Marketed RAM sizes read lower than nominal, so 10% slack. */
-    fun lacksRam(totalRamBytes: Long, minRamGb: Int?): Boolean =
-        minRamGb != null && totalRamBytes < (minRamGb * GIB * 0.9).toLong()
+    /**
+     * Android reports less than the marketed RAM: the kernel and firmware keep a share, so an "8 GB" phone
+     * can report 7.0 GiB or less. A device counts as lacking RAM only below [RAM_TOLERANCE] of the hint.
+     */
+    const val RAM_TOLERANCE = 0.8
+
+    /**
+     * True when the device has clearly less memory than the model's hint. A model whose last benchmark
+     * succeeded on this device ([benchmarkSucceeded]) never counts as lacking RAM: the measurement beats the estimate.
+     */
+    fun lacksRam(totalRamBytes: Long, minRamGb: Int?, benchmarkSucceeded: Boolean = false): Boolean =
+        !benchmarkSucceeded && minRamGb != null && totalRamBytes < (minRamGb * GIB * RAM_TOLERANCE).toLong()
 }

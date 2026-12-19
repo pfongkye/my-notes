@@ -13,6 +13,7 @@ import dev.pfongkye.ideas.ai.ondevice.ModelBenchmarkService
 import dev.pfongkye.ideas.ai.ondevice.ModelFileState
 import dev.pfongkye.ideas.ai.ondevice.RunningBenchmark
 import dev.pfongkye.ideas.ai.ondevice.ThermalLevel
+import dev.pfongkye.ideas.ai.ondevice.succeeded
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -63,13 +64,14 @@ class ModelsViewModel(application: Application) : AndroidViewModel(application) 
     ) { statuses, running, _ ->
         val byId = statuses.toMap()
         val rows = catalogue.models.map { model ->
+            val benchmark = container.modelBenchmarkRunner.lastResult(model.id)
             ModelRow(
                 model = model,
                 file = store.state(model),
                 download = byId[model.id] ?: DownloadStatus.Idle,
                 licenseAccepted = settings.licenseAccepted(model.id),
-                benchmark = container.modelBenchmarkRunner.lastResult(model.id),
-                lacksRam = DeviceInfo.lacksRam(container.deviceProbe.totalRamBytes, model.minRamGb),
+                benchmark = benchmark,
+                lacksRam = DeviceInfo.lacksRam(container.deviceProbe.totalRamBytes, model.minRamGb, benchmark.succeeded),
             )
         }
         ModelsUiState(

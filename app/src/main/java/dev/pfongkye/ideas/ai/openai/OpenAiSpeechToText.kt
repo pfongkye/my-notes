@@ -47,6 +47,6 @@ class OpenAiSpeechToText(
             null
         }
         if (text == null) throw AiException.InvalidOutput("Unreadable reply from OpenAI")
-        return Transcript(text.trim(), Provider.OPENAI, model)
+        return Transcript(text.trim(), Provider.OPENAI.name, model)
     }
 }

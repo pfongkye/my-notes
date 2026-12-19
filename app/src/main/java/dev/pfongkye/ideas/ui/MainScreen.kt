@@ -135,6 +135,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
         Route.Settings -> {
             val settingsViewModel: SettingsViewModel = viewModel()
             val state by settingsViewModel.state.collectAsStateWithLifecycle()
+            LaunchedEffect(Unit) { settingsViewModel.refresh() }
             SettingsScreen(
                 state = state,
                 headsetEnabled = recorder.armed,

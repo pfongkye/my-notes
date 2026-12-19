@@ -174,9 +174,18 @@ class CloudGatewayTest {
     }
 
     @Test
+    fun registry_speechOnDeviceUsesTheDeviceImplementation_evenWithThePrivacySwitch() {
+        val config = FakeConfig(onDeviceOnly = true, modes = mutableMapOf(Capability.SPEECH_TO_TEXT to ProcessingMode.ON_DEVICE))
+        val registry = SettingsProviderRegistry(config, gatewayFor(config), FakePromptLoader(), NoSpeech)
+        assertTrue(registry.speechToText() === NoSpeech)
+        config.modes[Capability.SPEECH_TO_TEXT] = ProcessingMode.CLOUD
+        assertTrue(registry.speechToText() is dev.pfongkye.ideas.ai.gemini.GeminiSpeechToText)
+    }
+
+    @Test
     fun registry_imageReaderOnDeviceThrowsModelNotInstalled_andPicksProvider() {
         val config = FakeConfig(modes = mutableMapOf(Capability.IMAGE_READING to ProcessingMode.ON_DEVICE))
-        val registry = SettingsProviderRegistry(config, gatewayFor(config), FakePromptLoader())
+        val registry = SettingsProviderRegistry(config, gatewayFor(config), FakePromptLoader(), NoSpeech)
         try {
             registry.imageReader()
             fail("expected ModelNotInstalled")
@@ -187,4 +196,8 @@ class CloudGatewayTest {
         config.providers[Capability.IMAGE_READING] = Provider.OPENAI
         assertTrue(registry.imageReader() is dev.pfongkye.ideas.ai.openai.OpenAiImageReader)
     }
+}
+
+private object NoSpeech : SpeechToText {
+    override suspend fun transcribe(audio: java.io.File, lang: String?): Transcript = error("not used")
 }

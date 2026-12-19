@@ -44,7 +44,7 @@
     <string name="library_ideas_title">Idées</string>
     <string name="library_card_untitled">Idée sans titre</string>
     <string name="status_queued_on_device_only">Enregistré. En attente car « Confidentialité : sur l\'appareil uniquement » est activé</string>
-    <string name="status_queued_on_device_mode">Enregistré. En attente car une étape est réglée sur l\'appareil, ce qui n\'est pas encore disponible</string>
+    <string name="status_queued_on_device_mode">Enregistré. En attente car une étape est réglée sur l\'appareil, ce qui n\'est pas encore disponible pour elle</string>
     <string name="status_queued_missing_key">Enregistré. En attente d\'une clé d\'API (voir Réglages)</string>
     <string name="status_queued_waiting">Enregistré. En attente d\'une connexion réseau</string>
     <string name="card_status_inbox">À trier</string>
@@ -72,7 +72,7 @@
     <string name="settings_title">Réglages</string>
     <string name="settings_ai_title">Traitement par IA</string>
     <string name="settings_on_device_only_title">Confidentialité : sur l\'appareil uniquement</string>
-    <string name="settings_on_device_only_description">Activé, rien n\'est jamais envoyé à un fournisseur cloud. Les enregistrements restent en attente tant que le traitement sur l\'appareil n\'existe pas.</string>
+    <string name="settings_on_device_only_description">Activé, rien n\'est jamais envoyé à un fournisseur cloud. Les notes vocales peuvent quand même être transcrites sur ce téléphone, mais les fiches ne sont pas écrites tant que la structuration ne tourne pas sur l\'appareil : les enregistrements restent en attente.</string>
     <string name="settings_capability_stt">Transcription vocale</string>
     <string name="settings_capability_structuring">Structuration</string>
     <string name="settings_mode_cloud">Cloud</string>
@@ -237,4 +237,7 @@
     <string name="models_download_notification">Téléchargement de %1$s</string>
     <string name="models_benchmark_notification">Test de performance d\'un modèle d\'IA</string>
     <string name="models_benchmark_cancel">Annuler</string>
+    <string name="settings_on_device_stt_missing">Aucun modèle vocal n\'est installé, donc les enregistrements attendent. Installez Gemma 4 E2B dans Modèles d\'IA. Rien n\'est envoyé au cloud en attendant.</string>
+    <string name="settings_on_device_stt_ready">La parole est transcrite sur ce téléphone par un modèle installé. L\'audio ne quitte jamais l\'appareil. La structuration utilise encore le cloud : le texte de la transcription lui est envoyé.</string>
+    <string name="processing_on_device_notification">Transcription sur ce téléphone</string>
 </resources>

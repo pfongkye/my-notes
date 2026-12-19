@@ -50,9 +50,10 @@ class CardEditTest {
     private class FakeConfig(
         override val onDeviceOnly: Boolean = false,
         private val mode: ProcessingMode = ProcessingMode.CLOUD,
+        private val speechMode: ProcessingMode = mode,
     ) : AiConfig {
         override val speechLanguageTag: String? = null
-        override fun mode(capability: Capability) = mode
+        override fun mode(capability: Capability) = if (capability == Capability.SPEECH_TO_TEXT) speechMode else mode
         override fun provider(capability: Capability) = Provider.GEMINI
         override fun model(capability: Capability, provider: Provider) = "m"
     }
@@ -63,6 +64,16 @@ class CardEditTest {
         assertEquals(QueuedReason.ON_DEVICE_MODE, queuedReason(FakeConfig(mode = ProcessingMode.ON_DEVICE)) { true })
         assertEquals(QueuedReason.MISSING_KEY, queuedReason(FakeConfig()) { false })
         assertEquals(QueuedReason.WAITING, queuedReason(FakeConfig()) { true })
+    }
+
+    @Test
+    fun speechOnDeviceNeedsNoKeyAndIsNotReportedAsUnavailable() {
+        val config = FakeConfig(speechMode = ProcessingMode.ON_DEVICE)
+        val voice = setOf(Capability.SPEECH_TO_TEXT)
+        assertEquals(QueuedReason.WAITING, queuedReason(config, voice) { false })
+        // Structuring is cloud and has no key.
+        assertEquals(QueuedReason.MISSING_KEY, queuedReason(config) { false })
+        assertEquals(QueuedReason.ON_DEVICE_ONLY, queuedReason(FakeConfig(onDeviceOnly = true, speechMode = ProcessingMode.ON_DEVICE)) { true })
     }
 
     @Test

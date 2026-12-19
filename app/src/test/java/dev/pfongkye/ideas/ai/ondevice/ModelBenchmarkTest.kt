@@ -132,7 +132,7 @@ class ModelBenchmarkTest {
         val catalogue = ModelCatalogue(listOf(model))
         val store = ModelStore(tempDir())
         val prefs = FakeModelPrefs()
-        val runner = ModelBenchmarkRunner(catalogue, store, prefs, benchmark { _, _, _ -> FakeEngine(4, {}) })
+        val runner = ModelBenchmarkRunner(catalogue, store, prefs, benchmark { _, _, _ -> FakeEngine(4, {}) }, speechRuntime())
         assertNull(runner.run(model.id))
         assertNull(runner.run("unknown"))
         store.modelDir(model).mkdirs()

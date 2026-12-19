@@ -29,7 +29,7 @@ class RoomPipelineStore(
         cardDao.getExtractions(captureId).map { StoredExtraction(it.mediaId, it.kind, it.text, it.language) }
 
     override suspend fun saveTranscript(captureId: String, mediaId: String, transcript: Transcript, language: String?) {
-        save(captureId, mediaId, ExtractionKind.TRANSCRIPT, transcript.text, transcript.provider.name, transcript.model, language)
+        save(captureId, mediaId, ExtractionKind.TRANSCRIPT, transcript.text, transcript.provider, transcript.model, language)
     }
 
     override suspend fun saveImageContent(captureId: String, mediaId: String, content: ImageContent, language: String?) {

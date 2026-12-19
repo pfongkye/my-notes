@@ -1,16 +1,29 @@
 package dev.pfongkye.ideas.ai.pipeline
 
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.Context
+import android.content.pm.ServiceInfo
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
+import androidx.work.ForegroundInfo
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import dev.pfongkye.ideas.IdeasApp
+import dev.pfongkye.ideas.R
+import dev.pfongkye.ideas.ai.AiConfig
+import dev.pfongkye.ideas.ai.Capability
+import dev.pfongkye.ideas.ai.ProcessingMode
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
 
 /** What the capture side needs from processing, so it does not depend on WorkManager. */
@@ -21,7 +34,21 @@ interface ProcessingQueue {
     fun retry(captureId: String)
 }
 
-class ProcessingScheduler(context: Context) : ProcessingQueue {
+/** Which constraints a processing job gets, as pure functions of the settings. */
+object ProcessingConstraints {
+    /**
+     * The network is needed unless both speech-to-text and structuring run on the device. Structuring cannot
+     * run on the device yet, so today only speech-to-text on the device is decided here by the settings.
+     */
+    fun requiresNetwork(config: AiConfig): Boolean =
+        config.mode(Capability.SPEECH_TO_TEXT) != ProcessingMode.ON_DEVICE ||
+            config.mode(Capability.STRUCTURING) != ProcessingMode.ON_DEVICE
+
+    /** On-device transcription is long and heavy, so it runs as expedited work with a foreground notification. */
+    fun runsOnDevice(config: AiConfig): Boolean = config.mode(Capability.SPEECH_TO_TEXT) == ProcessingMode.ON_DEVICE
+}
+
+class ProcessingScheduler(context: Context, private val config: AiConfig) : ProcessingQueue {
     private val appContext = context.applicationContext
 
     override fun enqueue(captureId: String) = schedule(captureId, ExistingWorkPolicy.KEEP)
@@ -29,11 +56,14 @@ class ProcessingScheduler(context: Context) : ProcessingQueue {
     override fun retry(captureId: String) = schedule(captureId, ExistingWorkPolicy.REPLACE)
 
     private fun schedule(captureId: String, policy: ExistingWorkPolicy) {
-        val request = OneTimeWorkRequestBuilder<ProcessingWorker>()
+        val network = if (ProcessingConstraints.requiresNetwork(config)) NetworkType.CONNECTED else NetworkType.NOT_REQUIRED
+        val builder = OneTimeWorkRequestBuilder<ProcessingWorker>()
             .setInputData(workDataOf(ProcessingWorker.KEY_CAPTURE_ID to captureId))
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(network).build())
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_SECONDS, TimeUnit.SECONDS)
-            .build()
+            .addTag(ProcessingWorker.TAG)
+        if (ProcessingConstraints.runsOnDevice(config)) builder.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+        val request = builder.build()
         WorkManager.getInstance(appContext).enqueueUniqueWork(workName(captureId), policy, request)
     }
 
@@ -48,14 +78,52 @@ class ProcessingWorker(context: Context, params: WorkerParameters) : CoroutineWo
     override suspend fun doWork(): Result {
         val captureId = inputData.getString(KEY_CAPTURE_ID) ?: return Result.success()
         val container = (applicationContext as IdeasApp).container
-        val outcome = container.pipeline.run(captureId, isLastAttempt = runAttemptCount + 1 >= MAX_ATTEMPTS)
-        return when (outcome) {
-            is PipelineOutcome.Retry -> Result.retry()
-            PipelineOutcome.Done, is PipelineOutcome.Failed -> Result.success()
+        val onDevice = ProcessingConstraints.runsOnDevice(container.settings)
+        if (onDevice) {
+            try {
+                setForeground(foregroundInfo())
+            } catch (_: Exception) {
+                // Android can refuse a foreground start from the background. The job still runs as normal work.
+            }
+        }
+        try {
+            val outcome = container.pipeline.run(captureId, isLastAttempt = runAttemptCount + 1 >= MAX_ATTEMPTS)
+            return when (outcome) {
+                is PipelineOutcome.Retry -> Result.retry()
+                PipelineOutcome.Done, PipelineOutcome.Waiting, is PipelineOutcome.Failed -> Result.success()
+            }
+        } finally {
+            // The model holds several GB. Keep it only while another capture is still being processed.
+            if (!otherProcessingRuns()) container.speechRuntime.release()
         }
     }
 
+    private suspend fun otherProcessingRuns(): Boolean = withContext(Dispatchers.IO) {
+        WorkManager.getInstance(applicationContext).getWorkInfosByTag(TAG).get()
+            .any { it.state == WorkInfo.State.RUNNING && it.id != id }
+    }
+
+    /** Also used by WorkManager to start expedited work on Android 11 and older. */
+    override suspend fun getForegroundInfo(): ForegroundInfo = foregroundInfo()
+
+    private fun foregroundInfo(): ForegroundInfo {
+        val manager = applicationContext.getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(
+            NotificationChannel(CHANNEL_ID, applicationContext.getString(R.string.models_channel_name), NotificationManager.IMPORTANCE_LOW),
+        )
+        val notification = Notification.Builder(applicationContext, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.stat_notify_sync)
+            .setContentTitle(applicationContext.getString(R.string.processing_on_device_notification))
+            .setProgress(0, 0, true)
+            .setOngoing(true)
+            .build()
+        return ForegroundInfo(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+    }
+
     companion object {
+        const val TAG = "processing"
+        private const val CHANNEL_ID = "on_device_processing"
+        private const val NOTIFICATION_ID = 4400
         const val KEY_CAPTURE_ID = "capture_id"
         const val MAX_ATTEMPTS = 5
     }
