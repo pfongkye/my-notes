@@ -237,4 +237,28 @@ class OnDeviceSpeechTest {
         h.runtime.withEngine(File("x")) { assertNull(runner.run(bench.id)) }
         assertNull(runner.running.value)
     }
+
+    @Test
+    fun reportsProgressForEachClipAndTheAudioLength() = runTest {
+        val h = harness(seconds = 70.0, replies = listOf("we build a solar bench", "a solar bench in the park", "and then we paint it"))
+        val seen = mutableListOf<Pair<Int, Int>>()
+        val result = h.speech.transcribeMeasured(File("a.m4a"), null) { done, total -> seen += done to total }
+        assertEquals(listOf(0 to 3, 1 to 3, 2 to 3, 3 to 3), seen)
+        assertEquals(70.0, result.audioSeconds, 1e-6)
+    }
+
+    @Test
+    fun exclusiveTranscriptionRefusesWhileTheModelLockIsHeld() = runTest {
+        val h = harness()
+        assertTrue(h.runtime.tryLockForBenchmark())
+        try {
+            h.speech.transcribeMeasured(File("a.m4a"), null, exclusive = true)
+            fail("expected OnDeviceBusy")
+        } catch (_: AiException.OnDeviceBusy) {
+        } finally {
+            h.runtime.unlockForBenchmark()
+        }
+        assertEquals(0, h.loads())
+        assertEquals("hello there", h.speech.transcribeMeasured(File("a.m4a"), null, exclusive = true).transcript.text)
+    }
 }

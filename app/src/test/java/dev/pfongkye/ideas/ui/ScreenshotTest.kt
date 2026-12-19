@@ -31,6 +31,10 @@ import dev.pfongkye.ideas.ai.ondevice.ModelFileState
 import dev.pfongkye.ideas.ai.ondevice.ModelRuntime
 import dev.pfongkye.ideas.ai.ondevice.ModelTask
 import dev.pfongkye.ideas.ai.ondevice.PromptTiming
+import dev.pfongkye.ideas.ai.ondevice.DeviceInfo
+import dev.pfongkye.ideas.ai.ondevice.TestCapture
+import dev.pfongkye.ideas.ai.ondevice.TestTranscriptionResult
+import dev.pfongkye.ideas.ai.ondevice.TestTranscriptionState
 import dev.pfongkye.ideas.ai.ondevice.ThermalLevel
 import dev.pfongkye.ideas.data.CaptureStatus
 import dev.pfongkye.ideas.data.CaptureType
@@ -362,7 +366,7 @@ class ScreenshotTest {
         availableRamBytes = 3_400_000_000, thermal = ThermalLevel.LIGHT, tokenSaved = token,
     )
 
-    private val modelsActions = ModelsActions({}, {}, {}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {})
+    private val modelsActions = ModelsActions({}, {}, {}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {})
 
     private val benchmarkResult = BenchmarkResult(
         modelId = gemma.id, finishedAtEpochMs = now, backend = BenchmarkBackend.GPU, loadTimeMs = 4_200,
@@ -448,5 +452,85 @@ class ScreenshotTest {
             compose.onNodeWithText(label).performClick()
             compose.onNode(isDialog()).captureRoboImage(File(dir, "ai-models-delete-confirm-$lang.png").path)
         }
+    }
+
+    private val e2b = gemma.copy(
+        id = "gemma-4-e2b-it", displayName = "Gemma 4 E2B", licenseGated = false, hfTokenRequired = false,
+        minRamGb = 8, approxSizeBytes = 2_588_147_712, supportsAudio = true,
+    )
+    private val testCaptures = listOf(
+        TestCapture("v1", now, 94_000),
+        TestCapture("v2", now - 86_400_000, 41_000),
+        TestCapture("v3", now - 3 * 86_400_000, 12_000),
+    )
+
+    private fun testState(transcription: TestTranscriptionState = TestTranscriptionState.Idle, ready: Boolean = true) =
+        modelsState(modelRow(e2b, ModelFileState.Installed(2_588_147_712), accepted = true), used = 2_588_147_712).copy(
+            testReady = ready, testCaptures = testCaptures, transcription = transcription,
+        )
+
+    @Test
+    fun modelsTestPicker() = shootScaled("ai-models-test-picker-font1.3", 1.3f, height = 1800, content = modelsScreen(testState()))
+
+    @Test
+    fun modelsTestRunning() = shootScaled(
+        "ai-models-test-running-font1.3", 1.3f, height = 2000,
+        content = modelsScreen(testState(TestTranscriptionState.Running("v1", 2, 4))),
+    )
+
+    @Test
+    fun modelsTestResult() = shootScaled(
+        "ai-models-test-result-font1.3", 1.3f, height = 2300,
+        content = modelsScreen(
+            testState(
+                TestTranscriptionState.Done(
+                    TestTranscriptionResult(
+                        captureId = "v1",
+                        text = "On pourrait construire un banc solaire dans le parc, puis le peindre en vert avant l'été.",
+                        elapsedSeconds = 71.4, audioSeconds = 94.0,
+                        cloudText = "On pourrait construire un banc solaire dans le parc, puis le peindre en vert avant l'été prochain.",
+                        wer = 0.0625,
+                    ),
+                ),
+            ),
+        ),
+    )
+
+    @Test
+    fun modelsTestNotInstalled() = shootScaled(
+        "ai-models-test-no-model-font1.3", 1.3f, height = 1800,
+        content = modelsScreen(testState(ready = false)),
+    )
+
+    private fun memoryState(totalRam: Long) = testState().let { base ->
+        base.copy(
+            totalRamBytes = totalRam,
+            rows = base.rows.map { it.copy(lacksRam = DeviceInfo.lacksRam(totalRam, it.model.minRamGb, it.benchmark != null)) },
+        )
+    }
+
+    /** An "8 GB" phone that reports 7.4 GB no longer gets the warning. */
+    @Test
+    fun modelsMemoryReportedBelowNominal() =
+        shootScaled("ai-models-memory-7.4gb-font1.3", 1.3f, height = 1800, content = modelsScreen(memoryState(7_400_000_000)))
+
+    @Test
+    fun modelsMemoryTooLow() =
+        shootScaled("ai-models-memory-4gb-font1.3", 1.3f, height = 1800, content = modelsScreen(memoryState(4_000_000_000)))
+
+    @Test
+    fun settingsOnDeviceSpeechNotInstalled() = shootScaled("settings-on-device-stt-font1.3", 1.3f, height = 2000) {
+        SettingsScreen(
+            settings.copy(speechToText = CapabilityState(ProcessingMode.ON_DEVICE, Provider.GEMINI, "gemini-3.8-flash"), onDeviceSpeechReady = false),
+            false, null, LanguageChoice.AUTO, LanguageChoice.FR, noActions,
+        )
+    }
+
+    @Test
+    fun settingsOnDeviceSpeechReady() = shootScaled("settings-on-device-stt-ready-font1.3", 1.3f, height = 2000) {
+        SettingsScreen(
+            settings.copy(speechToText = CapabilityState(ProcessingMode.ON_DEVICE, Provider.GEMINI, "gemini-3.8-flash"), onDeviceSpeechReady = true),
+            false, null, LanguageChoice.AUTO, LanguageChoice.FR, noActions,
+        )
     }
 }

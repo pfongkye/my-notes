@@ -189,6 +189,9 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                     onAllowMobileData = modelsViewModel::setAllowMobileData,
                     onBenchmark = modelsViewModel::benchmark,
                     onCancelBenchmark = modelsViewModel::cancelBenchmark,
+                    onTestTranscribe = modelsViewModel::testTranscribe,
+                    onCancelTest = modelsViewModel::cancelTestTranscription,
+                    onCloseTest = modelsViewModel::clearTestTranscription,
                 ),
             )
         }

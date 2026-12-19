@@ -31,6 +31,9 @@ sealed class AiException(message: String, val retryable: Boolean, cause: Throwab
     /** The phone has too little free memory to load the model now. Other apps may free some, so it is retried. */
     class OnDeviceLowMemory : AiException("Not enough free memory for the on-device model, will retry", retryable = true)
 
+    /** A benchmark or another transcription holds the on-device model. Nothing was started. */
+    class OnDeviceBusy : AiException("The on-device model is in use by another task", retryable = true)
+
     /** The recording could not be decoded to audio samples, or is longer than on-device transcription accepts. */
     class AudioDecode : AiException("The recording could not be decoded", retryable = false)
 

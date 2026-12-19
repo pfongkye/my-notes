@@ -74,6 +74,16 @@ class OnDeviceSpeechRuntime(
         block(loaded(modelFile))
     }
 
+    /** Like [withEngine] but returns null at once when a benchmark or another transcription holds the lock. */
+    suspend fun <T> tryWithEngine(modelFile: File, block: suspend (SpeechEngine) -> T): T? {
+        if (!mutex.tryLock()) return null
+        try {
+            return block(loaded(modelFile))
+        } finally {
+            mutex.unlock()
+        }
+    }
+
     /**
      * Takes the lock for a benchmark and frees the speech engine's memory. Returns false when a
      * transcription holds the lock. Pair with [unlockForBenchmark].
@@ -119,6 +129,9 @@ class OnDeviceSpeechRuntime(
     }
 }
 
+/** A transcript with the length of the audio it came from, for the real-time factor of the test screen. */
+class MeasuredTranscript(val transcript: Transcript, val audioSeconds: Double)
+
 /**
  * Speech-to-text with an installed Gemma model through LiteRT-LM. The recording is decoded to 16 kHz
  * mono, cut into clips below the model's audio limit, each clip is transcribed, and the texts are
@@ -132,7 +145,18 @@ class OnDeviceSpeechToText(
     private val decoder: AudioDecoder,
     private val prompts: PromptLoader,
 ) : SpeechToText {
-    override suspend fun transcribe(audio: File, lang: String?): Transcript {
+    override suspend fun transcribe(audio: File, lang: String?): Transcript = transcribeMeasured(audio, lang).transcript
+
+    /**
+     * Transcribes and reports progress as (clips done, clips total) once before the first clip and after each one.
+     * With [exclusive] it throws [AiException.OnDeviceBusy] instead of waiting when the model is in use.
+     */
+    suspend fun transcribeMeasured(
+        audio: File,
+        lang: String?,
+        exclusive: Boolean = false,
+        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+    ): MeasuredTranscript {
         val model = OnDeviceSpeechPolicy.pickModel(catalogue, store::isInstalled)
             ?: throw AiException.ModelNotInstalled(Capability.SPEECH_TO_TEXT)
         val prompt = prompts.load(PromptNames.TRANSCRIBE_ON_DEVICE)
@@ -140,12 +164,13 @@ class OnDeviceSpeechToText(
         val pcm = withContext(Dispatchers.IO) { decoder.decode(audio) }
         val chunks = AudioChunker.plan(pcm.samples, pcm.sampleRate)
             .filterNot { AudioChunker.isSilent(pcm.samples, it) }
-        if (chunks.isEmpty()) return Transcript("", ON_DEVICE_PROVIDER, model.id)
-        val texts = runtime.withEngine(store.installedFile(model)) { engine ->
-            chunks.map { chunk ->
+        if (chunks.isEmpty()) return MeasuredTranscript(Transcript("", ON_DEVICE_PROVIDER, model.id), pcm.durationSeconds)
+        onProgress(0, chunks.size)
+        val run: suspend (SpeechEngine) -> List<String> = { engine ->
+            chunks.mapIndexed { index, chunk ->
                 currentCoroutineContext().ensureActive()
                 val wav = Wav.encode(pcm.samples, chunk.start, chunk.end, pcm.sampleRate)
-                try {
+                val text = try {
                     OnDeviceSpeechPolicy.cleanReply(engine.transcribe(wav, prompt))
                 } catch (e: CancellationException) {
                     throw e
@@ -154,8 +179,12 @@ class OnDeviceSpeechToText(
                 } catch (e: Exception) {
                     throw AiException.Unexpected(e)
                 }
+                onProgress(index + 1, chunks.size)
+                text
             }
         }
-        return Transcript(TranscriptMerge.join(texts), ON_DEVICE_PROVIDER, model.id)
+        val file = store.installedFile(model)
+        val texts = if (exclusive) runtime.tryWithEngine(file, run) ?: throw AiException.OnDeviceBusy() else runtime.withEngine(file, run)
+        return MeasuredTranscript(Transcript(TranscriptMerge.join(texts), ON_DEVICE_PROVIDER, model.id), pcm.durationSeconds)
     }
 }

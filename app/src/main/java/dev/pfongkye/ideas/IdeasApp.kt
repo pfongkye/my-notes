@@ -19,6 +19,10 @@ import dev.pfongkye.ideas.ai.ondevice.ModelStore
 import dev.pfongkye.ideas.ai.ondevice.OnDeviceSpeechPolicy
 import dev.pfongkye.ideas.ai.ondevice.OnDeviceSpeechRuntime
 import dev.pfongkye.ideas.ai.ondevice.OnDeviceSpeechToText
+import dev.pfongkye.ideas.ai.ondevice.TestAudio
+import dev.pfongkye.ideas.ai.ondevice.TestTranscriptionRunner
+import dev.pfongkye.ideas.ai.ON_DEVICE_PROVIDER
+import dev.pfongkye.ideas.data.MediaKind
 import dev.pfongkye.ideas.ai.pipeline.ProcessingPipeline
 import dev.pfongkye.ideas.ai.pipeline.ProcessingScheduler
 import dev.pfongkye.ideas.ai.pipeline.RoomPipelineStore
@@ -75,11 +79,26 @@ class AppContainer(app: Application) {
     )
 
     private val prompts = AssetPromptLoader(app)
+    private val onDeviceSpeech = OnDeviceSpeechToText(modelCatalogue, modelStore, speechRuntime, MediaCodecAudioDecoder(), prompts)
+
+    /** The "Test transcription" section of the AI models screen. Reads captures, never changes them. */
+    val testTranscription = TestTranscriptionRunner(
+        loadAudio = { captureId ->
+            captures.listMedia(captureId).firstOrNull { it.kind == MediaKind.AUDIO }?.let { media ->
+                // An on-device transcript from the queue is not a cloud reference, so only other providers count.
+                val cloud = cards.transcript(captureId)?.takeIf { it.provider != ON_DEVICE_PROVIDER }?.text
+                TestAudio(captures.mediaFile(media), cloud)
+            }
+        },
+        transcribe = { file, lang, progress -> onDeviceSpeech.transcribeMeasured(file, lang, exclusive = true, onProgress = progress) },
+        benchmarkRunning = { modelBenchmarkRunner.running.value != null },
+        languageTag = { settings.speechLanguageTag },
+    )
     private val registry = SettingsProviderRegistry(
         config = settings,
         gateway = gateway,
         prompts = prompts,
-        onDeviceSpeechToText = OnDeviceSpeechToText(modelCatalogue, modelStore, speechRuntime, MediaCodecAudioDecoder(), prompts),
+        onDeviceSpeechToText = onDeviceSpeech,
     )
     val pipeline = ProcessingPipeline(
         store = RoomPipelineStore(app.filesDir, database.captureDao(), database.cardDao()),

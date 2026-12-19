@@ -110,6 +110,16 @@
                 android:value="On-device AI model benchmark started by the user" />
         </service>
 
+        <!-- Keeps the process alive during a test transcription with an on-device model. -->
+        <service
+            android:name=".ai.ondevice.TestTranscriptionService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="On-device speech-to-text test started by the user" />
+        </service>
+
         <service
             android:name=".capture.CaptureTileService"
             android:exported="true"
