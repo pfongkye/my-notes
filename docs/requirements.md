@@ -67,18 +67,22 @@ M2 status: R4.1 to R4.3 are built. R4.4 (merge and split) is not built. Cards ha
 - R7.3 Specs can be exported or shared as Markdown.
 
 ### R8 Processing mode (hybrid)
-M3 status: R8.2 and R8.4 are built, and R8.1 for speech-to-text, image reading and structuring (On-device is shown but disabled). Embeddings are not built yet. M6 step 1 builds the model manager (R8.5 to R8.10). On-device engines that use the models (R8.3) are not built yet (M6 steps 2 to 4).
+M3 status: R8.2 and R8.4 are built, and R8.1 for speech-to-text, image reading and structuring (On-device is shown but disabled). Embeddings are not built yet. M6 step 1 builds the model manager (R8.5 to R8.10). M6 step 2 builds on-device speech-to-text with Gemma (R8.3 for speech-to-text, R8.11 to R8.14), device test pending. On-device structuring and image reading (R8.3) are not built yet (M6 steps 3 and 4).
 
 - R8.1 Settings let the user choose, per capability, between On-device and Cloud: speech-to-text, image reading, structuring and embeddings.
 - R8.2 A "Privacy: on-device only" switch disables all cloud calls.
 - R8.3 If a chosen on-device model is not installed, the app says so and offers to download it or switch to cloud. It never falls back to cloud silently.
 - R8.4 The settings screen shows which data leaves the device for each choice.
-- R8.5 A separate "AI models on this device" screen, opened from Settings, lists the on-device models (Gemma for text and images, Whisper for speech-to-text) with size, licence, minimum memory hint and state.
+- R8.5 A separate "AI models on this device" screen, opened from Settings, lists the on-device models (Gemma for text, images and speech, Whisper for speech-to-text) with size, licence, minimum memory hint and state.
 - R8.6 The user can download a model, see progress, cancel, and resume after an interruption. Downloads ask before using mobile data. Gated models need a Hugging Face token entered in the app, and a licence must be accepted before a download starts.
 - R8.7 A downloaded model is checked against a SHA-256 hash after download. A mismatch is refused and the file is deleted.
 - R8.8 The user can remove one downloaded model, a partial download, or all models from that screen, after a confirmation that shows the space freed. The screen shows the total space used.
 - R8.9 The screen shows device memory, free storage and temperature, and can run a benchmark of an installed model. The result is plain language (load time, first token, tokens per second, peak memory, temperature) with a verdict against the 60 second target of N3.
 - R8.10 Downloading a model is the only network use of this feature. It sends no user content, so the "Privacy: on-device only" switch does not block it.
+- R8.11 With speech-to-text set to On-device and an audio-capable Gemma model installed, recordings are decoded, cut into clips shorter than the model's 30 second audio limit, transcribed on the phone and joined. The audio never leaves the device. If no such model is installed, the recording stays queued with a message that links to the AI models screen. It never falls back to the cloud.
+- R8.12 The network constraint on processing work is dropped only when both speech-to-text and structuring are on-device. With "Privacy: on-device only" on, speech-to-text can run but structuring stays queued with a clear message.
+- R8.13 The AI models screen has a "Test transcription" section: the user picks a voice capture (date and duration) and runs the installed model on it as a cancellable foreground job. It shows progress per clip, the transcript, processing time and real-time factor (processing time divided by audio duration). The stored transcript is never changed. A test never runs together with a benchmark or another transcription.
+- R8.14 When the capture also has a cloud transcript, the test shows both side by side with the word error rate of the on-device text relative to the cloud text. It is labelled as agreement with the cloud transcript, not accuracy, because the cloud text is not ground truth.
 
 ### R9 Data ownership
 - R9.1 All data is stored locally first.

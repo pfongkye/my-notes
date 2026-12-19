@@ -51,6 +51,13 @@ Package `dev.pfongkye.ideas.ai.ondevice`:
 - `ModelBenchmarkRunner` and `ModelBenchmark`: load the model with LiteRT-LM (GPU or CPU backend), generate a fixed prompt, and compute load time, first token, tokens per second, peak memory and thermal level. The engine sits behind an interface so the maths is tested with a fake. It runs in `ModelBenchmarkService`, a foreground service of type `specialUse`.
 - `DeviceInfo` reads total and available RAM, free storage and thermal status. `formatBytes` is locale aware (GB/MB/KB in English, Go/Mo/Ko in French).
 
+### On-device speech-to-text (M6 step 2)
+- `AudioDecoder` (`MediaCodecAudioDecoder`: MediaExtractor and MediaCodec) turns the M4A into mono 16 kHz samples. `AudioChunker` cuts them into clips of at most 28 s with 1 s overlap at the quietest point near the limit, skips silent clips, and `Wav.encode` writes each clip as WAV PCM16. `TranscriptMerge` joins clip texts and removes words repeated in the overlap.
+- `OnDeviceSpeechRuntime` owns the single loaded engine and a mutex shared with the benchmark, so a benchmark and a transcription never hold the model together. It checks free memory (model size plus 256 MiB) before loading and the engine is released when the queue is empty.
+- `OnDeviceSpeechToText` implements `SpeechToText`. It throws `ModelNotInstalled` when no audio-capable Gemma is installed. Results are stored with provider `ON_DEVICE`.
+- `TestTranscriptionRunner` and `TestTranscriptionService` serve the "Test transcription" section: same `specialUse` foreground service type and permission as the benchmark, cancel from the notification or the screen, state in memory only. `WordErrorRate` is a pure word-level edit distance (case and punctuation ignored). Only a transcript whose provider is not `ON_DEVICE` counts as the cloud reference. The capture and its stored transcript are only read.
+- The section lists the 10 newest voice captures. The result puts the two transcripts in a `FlowRow`, so they stack when the font is large. UI holds at font scale 1.3 at 360 dp.
+
 ### Download flow
 User taps Download, then: licence checkbox (if required), token (if gated), mobile data question (if not on Wi-Fi). WorkManager starts the worker. The worker sends a GET (a Range request when a `.part` file exists, started over if the server ignores Range), checks free space, streams to disk, hashes, compares, and renames atomically to the final file name. The token goes only to huggingface.co, never to the redirected CDN host. Cancel keeps the partial file so it can resume. Errors map to short messages on the card.
 
@@ -196,7 +203,7 @@ Raw files live in app-private storage under `files/media/<capture_id>/`. Derived
 - Structuring prompt returns JSON validated against a schema: `{title, summary, body_md, tags[], open_questions[]}`. On invalid JSON, retry once, then mark failed.
 - Prompts are versioned files in `app/src/main/assets/prompts/` (for example `structure.v2.txt`, `read-image.v1.txt`), not inline strings. The prompt version is stored on the card.
 - Retryable errors (network, HTTP 408, 429, 5xx) are retried by WorkManager with exponential backoff, up to 5 attempts. Other errors mark the capture FAILED with a short message, and the user can retry it.
-- A step set to on-device fails with a clear message until M6. It never falls back to the cloud silently.
+- A step set to on-device and not yet available (structuring, image reading) fails with a clear message. On-device speech-to-text runs with an installed Gemma model. Neither falls back to the cloud silently.
 - Creating a card from a capture never overwrites a card the user has edited (R4.3). Reprocessing creates a new draft that the user can accept per field.
 
 ## Privacy and security
