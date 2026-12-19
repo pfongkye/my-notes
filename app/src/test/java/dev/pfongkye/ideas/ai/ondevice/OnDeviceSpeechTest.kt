@@ -89,6 +89,8 @@ class OnDeviceSpeechTest {
         assertEquals("bonjour", OnDeviceSpeechPolicy.cleanReply("  \"bonjour\" \n"))
         assertEquals("bonjour", OnDeviceSpeechPolicy.cleanReply("“bonjour”"))
         assertEquals("a \"b\" c", OnDeviceSpeechPolicy.cleanReply("a \"b\" c"))
+        assertEquals("", OnDeviceSpeechPolicy.cleanReply("[no speech]"))
+        assertEquals("hello", OnDeviceSpeechPolicy.cleanReply("(silence)\nhello"))
     }
 
     @Test

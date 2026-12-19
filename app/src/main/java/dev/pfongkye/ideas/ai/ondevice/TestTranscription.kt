@@ -191,7 +191,7 @@ class TestTranscriptionService : Service() {
     companion object {
         private const val ACTION_CANCEL = "dev.pfongkye.ideas.action.CANCEL_TEST_TRANSCRIPTION"
         private const val EXTRA_CAPTURE_ID = "capture_id"
-        private const val CHANNEL_ID = "model_benchmark"
+        private const val CHANNEL_ID = "test_transcription"
         private const val NOTIFICATION_ID = 4301
 
         fun start(context: Context, captureId: String) {

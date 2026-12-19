@@ -22,7 +22,7 @@ sealed class AiException(message: String, val retryable: Boolean, cause: Throwab
     /** The provider answered, but the answer is unusable (blocked, refused, or not valid JSON). */
     class InvalidOutput(message: String) : AiException(message, retryable = false)
 
-    class ModelNotInstalled(capability: Capability) :
+    class ModelNotInstalled(val capability: Capability) :
         AiException(
             "On-device ${capability.name.lowercase().replace('_', '-')} is not available: no model installed (see AI models)",
             retryable = false,

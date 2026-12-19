@@ -58,6 +58,8 @@ class MediaCodecAudioDecoder : AudioDecoder {
             throw e
         } catch (e: Exception) {
             throw AiException.AudioDecode()
+        } catch (e: OutOfMemoryError) {
+            throw AiException.AudioDecode()
         }
     }
 
@@ -83,7 +85,9 @@ class MediaCodecAudioDecoder : AudioDecoder {
             val info = MediaCodec.BufferInfo()
             var inputDone = false
             var outputDone = false
+            val deadline = System.nanoTime() + MAX_DECODE_NANOS
             while (!outputDone) {
+                if (System.nanoTime() > deadline) throw IOException("decoder did not finish")
                 if (!inputDone) {
                     val inIndex = decoder.dequeueInputBuffer(TIMEOUT_US)
                     if (inIndex >= 0) {
@@ -137,7 +141,10 @@ class MediaCodecAudioDecoder : AudioDecoder {
     companion object {
         private const val TIMEOUT_US = 10_000L
 
-        /** Longer recordings are refused rather than held in memory (about 7 MB per 3.5 minutes at 16 kHz). */
+        /** Longer recordings are refused rather than held in memory (about 58 MB at 16 kHz, 3 times that at 48 kHz, plus copies while growing). */
         const val MAX_DECODED_SECONDS = 30 * 60
+
+        /** A codec that never signals end of stream must not hang the job. */
+        private const val MAX_DECODE_NANOS = 5L * 60 * 1_000_000_000
     }
 }

@@ -52,7 +52,13 @@ object OnDeviceSpeechPolicy {
     }
 
     /** Models sometimes wrap the reply in quotes or a marker line despite the prompt. */
-    fun cleanReply(reply: String): String = reply.trim().removeSurrounding("\"").removeSurrounding("“", "”").trim()
+    fun cleanReply(reply: String): String = reply.lines()
+        .filterNot { NO_SPEECH_MARKER.matches(it.trim()) }
+        .joinToString("\n")
+        .trim().removeSurrounding("\"").removeSurrounding("“", "”").trim()
+
+    /** A whole line such as "[no speech]" or "(silence)". */
+    private val NO_SPEECH_MARKER = Regex("""[\[(<*_]+\s*(no speech|silence|inaudible|no audio|empty)[^\])>*_]*[\])>*_]+\.?""", RegexOption.IGNORE_CASE)
 }
 
 /**

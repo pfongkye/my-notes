@@ -140,6 +140,14 @@ class ProcessingPipelineTest {
     }
 
     @Test
+    fun missingSpeechModelLeavesTheCaptureQueued() = runTest {
+        val store = FakeStore(audio())
+        val providers = FakeProviders(sttFn = { _, _ -> throw AiException.ModelNotInstalled(Capability.SPEECH_TO_TEXT) })
+        assertEquals(PipelineOutcome.Waiting, pipeline(store, providers).run("c1"))
+        assertEquals(CaptureStatus.QUEUED, store.status)
+    }
+
+    @Test
     fun cloudBlockedStructuringKeepsTheTranscriptAndLeavesTheCaptureQueued() = runTest {
         val store = FakeStore(audio())
         val providers = FakeProviders(structureFn = { throw AiException.CloudBlocked("privacy") })
@@ -207,12 +215,11 @@ class ProcessingPipelineTest {
     }
 
     @Test
-    fun onDeviceModeFailsWithoutRetry() = runTest {
+    fun onDeviceModeWithoutModelWaitsInTheQueue() = runTest {
         val store = FakeStore(audio())
         val outcome = pipeline(store, FakeProviders(onDevice = true)).run("c1")
-        assertTrue(outcome is PipelineOutcome.Failed)
-        assertEquals(CaptureStatus.FAILED, store.status)
-        assertTrue(store.error!!.contains("not available"))
+        assertEquals(PipelineOutcome.Waiting, outcome)
+        assertEquals(CaptureStatus.QUEUED, store.status)
     }
 
     @Test

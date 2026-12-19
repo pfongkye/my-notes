@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.ServiceInfo
+import android.util.Log
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -23,12 +24,19 @@ import dev.pfongkye.ideas.ai.AiConfig
 import dev.pfongkye.ideas.ai.Capability
 import dev.pfongkye.ideas.ai.ProcessingMode
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
 
 /** What the capture side needs from processing, so it does not depend on WorkManager. */
 interface ProcessingQueue {
     fun enqueue(captureId: String)
+
+    /**
+     * Queues the capture again with the constraints of the current settings, unless it is running now.
+     * Used after a settings change, which can make an already queued job's constraints stale.
+     */
+    fun refresh(captureId: String) = enqueue(captureId)
 
     /** Runs a FAILED capture again from the step that failed. */
     fun retry(captureId: String)
@@ -54,6 +62,13 @@ class ProcessingScheduler(context: Context, private val config: AiConfig) : Proc
     override fun enqueue(captureId: String) = schedule(captureId, ExistingWorkPolicy.KEEP)
 
     override fun retry(captureId: String) = schedule(captureId, ExistingWorkPolicy.REPLACE)
+
+    /** Replaces work that is waiting (its constraints may be stale) and leaves running work alone. Blocks: call off the main thread. */
+    override fun refresh(captureId: String) {
+        val infos = WorkManager.getInstance(appContext).getWorkInfosForUniqueWork(workName(captureId)).get()
+        val waiting = infos.any { it.state == WorkInfo.State.ENQUEUED || it.state == WorkInfo.State.BLOCKED }
+        schedule(captureId, if (waiting) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP)
+    }
 
     private fun schedule(captureId: String, policy: ExistingWorkPolicy) {
         val network = if (ProcessingConstraints.requiresNetwork(config)) NetworkType.CONNECTED else NetworkType.NOT_REQUIRED
@@ -82,8 +97,9 @@ class ProcessingWorker(context: Context, params: WorkerParameters) : CoroutineWo
         if (onDevice) {
             try {
                 setForeground(foregroundInfo())
-            } catch (_: Exception) {
+            } catch (e: Exception) {
                 // Android can refuse a foreground start from the background. The job still runs as normal work.
+                Log.w(TAG, "Could not start the foreground notification for on-device processing", e)
             }
         }
         try {
@@ -94,7 +110,10 @@ class ProcessingWorker(context: Context, params: WorkerParameters) : CoroutineWo
             }
         } finally {
             // The model holds several GB. Keep it only while another capture is still being processed.
-            if (!otherProcessingRuns()) container.speechRuntime.release()
+            // NonCancellable: on a cancelled worker the suspending check would throw before the release.
+            withContext(NonCancellable) {
+                if (!otherProcessingRuns()) container.speechRuntime.release()
+            }
         }
     }
 
