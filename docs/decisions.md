@@ -74,3 +74,23 @@ Two limits to plan around:
 - **Edit reprocesses the card, never overwrites user edits.** See "Editing a saved drawing" in `design.md`.
 - **APK size cost.** Debug 38,131,432 to 46,985,813 bytes (+8.9 MB). Release, unsigned and unminified, 28,824,184 to 36,053,673 bytes (+7.2 MB). Ink alone was +6.8 MB debug. Both include all ABIs. Minification and ABI splits are not set up.
 - **Untested natively.** Ink's native library does not load on the host JVM, so the canvas has only been compiled, not run (device test pending).
+
+## On-device model manager (M6 step 1)
+
+- **Runtime: LiteRT-LM 0.20.1** (`com.google.ai.edge.litertlm:litertlm-android`, Google Maven). It is Google's official runtime for Gemma on Android, but it is a 0.x release, which goes against the rule to use only well-known stable libraries. Accepted for step 1 because it is the official route and the app only calls it from the benchmark. Revisit when a 1.0 appears. The real engine cannot load its native libraries under Robolectric, so it is untested on the JVM. The benchmark maths is tested with a fake engine. Device test pending.
+- **whisper.cpp (MIT)** has no Maven AAR, so it needs the NDK and CMake. Its benchmark is deferred to step 2. Its models (tiny, base, small) are already listed and downloadable.
+- **Catalogue in `assets/models/catalogue.json`.** A data file lets models be added or corrected without code changes, and a test validates it. Values come from the google-ai-edge/gallery allowlist (file names, approximate sizes) and the whisper.cpp model list.
+- **Licences.**
+  - Gemma 4 E2B and E4B: shown as "See the model page". The Gemma 4 terms were not re-verified.
+  - Gemma 3n E2B: Gemma Terms of Use. The repository is gated, so a Hugging Face token and licence acceptance on the site are needed.
+  - Whisper tiny, base, small (ggml): MIT.
+- **Sizes, hashes and revisions are unknown.** huggingface.co is unreachable from the sandbox (HTTP 403), so none could be checked. The sizes in the catalogue are approximate. Size and SHA-256 are taken at download time from `Content-Length` and the `X-Linked-Etag` header, and a mismatch is refused. Revisions are NOT pinned yet (the URLs use `main`). The download now fails closed: with no catalogue hash and no valid `X-Linked-Etag` the download stops before the first body byte (an existing partial file is kept) and the screen says no checksum was available. Local file errors (disk full, failed move) fail at once as a storage error instead of retrying as network errors. The token is never sent on a redirect from https to http. The maintainer should pin them and fill in the hashes after the first device download.
+- **ABI filter arm64-v8a.** The LiteRT-LM AAR ships arm64-v8a and x86_64 only. Keeping arm64 only, since there is no x86 target device. Debug APK size: 47,488,400 B before, 106,541,269 B with all ABIs, 71,438,024 B with arm64 only (+24 MB).
+- **Fragment 1.9.1 pin.** LiteRT-LM brings Fragment 1.1.0 onto the classpath, which fails lint (`InvalidFragmentVersionForActivityResult`). androidx.fragment is pinned to 1.9.1.
+- **Privacy switch.** Downloading is the only network use of this feature and sends no user content, so "Privacy: on-device only" does not block downloads. A blocked download would make on-device mode unusable.
+- **Benchmark in a foreground service** of type `specialUse`, so the screen can be turned off during a long model load.
+- **Storage** in `noBackupFilesDir/models`: private and excluded from backup.
+- **Not verified:** the downloads, the hash check against real files, the benchmark, and the UI on a device. No emulator was available.
+
+- **Known limits of the model manager (not verifiable here).** A GPU engine that loads and then fails in `generate` is not retried on CPU: whether LiteRT-LM compiles lazily on first inference needs a device check. The worker, view model and benchmark service have no unit tests (they need Android components); the https to http downgrade rule is tested as a pure function, not over TLS.
+- **Known limit: delete during a download.** `cancelUniqueWork` is asynchronous, so a worker that hits the removed folder before cancellation arrives can still end as a storage error. Not verified on a device (none available); WorkManager may ignore the late result of work it already marked cancelled.

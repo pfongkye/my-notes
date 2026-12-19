@@ -67,12 +67,18 @@ M2 status: R4.1 to R4.3 are built. R4.4 (merge and split) is not built. Cards ha
 - R7.3 Specs can be exported or shared as Markdown.
 
 ### R8 Processing mode (hybrid)
-M3 status: R8.2 and R8.4 are built, and R8.1 for speech-to-text, image reading and structuring (On-device is shown but disabled). Embeddings are not built yet. On-device engines (R8.3) are not built (M6).
+M3 status: R8.2 and R8.4 are built, and R8.1 for speech-to-text, image reading and structuring (On-device is shown but disabled). Embeddings are not built yet. M6 step 1 builds the model manager (R8.5 to R8.10). On-device engines that use the models (R8.3) are not built yet (M6 steps 2 to 4).
 
 - R8.1 Settings let the user choose, per capability, between On-device and Cloud: speech-to-text, image reading, structuring and embeddings.
 - R8.2 A "Privacy: on-device only" switch disables all cloud calls.
 - R8.3 If a chosen on-device model is not installed, the app says so and offers to download it or switch to cloud. It never falls back to cloud silently.
 - R8.4 The settings screen shows which data leaves the device for each choice.
+- R8.5 A separate "AI models on this device" screen, opened from Settings, lists the on-device models (Gemma for text and images, Whisper for speech-to-text) with size, licence, minimum memory hint and state.
+- R8.6 The user can download a model, see progress, cancel, and resume after an interruption. Downloads ask before using mobile data. Gated models need a Hugging Face token entered in the app, and a licence must be accepted before a download starts.
+- R8.7 A downloaded model is checked against a SHA-256 hash after download. A mismatch is refused and the file is deleted.
+- R8.8 The user can remove one downloaded model, a partial download, or all models from that screen, after a confirmation that shows the space freed. The screen shows the total space used.
+- R8.9 The screen shows device memory, free storage and temperature, and can run a benchmark of an installed model. The result is plain language (load time, first token, tokens per second, peak memory, temperature) with a verdict against the 60 second target of N3.
+- R8.10 Downloading a model is the only network use of this feature. It sends no user content, so the "Privacy: on-device only" switch does not block it.
 
 ### R9 Data ownership
 - R9.1 All data is stored locally first.
@@ -86,6 +92,7 @@ M3 status: R8.2 and R8.4 are built, and R8.1 for speech-to-text, image reading a
 - N4 No audio, image or text is sent to a cloud service unless the matching capability is set to Cloud.
 - N5 API keys are stored in the Android Keystore, never in code or logs.
 - N6 Battery: a 30-minute recording must not use more than 5% battery on a reference phone (to be measured).
+- N7 Models are stored in app-private storage excluded from backup, and are never uploaded.
 
 ## Design constraints for later (do not build now)
 - IDs are UUIDs and all records have updated-at timestamps, so sync or a shared library can be added.
