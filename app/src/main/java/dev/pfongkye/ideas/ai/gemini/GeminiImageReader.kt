@@ -71,7 +71,7 @@ class GeminiImageReader(
         val response = gateway.send(Capability.IMAGE_READING, Provider.GEMINI) { key ->
             geminiRequest(baseUrl, model, key, body)
         }
-        return ImageContentParser.parse(parseGeminiText(response.body), Provider.GEMINI, model)
+        return ImageContentParser.parse(parseGeminiText(response.body), Provider.GEMINI.name, model)
     }
 
     private companion object {

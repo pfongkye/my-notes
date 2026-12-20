@@ -26,4 +26,6 @@ object PromptNames {
     const val TRANSCRIBE_ON_DEVICE = "transcribe-ondevice.v1"
     const val STRUCTURE = "structure.v2"
     const val READ_IMAGE = "read-image.v1"
+    const val STRUCTURE_ON_DEVICE = "structure-ondevice.v1"
+    const val READ_IMAGE_ON_DEVICE = "read-image-ondevice.v1"
 }

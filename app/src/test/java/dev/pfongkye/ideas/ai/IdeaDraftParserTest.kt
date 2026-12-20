@@ -57,4 +57,52 @@ class IdeaDraftParserTest {
         assertInvalid("")
         assertInvalid("""{"title": 12}""")
     }
+
+    // Typical replies of a small on-device model.
+
+    @Test
+    fun acceptsACodeFenceAndTextAroundTheObject() {
+        val reply = "Sure! Here is the card:\n```json\n$DRAFT_JSON\n```\nHope it helps."
+        assertEquals("Solar bench", IdeaDraftParser.parse(reply).title)
+        assertEquals("Solar bench", IdeaDraftParser.parse("```\n$DRAFT_JSON\n```").title)
+    }
+
+    @Test
+    fun acceptsRawLineBreaksInsideStrings() {
+        val draft = IdeaDraftParser.parse("{\"title\":\"T\",\"summary\":\"s\",\"body_md\":\"- one\n- two\",\"tags\":[],\"open_questions\":[]}")
+        assertEquals("- one\n- two", draft.bodyMd)
+    }
+
+    @Test
+    fun acceptsUnquotedKeys() {
+        val draft = IdeaDraftParser.parse("""{title: "T", summary: "s", body_md: "b", tags: ["a", "b"], open_questions: []}""")
+        assertEquals("T", draft.title)
+        assertEquals(listOf("a", "b"), draft.tags)
+    }
+
+    @Test
+    fun acceptsMissingOptionalKeysAndNulls() {
+        val draft = IdeaDraftParser.parse("""{"title":"T","body_md":"b","summary":null,"tags":null}""")
+        assertEquals("", draft.summary)
+        assertTrue(draft.tags.isEmpty())
+        assertTrue(draft.openQuestions.isEmpty())
+    }
+
+    @Test
+    fun acceptsListsWrittenAsStringsAndABodyWrittenAsAList() {
+        val draft = IdeaDraftParser.parse(
+            """{"title":"T","summary":"s","body_md":["- a","- b"],"tags":"#Solar, urban","open_questions":"Cost?, really?\n- Who pays?"}""",
+        )
+        assertEquals("- a\n- b", draft.bodyMd)
+        assertEquals(listOf("solar", "urban"), draft.tags)
+        assertEquals(listOf("Cost?, really?", "Who pays?"), draft.openQuestions)
+    }
+
+    @Test
+    fun stillRejectsRepliesWithoutAnObjectOrContent() {
+        assertInvalid("I could not do that.")
+        assertInvalid("[1, 2]")
+        assertInvalid("""{"title":"T","body_md":["",""]}""")
+        assertInvalid("""{"title":"T","body_md":"b""")
+    }
 }

@@ -12,22 +12,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
-
-/** A loaded audio-capable model. Closing it releases the native memory. */
-interface SpeechEngine : AutoCloseable {
-    /** Transcribes one short clip given as a WAV file in memory. Returns the raw model reply. */
-    suspend fun transcribe(wav: ByteArray, prompt: String): String
-}
-
-/** The seam to LiteRT-LM for transcription, like [LlmEngineFactory] for the benchmark. Tests use a fake. */
-fun interface SpeechEngineFactory {
-    /** Loads the model with audio input. Blocking and slow (seconds). */
-    fun load(modelPath: String, cacheDir: String): SpeechEngine
-}
 
 /** Pure choices for on-device transcription. */
 object OnDeviceSpeechPolicy {
@@ -66,80 +52,6 @@ object OnDeviceSpeechPolicy {
 }
 
 /**
- * Owns the one loaded speech engine and the lock that keeps a benchmark and a transcription from
- * running together (two copies of a multi-GB model would not fit). The engine stays loaded between
- * captures and is closed by [release] when the queue is empty.
- */
-class OnDeviceSpeechRuntime(
-    private val factory: SpeechEngineFactory,
-    private val cacheDir: File,
-    private val probe: DeviceProbe,
-) {
-    private val mutex = Mutex()
-    private var engine: SpeechEngine? = null
-    private var loadedPath: String? = null
-
-    /** Runs [block] with the engine for [modelFile], loading it first when needed. Waits for other users of the lock. */
-    suspend fun <T> withEngine(modelFile: File, block: suspend (SpeechEngine) -> T): T = mutex.withLock {
-        block(loaded(modelFile))
-    }
-
-    /** Like [withEngine] but returns null at once when a benchmark or another transcription holds the lock. */
-    suspend fun <T> tryWithEngine(modelFile: File, block: suspend (SpeechEngine) -> T): T? {
-        if (!mutex.tryLock()) return null
-        try {
-            return block(loaded(modelFile))
-        } finally {
-            mutex.unlock()
-        }
-    }
-
-    /**
-     * Takes the lock for a benchmark and frees the speech engine's memory. Returns false when a
-     * transcription holds the lock. Pair with [unlockForBenchmark].
-     */
-    fun tryLockForBenchmark(): Boolean {
-        if (!mutex.tryLock()) return false
-        closeEngine()
-        return true
-    }
-
-    fun unlockForBenchmark() = mutex.unlock()
-
-    /** Closes the engine unless a transcription or benchmark is using it. That user releases it later. */
-    fun release() {
-        if (!mutex.tryLock()) return
-        try {
-            closeEngine()
-        } finally {
-            mutex.unlock()
-        }
-    }
-
-    private suspend fun loaded(modelFile: File): SpeechEngine {
-        engine?.let { if (loadedPath == modelFile.path) return it }
-        closeEngine()
-        if (!OnDeviceSpeechPolicy.hasMemoryToLoad(probe.availableRamBytes, modelFile.length())) {
-            throw AiException.OnDeviceLowMemory()
-        }
-        val fresh = withContext(Dispatchers.Default) { factory.load(modelFile.path, cacheDir.path) }
-        engine = fresh
-        loadedPath = modelFile.path
-        return fresh
-    }
-
-    private fun closeEngine() {
-        val old = engine ?: return
-        engine = null
-        loadedPath = null
-        try {
-            old.close()
-        } catch (_: Exception) {
-        }
-    }
-}
-
-/**
  * What one clip contributed. [startMs] and [endMs] locate the clip in the recording (consecutive clips
  * overlap by about a second). [text] is the cleaned reply before the join. [droppedWords] repeated words
  * were removed from its start when joining, and [joinOffset] is where its first kept word starts in the
@@ -171,7 +83,7 @@ class MeasuredTranscript(
 class OnDeviceSpeechToText(
     private val catalogue: ModelCatalogue,
     private val store: ModelStore,
-    private val runtime: OnDeviceSpeechRuntime,
+    private val runtime: OnDeviceRuntime,
     private val decoder: AudioDecoder,
     private val prompts: PromptLoader,
 ) : SpeechToText {
@@ -202,7 +114,7 @@ class OnDeviceSpeechToText(
             .filterNot { AudioChunker.isSilent(pcm.samples, it) }
         if (chunks.isEmpty()) return MeasuredTranscript(Transcript("", ON_DEVICE_PROVIDER, model.id), pcm.durationSeconds)
         onProgress(0, chunks.size)
-        val run: suspend (SpeechEngine) -> List<String> = { engine ->
+        val run: suspend (OnDeviceEngine) -> List<String> = { engine ->
             chunks.mapIndexed { index, chunk ->
                 currentCoroutineContext().ensureActive()
                 val wav = Wav.encode(pcm.samples, chunk.start, chunk.end, pcm.sampleRate)

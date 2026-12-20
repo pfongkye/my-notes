@@ -23,6 +23,7 @@ import dev.pfongkye.ideas.R
 import dev.pfongkye.ideas.ai.AiConfig
 import dev.pfongkye.ideas.ai.Capability
 import dev.pfongkye.ideas.ai.ProcessingMode
+import dev.pfongkye.ideas.data.MediaKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -30,54 +31,75 @@ import java.util.concurrent.TimeUnit
 
 /** What the capture side needs from processing, so it does not depend on WorkManager. */
 interface ProcessingQueue {
-    fun enqueue(captureId: String)
+    suspend fun enqueue(captureId: String)
 
     /**
      * Queues the capture again with the constraints of the current settings, unless it is running now.
      * Used after a settings change, which can make an already queued job's constraints stale.
      */
-    fun refresh(captureId: String) = enqueue(captureId)
+    suspend fun refresh(captureId: String) = enqueue(captureId)
 
     /** Runs a FAILED capture again from the step that failed. */
-    fun retry(captureId: String)
+    suspend fun retry(captureId: String)
 }
 
-/** Which constraints a processing job gets, as pure functions of the settings. */
+/** Which constraints a processing job gets, as pure functions of the settings and the media of the capture. */
 object ProcessingConstraints {
     /**
-     * The network is needed unless both speech-to-text and structuring run on the device. Structuring cannot
-     * run on the device yet, so today only speech-to-text on the device is decided here by the settings.
+     * The AI steps a capture with these media needs. Structuring always runs. Shared text needs nothing else.
+     * With no media known, every step is assumed so the answer is the cautious one.
      */
-    fun requiresNetwork(config: AiConfig): Boolean =
-        config.mode(Capability.SPEECH_TO_TEXT) != ProcessingMode.ON_DEVICE ||
-            config.mode(Capability.STRUCTURING) != ProcessingMode.ON_DEVICE
+    fun requiredCapabilities(kinds: Collection<MediaKind>): Set<Capability> {
+        if (kinds.isEmpty()) return Capability.entries.toSet()
+        return buildSet {
+            add(Capability.STRUCTURING)
+            if (MediaKind.AUDIO in kinds) add(Capability.SPEECH_TO_TEXT)
+            if (kinds.any { it == MediaKind.IMAGE || it == MediaKind.PDF }) add(Capability.IMAGE_READING)
+        }
+    }
 
-    /** On-device transcription is long and heavy, so it runs as expedited work with a foreground notification. */
-    fun runsOnDevice(config: AiConfig): Boolean = config.mode(Capability.SPEECH_TO_TEXT) == ProcessingMode.ON_DEVICE
+    /**
+     * The network is needed unless every step the capture needs runs on the device: speech and structuring for
+     * a voice note, image reading and structuring for images and PDFs, all three for a mix.
+     */
+    fun requiresNetwork(config: AiConfig, kinds: Collection<MediaKind>): Boolean =
+        requiredCapabilities(kinds).any { config.mode(it) != ProcessingMode.ON_DEVICE }
+
+    /** On-device steps are long and heavy, so the job runs as expedited work with a foreground notification. */
+    fun runsOnDevice(config: AiConfig, kinds: Collection<MediaKind>): Boolean =
+        requiredCapabilities(kinds).any { config.mode(it) == ProcessingMode.ON_DEVICE }
 }
 
-class ProcessingScheduler(context: Context, private val config: AiConfig) : ProcessingQueue {
+/** [mediaKinds] returns the kinds of media of a capture. It runs off the main thread. */
+class ProcessingScheduler(
+    context: Context,
+    private val config: AiConfig,
+    private val mediaKinds: suspend (captureId: String) -> List<MediaKind>,
+) : ProcessingQueue {
     private val appContext = context.applicationContext
 
-    override fun enqueue(captureId: String) = schedule(captureId, ExistingWorkPolicy.KEEP)
+    override suspend fun enqueue(captureId: String) = schedule(captureId, ExistingWorkPolicy.KEEP)
 
-    override fun retry(captureId: String) = schedule(captureId, ExistingWorkPolicy.REPLACE)
+    override suspend fun retry(captureId: String) = schedule(captureId, ExistingWorkPolicy.REPLACE)
 
-    /** Replaces work that is waiting (its constraints may be stale) and leaves running work alone. Blocks: call off the main thread. */
-    override fun refresh(captureId: String) {
-        val infos = WorkManager.getInstance(appContext).getWorkInfosForUniqueWork(workName(captureId)).get()
-        val waiting = infos.any { it.state == WorkInfo.State.ENQUEUED || it.state == WorkInfo.State.BLOCKED }
+    /** Replaces work that is waiting (its constraints may be stale) and leaves running work alone. */
+    override suspend fun refresh(captureId: String) {
+        val waiting = withContext(Dispatchers.IO) {
+            WorkManager.getInstance(appContext).getWorkInfosForUniqueWork(workName(captureId)).get()
+                .any { it.state == WorkInfo.State.ENQUEUED || it.state == WorkInfo.State.BLOCKED }
+        }
         schedule(captureId, if (waiting) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP)
     }
 
-    private fun schedule(captureId: String, policy: ExistingWorkPolicy) {
-        val network = if (ProcessingConstraints.requiresNetwork(config)) NetworkType.CONNECTED else NetworkType.NOT_REQUIRED
+    private suspend fun schedule(captureId: String, policy: ExistingWorkPolicy) {
+        val kinds = withContext(Dispatchers.IO) { mediaKinds(captureId) }
+        val network = if (ProcessingConstraints.requiresNetwork(config, kinds)) NetworkType.CONNECTED else NetworkType.NOT_REQUIRED
         val builder = OneTimeWorkRequestBuilder<ProcessingWorker>()
             .setInputData(workDataOf(ProcessingWorker.KEY_CAPTURE_ID to captureId))
             .setConstraints(Constraints.Builder().setRequiredNetworkType(network).build())
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_SECONDS, TimeUnit.SECONDS)
             .addTag(ProcessingWorker.TAG)
-        if (ProcessingConstraints.runsOnDevice(config)) builder.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+        if (ProcessingConstraints.runsOnDevice(config, kinds)) builder.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
         val request = builder.build()
         WorkManager.getInstance(appContext).enqueueUniqueWork(workName(captureId), policy, request)
     }
@@ -93,8 +115,8 @@ class ProcessingWorker(context: Context, params: WorkerParameters) : CoroutineWo
     override suspend fun doWork(): Result {
         val captureId = inputData.getString(KEY_CAPTURE_ID) ?: return Result.success()
         val container = (applicationContext as IdeasApp).container
-        val onDevice = ProcessingConstraints.runsOnDevice(container.settings)
-        if (onDevice) {
+        val kinds = container.captures.listMedia(captureId).map { it.kind }
+        if (ProcessingConstraints.runsOnDevice(container.settings, kinds)) {
             try {
                 setForeground(foregroundInfo())
             } catch (e: Exception) {
@@ -112,7 +134,7 @@ class ProcessingWorker(context: Context, params: WorkerParameters) : CoroutineWo
             // The model holds several GB. Keep it only while another capture is still being processed.
             // NonCancellable: on a cancelled worker the suspending check would throw before the release.
             withContext(NonCancellable) {
-                if (!otherProcessingRuns()) container.speechRuntime.release()
+                if (!otherProcessingRuns()) container.onDeviceRuntime.release()
             }
         }
     }

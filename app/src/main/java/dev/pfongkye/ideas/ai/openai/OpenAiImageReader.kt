@@ -127,7 +127,7 @@ class OpenAiImageReader(
         if (message.refusal != null) throw AiException.InvalidOutput("OpenAI refused the request")
         val content = message.content?.takeIf { it.isNotBlank() }
             ?: throw AiException.InvalidOutput("OpenAI returned an empty answer")
-        return ImageContentParser.parse(content, Provider.OPENAI, model)
+        return ImageContentParser.parse(content, Provider.OPENAI.name, model)
     }
 
     private companion object {

@@ -30,7 +30,7 @@ class ModelBenchmarkRunner(
     private val store: ModelStore,
     private val prefs: ModelPrefs,
     private val benchmark: ModelBenchmark,
-    private val speech: OnDeviceSpeechRuntime,
+    private val speech: OnDeviceRuntime,
 ) {
     private val _running = MutableStateFlow<RunningBenchmark?>(null)
     val running: StateFlow<RunningBenchmark?> = _running.asStateFlow()

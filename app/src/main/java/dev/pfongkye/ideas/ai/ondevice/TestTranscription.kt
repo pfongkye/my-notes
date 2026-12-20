@@ -165,7 +165,7 @@ class TestTranscriptionService : Service() {
                 container.testTranscription.run(captureId, modelId)
             } finally {
                 // Free the model's memory unless the processing queue or a benchmark is using it.
-                container.speechRuntime.release()
+                container.onDeviceRuntime.release()
                 stopSelf()
             }
         }

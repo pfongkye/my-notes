@@ -1,0 +1,117 @@
+package dev.pfongkye.ideas.ai.ondevice
+
+import dev.pfongkye.ideas.ai.AiException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/**
+ * A loaded multimodal model. All steps of one capture (transcription, image reading, structuring) use the
+ * same instance, so the multi-GB model is loaded once. Closing it releases the native memory.
+ */
+interface OnDeviceEngine : AutoCloseable {
+    /** Transcribes one short clip given as a WAV file in memory. Returns the raw model reply. */
+    suspend fun transcribe(wav: ByteArray, prompt: String): String
+
+    /** Sends a text-only prompt in a fresh conversation (structuring). Returns the raw model reply. */
+    suspend fun generate(prompt: String): String
+
+    /** Sends one encoded image (PNG or JPEG bytes) followed by [prompt] in a fresh conversation. Returns the raw reply. */
+    suspend fun readImage(image: ByteArray, prompt: String): String
+}
+
+/** The seam to LiteRT-LM for the capture steps, like [LlmEngineFactory] for the benchmark. Tests use a fake. */
+fun interface OnDeviceEngineFactory {
+    /** Loads the model with audio and image input. Blocking and slow (seconds). */
+    fun load(modelPath: String, cacheDir: String): OnDeviceEngine
+}
+
+/** Pure choices of the on-device model for steps other than transcription. */
+object OnDeviceModelPolicy {
+    /**
+     * The model for structuring and image reading: the first installed LiteRT-LM text+image model,
+     * models that also take audio first so that a capture with voice uses the same model, and so the
+     * same loaded engine, for every step.
+     */
+    fun pickModel(catalogue: ModelCatalogue, isInstalled: (CatalogueModel) -> Boolean): CatalogueModel? =
+        catalogue.models
+            .filter { it.runtime == ModelRuntime.LITERT_LM && it.task == ModelTask.TEXT_IMAGE && isInstalled(it) }
+            .sortedByDescending { it.supportsAudio }
+            .firstOrNull()
+}
+
+/**
+ * Owns the one loaded engine and the lock that keeps a benchmark, a test transcription and the capture
+ * steps from running together (two copies of a multi-GB model would not fit). The engine stays loaded
+ * between the steps of a capture and between captures, and is closed by [release] when the queue is empty.
+ */
+class OnDeviceRuntime(
+    private val factory: OnDeviceEngineFactory,
+    private val cacheDir: File,
+    private val probe: DeviceProbe,
+) {
+    private val mutex = Mutex()
+    private var engine: OnDeviceEngine? = null
+    private var loadedPath: String? = null
+
+    /** Runs [block] with the engine for [modelFile], loading it first when needed. Waits for other users of the lock. */
+    suspend fun <T> withEngine(modelFile: File, block: suspend (OnDeviceEngine) -> T): T = mutex.withLock {
+        block(loaded(modelFile))
+    }
+
+    /** Like [withEngine] but returns null at once when a benchmark or another transcription holds the lock. */
+    suspend fun <T> tryWithEngine(modelFile: File, block: suspend (OnDeviceEngine) -> T): T? {
+        if (!mutex.tryLock()) return null
+        try {
+            return block(loaded(modelFile))
+        } finally {
+            mutex.unlock()
+        }
+    }
+
+    /**
+     * Takes the lock for a benchmark and frees the engine's memory. Returns false when a
+     * transcription holds the lock. Pair with [unlockForBenchmark].
+     */
+    fun tryLockForBenchmark(): Boolean {
+        if (!mutex.tryLock()) return false
+        closeEngine()
+        return true
+    }
+
+    fun unlockForBenchmark() = mutex.unlock()
+
+    /** Closes the engine unless a step or benchmark is using it. That user releases it later. */
+    fun release() {
+        if (!mutex.tryLock()) return
+        try {
+            closeEngine()
+        } finally {
+            mutex.unlock()
+        }
+    }
+
+    private suspend fun loaded(modelFile: File): OnDeviceEngine {
+        engine?.let { if (loadedPath == modelFile.path) return it }
+        closeEngine()
+        if (!OnDeviceSpeechPolicy.hasMemoryToLoad(probe.availableRamBytes, modelFile.length())) {
+            throw AiException.OnDeviceLowMemory()
+        }
+        val fresh = withContext(Dispatchers.Default) { factory.load(modelFile.path, cacheDir.path) }
+        engine = fresh
+        loadedPath = modelFile.path
+        return fresh
+    }
+
+    private fun closeEngine() {
+        val old = engine ?: return
+        engine = null
+        loadedPath = null
+        try {
+            old.close()
+        } catch (_: Exception) {
+        }
+    }
+}

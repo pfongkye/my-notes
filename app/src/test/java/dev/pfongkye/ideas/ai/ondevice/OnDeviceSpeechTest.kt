@@ -26,7 +26,7 @@ class OnDeviceSpeechTest {
         }
     }
 
-    private class FakeSpeechEngine(val replies: ArrayDeque<String>, val prompts: MutableList<String>, val onClose: () -> Unit) : SpeechEngine {
+    private class FakeSpeechEngine(val replies: ArrayDeque<String>, val prompts: MutableList<String>, val onClose: () -> Unit) : OnDeviceEngine {
         val wavs = mutableListOf<ByteArray>()
         override suspend fun transcribe(wav: ByteArray, prompt: String): String {
             wavs += wav
@@ -34,10 +34,14 @@ class OnDeviceSpeechTest {
             return replies.removeFirstOrNull() ?: "x"
         }
 
+        override suspend fun generate(prompt: String): String = error("not used")
+
+        override suspend fun readImage(image: ByteArray, prompt: String): String = error("not used")
+
         override fun close() = onClose()
     }
 
-    private class Harness(val speech: OnDeviceSpeechToText, val store: ModelStore, val loads: () -> Int, val closes: () -> Int, val engines: List<FakeSpeechEngine>, val runtime: OnDeviceSpeechRuntime)
+    private class Harness(val speech: OnDeviceSpeechToText, val store: ModelStore, val loads: () -> Int, val closes: () -> Int, val engines: List<FakeSpeechEngine>, val runtime: OnDeviceRuntime)
 
     private fun harness(
         seconds: Double = 10.0,
@@ -55,7 +59,7 @@ class OnDeviceSpeechTest {
         var closes = 0
         val engines = mutableListOf<FakeSpeechEngine>()
         val prompts = mutableListOf<String>()
-        val runtime = speechRuntime(FakeDeviceProbe(availableRamBytes = available)) { _, _ ->
+        val runtime = onDeviceRuntime(FakeDeviceProbe(availableRamBytes = available)) { _, _ ->
             loads++
             FakeSpeechEngine(ArrayDeque(replies), prompts) { closes++ }.also { engines += it }
         }
@@ -123,7 +127,7 @@ class OnDeviceSpeechTest {
             it.installedFile(audioModel).writeBytes(ByteArray(1))
         }
         var loads = 0
-        val runtime = speechRuntime { _, _ -> loads++; error("must not load") }
+        val runtime = onDeviceRuntime { _, _ -> loads++; error("must not load") }
         val silent = object : AudioDecoder {
             override fun decode(file: File) = PcmAudio(ShortArray(5 * rate), rate)
         }
@@ -187,9 +191,11 @@ class OnDeviceSpeechTest {
             it.modelDir(audioModel).mkdirs()
             it.installedFile(audioModel).writeBytes(ByteArray(1))
         }
-        val runtime = speechRuntime { _, _ ->
-            object : SpeechEngine {
+        val runtime = onDeviceRuntime { _, _ ->
+            object : OnDeviceEngine {
                 override suspend fun transcribe(wav: ByteArray, prompt: String): String = throw IllegalStateException("boom")
+                override suspend fun generate(prompt: String): String = error("not used")
+                override suspend fun readImage(image: ByteArray, prompt: String): String = error("not used")
                 override fun close() {}
             }
         }

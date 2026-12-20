@@ -7,8 +7,9 @@ import dev.pfongkye.ideas.ai.CloudGateway
 import dev.pfongkye.ideas.ai.KeystoreSecretStore
 import dev.pfongkye.ideas.ai.SettingsProviderRegistry
 import dev.pfongkye.ideas.ai.ondevice.AndroidDeviceProbe
+import dev.pfongkye.ideas.ai.ondevice.AndroidImagePreparer
 import dev.pfongkye.ideas.ai.ondevice.LiteRtLmEngineFactory
-import dev.pfongkye.ideas.ai.ondevice.LiteRtLmSpeechEngineFactory
+import dev.pfongkye.ideas.ai.ondevice.LiteRtLmOnDeviceEngineFactory
 import dev.pfongkye.ideas.ai.ondevice.MediaCodecAudioDecoder
 import dev.pfongkye.ideas.ai.ondevice.ModelBenchmark
 import dev.pfongkye.ideas.ai.ondevice.ModelBenchmarkRunner
@@ -17,8 +18,10 @@ import dev.pfongkye.ideas.ai.ondevice.ModelDownloadScheduler
 import dev.pfongkye.ideas.ai.ondevice.ModelDownloader
 import dev.pfongkye.ideas.ai.ondevice.ModelStore
 import dev.pfongkye.ideas.ai.ondevice.OnDeviceSpeechPolicy
-import dev.pfongkye.ideas.ai.ondevice.OnDeviceSpeechRuntime
+import dev.pfongkye.ideas.ai.ondevice.OnDeviceImageReader
+import dev.pfongkye.ideas.ai.ondevice.OnDeviceRuntime
 import dev.pfongkye.ideas.ai.ondevice.OnDeviceSpeechToText
+import dev.pfongkye.ideas.ai.ondevice.OnDeviceStructurer
 import dev.pfongkye.ideas.ai.ondevice.TestAudio
 import dev.pfongkye.ideas.ai.ondevice.TestTranscriptionRunner
 import dev.pfongkye.ideas.ai.ON_DEVICE_PROVIDER
@@ -45,7 +48,7 @@ class AppContainer(app: Application) {
 
     val settings = Settings(app)
     val secrets = KeystoreSecretStore(app)
-    val scheduler = ProcessingScheduler(app, settings)
+    val scheduler = ProcessingScheduler(app, settings) { id -> database.captureDao().listMedia(id).map { it.kind } }
     val captures = CaptureRepository(app, database.captureDao(), scheduler)
     val cards = CardRepository(database, database.cardDao())
 
@@ -69,17 +72,17 @@ class AppContainer(app: Application) {
         token = { secrets.getNamed(HF_TOKEN_NAME) },
     )
     val modelDownloads = ModelDownloadScheduler(app, settings)
-    val speechRuntime = OnDeviceSpeechRuntime(LiteRtLmSpeechEngineFactory(), app.cacheDir, deviceProbe)
+    val onDeviceRuntime = OnDeviceRuntime(LiteRtLmOnDeviceEngineFactory(), app.cacheDir, deviceProbe)
     val modelBenchmarkRunner = ModelBenchmarkRunner(
         catalogue = modelCatalogue,
         store = modelStore,
         prefs = settings,
         benchmark = ModelBenchmark(LiteRtLmEngineFactory(), deviceProbe, app.cacheDir),
-        speech = speechRuntime,
+        speech = onDeviceRuntime,
     )
 
     private val prompts = AssetPromptLoader(app)
-    private val onDeviceSpeech = OnDeviceSpeechToText(modelCatalogue, modelStore, speechRuntime, MediaCodecAudioDecoder(), prompts)
+    private val onDeviceSpeech = OnDeviceSpeechToText(modelCatalogue, modelStore, onDeviceRuntime, MediaCodecAudioDecoder(), prompts)
 
     /** The "Test transcription" section of the AI models screen. Reads captures, never changes them. */
     val testTranscription = TestTranscriptionRunner(
@@ -96,11 +99,15 @@ class AppContainer(app: Application) {
         benchmarkRunning = { modelBenchmarkRunner.running.value != null },
         languageTag = { settings.speechLanguageTag },
     )
+    private val onDeviceStructurer = OnDeviceStructurer(modelCatalogue, modelStore, onDeviceRuntime, prompts)
+    private val onDeviceImageReader = OnDeviceImageReader(modelCatalogue, modelStore, onDeviceRuntime, prompts, AndroidImagePreparer())
     private val registry = SettingsProviderRegistry(
         config = settings,
         gateway = gateway,
         prompts = prompts,
         onDeviceSpeechToText = onDeviceSpeech,
+        onDeviceStructurer = onDeviceStructurer,
+        onDeviceImageReader = onDeviceImageReader,
     )
     val pipeline = ProcessingPipeline(
         store = RoomPipelineStore(app.filesDir, database.captureDao(), database.cardDao()),
