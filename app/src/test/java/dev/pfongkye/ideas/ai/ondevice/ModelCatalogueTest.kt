@@ -91,8 +91,8 @@ class ModelCatalogueTest {
     }
 
     @Test
-    fun rejectsBenchmarkForWhisper() {
-        assertInvalid(catalogue(model(""","benchmarkSupported":true""").replace("litert-lm", "whisper.cpp")))
+    fun rejectsAnUnknownRuntime() {
+        assertInvalid(catalogue(model().replace("litert-lm", "whisper.cpp")))
     }
 
     @Test
@@ -100,9 +100,9 @@ class ModelCatalogueTest {
         val file = File("src/main/assets/${ModelCatalogue.ASSET_PATH}")
         val catalogue = ModelCatalogue.parse(file.readText())
         val ids = catalogue.models.map { it.id }
-        assertTrue(ids.containsAll(listOf("gemma-4-e2b-it", "gemma-4-e4b-it", "gemma-3n-e2b-it", "whisper-tiny", "whisper-base", "whisper-small")))
+        assertTrue(ids.containsAll(listOf("gemma-4-e2b-it", "gemma-4-e4b-it", "gemma-3n-e2b-it")))
+        assertTrue(ids.none { it.startsWith("whisper") })
         // Exact hashes and sizes are unknown offline: they must stay null and be read from the server.
         assertTrue(catalogue.models.all { it.sha256 == null && it.sizeBytes == null })
-        assertTrue(catalogue.models.filter { it.runtime == ModelRuntime.WHISPER_CPP }.none { it.benchmarkSupported })
     }
 }

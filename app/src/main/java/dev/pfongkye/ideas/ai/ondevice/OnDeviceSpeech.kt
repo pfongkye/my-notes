@@ -44,6 +44,10 @@ object OnDeviceSpeechPolicy {
     fun pickModel(catalogue: ModelCatalogue, isInstalled: (CatalogueModel) -> Boolean): CatalogueModel? =
         catalogue.models.firstOrNull { it.supportsAudio && it.runtime == ModelRuntime.LITERT_LM && isInstalled(it) }
 
+    /** Installed models that can transcribe, in catalogue order. These are the choices of the test screen. */
+    fun installedAudioModels(catalogue: ModelCatalogue, isInstalled: (CatalogueModel) -> Boolean): List<CatalogueModel> =
+        catalogue.models.filter { it.supportsAudio && it.runtime == ModelRuntime.LITERT_LM && isInstalled(it) }
+
     /** The language named in the prompt: "auto" lets the model detect it. */
     fun promptLanguage(tag: String?): String = when (LanguageChoice.fromTag(tag)) {
         LanguageChoice.AUTO -> "auto"
@@ -135,8 +139,28 @@ class OnDeviceSpeechRuntime(
     }
 }
 
+/**
+ * What one clip contributed. [startMs] and [endMs] locate the clip in the recording (consecutive clips
+ * overlap by about a second). [text] is the cleaned reply before the join. [droppedWords] repeated words
+ * were removed from its start when joining, and [joinOffset] is where its first kept word starts in the
+ * final text (null when it added nothing).
+ */
+data class ChunkTranscript(
+    val index: Int,
+    val startMs: Long,
+    val endMs: Long,
+    val text: String,
+    val droppedWords: Int,
+    val joinOffset: Int?,
+)
+
 /** A transcript with the length of the audio it came from, for the real-time factor of the test screen. */
-class MeasuredTranscript(val transcript: Transcript, val audioSeconds: Double)
+class MeasuredTranscript(
+    val transcript: Transcript,
+    val audioSeconds: Double,
+    /** One entry per clip sent to the model. Silent clips are not sent and not listed. */
+    val chunks: List<ChunkTranscript> = emptyList(),
+)
 
 /**
  * Speech-to-text with an installed Gemma model through LiteRT-LM. The recording is decoded to 16 kHz
@@ -155,15 +179,21 @@ class OnDeviceSpeechToText(
 
     /**
      * Transcribes and reports progress as (clips done, clips total) once before the first clip and after each one.
+     * With [modelId] that model is used, and [AiException.ModelNotInstalled] is thrown when it is unknown,
+     * cannot take audio or is not installed. Otherwise the first installed model is used.
      * With [exclusive] it throws [AiException.OnDeviceBusy] instead of waiting when the model is in use.
      */
     suspend fun transcribeMeasured(
         audio: File,
         lang: String?,
         exclusive: Boolean = false,
+        modelId: String? = null,
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
     ): MeasuredTranscript {
-        val model = OnDeviceSpeechPolicy.pickModel(catalogue, store::isInstalled)
+        val model = (
+            if (modelId == null) OnDeviceSpeechPolicy.pickModel(catalogue, store::isInstalled)
+            else OnDeviceSpeechPolicy.installedAudioModels(catalogue, store::isInstalled).firstOrNull { it.id == modelId }
+            )
             ?: throw AiException.ModelNotInstalled(Capability.SPEECH_TO_TEXT)
         val prompt = prompts.load(PromptNames.TRANSCRIBE_ON_DEVICE)
             .render(mapOf("language" to OnDeviceSpeechPolicy.promptLanguage(lang)))
@@ -191,6 +221,17 @@ class OnDeviceSpeechToText(
         }
         val file = store.installedFile(model)
         val texts = if (exclusive) runtime.tryWithEngine(file, run) ?: throw AiException.OnDeviceBusy() else runtime.withEngine(file, run)
-        return MeasuredTranscript(Transcript(TranscriptMerge.join(texts), ON_DEVICE_PROVIDER, model.id), pcm.durationSeconds)
+        val joined = TranscriptMerge.joinDetailed(texts)
+        val details = chunks.mapIndexed { i, chunk ->
+            ChunkTranscript(
+                index = i,
+                startMs = chunk.start * 1000L / pcm.sampleRate,
+                endMs = chunk.end * 1000L / pcm.sampleRate,
+                text = texts[i],
+                droppedWords = joined.parts[i].droppedWords,
+                joinOffset = joined.parts[i].offset,
+            )
+        }
+        return MeasuredTranscript(Transcript(joined.text, ON_DEVICE_PROVIDER, model.id), pcm.durationSeconds, details)
     }
 }

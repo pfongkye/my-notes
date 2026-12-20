@@ -120,14 +120,33 @@ object TranscriptMerge {
     const val MIN_OVERLAP_WORDS = 2
     const val MAX_OVERLAP_WORDS = 12
 
-    fun join(parts: List<String>): String {
-        var result = emptyList<String>()
-        for (part in parts) {
+    fun join(parts: List<String>): String = joinDetailed(parts).text
+
+    /**
+     * What one chunk added to the joined text. [droppedWords] repeated words were removed from its start.
+     * [offset] is the character index in the joined text where its first kept word begins, or null when
+     * the chunk added nothing (empty reply, or only repeated words).
+     */
+    data class Part(val droppedWords: Int, val offset: Int?)
+
+    data class Joined(val text: String, val parts: List<Part>)
+
+    /** Like [join], and also says where each chunk landed in the joined text, one [Part] per input. */
+    fun joinDetailed(parts: List<String>): Joined {
+        val result = mutableListOf<String>()
+        var length = 0
+        val placed = parts.map { part ->
             val words = part.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
-            if (words.isEmpty()) continue
-            result = result + words.drop(overlapWords(result, words))
+            val dropped = if (words.isEmpty()) 0 else overlapWords(result, words)
+            val kept = words.drop(dropped)
+            val offset = if (kept.isEmpty()) null else if (result.isEmpty()) 0 else length + 1
+            for (word in kept) {
+                length += word.length + if (result.isEmpty()) 0 else 1
+                result += word
+            }
+            Part(dropped, offset)
         }
-        return result.joinToString(" ")
+        return Joined(result.joinToString(" "), placed)
     }
 
     /** The most words that end [previous] and also start [next], ignoring case and punctuation. */

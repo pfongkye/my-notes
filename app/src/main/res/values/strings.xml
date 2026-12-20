@@ -245,6 +245,13 @@
     <string name="models_test_no_model">Install Gemma 4 E2B above to test on-device transcription.</string>
     <string name="models_test_no_captures">No voice captures yet.</string>
     <string name="models_test_run">Transcribe</string>
+    <string name="models_test_model_label">Model to test</string>
+    <string name="models_test_model_used">Model: %1$s</string>
+    <string name="models_test_chunks_title">Clips sent to the model</string>
+    <string name="models_test_chunks_note">Each clip is at most 28 s and starts about 1 s before the previous one ended. Repeated words at the join are removed.</string>
+    <string name="models_test_chunk_header">Clip %1$d: %2$s</string>
+    <string name="models_test_chunk_join">Joined at character %1$d of the final text. Repeated words removed: %2$d</string>
+    <string name="models_test_chunk_nothing">Added nothing to the final text. Repeated words removed: %1$d</string>
     <string name="models_test_preparing">Decoding the recording and loading the model…</string>
     <string name="models_test_progress">Clip %1$d of %2$d</string>
     <string name="models_test_result">Result</string>

@@ -90,7 +90,9 @@ class AppContainer(app: Application) {
                 TestAudio(captures.mediaFile(media), cloud)
             }
         },
-        transcribe = { file, lang, progress -> onDeviceSpeech.transcribeMeasured(file, lang, exclusive = true, onProgress = progress) },
+        transcribe = { file, lang, modelId, progress ->
+            onDeviceSpeech.transcribeMeasured(file, lang, exclusive = true, modelId = modelId, onProgress = progress)
+        },
         benchmarkRunning = { modelBenchmarkRunner.running.value != null },
         languageTag = { settings.speechLanguageTag },
     )
@@ -126,6 +128,7 @@ class IdeasApp : Application() {
         container = AppContainer(this)
         // No recording can be running when the process has just started.
         appScope.launch {
+            container.modelStore.removeLegacyModels()
             container.captures.failInterruptedRecordings()
             container.captures.enqueuePending()
         }

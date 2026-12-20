@@ -96,4 +96,20 @@ class AudioChunkerTest {
         assertEquals("a b c d", TranscriptMerge.join(listOf("a b", " ", "c d")))
         assertEquals("", TranscriptMerge.join(emptyList()))
     }
+
+    @Test
+    fun joinDetailedSaysWhereEachPartLandedAndWhatWasDropped() {
+        val joined = TranscriptMerge.joinDetailed(listOf("we should build a solar bench", " ", "a solar bench in the park", "in the park"))
+        assertEquals("we should build a solar bench in the park", joined.text)
+        assertEquals(
+            listOf(
+                TranscriptMerge.Part(0, 0),
+                TranscriptMerge.Part(0, null),
+                TranscriptMerge.Part(3, "we should build a solar bench".length + 1),
+                TranscriptMerge.Part(3, null),
+            ),
+            joined.parts,
+        )
+        assertEquals(TranscriptMerge.join(listOf("a b", "b c d")), TranscriptMerge.joinDetailed(listOf("a b", "b c d")).text)
+    }
 }

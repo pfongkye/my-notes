@@ -243,6 +243,13 @@
     <string name="models_test_no_model">Installez Gemma 4 E2B ci-dessus pour tester la transcription sur l\'appareil.</string>
     <string name="models_test_no_captures">Aucune capture vocale pour le moment.</string>
     <string name="models_test_run">Transcrire</string>
+    <string name="models_test_model_label">Modèle à tester</string>
+    <string name="models_test_model_used">Modèle : %1$s</string>
+    <string name="models_test_chunks_title">Extraits envoyés au modèle</string>
+    <string name="models_test_chunks_note">Chaque extrait dure au plus 28 s et commence environ 1 s avant la fin du précédent. Les mots répétés à la jonction sont retirés.</string>
+    <string name="models_test_chunk_header">Extrait %1$d : %2$s</string>
+    <string name="models_test_chunk_join">Joint au caractère %1$d du texte final. Mots répétés retirés : %2$d</string>
+    <string name="models_test_chunk_nothing">N\'a rien ajouté au texte final. Mots répétés retirés : %1$d</string>
     <string name="models_test_preparing">Décodage de l\'enregistrement et chargement du modèle…</string>
     <string name="models_test_progress">Extrait %1$d sur %2$d</string>
     <string name="models_test_result">Résultat</string>

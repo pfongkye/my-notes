@@ -105,3 +105,10 @@ Two limits to plan around:
 - **Gemma terms not re-checked.** The Gemma 4 licence text was not re-verified for this feature (see the licence note above).
 - **Not verified on a device:** the real audio limit of Gemma 4 E2B, accuracy, speed, memory headroom (the 256 MiB margin is a guess), MediaCodec decoding of real recordings, expedited and foreground behaviour. No emulator, no model download (huggingface.co blocked) and no LiteRT-LM natives on the JVM.
 - **Known gap: queued work keeps its old constraints.** WorkManager work that was enqueued before the user changed the processing mode keeps the network constraint it had, so an on-device recording enqueued earlier can wait for a network. New work and retries use the new constraints. Fixing it means re-enqueueing pending captures on a mode change; not done.
+
+## Whisper removal and requeue (M6 step 3)
+
+- **Whisper models are removed from the catalogue and the `whisper.cpp` runtime is gone.** Gemma audio is the only on-device speech path.
+- **Legacy Whisper folders are cleaned automatically at app start** (`ModelStore.removeLegacyModels`), not listed as an "unknown model" with a Delete button. Only the ids `whisper-tiny`, `whisper-base` and `whisper-small` are deleted, so a folder from a newer catalogue is never touched. Reason: the files are unusable and large (up to 488 MB), and an extra screen state for them would only ever be seen once. "Delete all models" still clears any other leftover folder.
+- **Download completion requeues waiting captures** through `CaptureRepository.enqueuePending`, the same path as app start. A requeue failure does not fail the download.
+- **Test transcription picks a model** among installed audio-capable catalogue models (Gemma 4 E2B, E4B and Gemma 3n if installed) and lists each clip with its time range, text, repeated words dropped and join position.

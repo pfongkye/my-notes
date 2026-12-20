@@ -263,4 +263,62 @@ class OnDeviceSpeechTest {
         assertEquals(0, h.loads())
         assertEquals("hello there", h.speech.transcribeMeasured(File("a.m4a"), null, exclusive = true).transcript.text)
     }
+
+    @Test
+    fun installedAudioModelsListsOnlyInstalledAudioModelsInCatalogueOrder() {
+        val e4b = audioModel.copy(id = "gemma-4-e4b-it")
+        val all = ModelCatalogue(listOf(textModel, audioModel, e4b))
+        assertEquals(listOf("gemma-4-e2b-it", "gemma-4-e4b-it"), OnDeviceSpeechPolicy.installedAudioModels(all) { true }.map { it.id })
+        assertEquals(listOf("gemma-4-e4b-it"), OnDeviceSpeechPolicy.installedAudioModels(all) { it.id == "gemma-4-e4b-it" }.map { it.id })
+        assertTrue(OnDeviceSpeechPolicy.installedAudioModels(all) { false }.isEmpty())
+    }
+
+    @Test
+    fun aRequestedModelThatIsNotInstalledIsRefused() = runTest {
+        val h = harness()
+        try {
+            h.speech.transcribeMeasured(File("a.m4a"), null, modelId = "gemma-4-e4b-it")
+            fail("expected ModelNotInstalled")
+        } catch (_: AiException.ModelNotInstalled) {
+        }
+        try {
+            h.speech.transcribeMeasured(File("a.m4a"), null, modelId = "text-only")
+            fail("expected ModelNotInstalled")
+        } catch (_: AiException.ModelNotInstalled) {
+        }
+        assertEquals(0, h.loads())
+    }
+
+    @Test
+    fun aRequestedInstalledModelIsUsed() = runTest {
+        val h = harness()
+        val measured = h.speech.transcribeMeasured(File("a.m4a"), null, modelId = "gemma-4-e2b-it")
+        assertEquals("gemma-4-e2b-it", measured.transcript.model)
+    }
+
+    @Test
+    fun reportsEachClipWithItsTimeRangeAndJoinPosition() = runTest {
+        val h = harness(seconds = 70.0, replies = listOf("we build a solar bench", "a solar bench in the park", "and then we paint it"))
+        val measured = h.speech.transcribeMeasured(File("a.m4a"), null)
+        val chunks = measured.chunks
+        assertEquals(listOf(0, 1, 2), chunks.map { it.index })
+        assertEquals(0L, chunks[0].startMs)
+        assertEquals(70_000L, chunks[2].endMs)
+        // Each clip starts 1 s before the previous one ended.
+        assertEquals(1_000L, chunks[0].endMs - chunks[1].startMs)
+        assertEquals(1_000L, chunks[1].endMs - chunks[2].startMs)
+        assertEquals("we build a solar bench", chunks[0].text)
+        assertEquals("a solar bench in the park", chunks[1].text)
+        assertEquals(listOf(0, 3, 0), chunks.map { it.droppedWords })
+        val text = measured.transcript.text
+        assertEquals(0, chunks[0].joinOffset)
+        assertEquals(text.indexOf("in the park"), chunks[1].joinOffset)
+        assertEquals(text.indexOf("and then"), chunks[2].joinOffset)
+    }
+
+    @Test
+    fun silentAudioHasNoChunks() = runTest {
+        val h = harness(seconds = 0.0)
+        assertTrue(h.speech.transcribeMeasured(File("a.m4a"), null).chunks.isEmpty())
+    }
 }

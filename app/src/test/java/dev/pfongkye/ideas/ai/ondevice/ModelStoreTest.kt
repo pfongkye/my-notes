@@ -82,4 +82,17 @@ class ModelStoreTest {
         assertEquals(0L, store.delete(a))
         assertEquals(0L, ModelStore(File(root, "missing")).totalUsedBytes())
     }
+
+    @Test
+    fun removeLegacyModelsDeletesOnlyTheRemovedWhisperFolders() {
+        for (id in ModelStore.LEGACY_MODEL_IDS) File(root, id).apply { mkdirs() }.resolve("ggml.bin").writeBytes(ByteArray(7))
+        File(root, "whisper-small/ggml.bin.part").writeBytes(ByteArray(3))
+        install(a, 9)
+        File(root, "future-model").mkdirs()
+        assertEquals(7L * ModelStore.LEGACY_MODEL_IDS.size + 3, store.removeLegacyModels())
+        ModelStore.LEGACY_MODEL_IDS.forEach { assertFalse(File(root, it).exists()) }
+        assertTrue(store.isInstalled(a))
+        assertTrue(File(root, "future-model").exists())
+        assertEquals(0L, store.removeLegacyModels())
+    }
 }

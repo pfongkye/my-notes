@@ -33,6 +33,7 @@ import dev.pfongkye.ideas.ai.ondevice.ModelTask
 import dev.pfongkye.ideas.ai.ondevice.PromptTiming
 import dev.pfongkye.ideas.ai.ondevice.DeviceInfo
 import dev.pfongkye.ideas.ai.ondevice.TestCapture
+import dev.pfongkye.ideas.ai.ondevice.ChunkTranscript
 import dev.pfongkye.ideas.ai.ondevice.TestTranscriptionResult
 import dev.pfongkye.ideas.ai.ondevice.TestTranscriptionState
 import dev.pfongkye.ideas.ai.ondevice.ThermalLevel
@@ -348,9 +349,9 @@ class ScreenshotTest {
         hfTokenRequired = true, minRamGb = 6, benchmarkSupported = true,
     )
     private val whisper = CatalogueModel(
-        id = "whisper-small", displayName = "Whisper small", task = ModelTask.SPEECH_TO_TEXT, runtime = ModelRuntime.WHISPER_CPP,
-        url = "https://example.com/whisper.bin", fileName = "whisper.bin", approxSizeBytes = 488_000_000,
-        licenseName = "MIT", licenseUrl = "https://example.com/mit",
+        id = "gemma-4-e4b", displayName = "Gemma 4 E4B", task = ModelTask.TEXT_IMAGE, runtime = ModelRuntime.LITERT_LM,
+        url = "https://example.com/e4b.litertlm", fileName = "e4b.litertlm", approxSizeBytes = 3_660_000_000,
+        licenseName = "See the model page", licenseUrl = "https://example.com/license",
     )
 
     private fun modelRow(
@@ -366,7 +367,7 @@ class ScreenshotTest {
         availableRamBytes = 3_400_000_000, thermal = ThermalLevel.LIGHT, tokenSaved = token,
     )
 
-    private val modelsActions = ModelsActions({}, {}, {}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {})
+    private val modelsActions = ModelsActions({}, {}, {}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, { _, _ -> }, {}, {})
 
     private val benchmarkResult = BenchmarkResult(
         modelId = gemma.id, finishedAtEpochMs = now, backend = BenchmarkBackend.GPU, loadTimeMs = 4_200,
@@ -458,6 +459,7 @@ class ScreenshotTest {
         id = "gemma-4-e2b-it", displayName = "Gemma 4 E2B", licenseGated = false, hfTokenRequired = false,
         minRamGb = 8, approxSizeBytes = 2_588_147_712, supportsAudio = true,
     )
+    private val e4b = e2b.copy(id = "gemma-4-e4b-it", displayName = "Gemma 4 E4B", minRamGb = 12)
     private val testCaptures = listOf(
         TestCapture("v1", now, 94_000),
         TestCapture("v2", now - 86_400_000, 41_000),
@@ -466,7 +468,7 @@ class ScreenshotTest {
 
     private fun testState(transcription: TestTranscriptionState = TestTranscriptionState.Idle, ready: Boolean = true) =
         modelsState(modelRow(e2b, ModelFileState.Installed(2_588_147_712), accepted = true), used = 2_588_147_712).copy(
-            testReady = ready, testCaptures = testCaptures, transcription = transcription,
+            testReady = ready, testModels = if (ready) listOf(e2b, e4b) else emptyList(), testCaptures = testCaptures, transcription = transcription,
         )
 
     @Test
@@ -490,6 +492,12 @@ class ScreenshotTest {
                         elapsedSeconds = 71.4, audioSeconds = 94.0,
                         cloudText = "On pourrait construire un banc solaire dans le parc, puis le peindre en vert avant l'été prochain.",
                         wer = 0.0625,
+                        modelId = "gemma-4-e2b-it",
+                        chunks = listOf(
+                            ChunkTranscript(0, 0, 27_500, "On pourrait construire un banc solaire dans le parc,", 0, 0),
+                            ChunkTranscript(1, 26_500, 54_000, "dans le parc, puis le peindre en vert", 3, 54),
+                            ChunkTranscript(2, 53_000, 94_000, "", 0, null),
+                        ),
                     ),
                 ),
             ),

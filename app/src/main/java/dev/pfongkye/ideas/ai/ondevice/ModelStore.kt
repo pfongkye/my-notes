@@ -62,6 +62,22 @@ class ModelStore(val root: File) {
         return freed
     }
 
+    /**
+     * Deletes the folders of models that earlier versions offered and the catalogue no longer lists
+     * (the Whisper models). Only the ids in [LEGACY_MODEL_IDS] are touched, so a folder of a model
+     * from a newer catalogue is never removed. Returns the bytes freed.
+     */
+    fun removeLegacyModels(): Long {
+        var freed = 0L
+        for (id in LEGACY_MODEL_IDS) {
+            val dir = File(root, id)
+            if (!dir.exists()) continue
+            freed += sizeOf(dir)
+            dir.deleteRecursively()
+        }
+        return freed
+    }
+
     /** Bytes used by all models and partial downloads. */
     fun totalUsedBytes(): Long = sizeOf(root)
 
@@ -73,5 +89,8 @@ class ModelStore(val root: File) {
 
     companion object {
         const val PART_SUFFIX = ".part"
+
+        /** Models removed from the catalogue: whisper.cpp was dropped in favour of Gemma audio. */
+        val LEGACY_MODEL_IDS = setOf("whisper-tiny", "whisper-base", "whisper-small")
     }
 }
