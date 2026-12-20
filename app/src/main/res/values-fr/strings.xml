@@ -125,6 +125,7 @@
     <string name="capture_type_text">Texte partagé</string>
     <string name="capture_type_mixed">Voix et fichiers</string>
     <string name="card_raw_ocr_title">Texte lu dans le fichier %1$d</string>
+    <string name="card_raw_diagram_failed">Aucun diagramme n\'a pu être construit à partir de cette image.</string>
     <string name="card_raw_ocr_empty">Aucun texte trouvé dans ce fichier.</string>
     <string name="card_diagram_title">Diagramme (Mermaid)</string>
     <string name="card_diagram_note">Code Mermaid lu depuis un diagramme de vos images. Il est dessiné sur votre appareil ; touchez l\'image pour l\'agrandir et pincez pour zoomer.</string>

@@ -1,0 +1,5 @@
+
+Your previous answer was rejected: {{error}}
+Previous answer:
+{{previous}}
+Answer again with corrected Mermaid source only, or NONE if the image is not a diagram.

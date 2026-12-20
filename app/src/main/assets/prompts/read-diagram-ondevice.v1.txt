@@ -1,0 +1,22 @@
+Look at this image. If it is a diagram, flowchart, architecture sketch or mind map, write it as Mermaid source. Reply with the Mermaid source only: plain text, no JSON, no code fence, no explanation.
+
+Rules:
+- First line: flowchart TD (or flowchart LR when the arrows go left to right).
+- One box = one node. Write nodes as A[Label]. Give each node a short id (A, B, C) and write the label exactly as it is written in the image.
+- One arrow = one line: A --> B. Follow the direction of the arrowheads. A line without an arrowhead is A --- B.
+- Use only these labels for nodes, copied exactly: 
+{{labels}}
+- Do not invent boxes or arrows that you cannot see.
+- If the image is not a diagram, reply with exactly: NONE
+{{feedback}}
+Example 1 (an arrow comes in from the left, then a middle box, then two arrows out):
+flowchart LR
+  A[Request] --> B[Gateway]
+  B --> C[Service one]
+  B --> D[Service two]
+
+Example 2, same shape in French:
+flowchart LR
+  A[Demande] --> B[Passerelle]
+  B --> C[Service un]
+  B --> D[Service deux]

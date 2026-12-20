@@ -33,7 +33,8 @@ class RoomPipelineStore(
     }
 
     override suspend fun saveImageContent(captureId: String, mediaId: String, content: ImageContent, language: String?) {
-        content.mermaid?.let {
+        // A blank DIAGRAM extraction records that a diagram was attempted and none could be built.
+        (content.mermaid ?: "".takeIf { content.diagramFailed })?.let {
             save(captureId, mediaId, ExtractionKind.DIAGRAM, it, content.provider, content.model, language)
         }
         save(captureId, mediaId, ExtractionKind.OCR, content.text, content.provider, content.model, language)

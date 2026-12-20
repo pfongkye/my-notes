@@ -14,9 +14,16 @@ const val ON_DEVICE_PROVIDER = "ON_DEVICE"
 
 /**
  * What reading one image or PDF produced. [mermaid] is set only when the picture is a diagram.
- * [provider] is the name of a cloud [Provider], or [ON_DEVICE_PROVIDER].
+ * [provider] is the name of a cloud [Provider], or [ON_DEVICE_PROVIDER]. [diagramFailed] is true when an
+ * on-device model was asked for a diagram and no valid one came out, so the Raw view can say so.
  */
-data class ImageContent(val text: String, val mermaid: String?, val provider: String, val model: String)
+data class ImageContent(
+    val text: String,
+    val mermaid: String?,
+    val provider: String,
+    val model: String,
+    val diagramFailed: Boolean = false,
+)
 
 /**
  * What the structuring step reads. [languageHint] is a BCP-47 tag, or null when unknown.

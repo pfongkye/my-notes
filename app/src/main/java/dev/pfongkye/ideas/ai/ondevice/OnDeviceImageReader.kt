@@ -8,6 +8,8 @@ import dev.pfongkye.ideas.ai.ImageReader
 import dev.pfongkye.ideas.ai.ON_DEVICE_PROVIDER
 import dev.pfongkye.ideas.ai.PromptLoader
 import dev.pfongkye.ideas.ai.PromptNames
+import dev.pfongkye.ideas.draw.DrawingFiles
+import dev.pfongkye.ideas.draw.StrokeRecordCodec
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -15,10 +17,15 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * Reads images and PDFs with an installed Gemma model through LiteRT-LM. A picture is downscaled and sent as
- * one image. A PDF is rendered page by page, the first [ImageSizing.MAX_PDF_PAGES] pages are read one by one
- * and a note in the text says how many were left out. Invalid JSON for any page throws
- * [AiException.InvalidOutput] (the pipeline retries once). No fallback to a cloud provider.
+ * Reads images and PDFs with an installed Gemma model through LiteRT-LM, in two passes on one engine.
+ *
+ * Pass A reads the text of every page as plain lines. Pass B asks for Mermaid only, as plain text, and runs
+ * for the first page only (never for later PDF pages), when pass A found at least [MIN_LABELS] short label
+ * lines or the picture is a drawing made in the app. The labels of pass A, plus the typed text boxes stored
+ * next to an in-app drawing, are the node labels the model may use. The answer goes through
+ * [MermaidValidator]. When it is invalid, pass B runs once more with the validation error. When it is still
+ * invalid no diagram is stored and [ImageContent.diagramFailed] says so. The answer NONE means no diagram.
+ * The text pass throws nothing for odd replies. No fallback to a cloud provider.
  */
 class OnDeviceImageReader(
     private val catalogue: ModelCatalogue,
@@ -30,17 +37,81 @@ class OnDeviceImageReader(
     override suspend fun read(file: File, mimeType: String, lang: String?): ImageContent {
         val model = OnDeviceModelPolicy.pickModel(catalogue, store::isInstalled)
             ?: throw AiException.ModelNotInstalled(Capability.IMAGE_READING)
-        val prompt = prompts.load(PromptNames.READ_IMAGE_ON_DEVICE).render(mapOf("language" to (lang ?: "auto")))
+        val textPrompt = prompts.load(PromptNames.READ_TEXT_ON_DEVICE).render(mapOf("language" to (lang ?: "auto")))
         val prepared = withContext(Dispatchers.IO) { guarded { preparer.prepare(file, mimeType) } }
-        val replies = runtime.withEngine(store.installedFile(model)) { engine ->
-            prepared.pages.map { page ->
+        val drawingLabels = withContext(Dispatchers.IO) { drawingLabels(file) }
+        val result = runtime.withEngine(store.installedFile(model)) { engine ->
+            val texts = prepared.pages.map { page ->
                 currentCoroutineContext().ensureActive()
-                guarded { engine.readImage(page, prompt) }
+                ImageContentParser.parsePlainText(guarded { engine.readImage(page, textPrompt) })
             }
+            val labels = (drawingLabels.orEmpty() + labelLines(texts.firstOrNull().orEmpty())).distinct().take(MAX_LABELS)
+            val first = prepared.pages.firstOrNull()
+            val diagram =
+                if (first != null && (drawingLabels != null || labels.count { it.length <= MAX_LABEL_CHARS } >= MIN_LABELS)) {
+                    buildDiagram(engine, first, labels, isDrawing = drawingLabels != null)
+                } else {
+                    DiagramResult(null, failed = false)
+                }
+            texts to diagram
         }
-        val pages = replies.map { ImageContentParser.parse(it, ON_DEVICE_PROVIDER, model.id) }
-        val text = (pages.map { it.text } + listOfNotNull(prepared.plan.note())).filter { it.isNotBlank() }.joinToString("\n\n")
-        // Mermaid sources of different pages cannot be joined, so the first diagram is kept.
-        return ImageContent(text, pages.firstNotNullOfOrNull { it.mermaid }, ON_DEVICE_PROVIDER, model.id)
+        val (texts, diagram) = result
+        val text = (texts + listOfNotNull(prepared.plan.note())).filter { it.isNotBlank() }.joinToString("\n\n")
+        return ImageContent(text, diagram.mermaid, ON_DEVICE_PROVIDER, model.id, diagram.failed)
+    }
+
+    private class DiagramResult(val mermaid: String?, val failed: Boolean)
+
+    private suspend fun buildDiagram(engine: OnDeviceEngine, page: ByteArray, labels: List<String>, isDrawing: Boolean): DiagramResult {
+        val labelBlock = if (labels.isEmpty()) "(none)" else labels.joinToString("\n") { "- $it" }
+        val template = prompts.load(PromptNames.READ_DIAGRAM_ON_DEVICE)
+        val first = ask(engine, page, template.render(mapOf("labels" to labelBlock, "feedback" to "")))
+        if (isNone(first)) return DiagramResult(null, failed = isDrawing)
+        val firstCheck = MermaidValidator.check(first)
+        if (firstCheck is MermaidCheck.Valid) return DiagramResult(firstCheck.source, failed = false)
+        val reason = (firstCheck as MermaidCheck.Invalid).reason
+        val feedback = prompts.load(PromptNames.READ_DIAGRAM_RETRY_ON_DEVICE)
+            .render(mapOf("error" to reason, "previous" to first.trim().take(MAX_PREVIOUS_CHARS)))
+        val second = ask(engine, page, template.render(mapOf("labels" to labelBlock, "feedback" to feedback)))
+        if (isNone(second)) return DiagramResult(null, failed = true)
+        return when (val check = MermaidValidator.check(second)) {
+            is MermaidCheck.Valid -> DiagramResult(check.source, failed = false)
+            is MermaidCheck.Invalid -> DiagramResult(null, failed = true)
+        }
+    }
+
+    private suspend fun ask(engine: OnDeviceEngine, page: ByteArray, prompt: String): String {
+        currentCoroutineContext().ensureActive()
+        return guarded { engine.readImage(page, prompt) }
+    }
+
+    /**
+     * The typed text boxes of an in-app drawing, one label per line, or null when [file] is not a drawing.
+     * An unreadable sidecar still means "a drawing" with no labels.
+     */
+    private fun drawingLabels(file: File): List<String>? {
+        val sidecar = DrawingFiles.strokesOf(file) ?: return null
+        val boxes = try {
+            StrokeRecordCodec.drawingFromBytes(sidecar.readBytes()).texts
+        } catch (_: java.io.IOException) {
+            emptyList()
+        }
+        return boxes.flatMap { it.text.lines() }.map { it.trim() }.filter { it.isNotEmpty() }
+    }
+
+    private companion object {
+        const val MIN_LABELS = 2
+        const val MAX_LABELS = 30
+        const val MAX_LABEL_CHARS = 40
+        const val MAX_PREVIOUS_CHARS = 600
+
+        fun labelLines(text: String): List<String> =
+            text.lines().map { it.trim().trimStart('-', '*', '\u2022').trim() }
+                .filter { it.isNotEmpty() && it.length <= MAX_LABEL_CHARS && !it.equals("[illegible]", ignoreCase = true) }
+
+        fun isNone(reply: String): Boolean {
+            val trimmed = reply.trim()
+            return trimmed.length <= 20 && trimmed.filter { it.isLetter() }.equals("none", ignoreCase = true)
+        }
     }
 }

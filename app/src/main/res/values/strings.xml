@@ -128,6 +128,7 @@
     <string name="capture_type_mixed">Voice and files</string>
     <string name="card_raw_ocr_title">Text read from file %1$d</string>
     <string name="card_raw_ocr_empty">No text found in this file.</string>
+    <string name="card_raw_diagram_failed">No diagram could be built from this image.</string>
     <string name="card_diagram_title">Diagram (Mermaid)</string>
     <string name="card_diagram_note">Mermaid code read from a diagram in your images. It is drawn on your device; tap the picture to enlarge and pinch to zoom.</string>
     <string name="card_diagram_error">This diagram could not be drawn. The code below may contain an error, and you can still copy it.</string>

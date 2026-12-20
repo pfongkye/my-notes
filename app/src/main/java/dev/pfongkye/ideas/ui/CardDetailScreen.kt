@@ -122,7 +122,7 @@ fun CardDetailScreen(
                 }
             }
             when {
-                view == CardView.RAW -> RawView(transcript, extras.ocr)
+                view == CardView.RAW -> RawView(transcript, extras.ocr, extras.diagramFailed)
                 editing -> EditForm(
                     initial = card.toForm(),
                     onCancel = { editing = false },
@@ -212,7 +212,7 @@ private fun LabeledText(label: String, value: String) {
 }
 
 @Composable
-private fun RawView(transcript: String?, ocr: List<String>) {
+private fun RawView(transcript: String?, ocr: List<String>, diagramFailed: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.card_raw_title), style = MaterialTheme.typography.titleSmall)
         Text(stringResource(R.string.card_raw_note), style = MaterialTheme.typography.bodySmall)
@@ -225,6 +225,9 @@ private fun RawView(transcript: String?, ocr: List<String>) {
         ocr.forEachIndexed { index, text ->
             Text(stringResource(R.string.card_raw_ocr_title, index + 1), style = MaterialTheme.typography.labelMedium)
             SelectionContainer { Text(text.ifBlank { stringResource(R.string.card_raw_ocr_empty) }, style = MaterialTheme.typography.bodyMedium) }
+        }
+        if (diagramFailed) {
+            Text(stringResource(R.string.card_raw_diagram_failed), style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

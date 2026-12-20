@@ -136,7 +136,7 @@ class ProcessingPipeline(
                     if (done != null) {
                         done.text.takeIf { it.isNotBlank() }?.let { documents += it }
                         saved.firstOrNull { it.kind == ExtractionKind.DIAGRAM && it.mediaId == item.id }
-                            ?.let { diagrams += it.text }
+                            ?.text?.takeIf { it.isNotBlank() }?.let { diagrams += it }
                     } else {
                         val content = readImage(item, lang)
                         store.saveImageContent(captureId, item.id, content, lang)

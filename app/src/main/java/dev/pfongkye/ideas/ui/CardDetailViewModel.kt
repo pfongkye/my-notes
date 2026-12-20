@@ -49,7 +49,12 @@ data class CardSource(
 )
 
 /** Text read from images and PDFs (R3.4): the OCR text per file and Mermaid code of diagrams. */
-data class CardExtras(val ocr: List<String> = emptyList(), val diagrams: List<String> = emptyList())
+data class CardExtras(
+    val ocr: List<String> = emptyList(),
+    val diagrams: List<String> = emptyList(),
+    /** An on-device diagram was attempted for an image and none could be built. */
+    val diagramFailed: Boolean = false,
+)
 
 class CardDetailViewModel(application: Application, private val cardId: String) : AndroidViewModel(application) {
     private val container = (application as IdeasApp).container
@@ -79,6 +84,7 @@ class CardDetailViewModel(application: Application, private val cardId: String) 
             _extras.value = CardExtras(
                 ocr = extractions.filter { it.kind == ExtractionKind.OCR }.map { it.text },
                 diagrams = extractions.filter { it.kind == ExtractionKind.DIAGRAM }.map { it.text }.filter { it.isNotBlank() },
+                diagramFailed = extractions.any { it.kind == ExtractionKind.DIAGRAM && it.text.isBlank() },
             )
             container.captures.observeCaptures()
                 .map { list -> list.firstOrNull { it.capture.id == captureId } }
