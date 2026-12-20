@@ -94,6 +94,16 @@ M3 status: R8.2 and R8.4 are built, and R8.1 for speech-to-text, image reading a
 - R9.2 The user can export the whole library as a ZIP of Markdown files, original media and a JSON index.
 - R9.3 The user can delete a capture and everything derived from it.
 
+### R10 Modules
+- R10.1 Settings > Modules lists the optional modules, starting with "PDF forms", each with a switch and a one-line description. A module without features says it is coming soon.
+- R10.2 With no optional module enabled, the app looks and behaves as before: no bottom bar.
+- R10.3 With at least one enabled, a bottom bar shows Notes plus one tab per enabled module ("Formulaires" in French for PDF). Notes is selected by default and the app opens on it.
+- R10.4 The bar shows only on the top-level screen of each module (Notes library, PDF home). It is hidden on card detail, drawing, composer, settings, AI models, modules and the full-screen Mermaid viewer.
+- R10.5 The selected tab survives rotation and process death. Switching tabs keeps each module's scroll position. Back from another module goes to Notes before the app closes.
+- R10.6 Recording, widget, quick-settings tile, headset button and share target belong to Notes and do not depend on any other module. A shared PDF still goes to Notes import.
+- R10.7 Switching a module off hides its tab and keeps its data. Deleting module data is a separate explicit action (not built, no module has data yet).
+- R10.8 The PDF module screen is empty for now: a title and a short note that PDF form filling is coming.
+
 ## Non-functional requirements
 - N1 Time from trigger to recording: under 2 seconds on a mid-range phone.
 - N2 Search results appear in under 500 ms for 5,000 cards.
