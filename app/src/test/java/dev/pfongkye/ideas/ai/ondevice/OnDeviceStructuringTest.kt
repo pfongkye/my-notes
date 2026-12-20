@@ -100,6 +100,7 @@ class OnDeviceStructuringTest {
         replies: List<String>,
         installed: Boolean = true,
         available: Long = 16L * dev.pfongkye.ideas.ai.ondevice.DeviceInfo.GIB,
+        lowMemory: Boolean = false,
         pages: Int = 1,
         totalPages: Int = pages,
     ): Env {
@@ -110,7 +111,7 @@ class OnDeviceStructuringTest {
         }
         val log = Log()
         val queue = ArrayDeque(replies)
-        val runtime = onDeviceRuntime(FakeDeviceProbe(availableRamBytes = available)) { _, _ ->
+        val runtime = onDeviceRuntime(FakeDeviceProbe(availableRamBytes = available, lowMemory = lowMemory)) { _, _ ->
             log.loads++
             FakeEngine(queue, log)
         }
@@ -190,7 +191,7 @@ class OnDeviceStructuringTest {
     @Test
     fun lowMemoryIsRetryableAndEngineErrorsBecomeAiExceptions() = runTest {
         try {
-            env(emptyList(), available = 100).structurer.structure(CaptureContent("x", null))
+            env(emptyList(), lowMemory = true).structurer.structure(CaptureContent("x", null))
             fail("expected OnDeviceLowMemory")
         } catch (e: AiException.OnDeviceLowMemory) {
             assertTrue(e.retryable)

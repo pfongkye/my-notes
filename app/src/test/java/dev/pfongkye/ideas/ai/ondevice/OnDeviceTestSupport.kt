@@ -50,6 +50,7 @@ fun onDeviceRuntime(
 class FakeDeviceProbe(
     override val totalRamBytes: Long = 8L * DeviceInfo.GIB,
     override val availableRamBytes: Long = 4L * DeviceInfo.GIB,
+    override val lowMemory: Boolean = false,
     override var thermalStatus: Int = 0,
     override var nativeHeapBytes: Long = 100,
     override var processPssBytes: Long = 200,
@@ -57,3 +58,5 @@ class FakeDeviceProbe(
 ) : DeviceProbe {
     override fun freeStorageBytes(path: File) = freeStorage
 }
+
+class FakeLoadMarker(override var loadingPath: String? = null) : LoadMarker

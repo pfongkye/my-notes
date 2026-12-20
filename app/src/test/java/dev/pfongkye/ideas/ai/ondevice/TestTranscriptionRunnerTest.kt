@@ -87,7 +87,7 @@ class TestTranscriptionRunnerTest {
     @Test
     fun mapsErrorsToFailures() = runTest {
         for ((error, expected) in listOf(
-            AiException.OnDeviceLowMemory() to TestFailure.LOW_MEMORY,
+            AiException.OnDeviceLowMemory("Gemma", 1, 2, dev.pfongkye.ideas.ai.LowMemoryReason.LOW_FREE_MEMORY) to TestFailure.LOW_MEMORY,
             AiException.OnDeviceBusy() to TestFailure.BUSY,
             AiException.ModelNotInstalled(dev.pfongkye.ideas.ai.Capability.SPEECH_TO_TEXT) to TestFailure.NO_MODEL,
             AiException.AudioDecode() to TestFailure.AUDIO,
