@@ -145,7 +145,7 @@ class CaptureRepository(
             val result = mutableListOf<MediaEntity>()
             try {
                 uris.forEach { uri ->
-                    val mime = appContext.contentResolver.getType(uri)
+                    val mime = MediaFiles.resolveMime(appContext, uri)
                     val kind = MediaFiles.kindOf(mime)
                     val extension = mime?.let { MediaFiles.extensionOf(it) }
                     if (kind == null || extension == null || kind == MediaKind.AUDIO) {
