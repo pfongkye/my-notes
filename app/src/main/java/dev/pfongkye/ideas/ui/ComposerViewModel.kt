@@ -2,7 +2,6 @@ package dev.pfongkye.ideas.ui
 
 import android.app.Application
 import android.net.Uri
-import android.provider.OpenableColumns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.pfongkye.ideas.IdeasApp
@@ -235,16 +234,10 @@ class ComposerViewModel(application: Application) : AndroidViewModel(application
 
     private fun toAttachment(uri: Uri, candidate: ImportCandidate<Uri>): Attachment {
         val resolver = getApplication<Application>().contentResolver
-        val name = try {
-            resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
-                if (it.moveToFirst() && !it.isNull(0)) it.getString(0) else null
-            }
-        } catch (e: Exception) {
-            null
-        }
+        val name = MediaFiles.displayName(getApplication(), uri)
         return Attachment(
             id = uri.toString(),
-            name = name ?: uri.lastPathSegment.orEmpty(),
+            name = name.orEmpty(),
             kind = MediaFiles.kindOf(candidate.mimeType) ?: MediaKind.IMAGE,
             open = { resolver.openInputStream(uri) },
         )

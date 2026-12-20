@@ -35,5 +35,5 @@ fun importCandidates(context: android.content.Context, uris: List<android.net.Ur
         } catch (e: Exception) {
             null
         }
-        ImportCandidate(uri, context.contentResolver.getType(uri), size)
+        ImportCandidate(uri, MediaFiles.resolveMime(context, uri), size)
     }
