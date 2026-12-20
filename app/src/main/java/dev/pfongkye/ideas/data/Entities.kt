@@ -15,7 +15,11 @@ enum class CaptureStatus { RECORDING, QUEUED, PROCESSING, DONE, FAILED }
 /** TEXT is a shared text stored as a `.txt` file, so the original is kept like any other media. */
 enum class MediaKind { AUDIO, IMAGE, PDF, TEXT }
 
-enum class ExtractionKind { TRANSCRIPT, OCR, DIAGRAM }
+/**
+ * OCR_PREVIOUS and DIAGRAM_PREVIOUS hold the reading that "Relire" replaces. They stay until the new
+ * reading is saved, so a failed re-read loses nothing, and are shown only while no new reading exists.
+ */
+enum class ExtractionKind { TRANSCRIPT, OCR, DIAGRAM, OCR_PREVIOUS, DIAGRAM_PREVIOUS }
 
 enum class CardStatus { INBOX, KEPT, ARCHIVED }
 

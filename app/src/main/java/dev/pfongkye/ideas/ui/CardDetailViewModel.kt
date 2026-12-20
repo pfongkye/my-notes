@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -87,9 +88,11 @@ class CardDetailViewModel(application: Application, private val cardId: String) 
             _transcript.value = container.cards.transcript(captureId)?.text
             container.captures.observeCaptures()
                 .map { list -> list.firstOrNull { it.capture.id == captureId } }
+                .distinctUntilChanged()
                 .collect { found ->
-                    // Readings change only when processing ends, so they are loaded again then.
-                    if (found == null || found.capture.status == CaptureStatus.DONE) loadExtras(captureId)
+                    // Readings change only when processing ends, so they are loaded again then. A failed
+                    // capture may still hold readings saved before the failure.
+                    if (found == null || found.capture.status !in IN_PROGRESS) loadExtras(captureId)
                     _source.value = found?.let {
                         val audio = it.media.firstOrNull { m -> m.kind == MediaKind.AUDIO }
                         CardSource(
@@ -114,12 +117,11 @@ class CardDetailViewModel(application: Application, private val cardId: String) 
     }
 
     private suspend fun loadExtras(captureId: String) {
-        val extractions = container.cards.extractions(captureId)
-        _extras.value = CardExtras(
-            ocr = extractions.filter { it.kind == ExtractionKind.OCR }.map { it.text },
-            diagrams = extractions.filter { it.kind == ExtractionKind.DIAGRAM }.map { it.text }.filter { it.isNotBlank() },
-            diagramFailed = extractions.any { it.kind == ExtractionKind.DIAGRAM && it.text.isBlank() },
-        )
+        _extras.value = extrasOf(container.cards.extractions(captureId))
+    }
+
+    private companion object {
+        val IN_PROGRESS = setOf(CaptureStatus.QUEUED, CaptureStatus.PROCESSING)
     }
 
     /**
@@ -176,5 +178,22 @@ class CardDetailViewModel(application: Application, private val cardId: String) 
         tags = tags.map { it.name }.sorted(),
         questions = questions.sortedBy { it.position }.map { it.text },
         edited = card.userEditedFields.split(',').filter { it.isNotBlank() }.toSet(),
+    )
+}
+
+/**
+ * The readings to show. A reading set aside by "Relire" is shown only for a file that has no new
+ * reading yet, which is the case when the re-read failed.
+ */
+internal fun extrasOf(extractions: List<dev.pfongkye.ideas.data.ExtractionEntity>): CardExtras {
+    val readMedia = extractions.filter { it.kind == ExtractionKind.OCR }.map { it.mediaId }.toSet()
+    val ocr = extractions.filter { it.kind == ExtractionKind.OCR || (it.kind == ExtractionKind.OCR_PREVIOUS && it.mediaId !in readMedia) }
+    val diagrams = extractions.filter {
+        it.kind == ExtractionKind.DIAGRAM || (it.kind == ExtractionKind.DIAGRAM_PREVIOUS && it.mediaId !in readMedia)
+    }
+    return CardExtras(
+        ocr = ocr.map { it.text },
+        diagrams = diagrams.map { it.text }.filter { it.isNotBlank() },
+        diagramFailed = diagrams.any { it.text.isBlank() },
     )
 }

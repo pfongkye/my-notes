@@ -169,4 +169,29 @@ class MermaidValidatorTest {
         assertTrue(invalid("sequenceDiagram\n  A->>B: hi\n  Note over A: (oops").contains("brackets"))
         assertTrue(invalid("sequenceDiagram\n  A->>B: \"hi").contains("quotes"))
     }
+
+    @Test
+    fun linesStartingWithEndAreNodesNotDirectives() {
+        assertEquals(
+            "flowchart TD\n  A[Start] --> End[\"Fin (ok)\"]\n  End --> endpoint[API]",
+            valid("flowchart TD\n  A[Start] --> End[Fin (ok)]\n  End --> endpoint[API]"),
+        )
+        assertEquals(
+            "flowchart TD\n  End[\"Équipe\"] --> Z",
+            valid("flowchart TD\n  End[Équipe] --> Z"),
+        )
+        assertEquals(
+            "flowchart TD\n  subgraph S\n    A --> B\n  end",
+            valid("flowchart TD\n  subgraph S\n    A --> B\n  end"),
+        )
+    }
+
+    @Test
+    fun proseStartingWithAHeaderWordIsNotTheHeader() {
+        assertEquals(
+            "flowchart TD\n  A --> B",
+            valid("Graph of the process below:\nMindmap notes are not used.\nflowchart TD\n  A --> B"),
+        )
+        invalid("Graph of the process\n  A --> B")
+    }
 }

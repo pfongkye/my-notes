@@ -38,6 +38,8 @@ class RoomPipelineStore(
             save(captureId, mediaId, ExtractionKind.DIAGRAM, it, content.provider, content.model, language)
         }
         save(captureId, mediaId, ExtractionKind.OCR, content.text, content.provider, content.model, language)
+        // The reading that "Relire" set aside is replaced now that the new one is saved.
+        cardDao.deleteExtractionsOfKinds(mediaId, listOf(ExtractionKind.OCR_PREVIOUS, ExtractionKind.DIAGRAM_PREVIOUS))
     }
 
     private suspend fun save(

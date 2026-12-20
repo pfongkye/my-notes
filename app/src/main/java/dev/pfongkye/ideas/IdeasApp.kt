@@ -106,6 +106,7 @@ class AppContainer(app: Application) {
         modelCatalogue, modelStore, onDeviceRuntime, prompts,
         chosenModelId = { settings.onDeviceImageModelId },
         preparer = AndroidImagePreparer(),
+        diagnostics = { android.util.Log.i("OnDeviceImageReader", it) },
     )
     private val registry = SettingsProviderRegistry(
         config = settings,

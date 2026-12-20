@@ -21,7 +21,7 @@ import java.io.File
  *
  * Pass A reads the text of every page as plain lines. Pass B asks for Mermaid only, as plain text, and runs
  * for the first page only (never for later PDF pages), when pass A found at least [MIN_LABELS] short label
- * lines or the picture is a drawing made in the app. The labels of pass A, plus the typed text boxes stored
+ * lines or little text at all, or the picture is a drawing made in the app. The decision goes to [diagnostics]. The labels of pass A, plus the typed text boxes stored
  * next to an in-app drawing, are the node labels the model may use. The answer goes through
  * [MermaidValidator]. When it is invalid, pass B runs once more with the validation error. When it is still
  * invalid no diagram is stored and [ImageContent.diagramFailed] says so. The answer NONE means no diagram.
@@ -34,6 +34,8 @@ class OnDeviceImageReader(
     private val prompts: PromptLoader,
     /** The image-reading model the user chose in Settings, or null for automatic. */
     private val chosenModelId: () -> String? = { null },
+    /** Receives one line saying why the diagram pass ran or was skipped, for the device log. */
+    private val diagnostics: (String) -> Unit = {},
     private val preparer: ImagePreparer,
 ) : ImageReader {
     override suspend fun read(file: File, mimeType: String, lang: String?): ImageContent {
@@ -49,8 +51,19 @@ class OnDeviceImageReader(
             }
             val labels = (drawingLabels.orEmpty() + labelLines(texts.firstOrNull().orEmpty())).distinct().take(MAX_LABELS)
             val first = prepared.pages.firstOrNull()
+            val shortLabels = labels.count { it.length <= MAX_LABEL_CHARS }
+            val pageText = texts.firstOrNull().orEmpty().length
+            val reason = when {
+                first == null -> null
+                drawingLabels != null -> "drawing"
+                shortLabels >= MIN_LABELS -> "labels"
+                // A sketch can be read as one long line or nothing at all, so little text still gets a try.
+                pageText <= LITTLE_TEXT_CHARS -> "little text"
+                else -> null
+            }
+            diagnostics("Diagram pass " + (reason?.let { "runs ($it)" } ?: "skipped") + ": $shortLabels short labels, $pageText characters on page 1")
             val diagram =
-                if (first != null && (drawingLabels != null || labels.count { it.length <= MAX_LABEL_CHARS } >= MIN_LABELS)) {
+                if (first != null && reason != null) {
                     buildDiagram(engine, first, labels, isDrawing = drawingLabels != null)
                 } else {
                     DiagramResult(null, failed = false)
@@ -102,6 +115,7 @@ class OnDeviceImageReader(
     }
 
     private companion object {
+        const val LITTLE_TEXT_CHARS = 120
         const val MIN_LABELS = 2
         const val MAX_LABELS = 30
         const val MAX_LABEL_CHARS = 40

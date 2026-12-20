@@ -26,14 +26,14 @@ object MermaidValidator {
     private val EDGE = Regex("""--|==|-\.""")
     private val SEQUENCE_EDGE = Regex("""(-->>|->>|-->|->|--x|-x|--\)|-\))""")
     private val LEADING_ID = Regex("""^\s*([A-Za-z_][\w-]*)""")
-    private val DIRECTIVES = listOf("style ", "classdef ", "class ", "linkstyle ", "click ", "direction ", "end", "%%")
+    private val DIRECTIVES = listOf("style ", "classdef ", "class ", "linkstyle ", "click ", "direction ", "%%")
 
     fun check(raw: String): MermaidCheck {
         val lines = clean(raw) ?: return MermaidCheck.Invalid("No diagram header found. Start with flowchart TD.")
         if (lines.joinToString("\n").length > MAX_CHARS) return MermaidCheck.Invalid("The diagram is too long.")
         if (lines.size > MAX_LINES) return MermaidCheck.Invalid("The diagram has too many lines.")
         val header = lines.first().trim()
-        val kind = HEADERS.first { header.lowercase().startsWith(it) }
+        val kind = headerKind(header) ?: return MermaidCheck.Invalid("No diagram header found. Start with flowchart TD.")
         val body = lines.drop(1)
         if (body.none { it.isNotBlank() }) return MermaidCheck.Invalid("The diagram has no content after the header.")
         return when (kind) {
@@ -54,17 +54,30 @@ object MermaidValidator {
         val lines = text.lines().map { it.trimEnd() }.toMutableList()
         while (lines.isNotEmpty() && lines.first().isBlank()) lines.removeAt(0)
         if (lines.isNotEmpty() && lines.first().trim().equals("mermaid", ignoreCase = true)) lines.removeAt(0)
-        val start = lines.indexOfFirst { line -> HEADERS.any { line.trim().lowercase().startsWith(it) } }
+        val start = lines.indexOfFirst { headerKind(it) != null }
         if (start < 0) {
             // "mermaid flowchart TD" on one line.
             val first = lines.firstOrNull()?.trim().orEmpty()
             if (first.lowercase().startsWith("mermaid ")) {
                 lines[0] = first.substring(8).trim()
-                if (HEADERS.any { lines[0].lowercase().startsWith(it) }) return lines.dropLastWhile { it.isBlank() }
+                if (headerKind(lines[0]) != null) return lines.dropLastWhile { it.isBlank() }
             }
             return null
         }
         return lines.drop(start).dropLastWhile { it.isBlank() }
+    }
+
+    /**
+     * The diagram type when [line] is a header: the type word alone, or for flowcharts the word and one
+     * direction word. A prose line such as "Graph of the process" is not a header.
+     */
+    private fun headerKind(line: String): String? {
+        val parts = line.trim().trimEnd(';').split(Regex("\\s+"))
+        val kind = parts[0].lowercase().takeIf { it in HEADERS } ?: return null
+        return when {
+            kind in FLOW_HEADERS -> kind.takeIf { parts.size <= 2 }
+            else -> kind.takeIf { parts.size == 1 }
+        }
     }
 
     private fun flowchart(header: String, body: List<String>): MermaidCheck {
@@ -84,7 +97,7 @@ object MermaidValidator {
             val trimmed = line.trim()
             if (trimmed.isEmpty()) return@forEachIndexed
             val lower = trimmed.lowercase()
-            if (DIRECTIVES.any { lower.startsWith(it) } && !lower.startsWith("%%")) {
+            if ((lower == "end" || DIRECTIVES.any { lower.startsWith(it) }) && !lower.startsWith("%%")) {
                 out += line
                 return@forEachIndexed
             }

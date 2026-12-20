@@ -93,6 +93,7 @@ class OnDeviceStructuringTest {
         val structurer: OnDeviceStructurer,
         val reader: OnDeviceImageReader,
         val prepared: MutableList<Pair<String, String>>,
+        val notes: MutableList<String>,
     )
 
     private fun env(
@@ -114,6 +115,7 @@ class OnDeviceStructuringTest {
             FakeEngine(queue, log)
         }
         val prepared = mutableListOf<Pair<String, String>>()
+        val notes = mutableListOf<String>()
         val preparer = ImagePreparer { file, mime ->
             prepared += file.name to mime
             PreparedImages(List(pages) { byteArrayOf(it.toByte()) }, PagePlan(pages, totalPages))
@@ -121,8 +123,9 @@ class OnDeviceStructuringTest {
         return Env(
             log, runtime, store,
             OnDeviceStructurer(catalogue, store, runtime, Prompts()),
-            OnDeviceImageReader(catalogue, store, runtime, Prompts(), preparer = preparer),
+            OnDeviceImageReader(catalogue, store, runtime, Prompts(), preparer = preparer, diagnostics = { notes += it }),
             prepared,
+            notes,
         )
     }
 
@@ -204,13 +207,13 @@ class OnDeviceStructuringTest {
     private val flow = "flowchart LR\n  A[Request] --> B[Gateway]\n  B --> C[Provider]"
 
     @Test
-    fun readerReadsTextOnlyWhenThereAreFewLabels() = runTest {
-        val e = env(listOf("Hello board"))
+    fun readerReadsTextOnlyWhenTheDiagramPassAnswersNone() = runTest {
+        val e = env(listOf("Hello board", "NONE"))
         val result = e.reader.read(File("board.png"), "image/png", "en")
         assertEquals(ImageContent("Hello board", null, ON_DEVICE_PROVIDER, model.id), result)
         assertEquals(listOf("board.png" to "image/png"), e.prepared)
-        assertEquals(1, e.log.prompts.size)
-        assertTrue(e.log.prompts.single().contains("lang=en"))
+        assertEquals(2, e.log.prompts.size)
+        assertTrue(e.log.prompts.first().contains("lang=en"))
     }
 
     @Test
@@ -266,19 +269,37 @@ class OnDeviceStructuringTest {
     }
 
     @Test
-    fun readerSkipsTheDiagramPassWithEmptyOrSingleLabels() = runTest {
-        for (reply in listOf("", "Only one line", "This line is much longer than forty characters so it is not a label\nAnother very long line that is not a short label either")) {
-            val e = env(listOf(reply))
+    fun readerTriesTheDiagramPassWhenTheTextPassFindsLittleText() = runTest {
+        for (reply in listOf("", "Only one line", "This line is much longer than forty characters so it is not a label")) {
+            val e = env(listOf(reply, flow))
             val result = e.reader.read(File("a.png"), "image/png", null)
-            assertNull(result.mermaid)
-            assertFalse(result.diagramFailed)
-            assertEquals(1, e.log.calls.size)
+            assertEquals(flow, result.mermaid)
+            assertEquals(2, e.log.calls.size)
+            assertTrue(e.notes.single().startsWith("Diagram pass runs (little text)"))
         }
     }
 
     @Test
+    fun readerSkipsTheDiagramPassForATextHeavyPageAndSaysWhy() = runTest {
+        val prose = (1..6).joinToString("\n") { "This sentence number $it is a long line of ordinary prose, not a box label." }
+        val e = env(listOf(prose))
+        val result = e.reader.read(File("page.png"), "image/png", null)
+        assertNull(result.mermaid)
+        assertFalse(result.diagramFailed)
+        assertEquals(1, e.log.calls.size)
+        assertTrue(e.notes.single().startsWith("Diagram pass skipped"))
+    }
+
+    @Test
+    fun readerDoesNotSubstitutePlaceholdersInsideLabelsRead() = runTest {
+        val e = env(listOf("{{feedback}}\nProvider", flow))
+        e.reader.read(File("a.png"), "image/png", null)
+        assertTrue(e.log.prompts[1].contains("- {{feedback}}\n- Provider"))
+    }
+
+    @Test
     fun readerReadsTextFromTheOldJsonShapeToo() = runTest {
-        val e = env(listOf("""{"text":"Hello board","mermaid":null}"""))
+        val e = env(listOf("""{"text":"Hello board","mermaid":null}""", "NONE"))
         assertEquals("Hello board", e.reader.read(File("a.png"), "image/png", null).text)
     }
 
@@ -328,7 +349,7 @@ class OnDeviceStructuringTest {
 
     @Test
     fun readerDoesNotAddANoteWhenAllPagesWereRead() = runTest {
-        val e = env(listOf("only"))
+        val e = env(listOf("only", "NONE"))
         assertEquals("only", e.reader.read(File("a.png"), "image/png", null).text)
     }
 
@@ -366,7 +387,7 @@ class OnDeviceStructuringTest {
 
     @Test
     fun oneEngineServesReadingAndStructuringAndIsReleasedAtTheEnd() = runTest {
-        val e = env(listOf("notes", DRAFT_JSON, DRAFT_JSON))
+        val e = env(listOf("notes", "NONE", DRAFT_JSON, DRAFT_JSON))
         e.reader.read(File("a.png"), "image/png", null)
         e.structurer.structure(CaptureContent("", null, listOf("notes")))
         assertEquals(1, e.log.loads)
@@ -437,10 +458,10 @@ class OnDeviceStructuringTest {
 
     @Test
     fun pipelineRetriesInvalidStructuringOnceAndThenSucceeds() = runTest {
-        val e = env(listOf("idée", "oops", DRAFT_JSON))
+        val e = env(listOf("idée", "NONE", "oops", DRAFT_JSON))
         val store = Store(imageMedia())
         assertEquals(PipelineOutcome.Done, pipelineFor(e, store).run("c1"))
-        assertEquals(listOf("readImage", "generate", "generate"), e.log.calls)
+        assertEquals(listOf("readImage", "readImage", "generate", "generate"), e.log.calls)
         assertEquals(1, e.log.loads)
         assertNotNull(store.card)
         assertEquals(CaptureStatus.DONE, store.status)
@@ -448,10 +469,10 @@ class OnDeviceStructuringTest {
 
     @Test
     fun pipelineFailsAfterOneRetryOfInvalidStructuring() = runTest {
-        val e = env(listOf("idée", "oops", "still not json", DRAFT_JSON))
+        val e = env(listOf("idée", "NONE", "oops", "still not json", DRAFT_JSON))
         val store = Store(imageMedia())
         assertTrue(pipelineFor(e, store).run("c1") is PipelineOutcome.Failed)
-        assertEquals(listOf("readImage", "generate", "generate"), e.log.calls)
+        assertEquals(listOf("readImage", "readImage", "generate", "generate"), e.log.calls)
         assertNull(store.card)
         assertEquals(CaptureStatus.FAILED, store.status)
     }

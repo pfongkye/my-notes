@@ -6,7 +6,12 @@ import android.content.Context
 class Prompt(val version: String, val text: String) {
     /** Replaces `{{name}}` placeholders. */
     fun render(values: Map<String, String>): String =
-        values.entries.fold(text) { acc, (name, value) -> acc.replace("{{$name}}", value) }
+        PLACEHOLDER.replace(text) { match -> values[match.groupValues[1]] ?: match.value }
+
+    private companion object {
+        /** One pass, so a value that contains `{{name}}` (text read from an image, say) is never substituted again. */
+        val PLACEHOLDER = Regex("""\{\{(\w+)\}\}""")
+    }
 }
 
 interface PromptLoader {

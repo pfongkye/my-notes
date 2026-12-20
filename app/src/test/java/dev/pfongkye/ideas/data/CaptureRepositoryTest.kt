@@ -246,7 +246,7 @@ class CaptureRepositoryTest {
         db.cardDao().upsertExtraction(ExtractionEntity(id, captureId, mediaId, kind, text, "GEMINI", "m", null, 1))
 
     @Test
-    fun rereadImages_dropsOcrAndDiagramOfVisualMediaKeepsTranscriptAndQueues() = runBlocking {
+    fun rereadImages_setsOcrAndDiagramAsideKeepsTranscriptAndQueues() = runBlocking {
         val id = repo.importCapture(listOf(add("a", "image/jpeg", 10), add("b", "application/pdf", 10)), drawings = listOf(drawing()))
         val media = repo.listMedia(id)
         db.captureDao().updateCaptureStatus(id, CaptureStatus.DONE, null, 5)
@@ -259,10 +259,47 @@ class CaptureRepositoryTest {
 
         assertTrue(repo.rereadImages(id))
 
-        assertEquals(listOf("t"), db.cardDao().getExtractions(id).map { it.id })
+        val after = db.cardDao().getExtractions(id)
+        assertEquals(setOf("t"), after.filter { it.kind == ExtractionKind.TRANSCRIPT }.map { it.id }.toSet())
+        assertEquals(emptyList<ExtractionEntity>(), after.filter { it.kind == ExtractionKind.OCR || it.kind == ExtractionKind.DIAGRAM })
+        assertEquals(3, after.count { it.kind == ExtractionKind.OCR_PREVIOUS })
+        assertEquals(3, after.count { it.kind == ExtractionKind.DIAGRAM_PREVIOUS })
         assertEquals(CaptureStatus.QUEUED, db.captureDao().getCapture(id)!!.status)
         assertEquals(listOf(id), retried)
         assertEquals(3, repo.listMedia(id).size)
+    }
+
+    @Test
+    fun rereadImages_keepsTheOldReadingWhenTheNewRunFailsAndWhenRereadAgain() = runBlocking {
+        val id = repo.importCapture(listOf(add("a", "image/jpeg", 10)))
+        val media = repo.listMedia(id).single()
+        extraction("o", id, media.id, ExtractionKind.OCR, "old text")
+        extraction("d", id, media.id, ExtractionKind.DIAGRAM, "flowchart TD\nA-->B")
+
+        assertTrue(repo.rereadImages(id))
+        // The run fails (model missing): nothing was saved. The user presses Relire again.
+        db.captureDao().updateCaptureStatus(id, CaptureStatus.FAILED, "Model not installed", 7)
+        assertTrue(repo.rereadImages(id))
+
+        val after = db.cardDao().getExtractions(id)
+        assertEquals(setOf(ExtractionKind.OCR_PREVIOUS, ExtractionKind.DIAGRAM_PREVIOUS), after.map { it.kind }.toSet())
+        assertEquals("old text", after.first { it.kind == ExtractionKind.OCR_PREVIOUS }.text)
+    }
+
+    @Test
+    fun savingTheNewReadingDropsThePreviousOne() = runBlocking {
+        val id = repo.importCapture(listOf(add("a", "image/jpeg", 10)))
+        val media = repo.listMedia(id).single()
+        extraction("o", id, media.id, ExtractionKind.OCR, "old text")
+        extraction("d", id, media.id, ExtractionKind.DIAGRAM, "flowchart TD\nA-->B")
+        assertTrue(repo.rereadImages(id))
+
+        val store = dev.pfongkye.ideas.ai.pipeline.RoomPipelineStore(context.filesDir, db.captureDao(), db.cardDao())
+        store.saveImageContent(id, media.id, dev.pfongkye.ideas.ai.ImageContent("new text", null, "p", "m"), null)
+
+        val after = db.cardDao().getExtractions(id)
+        assertEquals(listOf(ExtractionKind.OCR), after.map { it.kind })
+        assertEquals("new text", after.single().text)
     }
 
     @Test

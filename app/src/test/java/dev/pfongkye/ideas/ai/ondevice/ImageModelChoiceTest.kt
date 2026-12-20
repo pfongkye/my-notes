@@ -84,7 +84,7 @@ class ImageModelChoiceTest {
             Engine(id, events)
         }
         val preparer = ImagePreparer { _, _ -> PreparedImages(listOf(byteArrayOf(1)), PagePlan(1, 1)) }
-        return OnDeviceImageReader(catalogue, store, runtime, Prompts(), chosen, preparer) to runtime
+        return OnDeviceImageReader(catalogue, store, runtime, Prompts(), chosen, preparer = preparer) to runtime
     }
 
     @Test
@@ -92,7 +92,7 @@ class ImageModelChoiceTest {
         val events = mutableListOf<String>()
         val (reader, _) = reader({ "e4b" }, events)
         val content = reader.read(File("a.png"), "image/png", null)
-        assertEquals(listOf("load e4b", "read e4b"), events)
+        assertEquals(listOf("load e4b", "read e4b", "read e4b"), events)
         assertEquals("e4b", content.model)
     }
 
@@ -106,7 +106,7 @@ class ImageModelChoiceTest {
         chosen = "e4b"
         reader.read(File("c.png"), "image/png", null)
         assertEquals(
-            listOf("load e2b", "read e2b", "read e2b", "close e2b", "load e4b", "read e4b"),
+            listOf("load e2b", "read e2b", "read e2b", "read e2b", "read e2b", "close e2b", "load e4b", "read e4b", "read e4b"),
             events,
         )
     }
