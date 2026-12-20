@@ -37,6 +37,8 @@ import dev.pfongkye.ideas.R
 import dev.pfongkye.ideas.capture.RecorderState
 import dev.pfongkye.ideas.capture.RecordingService
 import dev.pfongkye.ideas.data.LanguageChoice
+import dev.pfongkye.ideas.modules.AppModule
+import dev.pfongkye.ideas.modules.ModuleTabs
 import kotlinx.coroutines.delay
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
@@ -55,7 +57,22 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
     val playingId by viewModel.playingId.collectAsStateWithLifecycle()
 
     var route by rememberSaveable(stateSaver = RouteSaver) { mutableStateOf<Route>(Route.Library) }
-    BackHandler(enabled = route != Route.Library) { route = if (route == Route.Models) Route.Settings else Route.Library }
+    BackHandler(enabled = route != Route.Library) {
+        route = when (route) {
+            Route.Models -> Route.Settings
+            Route.Modules -> Route.Settings
+            else -> Route.Library
+        }
+    }
+
+    var enabledModules by remember { mutableStateOf(viewModel.settings.enabledModuleIds) }
+    var selectedModuleId by rememberSaveable { mutableStateOf(AppModule.default.id) }
+    val tabs = ModuleTabs.visible(enabledModules)
+    val selectedModule = ModuleTabs.resolveSelected(selectedModuleId, tabs)
+    // From another module, back returns to Notes before the app closes.
+    BackHandler(enabled = ModuleTabs.backTarget(selectedModule) != null) {
+        ModuleTabs.backTarget(selectedModule)?.let { selectedModuleId = it.id }
+    }
 
     var appLanguage by remember {
         mutableStateOf(
@@ -111,6 +128,13 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
         }
     }
 
+    ModuleHost(
+        tabs = tabs,
+        selected = selectedModule,
+        showBar = ModuleTabs.showBar(tabs, selectedModule, notesAtTopLevel = route == Route.Library),
+        onSelect = { selectedModuleId = it.id },
+        pdf = { PdfHomeScreen() },
+        notes = {
     when (val current = route) {
         Route.Library -> LibraryScreen(
             recording = recorder.recording,
@@ -145,6 +169,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                 actions = SettingsActions(
                     onBack = { route = Route.Library },
                     onOpenModels = { route = Route.Models },
+                    onOpenModules = { route = Route.Modules },
                     onOnDeviceOnly = settingsViewModel::setOnDeviceOnly,
                     onMode = settingsViewModel::setMode,
                     onProvider = settingsViewModel::setProvider,
@@ -171,6 +196,15 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                 ),
             )
         }
+
+        Route.Modules -> ModulesScreen(
+            enabledIds = enabledModules,
+            onToggle = { module, enabled ->
+                viewModel.settings.setModuleEnabled(module.id, enabled)
+                enabledModules = viewModel.settings.enabledModuleIds
+            },
+            onBack = { route = Route.Settings },
+        )
 
         Route.Models -> {
             val modelsViewModel: ModelsViewModel = viewModel()
@@ -341,6 +375,8 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
             )
         }
     }
+        },
+    )
 
     captureToDelete?.let { item ->
         AlertDialog(

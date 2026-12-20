@@ -273,4 +273,18 @@
     <string name="settings_on_device_image_missing">Aucun modèle capable de lire des images n\'est installé, donc les images et PDF attendent. Installez Gemma 4 E2B dans Modèles d\'IA. Rien n\'est envoyé au cloud en attendant.</string>
     <string name="settings_on_device_image_ready">Les images et PDF sont lus sur ce téléphone par un modèle installé et ne quittent jamais l\'appareil. Seules les premières pages d\'un PDF sont lues et les images sont réduites avant la lecture : les petits caractères peuvent être manqués.</string>
     <string name="processing_on_device_notification">Transcription sur ce téléphone</string>
+
+    <!-- Modules -->
+    <string name="module_notes_tab">Notes</string>
+    <string name="module_notes_title">Notes</string>
+    <string name="module_notes_description">Capturez des idées par la voix, la photo, le dessin ou le texte. Toujours actif.</string>
+    <string name="module_pdf_tab">Formulaires</string>
+    <string name="module_pdf_title">Formulaires PDF</string>
+    <string name="module_pdf_description">Remplissez et signez des formulaires PDF. Les données restent sur ce téléphone.</string>
+    <string name="module_coming_soon">Bientôt disponible. Rien à utiliser pour le moment.</string>
+    <string name="settings_open_modules">Modules</string>
+    <string name="modules_title">Modules</string>
+    <string name="modules_intro">Les modules supplémentaires ajoutent un onglet dans une barre en bas de l\'écran. Notes est toujours là. Désactiver un module masque son onglet et conserve ses données.</string>
+    <string name="pdf_empty_title">Le remplissage de formulaires PDF arrive</string>
+    <string name="pdf_empty_body">Bientôt, vous pourrez ouvrir ici un formulaire scolaire ou administratif, le remplir à la voix et au stylet, puis le signer. Il n\'y a encore rien à faire sur cet écran. Notes fonctionne comme avant.</string>
 </resources>

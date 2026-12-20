@@ -275,4 +275,18 @@
     <string name="settings_on_device_image_missing">No model that reads images is installed, so images and PDFs wait. Install Gemma 4 E2B in AI models. Nothing is sent to the cloud meanwhile.</string>
     <string name="settings_on_device_image_ready">Images and PDFs are read on this phone by an installed model, which never leaves the device. PDFs are read from their first pages only, and pictures are shrunk before reading, so fine print can be missed.</string>
     <string name="processing_on_device_notification">Transcribing on this phone</string>
+
+    <!-- Modules -->
+    <string name="module_notes_tab">Notes</string>
+    <string name="module_notes_title">Notes</string>
+    <string name="module_notes_description">Capture ideas by voice, photo, drawing or text. Always on.</string>
+    <string name="module_pdf_tab">PDF</string>
+    <string name="module_pdf_title">PDF forms</string>
+    <string name="module_pdf_description">Fill and sign PDF forms. Data stays on this phone.</string>
+    <string name="module_coming_soon">Coming soon. Nothing to use yet.</string>
+    <string name="settings_open_modules">Modules</string>
+    <string name="modules_title">Modules</string>
+    <string name="modules_intro">Extra modules add a tab to a bar at the bottom of the screen. Notes is always there. Turning a module off hides its tab and keeps its data.</string>
+    <string name="pdf_empty_title">PDF form filling is coming</string>
+    <string name="pdf_empty_body">Soon you will open a school or administrative form here, fill it in with your voice and pen, and sign it. There is nothing to do on this screen yet. Notes keep working as before.</string>
 </resources>
