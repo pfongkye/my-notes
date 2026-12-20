@@ -2,7 +2,7 @@
 
 Android app to capture ideas by voice and image, organize them with AI, search them, and turn them into prototypes. Working title.
 
-Status: M0 (project setup), M1 (voice capture), M2 (cloud processing and idea cards) and M3 (images and drawing) are implemented. M6 step 1 (on-device model manager) and step 2 (on-device speech-to-text) are built and device test pending. M2 and M3 have not been run against real Gemini or OpenAI, and the M3 camera, pickers, share target and composer recording are device test pending. Search is not built yet. See `docs/tasks.md`.
+Status: M0 (project setup), M1 (voice capture), M2 (cloud processing and idea cards) and M3 (images and drawing) are implemented. M6 step 1 (on-device model manager), step 2 (on-device speech-to-text) and step 3 (on-device structuring and image reading) are built and device test pending. M2 and M3 have not been run against real Gemini or OpenAI, and the M3 camera, pickers, share target and composer recording are device test pending. Search is not built yet. See `docs/tasks.md`.
 
 ## Documents
 - `docs/requirements.md`: what the app does.
