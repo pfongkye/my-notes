@@ -79,6 +79,8 @@ Step 3b: on-device diagrams (built, device test pending: nothing ran on a phone;
 - [x] Two-pass reading, `MermaidValidator`, retry once, Raw view line when no diagram could be built.
 - [x] Relire button with confirmation, keeping user edits.
 - [x] Image-reading model choice in Settings (Automatic or an installed vision model) with fallback. Screenshots in `docs/pr-screenshots/ondevice-mermaid/` (en and fr).
+- [x] On-device memory check from benchmark, hint and system flag, killed-load marker, honest final failure text, translated error keys (R8.22). Screenshots in `docs/pr-screenshots/ondevice-memory/`.
+- [ ] Device test: E4B and E2B load from the pipeline on the S23 with 3.2 GB available, the killed-load marker after a real kill, the final message after 5 attempts.
 - [ ] Device test: diagram quality of E2B and E4B on hand-drawn sketches (unproven), speed and memory of switching models.
 Step 4:
 - [ ] Compare cloud and on-device output on the fixture set and write down the findings.
