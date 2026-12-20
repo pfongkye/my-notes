@@ -167,7 +167,7 @@
 
     <string name="settings_open_models">Modèles d\'IA sur cet appareil</string>
     <string name="models_title">Modèles d\'IA</string>
-    <string name="models_intro">Les modèles tournent sur cet appareil. Le téléchargement n\'envoie aucun enregistrement, photo ou note : seul le fichier du modèle est récupéré, et le jeton Hugging Face facultatif est envoyé à Hugging Face. Seule la transcription vocale peut les utiliser pour l\'instant, si elle est réglée sur l\'appareil dans les Réglages.</string>
+    <string name="models_intro">Les modèles tournent sur cet appareil. Le téléchargement n\'envoie aucun enregistrement, photo ou note : seul le fichier du modèle est récupéré, et le jeton Hugging Face facultatif est envoyé à Hugging Face. La transcription vocale, la structuration et la lecture d\'images peuvent les utiliser si elles sont réglées sur l\'appareil dans les Réglages.</string>
     <string name="models_device_title">Ce téléphone</string>
     <string name="models_device_used">Espace utilisé par les modèles : %1$s</string>
     <string name="models_device_storage">Stockage libre : %1$s</string>

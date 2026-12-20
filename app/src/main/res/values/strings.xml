@@ -169,7 +169,7 @@
 
     <string name="settings_open_models">AI models on this device</string>
     <string name="models_title">AI models</string>
-    <string name="models_intro">Models run on this device. Downloading one sends no recording, photo or note: only the model file is fetched, and the optional Hugging Face token is sent to Hugging Face. Only speech-to-text can use them so far, when set to on-device in Settings.</string>
+    <string name="models_intro">Models run on this device. Downloading one sends no recording, photo or note: only the model file is fetched, and the optional Hugging Face token is sent to Hugging Face. Speech-to-text, structuring and image reading can use them when set to on-device in Settings.</string>
     <string name="models_device_title">This phone</string>
     <string name="models_device_used">Space used by models: %1$s</string>
     <string name="models_device_storage">Free storage: %1$s</string>
