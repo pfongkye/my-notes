@@ -1,7 +1,5 @@
 package dev.pfongkye.ideas.ai
 
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
@@ -26,19 +24,12 @@ object ImageContentParser {
         put("additionalProperties", false)
     }
 
-    @Serializable
-    private class Reply(val text: String? = null, val mermaid: String? = null)
-
-    private val json = Json { ignoreUnknownKeys = true }
-
-    fun parse(raw: String, provider: Provider, model: String): ImageContent {
-        val reply = try {
-            json.decodeFromString<Reply>(raw.trim().removePrefix("```json").removeSuffix("```").trim())
-        } catch (_: Exception) {
-            throw AiException.InvalidOutput("The reply was not valid JSON")
-        }
-        val text = reply.text ?: throw AiException.InvalidOutput("The reply has no text field")
-        return ImageContent(text.trim(), reply.mermaid?.let(::cleanMermaid)?.takeIf { it.isNotBlank() }, provider, model)
+    /** Tolerates what on-device models produce (see [ModelJson]). Throws [AiException.InvalidOutput] without a text field. */
+    fun parse(raw: String, provider: String, model: String): ImageContent {
+        val obj = ModelJson.extractObject(raw) ?: throw AiException.InvalidOutput("The reply was not valid JSON")
+        val text = ModelJson.text(obj["text"]) ?: throw AiException.InvalidOutput("The reply has no text field")
+        val mermaid = ModelJson.text(obj["mermaid"])?.let(::cleanMermaid)?.takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }
+        return ImageContent(text.trim(), mermaid, provider, model)
     }
 
     /** Models sometimes wrap the source in a code fence even when told not to. */

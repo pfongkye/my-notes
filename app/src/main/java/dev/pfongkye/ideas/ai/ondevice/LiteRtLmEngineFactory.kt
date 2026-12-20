@@ -6,6 +6,7 @@ import com.google.ai.edge.litertlm.Contents
 import com.google.ai.edge.litertlm.Conversation
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
+import dev.pfongkye.ideas.ai.AiException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.take
@@ -60,13 +61,35 @@ private class LiteRtLmEngine(private val engine: Engine) : LlmEngine {
 }
 
 /**
- * Loads a model with audio input, as the Google AI Edge Gallery does for Gemma: CPU backend for text
- * and CPU for the audio encoder. Each clip is sent as WAV bytes followed by the prompt text.
+ * Loads a model for every on-device step, as the Google AI Edge Gallery does for Gemma: CPU backend for
+ * text and for the audio encoder, GPU for the vision encoder (the Gallery notes it must be GPU for
+ * Gemma 3n). The context is [MAX_NUM_TOKENS] tokens: the structuring prompt plus a long transcript plus the
+ * reply. Not verified on a device.
  */
-class LiteRtLmSpeechEngineFactory : SpeechEngineFactory {
-    override fun load(modelPath: String, cacheDir: String): SpeechEngine {
+class LiteRtLmOnDeviceEngineFactory : OnDeviceEngineFactory {
+    /**
+     * Speech and structuring must keep working on a phone whose GPU cannot run the vision encoder, so a
+     * failed load with vision is retried without it. Image reading then fails with a clear error.
+     */
+    override fun load(modelPath: String, cacheDir: String): OnDeviceEngine {
+        val withVision = try {
+            create(modelPath, cacheDir, Backend.GPU())
+        } catch (_: Exception) {
+            null
+        }
+        return LiteRtLmOnDeviceEngine(withVision ?: create(modelPath, cacheDir, null), visionAvailable = withVision != null)
+    }
+
+    private fun create(modelPath: String, cacheDir: String, visionBackend: Backend?): Engine {
         val engine = Engine(
-            EngineConfig(modelPath = modelPath, backend = Backend.CPU(), audioBackend = Backend.CPU(), cacheDir = cacheDir),
+            EngineConfig(
+                modelPath = modelPath,
+                backend = Backend.CPU(),
+                visionBackend = visionBackend,
+                audioBackend = Backend.CPU(),
+                maxNumTokens = MAX_NUM_TOKENS,
+                cacheDir = cacheDir,
+            ),
         )
         try {
             engine.initialize()
@@ -74,19 +97,32 @@ class LiteRtLmSpeechEngineFactory : SpeechEngineFactory {
             engine.close()
             throw e
         }
-        return LiteRtLmSpeechEngine(engine)
+        return engine
+    }
+
+    companion object {
+        const val MAX_NUM_TOKENS = 8192
     }
 }
 
-private class LiteRtLmSpeechEngine(private val engine: Engine) : SpeechEngine {
-    override suspend fun transcribe(wav: ByteArray, prompt: String): String {
-        // A fresh conversation per clip, so clips do not see each other's text.
+private class LiteRtLmOnDeviceEngine(private val engine: Engine, private val visionAvailable: Boolean) : OnDeviceEngine {
+    override suspend fun transcribe(wav: ByteArray, prompt: String): String =
+        converse(Contents.of(Content.AudioBytes(wav), Content.Text(prompt)))
+
+    override suspend fun generate(prompt: String): String = converse(Contents.of(Content.Text(prompt)))
+
+    override suspend fun readImage(image: ByteArray, prompt: String): String {
+        if (!visionAvailable) throw AiException.OnDeviceVisionUnavailable()
+        return converse(Contents.of(Content.ImageBytes(image), Content.Text(prompt)))
+    }
+
+    /** A fresh conversation per request, so requests do not see each other's text. */
+    private suspend fun converse(contents: Contents): String {
         val conversation = engine.createConversation()
         try {
             val reply = StringBuilder()
             try {
-                conversation.sendMessageAsync(Contents.of(Content.AudioBytes(wav), Content.Text(prompt)))
-                    .collect { message -> reply.append(message.toString()) }
+                conversation.sendMessageAsync(contents).collect { message -> reply.append(message.toString()) }
             } catch (e: CancellationException) {
                 try {
                     conversation.cancelProcess()

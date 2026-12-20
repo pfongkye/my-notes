@@ -48,48 +48,6 @@
       "minRamGb": 8,
       "benchmarkSupported": true,
       "supportsAudio": true
-    },
-    {
-      "id": "whisper-tiny",
-      "displayName": "Whisper tiny",
-      "task": "speech-to-text",
-      "runtime": "whisper.cpp",
-      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin",
-      "fileName": "ggml-tiny.bin",
-      "approxSizeBytes": 78643200,
-      "licenseName": "MIT",
-      "licenseUrl": "https://github.com/ggml-org/whisper.cpp/blob/master/LICENSE",
-      "licenseGated": false,
-      "hfTokenRequired": false,
-      "benchmarkSupported": false
-    },
-    {
-      "id": "whisper-base",
-      "displayName": "Whisper base",
-      "task": "speech-to-text",
-      "runtime": "whisper.cpp",
-      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin",
-      "fileName": "ggml-base.bin",
-      "approxSizeBytes": 148897792,
-      "licenseName": "MIT",
-      "licenseUrl": "https://github.com/ggml-org/whisper.cpp/blob/master/LICENSE",
-      "licenseGated": false,
-      "hfTokenRequired": false,
-      "benchmarkSupported": false
-    },
-    {
-      "id": "whisper-small",
-      "displayName": "Whisper small",
-      "task": "speech-to-text",
-      "runtime": "whisper.cpp",
-      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin",
-      "fileName": "ggml-small.bin",
-      "approxSizeBytes": 488636416,
-      "licenseName": "MIT",
-      "licenseUrl": "https://github.com/ggml-org/whisper.cpp/blob/master/LICENSE",
-      "licenseGated": false,
-      "hfTokenRequired": false,
-      "benchmarkSupported": false
     }
   ]
 }

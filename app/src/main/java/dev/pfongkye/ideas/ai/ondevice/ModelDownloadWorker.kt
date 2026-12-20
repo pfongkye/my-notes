@@ -18,6 +18,7 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import dev.pfongkye.ideas.IdeasApp
 import dev.pfongkye.ideas.R
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -88,6 +89,26 @@ sealed interface DownloadStatus {
     data class Failed(val error: String?) : DownloadStatus
 }
 
+/** What happens once a download has finished and the file is verified. */
+object ModelDownloadCompletion {
+    /**
+     * Queues the captures that waited for a model again, by the same path the app uses at start
+     * (`CaptureRepository.enqueuePending`). A failure here must not turn a good download into a failed one.
+     * Returns true when the model is installed and the re-queue ran without error.
+     */
+    suspend fun onFinished(model: CatalogueModel, store: ModelStore, requeue: suspend () -> Unit): Boolean {
+        if (!store.isInstalled(model)) return false
+        return try {
+            requeue()
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+    }
+}
+
 class ModelDownloadWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val modelId = inputData.getString(ModelDownloadKeys.MODEL_ID) ?: return Result.failure()
@@ -103,6 +124,7 @@ class ModelDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
                     setProgressAsync(workDataOf(ModelDownloadKeys.BYTES to bytes, ModelDownloadKeys.TOTAL to total))
                 }
             }
+            ModelDownloadCompletion.onFinished(model, container.modelStore) { container.captures.enqueuePending() }
             Result.success()
         } catch (e: ModelDownloadException.Network) {
             if (runAttemptCount + 1 >= MAX_ATTEMPTS) failure(ModelDownloadKeys.ERROR_NETWORK) else Result.retry()

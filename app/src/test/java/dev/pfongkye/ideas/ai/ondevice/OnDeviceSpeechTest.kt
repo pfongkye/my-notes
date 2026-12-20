@@ -26,7 +26,7 @@ class OnDeviceSpeechTest {
         }
     }
 
-    private class FakeSpeechEngine(val replies: ArrayDeque<String>, val prompts: MutableList<String>, val onClose: () -> Unit) : SpeechEngine {
+    private class FakeSpeechEngine(val replies: ArrayDeque<String>, val prompts: MutableList<String>, val onClose: () -> Unit) : OnDeviceEngine {
         val wavs = mutableListOf<ByteArray>()
         override suspend fun transcribe(wav: ByteArray, prompt: String): String {
             wavs += wav
@@ -34,10 +34,14 @@ class OnDeviceSpeechTest {
             return replies.removeFirstOrNull() ?: "x"
         }
 
+        override suspend fun generate(prompt: String): String = error("not used")
+
+        override suspend fun readImage(image: ByteArray, prompt: String): String = error("not used")
+
         override fun close() = onClose()
     }
 
-    private class Harness(val speech: OnDeviceSpeechToText, val store: ModelStore, val loads: () -> Int, val closes: () -> Int, val engines: List<FakeSpeechEngine>, val runtime: OnDeviceSpeechRuntime)
+    private class Harness(val speech: OnDeviceSpeechToText, val store: ModelStore, val loads: () -> Int, val closes: () -> Int, val engines: List<FakeSpeechEngine>, val runtime: OnDeviceRuntime)
 
     private fun harness(
         seconds: Double = 10.0,
@@ -55,7 +59,7 @@ class OnDeviceSpeechTest {
         var closes = 0
         val engines = mutableListOf<FakeSpeechEngine>()
         val prompts = mutableListOf<String>()
-        val runtime = speechRuntime(FakeDeviceProbe(availableRamBytes = available)) { _, _ ->
+        val runtime = onDeviceRuntime(FakeDeviceProbe(availableRamBytes = available)) { _, _ ->
             loads++
             FakeSpeechEngine(ArrayDeque(replies), prompts) { closes++ }.also { engines += it }
         }
@@ -123,7 +127,7 @@ class OnDeviceSpeechTest {
             it.installedFile(audioModel).writeBytes(ByteArray(1))
         }
         var loads = 0
-        val runtime = speechRuntime { _, _ -> loads++; error("must not load") }
+        val runtime = onDeviceRuntime { _, _ -> loads++; error("must not load") }
         val silent = object : AudioDecoder {
             override fun decode(file: File) = PcmAudio(ShortArray(5 * rate), rate)
         }
@@ -187,9 +191,11 @@ class OnDeviceSpeechTest {
             it.modelDir(audioModel).mkdirs()
             it.installedFile(audioModel).writeBytes(ByteArray(1))
         }
-        val runtime = speechRuntime { _, _ ->
-            object : SpeechEngine {
+        val runtime = onDeviceRuntime { _, _ ->
+            object : OnDeviceEngine {
                 override suspend fun transcribe(wav: ByteArray, prompt: String): String = throw IllegalStateException("boom")
+                override suspend fun generate(prompt: String): String = error("not used")
+                override suspend fun readImage(image: ByteArray, prompt: String): String = error("not used")
                 override fun close() {}
             }
         }
@@ -262,5 +268,63 @@ class OnDeviceSpeechTest {
         }
         assertEquals(0, h.loads())
         assertEquals("hello there", h.speech.transcribeMeasured(File("a.m4a"), null, exclusive = true).transcript.text)
+    }
+
+    @Test
+    fun installedAudioModelsListsOnlyInstalledAudioModelsInCatalogueOrder() {
+        val e4b = audioModel.copy(id = "gemma-4-e4b-it")
+        val all = ModelCatalogue(listOf(textModel, audioModel, e4b))
+        assertEquals(listOf("gemma-4-e2b-it", "gemma-4-e4b-it"), OnDeviceSpeechPolicy.installedAudioModels(all) { true }.map { it.id })
+        assertEquals(listOf("gemma-4-e4b-it"), OnDeviceSpeechPolicy.installedAudioModels(all) { it.id == "gemma-4-e4b-it" }.map { it.id })
+        assertTrue(OnDeviceSpeechPolicy.installedAudioModels(all) { false }.isEmpty())
+    }
+
+    @Test
+    fun aRequestedModelThatIsNotInstalledIsRefused() = runTest {
+        val h = harness()
+        try {
+            h.speech.transcribeMeasured(File("a.m4a"), null, modelId = "gemma-4-e4b-it")
+            fail("expected ModelNotInstalled")
+        } catch (_: AiException.ModelNotInstalled) {
+        }
+        try {
+            h.speech.transcribeMeasured(File("a.m4a"), null, modelId = "text-only")
+            fail("expected ModelNotInstalled")
+        } catch (_: AiException.ModelNotInstalled) {
+        }
+        assertEquals(0, h.loads())
+    }
+
+    @Test
+    fun aRequestedInstalledModelIsUsed() = runTest {
+        val h = harness()
+        val measured = h.speech.transcribeMeasured(File("a.m4a"), null, modelId = "gemma-4-e2b-it")
+        assertEquals("gemma-4-e2b-it", measured.transcript.model)
+    }
+
+    @Test
+    fun reportsEachClipWithItsTimeRangeAndJoinPosition() = runTest {
+        val h = harness(seconds = 70.0, replies = listOf("we build a solar bench", "a solar bench in the park", "and then we paint it"))
+        val measured = h.speech.transcribeMeasured(File("a.m4a"), null)
+        val chunks = measured.chunks
+        assertEquals(listOf(0, 1, 2), chunks.map { it.index })
+        assertEquals(0L, chunks[0].startMs)
+        assertEquals(70_000L, chunks[2].endMs)
+        // Each clip starts 1 s before the previous one ended.
+        assertEquals(1_000L, chunks[0].endMs - chunks[1].startMs)
+        assertEquals(1_000L, chunks[1].endMs - chunks[2].startMs)
+        assertEquals("we build a solar bench", chunks[0].text)
+        assertEquals("a solar bench in the park", chunks[1].text)
+        assertEquals(listOf(0, 3, 0), chunks.map { it.droppedWords })
+        val text = measured.transcript.text
+        assertEquals(0, chunks[0].joinOffset)
+        assertEquals(text.indexOf("in the park"), chunks[1].joinOffset)
+        assertEquals(text.indexOf("and then"), chunks[2].joinOffset)
+    }
+
+    @Test
+    fun silentAudioHasNoChunks() = runTest {
+        val h = harness(seconds = 0.0)
+        assertTrue(h.speech.transcribeMeasured(File("a.m4a"), null).chunks.isEmpty())
     }
 }

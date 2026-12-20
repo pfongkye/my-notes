@@ -158,9 +158,9 @@ Each interface has a cloud and an on-device implementation. A `ProviderRegistry`
 ### Implementation candidates (verify current versions and licences before use)
 | Capability | Cloud | On-device |
 |---|---|---|
-| Speech-to-text | Cloud speech API or Whisper-class API | whisper.cpp via JNI, small or base model |
-| Image reading | Vision-capable LLM | ML Kit Text Recognition for printed text. Diagrams and handwriting may need cloud quality |
-| Structuring, spec, answers | LLM API | MediaPipe LLM Inference with a small open model, or Android's built-in Gemini Nano if the device supports it |
+| Speech-to-text | Cloud speech API or Whisper-class API | Gemma 4 audio through LiteRT-LM (Whisper was dropped, see decisions.md) |
+| Image reading | Vision-capable LLM | Gemma 4 vision through LiteRT-LM (GPU vision backend). Quality on handwriting and diagrams is not measured |
+| Structuring, spec, answers | LLM API | Gemma 4 text through LiteRT-LM (`OnDeviceStructurer`, prompt `structure-ondevice.v1.txt`) |
 | Embeddings | Embedding API | MediaPipe text embedder or a small ONNX model |
 
 On-device quality will be lower than cloud, especially for handwriting, diagrams and long specs. The spec treats this as a user choice, not a hidden fallback.
@@ -194,7 +194,7 @@ Raw files live in app-private storage under `files/media/<capture_id>/`. Derived
 - Headset button routing is the least certain part. Android sends media keys to the most recently active media session, so music or podcast apps can take the button from this app. This is tested on a real phone and earbuds in M1 (see `tasks.md`).
 - M1 records with the phone microphone (`MediaRecorder`, mono, 16 kHz, 48 kbps AAC in M4A). Using the earbuds' microphone needs a Bluetooth communication device and is a separate task (M1b), because it lowers audio quality and must be tested on a device.
 - Recordings longer than 30 minutes are split into separate captures.
-- Whisper-class on-device models need 16 kHz PCM, so decode the M4A before use.
+- On-device speech needs 16 kHz mono PCM, so the M4A is decoded before use.
 - Permissions: `RECORD_AUDIO` and `POST_NOTIFICATIONS` (asked at first record or arm), `CAMERA` from M3 (the only M3 permission).
 
 ## Processing pipeline
@@ -203,7 +203,10 @@ Raw files live in app-private storage under `files/media/<capture_id>/`. Derived
 - Structuring prompt returns JSON validated against a schema: `{title, summary, body_md, tags[], open_questions[]}`. On invalid JSON, retry once, then mark failed.
 - Prompts are versioned files in `app/src/main/assets/prompts/` (for example `structure.v2.txt`, `read-image.v1.txt`), not inline strings. The prompt version is stored on the card.
 - Retryable errors (network, HTTP 408, 429, 5xx) are retried by WorkManager with exponential backoff, up to 5 attempts. Other errors mark the capture FAILED with a short message, and the user can retry it.
-- A step set to on-device and not yet available (structuring, image reading) fails with a clear message. On-device speech-to-text runs with an installed Gemma model. Neither falls back to the cloud silently.
+- A step set to on-device runs with an installed Gemma model (`OnDeviceStructurer`, `OnDeviceImageReader`, `OnDeviceSpeechToText`). Without one, `ModelNotInstalled` leaves the capture QUEUED. Nothing falls back to the cloud silently. The three share one LiteRT-LM engine and its lock per capture, released when the queue drains. The engine uses CPU for text and audio, GPU for vision, `maxNumTokens` 8192. If the vision encoder fails to initialise, the engine reloads without it and image reading fails with `OnDeviceVisionUnavailable`.
+- Images: EXIF rotation applied, alpha drawn on white, long edge 1024 px, sent as PNG bytes. LiteRT-LM maps every picture to a fixed visual token budget (about 280 for Gemma 4, 256 for Gemma 3n), so more pixels only cost memory and time. PDFs: `PdfRenderer`, first 6 pages at 1024 px. The structurer refuses input over 16000 characters.
+- The WorkManager network constraint is dropped by a pure function of the capture's media kinds and the three modes (`ProcessingConstraints`). The queued reason shown in the library checks whether the model of each on-device step is installed.
+- Not verified on a device: engine load, vision on the GPU, output quality of the 2B/4B models for structuring and diagrams, and memory with image plus text in one session.
 - Creating a card from a capture never overwrites a card the user has edited (R4.3). Reprocessing creates a new draft that the user can accept per field.
 
 ## Privacy and security

@@ -44,6 +44,10 @@ data class TestTranscriptionResult(
     val audioSeconds: Double,
     val cloudText: String?,
     val wer: Double?,
+    /** The model that transcribed. */
+    val modelId: String? = null,
+    /** One entry per clip sent to the model, with its time range and join position. */
+    val chunks: List<ChunkTranscript> = emptyList(),
 ) {
     val realTimeFactor: Double? get() = if (audioSeconds > 0) elapsedSeconds / audioSeconds else null
 }
@@ -66,7 +70,7 @@ sealed interface TestTranscriptionState {
  */
 class TestTranscriptionRunner(
     private val loadAudio: suspend (captureId: String) -> TestAudio?,
-    private val transcribe: suspend (File, String?, (Int, Int) -> Unit) -> MeasuredTranscript,
+    private val transcribe: suspend (File, String?, String?, (Int, Int) -> Unit) -> MeasuredTranscript,
     private val benchmarkRunning: () -> Boolean,
     private val languageTag: () -> String?,
     private val nanoTime: () -> Long = System::nanoTime,
@@ -78,7 +82,8 @@ class TestTranscriptionRunner(
         if (_state.value !is TestTranscriptionState.Running) _state.value = TestTranscriptionState.Idle
     }
 
-    suspend fun run(captureId: String) {
+    /** [modelId] picks the model to test, or null for the first installed one. */
+    suspend fun run(captureId: String, modelId: String? = null) {
         val previous = _state.value
         if (previous is TestTranscriptionState.Running) return
         if (!_state.compareAndSet(previous, TestTranscriptionState.Running(captureId, 0, 0))) return
@@ -93,7 +98,7 @@ class TestTranscriptionRunner(
                 return
             }
             val start = nanoTime()
-            val measured = transcribe(audio.file, languageTag()) { done, total ->
+            val measured = transcribe(audio.file, languageTag(), modelId) { done, total ->
                 _state.value = TestTranscriptionState.Running(captureId, done, total)
             }
             val elapsed = (nanoTime() - start) / 1e9
@@ -106,6 +111,8 @@ class TestTranscriptionRunner(
                     audioSeconds = measured.audioSeconds,
                     cloudText = audio.cloudTranscript,
                     wer = audio.cloudTranscript?.let { WordErrorRate.compute(it, text) },
+                    modelId = measured.transcript.model,
+                    chunks = measured.chunks,
                 ),
             )
         } catch (e: CancellationException) {
@@ -147,6 +154,7 @@ class TestTranscriptionService : Service() {
         // Always enter the foreground first: the start came from startForegroundService.
         startForeground(NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         val captureId = intent?.getStringExtra(EXTRA_CAPTURE_ID)
+        val modelId = intent?.getStringExtra(EXTRA_MODEL_ID)
         if (captureId == null || job?.isActive == true) {
             if (job?.isActive != true) stopSelf()
             return START_NOT_STICKY
@@ -154,10 +162,10 @@ class TestTranscriptionService : Service() {
         val container = (application as IdeasApp).container
         job = scope.launch {
             try {
-                container.testTranscription.run(captureId)
+                container.testTranscription.run(captureId, modelId)
             } finally {
                 // Free the model's memory unless the processing queue or a benchmark is using it.
-                container.speechRuntime.release()
+                container.onDeviceRuntime.release()
                 stopSelf()
             }
         }
@@ -191,13 +199,16 @@ class TestTranscriptionService : Service() {
     companion object {
         private const val ACTION_CANCEL = "dev.pfongkye.ideas.action.CANCEL_TEST_TRANSCRIPTION"
         private const val EXTRA_CAPTURE_ID = "capture_id"
+        private const val EXTRA_MODEL_ID = "model_id"
         private const val CHANNEL_ID = "test_transcription"
         private const val NOTIFICATION_ID = 4301
 
-        fun start(context: Context, captureId: String) {
+        fun start(context: Context, captureId: String, modelId: String?) {
             ContextCompat.startForegroundService(
                 context,
-                Intent(context, TestTranscriptionService::class.java).putExtra(EXTRA_CAPTURE_ID, captureId),
+                Intent(context, TestTranscriptionService::class.java)
+                    .putExtra(EXTRA_CAPTURE_ID, captureId)
+                    .putExtra(EXTRA_MODEL_ID, modelId),
             )
         }
 

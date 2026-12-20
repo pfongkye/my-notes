@@ -9,9 +9,8 @@ import dev.pfongkye.ideas.ai.openai.OpenAiStructurer
 
 interface ProviderRegistry {
     /**
-     * When speech-to-text is set to run on the device this returns the on-device implementation, which throws
-     * [AiException.ModelNotInstalled] when no model is installed. Never falls back to the cloud.
-     * The other steps throw [AiException.ModelNotInstalled] when set to run on the device.
+     * Each step returns its on-device implementation when it is set to run on the device. That implementation
+     * throws [AiException.ModelNotInstalled] when no model is installed. Never falls back to the cloud.
      */
     fun speechToText(): SpeechToText
 
@@ -26,8 +25,9 @@ class SettingsProviderRegistry(
     private val gateway: CloudGateway,
     private val prompts: PromptLoader,
     private val onDeviceSpeechToText: SpeechToText,
+    private val onDeviceStructurer: Structurer,
+    private val onDeviceImageReader: ImageReader,
 ) : ProviderRegistry {
-    /** Speech-to-text is the one step that can run on the device so far. */
     override fun speechToText(): SpeechToText {
         if (config.mode(Capability.SPEECH_TO_TEXT) == ProcessingMode.ON_DEVICE) return onDeviceSpeechToText
         return when (config.provider(Capability.SPEECH_TO_TEXT)) {
@@ -37,7 +37,7 @@ class SettingsProviderRegistry(
     }
 
     override fun structurer(): Structurer {
-        requireCloud(Capability.STRUCTURING)
+        if (config.mode(Capability.STRUCTURING) == ProcessingMode.ON_DEVICE) return onDeviceStructurer
         return when (config.provider(Capability.STRUCTURING)) {
             Provider.GEMINI -> GeminiStructurer(gateway, config, prompts)
             Provider.OPENAI -> OpenAiStructurer(gateway, config, prompts)
@@ -45,14 +45,10 @@ class SettingsProviderRegistry(
     }
 
     override fun imageReader(): ImageReader {
-        requireCloud(Capability.IMAGE_READING)
+        if (config.mode(Capability.IMAGE_READING) == ProcessingMode.ON_DEVICE) return onDeviceImageReader
         return when (config.provider(Capability.IMAGE_READING)) {
             Provider.GEMINI -> GeminiImageReader(gateway, config, prompts)
             Provider.OPENAI -> OpenAiImageReader(gateway, config, prompts)
         }
-    }
-
-    private fun requireCloud(capability: Capability) {
-        if (config.mode(capability) == ProcessingMode.ON_DEVICE) throw AiException.ModelNotInstalled(capability)
     }
 }

@@ -19,6 +19,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -44,6 +45,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import dev.pfongkye.ideas.R
 import dev.pfongkye.ideas.ai.ondevice.BenchmarkBackend
+import dev.pfongkye.ideas.ai.ondevice.ChunkTranscript
 import dev.pfongkye.ideas.ai.ondevice.CatalogueModel
 import dev.pfongkye.ideas.ai.ondevice.DeviceInfo
 import dev.pfongkye.ideas.ai.ondevice.DownloadStatus
@@ -67,7 +69,7 @@ class ModelsActions(
     val onAllowMobileData: (Boolean) -> Unit,
     val onBenchmark: (CatalogueModel) -> Unit,
     val onCancelBenchmark: () -> Unit,
-    val onTestTranscribe: (String) -> Unit,
+    val onTestTranscribe: (captureId: String, modelId: String) -> Unit,
     val onCancelTest: () -> Unit,
     val onCloseTest: () -> Unit,
 )
@@ -319,6 +321,8 @@ private fun TestTranscriptionCard(state: ModelsUiState, actions: ModelsActions) 
     val transcription = state.transcription
     val context = LocalContext.current
     val busy = transcription.isRunning || state.benchmarkRunning != null
+    var chosenModel by remember { mutableStateOf<String?>(null) }
+    val testModel = state.testModels.firstOrNull { it.id == chosenModel } ?: state.testModels.firstOrNull()
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.models_test_title), style = MaterialTheme.typography.titleSmall)
@@ -326,7 +330,21 @@ private fun TestTranscriptionCard(state: ModelsUiState, actions: ModelsActions) 
             when {
                 !state.testReady -> Text(stringResource(R.string.models_test_no_model), style = small)
                 state.testCaptures.isEmpty() -> Text(stringResource(R.string.models_test_no_captures), style = small)
-                else -> state.testCaptures.forEach { capture ->
+                else -> {
+                    if (state.testModels.size > 1) {
+                        Text(stringResource(R.string.models_test_model_label), style = MaterialTheme.typography.labelMedium)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            state.testModels.forEach { model ->
+                                FilterChip(
+                                    selected = model.id == testModel?.id,
+                                    enabled = !busy,
+                                    onClick = { chosenModel = model.id },
+                                    label = { Text(model.displayName) },
+                                )
+                            }
+                        }
+                    }
+                    state.testCaptures.forEach { capture ->
                     val running = (transcription as? TestTranscriptionState.Running)?.captureId == capture.captureId
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -337,10 +355,12 @@ private fun TestTranscriptionCard(state: ModelsUiState, actions: ModelsActions) 
                         if (running) {
                             OutlinedButton(onClick = actions.onCancelTest) { Text(stringResource(R.string.action_cancel)) }
                         } else {
-                            OutlinedButton(enabled = !busy, onClick = { actions.onTestTranscribe(capture.captureId) }) {
-                                Text(stringResource(R.string.models_test_run))
-                            }
+                            OutlinedButton(
+                                enabled = !busy && testModel != null,
+                                onClick = { testModel?.let { actions.onTestTranscribe(capture.captureId, it.id) } },
+                            ) { Text(stringResource(R.string.models_test_run)) }
                         }
+                    }
                     }
                 }
             }
@@ -360,7 +380,7 @@ private fun TestTranscriptionCard(state: ModelsUiState, actions: ModelsActions) 
                     OutlinedButton(onClick = actions.onCloseTest) { Text(stringResource(R.string.action_close)) }
                 }
                 is TestTranscriptionState.Done -> {
-                    TestResultBlock(transcription.result)
+                    TestResultBlock(transcription.result, state)
                     OutlinedButton(onClick = actions.onCloseTest) { Text(stringResource(R.string.action_close)) }
                 }
             }
@@ -370,10 +390,13 @@ private fun TestTranscriptionCard(state: ModelsUiState, actions: ModelsActions) 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TestResultBlock(result: TestTranscriptionResult) {
+private fun TestResultBlock(result: TestTranscriptionResult, state: ModelsUiState) {
     val small = MaterialTheme.typography.bodySmall
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(stringResource(R.string.models_test_result), style = MaterialTheme.typography.labelMedium)
+        result.modelId?.let { id ->
+            Text(stringResource(R.string.models_test_model_used, state.modelName(id)), style = small)
+        }
         Text(stringResource(R.string.models_test_audio, result.audioSeconds), style = small)
         Text(stringResource(R.string.models_test_elapsed, result.elapsedSeconds), style = small)
         result.realTimeFactor?.let { Text(stringResource(R.string.models_test_rtf, it), style = small) }
@@ -382,11 +405,38 @@ private fun TestResultBlock(result: TestTranscriptionResult) {
         TestTranscriptColumn(R.string.models_test_on_device, result.text, Modifier.widthIn(min = 130.dp).weight(1f))
         result.cloudText?.let { TestTranscriptColumn(R.string.models_test_cloud, it, Modifier.widthIn(min = 130.dp).weight(1f)) }
     }
+    if (result.chunks.isNotEmpty()) TestChunks(result.chunks)
     if (result.cloudText == null) {
         Text(stringResource(R.string.models_test_no_cloud), style = small)
     } else if (result.wer != null) {
         Text(stringResource(R.string.models_test_wer, result.wer * 100), style = small)
         Text(stringResource(R.string.models_test_wer_note), style = small)
+    }
+}
+
+@Composable
+private fun TestChunks(chunks: List<ChunkTranscript>) {
+    val small = MaterialTheme.typography.bodySmall
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.models_test_chunks_title), style = MaterialTheme.typography.labelMedium)
+        Text(stringResource(R.string.models_test_chunks_note), style = small)
+        chunks.forEach { chunk ->
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    stringResource(R.string.models_test_chunk_header, chunk.index + 1, chunkRangeLabel(chunk.startMs, chunk.endMs)),
+                    style = MaterialTheme.typography.labelSmall,
+                )
+                Text(chunk.text.ifBlank { stringResource(R.string.models_test_empty) }, style = small)
+                Text(
+                    if (chunk.joinOffset != null) {
+                        stringResource(R.string.models_test_chunk_join, chunk.joinOffset, chunk.droppedWords)
+                    } else {
+                        stringResource(R.string.models_test_chunk_nothing, chunk.droppedWords)
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
+        }
     }
 }
 

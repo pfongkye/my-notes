@@ -34,9 +34,9 @@ class RoomPipelineStore(
 
     override suspend fun saveImageContent(captureId: String, mediaId: String, content: ImageContent, language: String?) {
         content.mermaid?.let {
-            save(captureId, mediaId, ExtractionKind.DIAGRAM, it, content.provider.name, content.model, language)
+            save(captureId, mediaId, ExtractionKind.DIAGRAM, it, content.provider, content.model, language)
         }
-        save(captureId, mediaId, ExtractionKind.OCR, content.text, content.provider.name, content.model, language)
+        save(captureId, mediaId, ExtractionKind.OCR, content.text, content.provider, content.model, language)
     }
 
     private suspend fun save(

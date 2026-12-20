@@ -11,6 +11,7 @@ import dev.pfongkye.ideas.ai.ondevice.DeviceInfo
 import dev.pfongkye.ideas.ai.ondevice.DownloadStatus
 import dev.pfongkye.ideas.ai.ondevice.ModelBenchmarkService
 import dev.pfongkye.ideas.ai.ondevice.ModelFileState
+import dev.pfongkye.ideas.ai.ondevice.OnDeviceSpeechPolicy
 import dev.pfongkye.ideas.ai.ondevice.RunningBenchmark
 import dev.pfongkye.ideas.ai.ondevice.TestCapture
 import dev.pfongkye.ideas.ai.ondevice.TestTranscriptionService
@@ -50,10 +51,15 @@ data class ModelsUiState(
     val benchmarkRunning: RunningBenchmark? = null,
     /** True when an installed model can transcribe, so the test can run. */
     val testReady: Boolean = false,
+    /** Installed models that can transcribe, the choices for the test. */
+    val testModels: List<CatalogueModel> = emptyList(),
     /** Voice captures, newest first. */
     val testCaptures: List<TestCapture> = emptyList(),
     val transcription: TestTranscriptionState = TestTranscriptionState.Idle,
 )
+
+/** The display name of a model by id, or the id itself when it is no longer listed. */
+fun ModelsUiState.modelName(id: String): String = rows.firstOrNull { it.model.id == id }?.model?.displayName ?: id
 
 /** Drives the AI models screen: download, delete, benchmark. Does not touch the processing pipeline. */
 class ModelsViewModel(application: Application) : AndroidViewModel(application) {
@@ -96,6 +102,7 @@ class ModelsViewModel(application: Application) : AndroidViewModel(application) 
             allowMobileData = settings.allowMobileData,
             benchmarkRunning = running,
             testReady = container.onDeviceSpeechReady(),
+            testModels = OnDeviceSpeechPolicy.installedAudioModels(catalogue, store::isInstalled),
             testCaptures = captures
                 .mapNotNull { c -> c.media.firstOrNull { it.kind == MediaKind.AUDIO }?.let { TestCapture(c.capture.id, c.capture.createdAt, it.durationMs) } }
                 .take(MAX_TEST_CAPTURES),
@@ -159,7 +166,7 @@ class ModelsViewModel(application: Application) : AndroidViewModel(application) 
         version.value++
     }
 
-    fun testTranscribe(captureId: String) = TestTranscriptionService.start(getApplication(), captureId)
+    fun testTranscribe(captureId: String, modelId: String) = TestTranscriptionService.start(getApplication(), captureId, modelId)
 
     fun cancelTestTranscription() = TestTranscriptionService.cancel(getApplication())
 

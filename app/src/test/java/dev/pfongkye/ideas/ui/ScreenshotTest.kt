@@ -16,8 +16,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onParent
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.pfongkye.ideas.ai.ProcessingMode
@@ -33,6 +37,7 @@ import dev.pfongkye.ideas.ai.ondevice.ModelTask
 import dev.pfongkye.ideas.ai.ondevice.PromptTiming
 import dev.pfongkye.ideas.ai.ondevice.DeviceInfo
 import dev.pfongkye.ideas.ai.ondevice.TestCapture
+import dev.pfongkye.ideas.ai.ondevice.ChunkTranscript
 import dev.pfongkye.ideas.ai.ondevice.TestTranscriptionResult
 import dev.pfongkye.ideas.ai.ondevice.TestTranscriptionState
 import dev.pfongkye.ideas.ai.ondevice.ThermalLevel
@@ -347,10 +352,11 @@ class ScreenshotTest {
         licenseName = "Gemma Terms of Use", licenseUrl = "https://example.com/gemma-license", licenseGated = true,
         hfTokenRequired = true, minRamGb = 6, benchmarkSupported = true,
     )
-    private val whisper = CatalogueModel(
-        id = "whisper-small", displayName = "Whisper small", task = ModelTask.SPEECH_TO_TEXT, runtime = ModelRuntime.WHISPER_CPP,
-        url = "https://example.com/whisper.bin", fileName = "whisper.bin", approxSizeBytes = 488_000_000,
-        licenseName = "MIT", licenseUrl = "https://example.com/mit",
+    private val gemmaE4b = CatalogueModel(
+        id = "gemma-4-e4b-it", displayName = "Gemma 4 E4B", task = ModelTask.TEXT_IMAGE, runtime = ModelRuntime.LITERT_LM,
+        url = "https://example.com/e4b.litertlm", fileName = "e4b.litertlm", approxSizeBytes = 3_659_530_240,
+        licenseName = "See the model page", licenseUrl = "https://example.com/license",
+        minRamGb = 12, benchmarkSupported = true, supportsAudio = true,
     )
 
     private fun modelRow(
@@ -366,7 +372,7 @@ class ScreenshotTest {
         availableRamBytes = 3_400_000_000, thermal = ThermalLevel.LIGHT, tokenSaved = token,
     )
 
-    private val modelsActions = ModelsActions({}, {}, {}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {})
+    private val modelsActions = ModelsActions({}, {}, {}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, { _, _ -> }, {}, {})
 
     private val benchmarkResult = BenchmarkResult(
         modelId = gemma.id, finishedAtEpochMs = now, backend = BenchmarkBackend.GPU, loadTimeMs = 4_200,
@@ -382,7 +388,7 @@ class ScreenshotTest {
     @Test
     fun modelsNone() = shootScaled(
         "ai-models-none", 1.3f, height = 1450,
-        content = modelsScreen(modelsState(modelRow(gemma), modelRow(whisper), token = false)),
+        content = modelsScreen(modelsState(modelRow(gemma), modelRow(gemmaE4b), token = false)),
     )
 
     @Test
@@ -391,7 +397,7 @@ class ScreenshotTest {
         content = modelsScreen(
             modelsState(
                 modelRow(gemma, ModelFileState.Partial(1_240_000_000), DownloadStatus.Running(1_240_000_000, 3_100_000_000), accepted = true),
-                modelRow(whisper),
+                modelRow(gemmaE4b),
                 used = 1_240_000_000,
             ),
         ),
@@ -403,8 +409,8 @@ class ScreenshotTest {
         content = modelsScreen(
             modelsState(
                 modelRow(gemma, ModelFileState.Installed(3_100_000_000), accepted = true),
-                modelRow(whisper, ModelFileState.Installed(488_000_000)),
-                used = 3_588_000_000,
+                modelRow(gemmaE4b, ModelFileState.Installed(3_659_530_240)),
+                used = 6_759_530_240,
             ),
         ),
     )
@@ -426,7 +432,7 @@ class ScreenshotTest {
         content = modelsScreen(
             modelsState(
                 modelRow(gemma, ModelFileState.Partial(600_000_000), DownloadStatus.Failed(ModelDownloadKeys.ERROR_AUTH), accepted = true),
-                modelRow(whisper, download = DownloadStatus.Failed(ModelDownloadKeys.ERROR_SPACE)),
+                modelRow(gemmaE4b, download = DownloadStatus.Failed(ModelDownloadKeys.ERROR_SPACE)),
                 used = 600_000_000,
             ),
         ),
@@ -458,6 +464,7 @@ class ScreenshotTest {
         id = "gemma-4-e2b-it", displayName = "Gemma 4 E2B", licenseGated = false, hfTokenRequired = false,
         minRamGb = 8, approxSizeBytes = 2_588_147_712, supportsAudio = true,
     )
+    private val e4b = e2b.copy(id = "gemma-4-e4b-it", displayName = "Gemma 4 E4B", minRamGb = 12)
     private val testCaptures = listOf(
         TestCapture("v1", now, 94_000),
         TestCapture("v2", now - 86_400_000, 41_000),
@@ -466,7 +473,7 @@ class ScreenshotTest {
 
     private fun testState(transcription: TestTranscriptionState = TestTranscriptionState.Idle, ready: Boolean = true) =
         modelsState(modelRow(e2b, ModelFileState.Installed(2_588_147_712), accepted = true), used = 2_588_147_712).copy(
-            testReady = ready, testCaptures = testCaptures, transcription = transcription,
+            testReady = ready, testModels = if (ready) listOf(e2b, e4b) else emptyList(), testCaptures = testCaptures, transcription = transcription,
         )
 
     @Test
@@ -478,23 +485,55 @@ class ScreenshotTest {
         content = modelsScreen(testState(TestTranscriptionState.Running("v1", 2, 4))),
     )
 
-    @Test
-    fun modelsTestResult() = shootScaled(
-        "ai-models-test-result-font1.3", 1.3f, height = 2300,
-        content = modelsScreen(
-            testState(
-                TestTranscriptionState.Done(
-                    TestTranscriptionResult(
-                        captureId = "v1",
-                        text = "On pourrait construire un banc solaire dans le parc, puis le peindre en vert avant l'été.",
-                        elapsedSeconds = 71.4, audioSeconds = 94.0,
-                        cloudText = "On pourrait construire un banc solaire dans le parc, puis le peindre en vert avant l'été prochain.",
-                        wer = 0.0625,
-                    ),
-                ),
+    private val testDone = TestTranscriptionState.Done(
+        TestTranscriptionResult(
+            captureId = "v1",
+            text = "On pourrait construire un banc solaire dans le parc, puis le peindre en vert avant l'été.",
+            elapsedSeconds = 71.4, audioSeconds = 94.0,
+            cloudText = "On pourrait construire un banc solaire dans le parc, puis le peindre en vert avant l'été prochain.",
+            wer = 0.0625,
+            modelId = "gemma-4-e2b-it",
+            chunks = listOf(
+                ChunkTranscript(0, 0, 27_500, "On pourrait construire un banc solaire dans le parc,", 0, 0),
+                ChunkTranscript(1, 26_500, 54_000, "dans le parc, puis le peindre en vert", 3, 54),
+                ChunkTranscript(2, 53_000, 94_000, "", 0, null),
             ),
         ),
     )
+
+    @Test
+    fun modelsTestResult() = shootScaled(
+        "ai-models-test-result-font1.3", 1.3f, height = 2900,
+        content = modelsScreen(testState(testDone)),
+    )
+
+    /** Only the "Clips sent to the model" block of the test result, cropped to that node. */
+    @Test
+    fun modelsTestChunks() {
+        assumeTrue(System.getProperty("screenshots") == "true")
+        val dir = File(System.getProperty("screenshotDir")!!).apply { mkdirs() }
+        for (lang in listOf("en", "fr")) {
+            RuntimeEnvironment.setQualifiers("+$lang-h2900dp")
+            compose.setContent {
+                IdeasTheme {
+                    val density = LocalDensity.current
+                    CompositionLocalProvider(LocalDensity provides Density(density.density, 1.3f)) {
+                        Box(Modifier.width(360.dp)) { ModelsScreen(testState(testDone), modelsActions) }
+                    }
+                }
+            }
+            val title = if (lang == "en") "Clips sent to the model" else "Extraits envoyés au modèle"
+            // Crop the full screen from the block title to the end of the content.
+            val top = compose.onNodeWithText(title).getBoundsInRoot().top
+            val bottom = compose.onNodeWithText(title).onParent().getBoundsInRoot().bottom
+            val density = RuntimeEnvironment.getApplication().resources.displayMetrics.density
+            val full = compose.onRoot().captureToImage().asAndroidBitmap()
+            val y = ((top.value - 8) * density).toInt().coerceAtLeast(0)
+            val h = (((bottom.value + 8) * density).toInt().coerceAtMost(full.height) - y)
+            val crop = Bitmap.createBitmap(full, 0, y, full.width, h)
+            File(dir, "ai-models-test-chunks-font1.3-$lang.png").outputStream().use { crop.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+    }
 
     @Test
     fun modelsTestNotInstalled() = shootScaled(
@@ -532,5 +571,23 @@ class ScreenshotTest {
             settings.copy(speechToText = CapabilityState(ProcessingMode.ON_DEVICE, Provider.GEMINI, "gemini-3.8-flash"), onDeviceSpeechReady = true),
             false, null, LanguageChoice.AUTO, LanguageChoice.FR, noActions,
         )
+    }
+
+    private fun onDeviceAll(speechReady: Boolean, modelReady: Boolean) = settings.copy(
+        speechToText = CapabilityState(ProcessingMode.ON_DEVICE, Provider.GEMINI, "gemini-3.8-flash"),
+        structuring = CapabilityState(ProcessingMode.ON_DEVICE, Provider.GEMINI, "gemini-3.8-flash"),
+        imageReading = CapabilityState(ProcessingMode.ON_DEVICE, Provider.GEMINI, "gemini-3.8-flash"),
+        onDeviceSpeechReady = speechReady,
+        onDeviceModelReady = modelReady,
+    )
+
+    @Test
+    fun settingsOnDeviceStructuringAndImagesInstalled() = shootScaled("settings-on-device-all-installed-font1.3", 1.3f, height = 2600) {
+        SettingsScreen(onDeviceAll(true, true).copy(onDeviceOnly = true), false, null, LanguageChoice.AUTO, LanguageChoice.FR, noActions)
+    }
+
+    @Test
+    fun settingsOnDeviceStructuringAndImagesNotInstalled() = shootScaled("settings-on-device-all-not-installed-font1.3", 1.3f, height = 2600) {
+        SettingsScreen(onDeviceAll(false, false), false, null, LanguageChoice.AUTO, LanguageChoice.FR, noActions)
     }
 }

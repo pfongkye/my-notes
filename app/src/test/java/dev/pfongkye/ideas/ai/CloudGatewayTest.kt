@@ -176,23 +176,31 @@ class CloudGatewayTest {
     @Test
     fun registry_speechOnDeviceUsesTheDeviceImplementation_evenWithThePrivacySwitch() {
         val config = FakeConfig(onDeviceOnly = true, modes = mutableMapOf(Capability.SPEECH_TO_TEXT to ProcessingMode.ON_DEVICE))
-        val registry = SettingsProviderRegistry(config, gatewayFor(config), FakePromptLoader(), NoSpeech)
+        val registry = SettingsProviderRegistry(config, gatewayFor(config), FakePromptLoader(), NoSpeech, NoStructurer, NoReader)
         assertTrue(registry.speechToText() === NoSpeech)
         config.modes[Capability.SPEECH_TO_TEXT] = ProcessingMode.CLOUD
         assertTrue(registry.speechToText() is dev.pfongkye.ideas.ai.gemini.GeminiSpeechToText)
     }
 
     @Test
-    fun registry_imageReaderOnDeviceThrowsModelNotInstalled_andPicksProvider() {
-        val config = FakeConfig(modes = mutableMapOf(Capability.IMAGE_READING to ProcessingMode.ON_DEVICE))
-        val registry = SettingsProviderRegistry(config, gatewayFor(config), FakePromptLoader(), NoSpeech)
-        try {
-            registry.imageReader()
-            fail("expected ModelNotInstalled")
-        } catch (_: AiException.ModelNotInstalled) {
+    fun registry_eachStepOnDeviceUsesTheDeviceImplementation_andNeverFallsBackToTheCloud() {
+        val config = FakeConfig(
+            onDeviceOnly = true,
+            modes = mutableMapOf(Capability.STRUCTURING to ProcessingMode.ON_DEVICE, Capability.IMAGE_READING to ProcessingMode.ON_DEVICE),
+        )
+        val structurer = object : Structurer {
+            override suspend fun structure(input: CaptureContent) = throw AiException.ModelNotInstalled(Capability.STRUCTURING)
         }
+        val reader = object : ImageReader {
+            override suspend fun read(file: java.io.File, mimeType: String, lang: String?) = throw AiException.ModelNotInstalled(Capability.IMAGE_READING)
+        }
+        val registry = SettingsProviderRegistry(config, gatewayFor(config), FakePromptLoader(), NoSpeech, structurer, reader)
+        assertTrue(registry.structurer() === structurer)
+        assertTrue(registry.imageReader() === reader)
+        config.modes[Capability.STRUCTURING] = ProcessingMode.CLOUD
         config.modes[Capability.IMAGE_READING] = ProcessingMode.CLOUD
         assertTrue(registry.imageReader() is dev.pfongkye.ideas.ai.gemini.GeminiImageReader)
+        assertTrue(registry.structurer() is dev.pfongkye.ideas.ai.gemini.GeminiStructurer)
         config.providers[Capability.IMAGE_READING] = Provider.OPENAI
         assertTrue(registry.imageReader() is dev.pfongkye.ideas.ai.openai.OpenAiImageReader)
     }
@@ -200,4 +208,12 @@ class CloudGatewayTest {
 
 private object NoSpeech : SpeechToText {
     override suspend fun transcribe(audio: java.io.File, lang: String?): Transcript = error("not used")
+}
+
+private object NoStructurer : Structurer {
+    override suspend fun structure(input: CaptureContent): IdeaDraft = error("not used")
+}
+
+private object NoReader : ImageReader {
+    override suspend fun read(file: java.io.File, mimeType: String, lang: String?): ImageContent = error("not used")
 }

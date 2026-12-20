@@ -97,11 +97,39 @@ Two limits to plan around:
 
 ## On-device speech-to-text (M6 step 2)
 
-- **Gemma audio instead of Whisper first.** Gemma 4 E2B takes audio input in LiteRT-LM, which is already a dependency and runs the benchmark, so no NDK, CMake or whisper.cpp build is needed (none is available here). Evidence from google-ai-edge/gallery: `MAX_AUDIO_CLIP_DURATION_SEC = 30`, audio sent as `Content.AudioBytes` of a WAV with PCM16 mono 16 kHz samples (`genByteArrayForWav`), `audioBackend` CPU in the engine config, and `model_allowlists/1_0_25.json` lists Gemma-4-E2B-it with `llmSupportAudio: true` and `minDeviceMemoryInGb: 8`. Whisper stays in the catalogue and is the fallback if Gemma audio is too slow or inaccurate on a device. Whisper models are small and made for transcription, so Gemma may lose on speed and word error rate. This is a hypothesis to test.
+- **Gemma audio instead of Whisper first.** Gemma 4 E2B takes audio input in LiteRT-LM, which is already a dependency and runs the benchmark, so no NDK, CMake or whisper.cpp build is needed (none is available here). Evidence from google-ai-edge/gallery: `MAX_AUDIO_CLIP_DURATION_SEC = 30`, audio sent as `Content.AudioBytes` of a WAV with PCM16 mono 16 kHz samples (`genByteArrayForWav`), `audioBackend` CPU in the engine config, and `model_allowlists/1_0_25.json` lists Gemma-4-E2B-it with `llmSupportAudio: true` and `minDeviceMemoryInGb: 8`. Whisper was kept as a fallback at first and dropped in step 3 (see below).
 - **Chunking.** Clips of 28 s with 1 s overlap, cut at the quietest point near the limit, 2 s under the 30 s limit for safety. The overlap is removed when joining by matching repeated words. Silent clips are skipped.
 - **Prompt.** `prompts/transcribe-ondevice.v1.txt`, with the language from the Settings language choice ("auto" lets the model detect it).
 - **No cloud fallback.** A missing model, low memory or a busy model never sends audio to a cloud provider. Low memory and a busy model are retryable.
 - **Word error rate is relative.** The test screen compares with the cloud transcript, which has its own errors. It is labelled as difference from the cloud transcript, not accuracy.
 - **Gemma terms not re-checked.** The Gemma 4 licence text was not re-verified for this feature (see the licence note above).
 - **Not verified on a device:** the real audio limit of Gemma 4 E2B, accuracy, speed, memory headroom (the 256 MiB margin is a guess), MediaCodec decoding of real recordings, expedited and foreground behaviour. No emulator, no model download (huggingface.co blocked) and no LiteRT-LM natives on the JVM.
-- **Known gap: queued work keeps its old constraints.** WorkManager work that was enqueued before the user changed the processing mode keeps the network constraint it had, so an on-device recording enqueued earlier can wait for a network. New work and retries use the new constraints. Fixing it means re-enqueueing pending captures on a mode change; not done.
+- **Queued work keeps its old constraints (fixed in step 3).** Settings changes and finished model downloads now re-enqueue pending captures.
+
+## Whisper removal and requeue (M6 step 3)
+
+- **Whisper models are removed from the catalogue and the `whisper.cpp` runtime is gone.** Gemma audio is the only on-device speech path.
+- **Legacy Whisper folders are cleaned automatically at app start** (`ModelStore.removeLegacyModels`), not listed as an "unknown model" with a Delete button. Only the ids `whisper-tiny`, `whisper-base` and `whisper-small` are deleted, so a folder from a newer catalogue is never touched. Reason: the files are unusable and large (up to 488 MB), and an extra screen state for them would only ever be seen once. "Delete all models" still clears any other leftover folder.
+- **Download completion requeues waiting captures** through `CaptureRepository.enqueuePending`, the same path as app start. A requeue failure does not fail the download.
+- **Test transcription picks a model** among installed audio-capable catalogue models (Gemma 4 E2B, E4B and Gemma 3n if installed) and lists each clip with its time range, text, repeated words dropped and join position.
+
+### Why Whisper was dropped
+Gemma 4 handles audio through the same LiteRT-LM engine that structuring and image reading need, so one model and one engine serve all three steps. Nothing in the app can run Whisper files: the whisper.cpp runtime was never built (no NDK or CMake), so the catalogue entries could be downloaded but not used.
+
+## Speech measurements on a device (M6 step 3 evidence)
+Measured by the maintainer on a Samsung Galaxy S23, Android 16, French, with the test transcription screen. This is the only on-device data so far. Structuring and image reading have not been run on a device.
+- Benchmark, Gemma 4 E2B on GPU: load 17.7 s, 17.4 tokens/s, peak memory 2.2 GB, thermal status normal. Gemma 4 E4B: 9.1 tokens/s, peak 3.9 GB, phone slightly warm.
+- 6.6 s clip: 3.5 s, real-time factor (RTF) 0.53.
+- 18.4 s clip: 8.8 s, RTF 0.48, word error rate 6% relative to the cloud transcript.
+- 88.2 s French clip (a description of a running-tracker app), 4 chunks: 32.9 s including model load, RTF 0.37, word error rate 20% relative to the cloud transcript.
+- Errors cluster on technical or unusual words: "plat" for "lap", "Talend" for "tel endroit", "sur améliorer" for "m'améliorer", "n'analyser" for "d'analyser", "Séquence qui se passe" for "séquences qui se passent".
+- One sentence about splitting a run came out garbled where the cloud has "au niveau de chaque split". It lies about 20 to 35 s into the clip, near the first chunk boundary at about 28 s. Whether the cause is the join of the overlapping chunks or the model is unknown. The per-chunk view of the test screen (text of each clip before the join, repeated words dropped, join position) exists to find out. Not yet investigated.
+- The word error rate is relative to the cloud text, which has its own errors, so these numbers are agreement, not accuracy.
+
+## On-device structuring and image reading (M6 step 3)
+- **Model choice.** One installed Gemma model that takes text and images serves both steps; a model with audio is preferred. A missing model leaves the capture queued, never sent to the cloud.
+- **Image limits found.** Google AI Edge Gallery resizes pictures to fit 1024 px and sends bytes. LiteRT-LM maps each picture to a fixed visual token budget (about 280 for Gemma 4 with 2520 patches and pooling 3, 256 for Gemma 3n), so larger images only add memory and decode time. Chosen: long edge 1024 px. PDFs: first 6 pages at 1024 px, with a note in the text for skipped pages. Structurer input is capped at 16000 characters and refused beyond it.
+- **Engine.** CPU for text and audio, GPU for vision (Gallery requires GPU for Gemma 3n vision), `maxNumTokens` 8192. If vision fails to load the engine reloads without it and image reading fails with a clear error.
+- **Parsing.** Small models wrap or bend JSON, so the draft and image parsers accept fences, surrounding text, unquoted keys, lists given as strings and nulls. The pipeline retries invalid output once, then fails.
+- **Privacy switch.** With it on, a whole capture can finish on the device when all its steps are on-device. The old text said cards were not written while structuring was cloud-only.
+- **Not verified on a device:** everything in this section (engine load with vision, output quality of the small models for cards and Mermaid, speed, memory with images, PDF handling). Tests use fake engines because LiteRT-LM natives do not load on the JVM.

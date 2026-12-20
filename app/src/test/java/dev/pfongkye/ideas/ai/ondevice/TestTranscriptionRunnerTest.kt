@@ -20,20 +20,23 @@ class TestTranscriptionRunnerTest {
         audio: TestAudio? = TestAudio(file, cloud),
         benchmark: Boolean = false,
         fail: Exception? = null,
+        modelIds: MutableList<String?> = mutableListOf(),
+        chunks: List<ChunkTranscript> = emptyList(),
         seen: MutableList<TestTranscriptionState> = mutableListOf(),
     ): TestTranscriptionRunner {
         var ticks = 0L
         lateinit var r: TestTranscriptionRunner
         r = TestTranscriptionRunner(
             loadAudio = { audio },
-            transcribe = { _, _, progress ->
+            transcribe = { _, _, modelId, progress ->
+                modelIds += modelId
                 progress(0, 2)
                 seen += r.state.value
                 progress(1, 2)
                 seen += r.state.value
                 fail?.let { throw it }
                 progress(2, 2)
-                MeasuredTranscript(Transcript(reply, ON_DEVICE_PROVIDER, "m"), 20.0)
+                MeasuredTranscript(Transcript(reply, ON_DEVICE_PROVIDER, modelId ?: "m"), 20.0, chunks)
             },
             benchmarkRunning = { benchmark },
             languageTag = { "fr" },
@@ -109,5 +112,27 @@ class TestTranscriptionRunnerTest {
         assertTrue(r.state.value is TestTranscriptionState.Done)
         r.clear()
         assertFalse(r.state.value is TestTranscriptionState.Done)
+    }
+
+    @Test
+    fun passesTheChosenModelAndExposesTheChunks() = runTest {
+        val modelIds = mutableListOf<String?>()
+        val chunks = listOf(
+            ChunkTranscript(0, 0, 27_500, "we build a solar bench", 0, 0),
+            ChunkTranscript(1, 26_500, 40_000, "a solar bench in the park", 3, null),
+        )
+        val r = runner(modelIds = modelIds, chunks = chunks)
+        r.run("c1", "gemma-4-e4b-it")
+        assertEquals(listOf<String?>("gemma-4-e4b-it"), modelIds)
+        val result = (r.state.value as TestTranscriptionState.Done).result
+        assertEquals("gemma-4-e4b-it", result.modelId)
+        assertEquals(chunks, result.chunks)
+    }
+
+    @Test
+    fun withoutAModelIdTheDefaultIsUsed() = runTest {
+        val modelIds = mutableListOf<String?>()
+        runner(modelIds = modelIds).run("c1")
+        assertEquals(listOf<String?>(null), modelIds)
     }
 }

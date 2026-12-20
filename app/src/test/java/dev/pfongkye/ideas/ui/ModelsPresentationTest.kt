@@ -105,4 +105,11 @@ class ModelsPresentationTest {
         assertFalse(benchmarkReport(result(1, 1, 1.0)).gpuFellBack)
         assertEquals(2, ModelBenchmark.PROMPT_CHARS.size)
     }
+
+    @Test
+    fun chunkRangeShowsMinutesSecondsAndTenths() {
+        assertEquals("0:00.0 - 0:27.5", chunkRangeLabel(0, 27_500))
+        assertEquals("0:26.5 - 1:05.0", chunkRangeLabel(26_500, 65_000))
+        assertEquals("10:00.9 - 10:01.0", chunkRangeLabel(600_950, 601_000))
+    }
 }

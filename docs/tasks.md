@@ -68,10 +68,15 @@ Step 2: on-device speech-to-text with Gemma audio (built, device test pending: n
 - [x] `OnDeviceSpeechToText`, Settings enablement, never falls back to cloud, constraint selection in the scheduler. (R8.11, R8.12)
 - [x] Test transcription on the AI models screen with real-time factor and word error rate against the cloud transcript. (R8.13, R8.14)
 - [ ] Device test: Gemma 4 E2B audio limit, real word error rate, speed, memory headroom, MediaCodec decoding, foreground service behaviour.
-- [ ] Re-enqueue already queued work when the speech and structuring modes change (see decisions.md).
-- [ ] Whisper (whisper.cpp, needs NDK and CMake) stays an option if Gemma audio is not good enough on the device.
-- [ ] Step 3: on-device structuring and image reading with Gemma. (R8.3)
-- [ ] Step 4: compare cloud and on-device output on the fixture set and write down the findings.
+- [x] Re-enqueue already queued work when the modes change or a model finishes downloading.
+- [x] Whisper dropped (see decisions.md): Gemma handles audio and nothing can use Whisper files.
+Step 3: on-device structuring and image reading with Gemma (built, device test pending: none of it has run on a phone; the engine is tested through fakes). (R8.15 to R8.19)
+- [x] `OnDeviceStructurer`, `OnDeviceImageReader`, image downscale, PDF page rendering with a page cap, shared engine, lenient parsers, scheduler constraint per capability set.
+- [x] Settings enables On-device for structuring and image reading, with the not-installed prompt, new disclosure texts and privacy-switch text. Screenshots in `docs/pr-screenshots/m6-ondevice-structuring/`.
+- [x] Test transcription: model picker and per-chunk view.
+- [ ] Device test: structuring and image reading quality and speed, vision on GPU, memory, PDF pages, the cause of the garbled sentence near the first chunk boundary (decisions.md).
+Step 4:
+- [ ] Compare cloud and on-device output on the fixture set and write down the findings.
 - [ ] Embeddings on device.
 - [ ] Pin Hugging Face revisions and fill in sizes and hashes in the catalogue after the first device download.
 

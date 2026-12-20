@@ -20,11 +20,12 @@ fun requiredCapabilities(kinds: Collection<MediaKind>): Set<Capability> = buildS
 fun queuedReason(
     config: AiConfig,
     capabilities: Set<Capability> = Capability.entries.toSet(),
+    onDeviceReady: (Capability) -> Boolean = { true },
     hasKey: (Provider) -> Boolean,
 ): QueuedReason {
     if (config.onDeviceOnly) return QueuedReason.ON_DEVICE_ONLY
-    // Speech-to-text can run on the device. The other steps cannot yet.
-    if (capabilities.any { it != Capability.SPEECH_TO_TEXT && config.mode(it) != ProcessingMode.CLOUD }) return QueuedReason.ON_DEVICE_MODE
+    // A step set to on-device waits for its model. It is never sent to the cloud instead.
+    if (capabilities.any { config.mode(it) == ProcessingMode.ON_DEVICE && !onDeviceReady(it) }) return QueuedReason.ON_DEVICE_MODE
     if (capabilities.any { config.mode(it) == ProcessingMode.CLOUD && !hasKey(config.provider(it)) }) return QueuedReason.MISSING_KEY
     return QueuedReason.WAITING
 }

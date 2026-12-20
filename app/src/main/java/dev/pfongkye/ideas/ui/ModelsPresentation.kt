@@ -70,3 +70,11 @@ fun benchmarkReport(result: BenchmarkResult): BenchmarkReport = BenchmarkReport(
 /** "Date · mm:ss" for a voice capture in the test picker. The duration is missing for recordings that did not finish. */
 fun testCaptureLabel(date: String, durationMs: Long?): String =
     if (durationMs == null) date else "$date · ${formatDuration(durationMs)}"
+
+/** "0:05.0 - 0:32.5" for the time range of one clip. */
+fun chunkRangeLabel(startMs: Long, endMs: Long): String = "${clock(startMs)} - ${clock(endMs)}"
+
+private fun clock(ms: Long): String {
+    val tenths = ms.coerceAtLeast(0) / 100
+    return "%d:%02d.%d".format(java.util.Locale.ROOT, tenths / 600, tenths / 10 % 60, tenths % 10)
+}

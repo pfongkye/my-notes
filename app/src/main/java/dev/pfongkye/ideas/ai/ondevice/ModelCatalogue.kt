@@ -21,9 +21,6 @@ enum class ModelTask {
 enum class ModelRuntime {
     @SerialName("litert-lm")
     LITERT_LM,
-
-    @SerialName("whisper.cpp")
-    WHISPER_CPP,
 }
 
 /**

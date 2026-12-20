@@ -34,6 +34,12 @@ sealed class AiException(message: String, val retryable: Boolean, cause: Throwab
     /** A benchmark or another transcription holds the on-device model. Nothing was started. */
     class OnDeviceBusy : AiException("The on-device model is in use by another task", retryable = true)
 
+    /** The loaded model cannot read images (its vision encoder did not start on this phone). */
+    class OnDeviceVisionUnavailable : AiException("This phone cannot run the on-device image reader", retryable = false)
+
+    /** The text is longer than the on-device model can structure in one go. */
+    class OnDeviceInputTooLong : AiException("The capture is too long for on-device structuring", retryable = false)
+
     /** The recording could not be decoded to audio samples, or is longer than on-device transcription accepts. */
     class AudioDecode : AiException("The recording could not be decoded", retryable = false)
 

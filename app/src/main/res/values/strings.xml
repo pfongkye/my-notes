@@ -44,7 +44,7 @@
     <string name="library_ideas_title">Ideas</string>
     <string name="library_card_untitled">Untitled idea</string>
     <string name="status_queued_on_device_only">Saved. Waiting because \"Privacy: on-device only\" is on</string>
-    <string name="status_queued_on_device_mode">Saved. Waiting because a step is set to on-device, which is not available yet for it</string>
+    <string name="status_queued_on_device_mode">Saved. Waiting because a step is set to on-device and its model is not installed (see AI models)</string>
     <string name="status_queued_missing_key">Saved. Waiting for an API key (see Settings)</string>
     <string name="status_queued_waiting">Saved. Waiting for a network connection</string>
     <string name="card_status_inbox">Inbox</string>
@@ -72,12 +72,11 @@
     <string name="settings_title">Settings</string>
     <string name="settings_ai_title">AI processing</string>
     <string name="settings_on_device_only_title">Privacy: on-device only</string>
-    <string name="settings_on_device_only_description">When on, nothing is ever sent to a cloud provider. Voice notes can still be transcribed on this phone, but cards are not written until structuring can run on the device, so recordings stay queued.</string>
+    <string name="settings_on_device_only_description">When on, nothing is ever sent to a cloud provider. Every step set to on-device runs on this phone. A whole capture is finished without any network only when all the steps it needs are on-device and their model is installed. Otherwise it stays queued.</string>
     <string name="settings_capability_stt">Speech-to-text</string>
     <string name="settings_capability_structuring">Structuring</string>
     <string name="settings_mode_cloud">Cloud</string>
     <string name="settings_mode_on_device">On-device</string>
-    <string name="settings_mode_on_device_unavailable">On-device: available in a later version</string>
     <string name="settings_provider_label">Provider</string>
     <string name="settings_model_label">Model name</string>
     <string name="settings_capability_image_reading">Image and PDF reading</string>
@@ -170,7 +169,7 @@
 
     <string name="settings_open_models">AI models on this device</string>
     <string name="models_title">AI models</string>
-    <string name="models_intro">Models run on this device. Downloading one sends no recording, photo or note: only the model file is fetched, and the optional Hugging Face token is sent to Hugging Face. Only speech-to-text can use them so far, when set to on-device in Settings.</string>
+    <string name="models_intro">Models run on this device. Downloading one sends no recording, photo or note: only the model file is fetched, and the optional Hugging Face token is sent to Hugging Face. Speech-to-text, structuring and image reading can use them when set to on-device in Settings.</string>
     <string name="models_device_title">This phone</string>
     <string name="models_device_used">Space used by models: %1$s</string>
     <string name="models_device_storage">Free storage: %1$s</string>
@@ -245,6 +244,13 @@
     <string name="models_test_no_model">Install Gemma 4 E2B above to test on-device transcription.</string>
     <string name="models_test_no_captures">No voice captures yet.</string>
     <string name="models_test_run">Transcribe</string>
+    <string name="models_test_model_label">Model to test</string>
+    <string name="models_test_model_used">Model: %1$s</string>
+    <string name="models_test_chunks_title">Clips sent to the model</string>
+    <string name="models_test_chunks_note">Each clip is at most 28 s and starts about 1 s before the previous one ended. Repeated words at the join are removed.</string>
+    <string name="models_test_chunk_header">Clip %1$d: %2$s</string>
+    <string name="models_test_chunk_join">Joined at character %1$d of the final text. Repeated words removed: %2$d</string>
+    <string name="models_test_chunk_nothing">Added nothing to the final text. Repeated words removed: %1$d</string>
     <string name="models_test_preparing">Decoding the recording and loading the model…</string>
     <string name="models_test_progress">Clip %1$d of %2$d</string>
     <string name="models_test_result">Result</string>
@@ -263,6 +269,10 @@
     <string name="models_test_error_audio">The recording could not be read.</string>
     <string name="models_test_error_other">The transcription failed.</string>
     <string name="settings_on_device_stt_missing">No speech model is installed, so recordings wait. Install Gemma 4 E2B in AI models. Nothing is sent to the cloud meanwhile.</string>
-    <string name="settings_on_device_stt_ready">Speech is transcribed on this phone by an installed model. The audio never leaves the device. Structuring still uses the cloud, so the transcript text is sent to it.</string>
+    <string name="settings_on_device_stt_ready">Speech is transcribed on this phone by an installed model. The audio never leaves the device. The text that results leaves the device only if structuring is set to the cloud.</string>
+    <string name="settings_on_device_structuring_missing">No model is installed, so structuring waits. Install Gemma 4 E2B in AI models. Nothing is sent to the cloud meanwhile.</string>
+    <string name="settings_on_device_structuring_ready">The transcript or text is structured on this phone by an installed model. It is not sent anywhere in this step.</string>
+    <string name="settings_on_device_image_missing">No model that reads images is installed, so images and PDFs wait. Install Gemma 4 E2B in AI models. Nothing is sent to the cloud meanwhile.</string>
+    <string name="settings_on_device_image_ready">Images and PDFs are read on this phone by an installed model, which never leaves the device. PDFs are read from their first pages only, and pictures are shrunk before reading, so fine print can be missed.</string>
     <string name="processing_on_device_notification">Transcribing on this phone</string>
 </resources>

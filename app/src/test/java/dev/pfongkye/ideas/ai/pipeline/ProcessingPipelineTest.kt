@@ -76,7 +76,7 @@ private data class StoredTranscript(val text: String, val language: String?)
 private class FakeProviders(
     val sttFn: (File, String?) -> Transcript = { _, _ -> Transcript("hello world idea", Provider.GEMINI.name, "m") },
     val structureFn: (CaptureContent) -> IdeaDraft = { DRAFT },
-    val readFn: (File, String) -> ImageContent = { f, _ -> ImageContent("text of ${f.name}", null, Provider.GEMINI, "m") },
+    val readFn: (File, String) -> ImageContent = { f, _ -> ImageContent("text of ${f.name}", null, Provider.GEMINI.name, "m") },
     val onDevice: Boolean = false,
     val imageOnDevice: Boolean = false,
 ) : ProviderRegistry {
@@ -293,7 +293,7 @@ class ProcessingPipelineTest {
     fun pdfCapture_passesPdfMimeType() = runTest {
         val mimes = mutableListOf<String>()
         val store = FakeStore(listOf(media("d1.pdf", MediaKind.PDF, "application/pdf")))
-        val providers = FakeProviders(readFn = { _, mime -> mimes += mime; ImageContent("page text", null, Provider.OPENAI, "m") })
+        val providers = FakeProviders(readFn = { _, mime -> mimes += mime; ImageContent("page text", null, Provider.OPENAI.name, "m") })
         assertEquals(PipelineOutcome.Done, pipeline(store, providers).run("c1"))
         assertEquals(listOf("application/pdf"), mimes)
         assertEquals(listOf("page text"), providers.lastContent?.documents)
@@ -321,8 +321,8 @@ class ProcessingPipelineTest {
             ),
         )
         val providers = FakeProviders(readFn = { f, _ ->
-            if (f.name == "i2.png") ImageContent("Boxes: A to B", "flowchart TD\n  A --> B", Provider.GEMINI, "m")
-            else ImageContent("Whiteboard notes", null, Provider.GEMINI, "m")
+            if (f.name == "i2.png") ImageContent("Boxes: A to B", "flowchart TD\n  A --> B", Provider.GEMINI.name, "m")
+            else ImageContent("Whiteboard notes", null, Provider.GEMINI.name, "m")
         })
         assertEquals(PipelineOutcome.Done, pipeline(store, providers).run("c1"))
         val content = providers.lastContent!!
@@ -353,7 +353,7 @@ class ProcessingPipelineTest {
         var failSecond = true
         val providers = FakeProviders(readFn = { f, _ ->
             if (f.name == "i2.jpg" && failSecond) throw AiException.Http(503, true)
-            ImageContent("text ${f.name}", if (f.name == "i1.jpg") "graph LR\n A-->B" else null, Provider.GEMINI, "m")
+            ImageContent("text ${f.name}", if (f.name == "i1.jpg") "graph LR\n A-->B" else null, Provider.GEMINI.name, "m")
         })
         assertTrue(pipeline(store, providers).run("c1") is PipelineOutcome.Retry)
         assertEquals(0, providers.structureCalls)
@@ -369,7 +369,7 @@ class ProcessingPipelineTest {
     @Test
     fun emptyExtraction_failsWithoutStructuring() = runTest {
         val store = FakeStore(listOf(media("i1.jpg", MediaKind.IMAGE, "image/jpeg")))
-        val providers = FakeProviders(readFn = { _, _ -> ImageContent("  ", null, Provider.GEMINI, "m") })
+        val providers = FakeProviders(readFn = { _, _ -> ImageContent("  ", null, Provider.GEMINI.name, "m") })
         val outcome = pipeline(store, providers).run("c1")
         assertTrue(outcome is PipelineOutcome.Failed)
         assertEquals(0, providers.structureCalls)
@@ -412,12 +412,11 @@ class ProcessingPipelineTest {
     }
 
     @Test
-    fun imageReadingOnDevice_failsClearlyWithoutFallbackOrStructuring() = runTest {
+    fun imageReadingOnDeviceWithoutAModel_waitsWithoutFallbackOrStructuring() = runTest {
         val store = FakeStore(listOf(media("i1.jpg", MediaKind.IMAGE, "image/jpeg")))
         val providers = FakeProviders(imageOnDevice = true)
-        val outcome = pipeline(store, providers).run("c1")
-        assertTrue(outcome is PipelineOutcome.Failed)
-        assertTrue(store.error!!.contains("not available"))
+        assertEquals(PipelineOutcome.Waiting, pipeline(store, providers).run("c1"))
+        assertEquals(CaptureStatus.QUEUED, store.status)
         assertEquals(0, providers.structureCalls)
     }
 
