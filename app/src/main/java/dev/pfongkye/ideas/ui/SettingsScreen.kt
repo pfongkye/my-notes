@@ -61,6 +61,7 @@ class SettingsActions(
     val onHeadsetChange: (Boolean) -> Unit,
     val onAppLanguage: (LanguageChoice) -> Unit,
     val onSpeechLanguage: (LanguageChoice) -> Unit,
+    val onImageModel: (String?) -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -93,7 +94,7 @@ fun SettingsScreen(
             Text(stringResource(R.string.settings_ai_title), style = MaterialTheme.typography.titleMedium)
             PrivacyCard(state.onDeviceOnly, actions.onOnDeviceOnly)
             Capability.entries.forEach { capability ->
-                CapabilityCard(capability, state.of(capability), state.resetCount, state.onDeviceReady(capability), actions)
+                CapabilityCard(capability, state.of(capability), state, actions)
             }
             OutlinedButton(onClick = actions.onOpenModels, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.settings_open_models))
@@ -132,10 +133,11 @@ private fun PrivacyCard(onDeviceOnly: Boolean, onChange: (Boolean) -> Unit) {
 private fun CapabilityCard(
     capability: Capability,
     state: CapabilityState,
-    resetCount: Int,
-    onDeviceReady: Boolean,
+    ui: SettingsUiState,
     actions: SettingsActions,
 ) {
+    val resetCount = ui.resetCount
+    val onDeviceReady = ui.onDeviceReady(capability)
     val onDevice = state.mode == ProcessingMode.ON_DEVICE
     val title = when (capability) {
         Capability.SPEECH_TO_TEXT -> R.string.settings_capability_stt
@@ -164,6 +166,7 @@ private fun CapabilityCard(
             )
             if (onDevice) {
                 OnDeviceNote(capability, onDeviceReady, actions.onOpenModels)
+                if (capability == Capability.IMAGE_READING && onDeviceReady) ImageModelChoice(ui, actions.onImageModel)
                 return@Column
             }
             Text(stringResource(R.string.settings_provider_label), style = MaterialTheme.typography.labelMedium)
@@ -212,6 +215,29 @@ private fun OnDeviceNote(capability: Capability, ready: Boolean, onOpenModels: (
             Text(stringResource(R.string.settings_open_models))
         }
     }
+}
+
+/** "Automatique" or one installed vision-capable model for on-device image reading. */
+@Composable
+private fun ImageModelChoice(ui: SettingsUiState, onChange: (String?) -> Unit) {
+    Text(stringResource(R.string.settings_image_model_label), style = MaterialTheme.typography.labelMedium)
+    Column(modifier = Modifier.fillMaxWidth().selectableGroup()) {
+        ChoiceRow(
+            selected = ui.imageModelChoice == null,
+            enabled = true,
+            label = stringResource(R.string.settings_image_model_auto),
+            onSelect = { onChange(null) },
+        )
+        ui.imageModels.forEach { option ->
+            ChoiceRow(
+                selected = ui.imageModelChoice == option.id,
+                enabled = true,
+                label = option.name,
+                onSelect = { onChange(option.id) },
+            )
+        }
+    }
+    Text(stringResource(R.string.settings_image_model_hint), style = MaterialTheme.typography.bodySmall)
 }
 
 @Composable

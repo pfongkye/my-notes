@@ -125,6 +125,7 @@
     <string name="capture_type_text">Texte partagé</string>
     <string name="capture_type_mixed">Voix et fichiers</string>
     <string name="card_raw_ocr_title">Texte lu dans le fichier %1$d</string>
+    <string name="card_raw_diagram_failed">Aucun diagramme n\'a pu être construit à partir de cette image.</string>
     <string name="card_raw_ocr_empty">Aucun texte trouvé dans ce fichier.</string>
     <string name="card_diagram_title">Diagramme (Mermaid)</string>
     <string name="card_diagram_note">Code Mermaid lu depuis un diagramme de vos images. Il est dessiné sur votre appareil ; touchez l\'image pour l\'agrandir et pincez pour zoomer.</string>
@@ -133,6 +134,11 @@
     <string name="action_close">Fermer</string>
     <string name="card_diagram_copied">Copié</string>
     <string name="card_images_title">Fichiers source</string>
+    <string name="card_reread">Relire</string>
+    <string name="card_reread_title">Relire les images ?</string>
+    <string name="card_reread_message">Le texte lu dans les images et le diagramme seront remplacés, avec les réglages actuels. Les champs que vous avez modifiés sont conservés.</string>
+    <string name="card_reread_running">Relecture des images…</string>
+    <string name="card_reread_failed">Échec de la lecture : %1$s</string>
     <string name="card_image_description">Image source</string>
     <plurals name="card_pdf_count">
         <item quantity="one">%d PDF</item>
@@ -272,6 +278,9 @@
     <string name="settings_on_device_structuring_ready">Le texte ou la transcription est structuré sur ce téléphone par un modèle installé. Rien n\'est envoyé à cette étape.</string>
     <string name="settings_on_device_image_missing">Aucun modèle capable de lire des images n\'est installé, donc les images et PDF attendent. Installez Gemma 4 E2B dans Modèles d\'IA. Rien n\'est envoyé au cloud en attendant.</string>
     <string name="settings_on_device_image_ready">Les images et PDF sont lus sur ce téléphone par un modèle installé et ne quittent jamais l\'appareil. Seules les premières pages d\'un PDF sont lues et les images sont réduites avant la lecture : les petits caractères peuvent être manqués.</string>
+    <string name="settings_image_model_label">Modèle pour lire les images</string>
+    <string name="settings_image_model_auto">Automatique</string>
+    <string name="settings_image_model_hint">Automatique utilise le premier modèle installé. E4B est plus lent et demande plus de mémoire, mais lit peut-être mieux les dessins.</string>
     <string name="processing_on_device_notification">Transcription sur ce téléphone</string>
 
     <!-- Modules -->

@@ -42,6 +42,27 @@ abstract class CaptureDao {
         updateCaptureStatus(captureId, CaptureStatus.QUEUED, null, now)
     }
 
+    /** Renames a kind of extraction of a file. A row already holding the new kind is replaced. */
+    @Query("UPDATE OR REPLACE extraction SET kind = :to WHERE mediaId = :mediaId AND kind = :from")
+    abstract suspend fun renameExtractionKind(mediaId: String, from: ExtractionKind, to: ExtractionKind)
+
+    /**
+     * Sets the readings (OCR and diagram) of every image, drawing and PDF of a capture aside, as
+     * previous readings, and queues it again. The previous readings are deleted when the new ones are saved. Other extractions, like a voice transcript, stay. Returns false, changing nothing, when
+     * the capture has no such media.
+     */
+    @Transaction
+    open suspend fun markVisualMediaForReread(captureId: String, now: Long): Boolean {
+        val visual = listMedia(captureId).filter { it.kind == MediaKind.IMAGE || it.kind == MediaKind.PDF }
+        if (visual.isEmpty()) return false
+        visual.forEach {
+            renameExtractionKind(it.id, ExtractionKind.OCR, ExtractionKind.OCR_PREVIOUS)
+            renameExtractionKind(it.id, ExtractionKind.DIAGRAM, ExtractionKind.DIAGRAM_PREVIOUS)
+        }
+        updateCaptureStatus(captureId, CaptureStatus.QUEUED, null, now)
+        return true
+    }
+
     @Query("UPDATE capture SET type = :type, updatedAt = :now WHERE id = :id")
     abstract suspend fun updateCaptureType(id: String, type: CaptureType, now: Long)
 

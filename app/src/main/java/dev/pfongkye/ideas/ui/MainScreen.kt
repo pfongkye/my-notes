@@ -175,6 +175,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                     onProvider = settingsViewModel::setProvider,
                     onModel = settingsViewModel::setModel,
                     onResetModel = settingsViewModel::resetModel,
+                    onImageModel = settingsViewModel::setImageModel,
                     onSaveKey = settingsViewModel::saveKey,
                     onRemoveKey = settingsViewModel::removeKey,
                     onHeadsetChange = { enable ->
@@ -286,6 +287,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                 onPlay = detailViewModel::togglePlayback,
                 onDelete = { detailViewModel.delete { route = Route.Library } },
                 onEditDrawing = { mediaId -> route = Route.Draw(DrawTarget.Card(current.cardId, mediaId)) },
+                onReread = detailViewModel::reread,
             )
         }
 

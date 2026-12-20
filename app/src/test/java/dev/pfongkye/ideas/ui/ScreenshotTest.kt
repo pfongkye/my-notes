@@ -616,4 +616,61 @@ class ScreenshotTest {
     fun settingsOnDeviceStructuringAndImagesNotInstalled() = shootScaled("settings-on-device-all-not-installed-font1.3", 1.3f, height = 2600) {
         SettingsScreen(onDeviceAll(false, false), false, null, LanguageChoice.AUTO, LanguageChoice.FR, noActions)
     }
+
+    // On-device diagram reading: model choice, Relire and the Raw line when no diagram could be built.
+
+    private fun imageModelSettings(choice: String?) = onDeviceAll(true, true).copy(
+        imageModels = listOf(ImageModelOption(e2b.id, e2b.displayName), ImageModelOption(e4b.id, e4b.displayName)),
+        imageModelChoice = choice,
+    )
+
+    @Test
+    fun settingsImageModelChoice() = shootScaled("settings-image-model-choice-font1.3", 1.3f, height = 2560) {
+        SettingsScreen(imageModelSettings(e4b.id).copy(onDeviceOnly = true), false, null, LanguageChoice.AUTO, LanguageChoice.FR, noActions)
+    }
+
+    private val rereadSource get() = CardSource(
+        "c1", now, null, null, listOf(picture("r1", Color.rgb(40, 90, 160))), 0, emptyMap(), hasVisualMedia = true,
+    )
+
+    @Test
+    fun cardRereadButton() = shootScaled("card-reread-font1.3", 1.3f, height = 1100) {
+        CardDetailScreen(detail, null, rereadSource, null, {}, {}, { _, _ -> }, {}, {})
+    }
+
+    @Test
+    fun cardRereadConfirmationEn() = cardRereadConfirmation("en")
+
+    @Test
+    fun cardRereadConfirmationFr() = cardRereadConfirmation("fr")
+
+    /** One language per test: a second setContent would keep the first dialog on screen. */
+    private fun cardRereadConfirmation(lang: String) {
+        assumeTrue(System.getProperty("screenshots") == "true")
+        val dir = File(System.getProperty("screenshotDir")!!).apply { mkdirs() }
+        run {
+            RuntimeEnvironment.setQualifiers("+$lang-h1100dp")
+            compose.setContent {
+                IdeasTheme {
+                    val density = LocalDensity.current
+                    CompositionLocalProvider(LocalDensity provides Density(density.density, 1.3f)) {
+                        Box(Modifier.width(360.dp)) {
+                            CardDetailScreen(detail, null, rereadSource, null, {}, {}, { _, _ -> }, {}, {})
+                        }
+                    }
+                }
+            }
+            compose.onNodeWithText(if (lang == "en") "Read again" else "Relire").performClick()
+            compose.onNode(isDialog()).captureRoboImage(File(dir, "card-reread-confirm-font1.3-$lang.png").path)
+        }
+    }
+
+    @Test
+    fun cardRawDiagramFailed() = shootScaled("card-raw-diagram-failed-font1.3", 1.3f, height = 800) {
+        CardDetailScreen(
+            detail, "So I was thinking about the offline sync...", source, null, {}, {}, { _, _ -> }, {}, {},
+            initialView = CardView.RAW,
+            extras = CardExtras(listOf("Capture\nNetwork?\nSend to provider"), emptyList(), diagramFailed = true),
+        )
+    }
 }

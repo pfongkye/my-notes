@@ -265,6 +265,17 @@ class CaptureRepository(
         }
     }
 
+    /**
+     * Reads the images, drawings and PDFs of a capture again with the current settings. Their old
+     * OCR and diagram are dropped and the capture is queued, so the card is refreshed with the new
+     * reading while edited fields are kept. Returns false when the capture has no such media.
+     */
+    suspend fun rereadImages(captureId: String): Boolean {
+        if (!dao.markVisualMediaForReread(captureId, System.currentTimeMillis())) return false
+        queue.retry(captureId)
+        return true
+    }
+
     /** Runs a FAILED capture again, resuming at the step that failed (R3.2). */
     suspend fun retry(captureId: String) {
         dao.updateCaptureStatus(captureId, CaptureStatus.QUEUED, null, System.currentTimeMillis())

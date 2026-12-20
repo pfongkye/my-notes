@@ -32,6 +32,19 @@ object ImageContentParser {
         return ImageContent(text.trim(), mermaid, provider, model)
     }
 
+    /**
+     * The reply of the on-device text pass: plain lines. A model that answers with the old JSON object anyway
+     * is read through its "text" field. Code fences are removed. Never throws: an empty reply means no text.
+     */
+    fun parsePlainText(raw: String): String {
+        val trimmed = raw.trim()
+        if (trimmed.startsWith("{")) {
+            ModelJson.extractObject(trimmed)?.let { obj -> ModelJson.text(obj["text"])?.let { return it.trim() } }
+        }
+        val lines = trimmed.lines().filterNot { it.trim().startsWith("```") }
+        return lines.joinToString("\n") { it.trimEnd() }.trim()
+    }
+
     /** Models sometimes wrap the source in a code fence even when told not to. */
     private fun cleanMermaid(source: String): String =
         source.trim().removePrefix("```mermaid").removePrefix("```").removeSuffix("```").trim()

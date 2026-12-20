@@ -40,6 +40,18 @@ object OnDeviceModelPolicy {
             .filter { it.runtime == ModelRuntime.LITERT_LM && it.task == ModelTask.TEXT_IMAGE && isInstalled(it) }
             .sortedByDescending { it.supportsAudio }
             .firstOrNull()
+
+    /** The installed models that can be chosen for image reading, in catalogue order. */
+    fun imageModels(catalogue: ModelCatalogue, isInstalled: (CatalogueModel) -> Boolean): List<CatalogueModel> =
+        catalogue.models.filter { it.runtime == ModelRuntime.LITERT_LM && it.task == ModelTask.TEXT_IMAGE && isInstalled(it) }
+
+    /**
+     * The model for image reading: the one the user chose when it is still installed, else the automatic
+     * pick of [pickModel]. A model that was uninstalled after being chosen silently means automatic.
+     */
+    fun pickImageModel(catalogue: ModelCatalogue, chosenId: String?, isInstalled: (CatalogueModel) -> Boolean): CatalogueModel? =
+        chosenId?.let { id -> imageModels(catalogue, isInstalled).firstOrNull { it.id == id } }
+            ?: pickModel(catalogue, isInstalled)
 }
 
 /**

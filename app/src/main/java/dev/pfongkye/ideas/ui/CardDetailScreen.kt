@@ -58,6 +58,7 @@ fun CardDetailScreen(
     initialEditing: Boolean = false,
     extras: CardExtras = CardExtras(),
     onEditDrawing: (mediaId: String) -> Unit = {},
+    onReread: () -> Unit = {},
 ) {
     var view by rememberSaveable { mutableStateOf(initialView) }
     var editing by rememberSaveable { mutableStateOf(initialEditing) }
@@ -122,7 +123,7 @@ fun CardDetailScreen(
                 }
             }
             when {
-                view == CardView.RAW -> RawView(transcript, extras.ocr)
+                view == CardView.RAW -> RawView(transcript, extras.ocr, extras.diagramFailed)
                 editing -> EditForm(
                     initial = card.toForm(),
                     onCancel = { editing = false },
@@ -132,7 +133,7 @@ fun CardDetailScreen(
             }
             if (view == CardView.STRUCTURED && !editing) DiagramSection(extras.diagrams)
             SourceSection(source, playingId, onPlay)
-            SourceImages(source, onEditDrawing)
+            SourceImages(source, onEditDrawing, onReread)
             OutlinedButton(onClick = { confirmDelete = true }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.action_delete))
             }
@@ -212,7 +213,7 @@ private fun LabeledText(label: String, value: String) {
 }
 
 @Composable
-private fun RawView(transcript: String?, ocr: List<String>) {
+private fun RawView(transcript: String?, ocr: List<String>, diagramFailed: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.card_raw_title), style = MaterialTheme.typography.titleSmall)
         Text(stringResource(R.string.card_raw_note), style = MaterialTheme.typography.bodySmall)
@@ -225,6 +226,9 @@ private fun RawView(transcript: String?, ocr: List<String>) {
         ocr.forEachIndexed { index, text ->
             Text(stringResource(R.string.card_raw_ocr_title, index + 1), style = MaterialTheme.typography.labelMedium)
             SelectionContainer { Text(text.ifBlank { stringResource(R.string.card_raw_ocr_empty) }, style = MaterialTheme.typography.bodyMedium) }
+        }
+        if (diagramFailed) {
+            Text(stringResource(R.string.card_raw_diagram_failed), style = MaterialTheme.typography.bodyMedium)
         }
     }
 }
