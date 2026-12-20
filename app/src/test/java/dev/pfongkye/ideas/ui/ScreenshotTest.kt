@@ -48,6 +48,8 @@ import dev.pfongkye.ideas.data.CardStatus
 import dev.pfongkye.ideas.data.LanguageChoice
 import dev.pfongkye.ideas.data.MediaKind
 import dev.pfongkye.ideas.draw.DrawTool
+import dev.pfongkye.ideas.modules.AppModule
+import dev.pfongkye.ideas.modules.ModuleTabs
 import dev.pfongkye.ideas.draw.DrawingState
 import dev.pfongkye.ideas.draw.DrawnStroke
 import dev.pfongkye.ideas.draw.PendingDrawing
@@ -103,7 +105,7 @@ class ScreenshotTest {
         structuring = CapabilityState(ProcessingMode.CLOUD, Provider.OPENAI, "gpt-5.4-mini"),
         keySaved = mapOf(Provider.GEMINI to true, Provider.OPENAI to false),
     )
-    private val noActions = SettingsActions({}, {}, {}, { _, _ -> }, { _, _ -> }, { _, _ -> }, {}, { _, _ -> }, {}, {}, {}, {})
+    private val noActions = SettingsActions({}, {}, {}, {}, { _, _ -> }, { _, _ -> }, { _, _ -> }, {}, { _, _ -> }, {}, {}, {}, {})
 
     /** A synthetic picture, so the thumbnails have something to show without bundling a photo. */
     private fun picture(name: String, color: Int): File {
@@ -142,6 +144,30 @@ class ScreenshotTest {
     }
 
     private val attach = AttachActions({}, {}, {})
+
+    private fun tabs() = ModuleTabs.visible(setOf(AppModule.PDF_FORMS.id))
+
+    @Test
+    fun modulesOff() = shootScaled("settings-modules-off", 1.3f, height = 800) {
+        ModulesScreen(emptySet(), { _, _ -> }, {})
+    }
+
+    @Test
+    fun modulesOn() = shootScaled("settings-modules-on", 1.3f, height = 800) {
+        ModulesScreen(setOf(AppModule.PDF_FORMS.id), { _, _ -> }, {})
+    }
+
+    @Test
+    fun notesWithBar() = shootScaled("notes-with-bar", 1.3f, height = 800) {
+        ModuleHost(tabs(), AppModule.NOTES, showBar = true, onSelect = {}, notes = {
+            LibraryScreen(false, 0, null, cards, pending, null, { QueuedReason.MISSING_KEY }, attach, {}, {}, {}, {}, {}, {}, {})
+        }, pdf = {})
+    }
+
+    @Test
+    fun pdfEmptyWithBar() = shootScaled("pdf-empty-with-bar", 1.3f, height = 800) {
+        ModuleHost(tabs(), AppModule.PDF_FORMS, showBar = true, onSelect = {}, notes = {}, pdf = { PdfHomeScreen() })
+    }
 
     @Test
     fun library() = shoot("library") {
