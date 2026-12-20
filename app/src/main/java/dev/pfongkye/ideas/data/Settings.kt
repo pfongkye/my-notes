@@ -7,6 +7,7 @@ import dev.pfongkye.ideas.ai.AiConfig
 import dev.pfongkye.ideas.ai.Capability
 import dev.pfongkye.ideas.ai.ProcessingMode
 import dev.pfongkye.ideas.ai.Provider
+import dev.pfongkye.ideas.ai.ondevice.LoadMarker
 import dev.pfongkye.ideas.ai.ondevice.ModelPrefs
 
 /** A language preference. [tag] is a BCP-47 tag, or null to follow the device language. */
@@ -23,7 +24,7 @@ enum class LanguageChoice(val tag: String?) {
     }
 }
 
-class Settings(context: Context) : AiConfig, ModelPrefs {
+class Settings(context: Context) : AiConfig, ModelPrefs, LoadMarker {
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
@@ -93,6 +94,11 @@ class Settings(context: Context) : AiConfig, ModelPrefs {
     override fun setLicenseAccepted(modelId: String, accepted: Boolean) =
         prefs.edit { if (accepted) putBoolean("model_license_$modelId", true) else remove("model_license_$modelId") }
 
+    /** The model file whose load started and did not finish, kept across a process death (see [LoadMarker]). */
+    override var loadingPath: String?
+        get() = prefs.getString(KEY_LOADING_MODEL, null)
+        set(value) = prefs.edit(commit = true) { if (value == null) remove(KEY_LOADING_MODEL) else putString(KEY_LOADING_MODEL, value) }
+
     override fun lastBenchmarkJson(modelId: String): String? = prefs.getString("model_benchmark_$modelId", null)
 
     override fun setLastBenchmarkJson(modelId: String, json: String?) =
@@ -122,6 +128,7 @@ class Settings(context: Context) : AiConfig, ModelPrefs {
         const val KEY_ON_DEVICE_ONLY = "on_device_only"
         const val KEY_SPEECH_LANGUAGE = "speech_language"
         const val KEY_IMAGE_MODEL = "ondevice_image_model"
+        const val KEY_LOADING_MODEL = "ondevice_loading_model"
         const val KEY_ALLOW_MOBILE_DATA = "models_allow_mobile_data"
         const val KEY_MODULES = "enabled_modules"
         const val KEY_HEADSET_TRIGGER = "headset_trigger_enabled"

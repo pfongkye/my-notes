@@ -257,6 +257,41 @@ class ProcessingPipelineTest {
     }
 
     @Test
+    fun lowMemoryStaysProcessingWhileRetriesRemainThenFailsWithAKeyAndNoPromiseOfARetry() = runTest {
+        val gib = 1024L * 1024 * 1024
+        val low = AiException.OnDeviceLowMemory("Gemma 4 E4B", 3 * gib, 4 * gib, dev.pfongkye.ideas.ai.LowMemoryReason.LOW_FREE_MEMORY, "Gemma 4 E2B")
+        val providers = FakeProviders(sttFn = { _, _ -> throw low })
+        val store = FakeStore(audio())
+
+        val first = pipeline(store, providers).run("c1")
+        assertTrue(first is PipelineOutcome.Retry)
+        assertEquals(CaptureStatus.PROCESSING, store.status)
+        assertNull(store.error)
+
+        val last = pipeline(store, providers).run("c1", isLastAttempt = true)
+        assertEquals(CaptureStatus.FAILED, store.status)
+        assertEquals("ERR:low_memory|Gemma 4 E4B|${3 * gib}|${4 * gib}|Gemma 4 E2B", store.error)
+        assertEquals(store.error, (last as PipelineOutcome.Failed).error)
+        assertFalse(store.error!!.contains("will retry"))
+    }
+
+    @Test
+    fun aPhoneTooSmallForTheModelFailsAtOnceWithoutRetries() = runTest {
+        val low = AiException.OnDeviceLowMemory("Gemma 4 E4B", 7 * 1024L * 1024 * 1024, 12 * 1024L * 1024 * 1024, dev.pfongkye.ideas.ai.LowMemoryReason.DEVICE_TOO_SMALL)
+        val store = FakeStore(audio())
+        assertTrue(pipeline(store, FakeProviders(sttFn = { _, _ -> throw low })).run("c1") is PipelineOutcome.Failed)
+        assertEquals(CaptureStatus.FAILED, store.status)
+        assertTrue(store.error!!.startsWith("ERR:low_memory_device|"))
+    }
+
+    @Test
+    fun onDeviceErrorsAreStoredAsKeys() = runTest {
+        val store = FakeStore(audio())
+        pipeline(store, FakeProviders(structureFn = { throw AiException.OnDeviceInputTooLong() })).run("c1")
+        assertEquals("ERR:input_too_long", store.error)
+    }
+
+    @Test
     fun unexpectedExceptionFailsTheCaptureWithAFixedMessage() = runTest {
         val providers = FakeProviders(sttFn = { _, _ -> throw java.io.IOException("secret-key-123") })
         val store = FakeStore(audio())

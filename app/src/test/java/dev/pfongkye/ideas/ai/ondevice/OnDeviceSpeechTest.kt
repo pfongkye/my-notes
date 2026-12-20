@@ -48,6 +48,7 @@ class OnDeviceSpeechTest {
         replies: List<String> = listOf("hello there"),
         installed: Boolean = true,
         available: Long = 16L * DeviceInfo.GIB,
+        lowMemory: Boolean = false,
         decodeFails: Boolean = false,
     ): Harness {
         val store = ModelStore(tempDir())
@@ -59,7 +60,7 @@ class OnDeviceSpeechTest {
         var closes = 0
         val engines = mutableListOf<FakeSpeechEngine>()
         val prompts = mutableListOf<String>()
-        val runtime = onDeviceRuntime(FakeDeviceProbe(availableRamBytes = available)) { _, _ ->
+        val runtime = onDeviceRuntime(FakeDeviceProbe(availableRamBytes = available, lowMemory = lowMemory)) { _, _ ->
             loads++
             FakeSpeechEngine(ArrayDeque(replies), prompts) { closes++ }.also { engines += it }
         }
@@ -71,13 +72,6 @@ class OnDeviceSpeechTest {
     fun pickModelNeedsAnInstalledAudioModel() {
         assertEquals("gemma-4-e2b-it", OnDeviceSpeechPolicy.pickModel(catalogue) { true }?.id)
         assertNull(OnDeviceSpeechPolicy.pickModel(catalogue) { it.id == "text-only" })
-    }
-
-    @Test
-    fun memoryCheckNeedsTheFileSizePlusHeadroom() {
-        val file = 2_500_000_000L
-        assertFalse(OnDeviceSpeechPolicy.hasMemoryToLoad(file, file))
-        assertTrue(OnDeviceSpeechPolicy.hasMemoryToLoad(file + OnDeviceSpeechPolicy.LOAD_HEADROOM_BYTES, file))
     }
 
     @Test
@@ -149,7 +143,7 @@ class OnDeviceSpeechTest {
 
     @Test
     fun lowMemoryIsARetryableErrorBeforeLoading() = runTest {
-        val h = harness(available = 100)
+        val h = harness(lowMemory = true)
         try {
             h.speech.transcribe(File("a.m4a"), null)
             fail("expected OnDeviceLowMemory")

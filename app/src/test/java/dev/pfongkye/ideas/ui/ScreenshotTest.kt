@@ -56,6 +56,8 @@ import dev.pfongkye.ideas.draw.PendingDrawing
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
+import dev.pfongkye.ideas.ai.AiException
+import dev.pfongkye.ideas.ai.LowMemoryReason
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -183,6 +185,20 @@ class ScreenshotTest {
             CaptureItem("i1", now + 3000, CaptureStatus.FAILED, "Image reading failed: the file is too large for the provider", null, null, CaptureType.IMAGE, setOf(MediaKind.IMAGE), photo),
             CaptureItem("i2", now + 2000, CaptureStatus.QUEUED, null, 30_000, null, CaptureType.MIXED, setOf(MediaKind.AUDIO, MediaKind.IMAGE), photo),
             CaptureItem("i3", now + 1000, CaptureStatus.PROCESSING, null, null, null, CaptureType.PDF, setOf(MediaKind.PDF)),
+        )
+        LibraryScreen(
+            false, 0, null, emptyList(), items, null, { QueuedReason.WAITING }, attach, {}, {}, {}, {}, {}, {}, {},
+        )
+    }
+
+    @Test
+    fun libraryLowMemoryFailure() = shootScaled("library-low-memory-failure", 1.3f, height = 1250) {
+        val gib = 1024L * 1024 * 1024
+        val e4b = AiException.OnDeviceLowMemory("Gemma 4 E4B", (3.2 * gib).toLong(), (3.9 * gib).toLong(), LowMemoryReason.LOW_FREE_MEMORY, "Gemma 4 E2B")
+        val e2b = AiException.OnDeviceLowMemory("Gemma 4 E2B", (1.1 * gib).toLong(), (2.2 * gib).toLong(), LowMemoryReason.LOW_FREE_MEMORY)
+        val items = listOf(
+            CaptureItem("p1", now + 2000, CaptureStatus.FAILED, e4b.toStoredError(), null, null, CaptureType.PDF, setOf(MediaKind.PDF)),
+            CaptureItem("p2", now + 1000, CaptureStatus.FAILED, e2b.toStoredError(), null, null, CaptureType.PDF, setOf(MediaKind.PDF)),
         )
         LibraryScreen(
             false, 0, null, emptyList(), items, null, { QueuedReason.WAITING }, attach, {}, {}, {}, {}, {}, {}, {},

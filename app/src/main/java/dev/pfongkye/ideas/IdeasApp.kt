@@ -8,6 +8,7 @@ import dev.pfongkye.ideas.ai.KeystoreSecretStore
 import dev.pfongkye.ideas.ai.SettingsProviderRegistry
 import dev.pfongkye.ideas.ai.ondevice.AndroidDeviceProbe
 import dev.pfongkye.ideas.ai.ondevice.AndroidImagePreparer
+import dev.pfongkye.ideas.ai.ondevice.BenchmarkResult
 import dev.pfongkye.ideas.ai.ondevice.CatalogueModel
 import dev.pfongkye.ideas.ai.ondevice.LiteRtLmEngineFactory
 import dev.pfongkye.ideas.ai.ondevice.LiteRtLmOnDeviceEngineFactory
@@ -17,6 +18,9 @@ import dev.pfongkye.ideas.ai.ondevice.ModelBenchmarkRunner
 import dev.pfongkye.ideas.ai.ondevice.ModelCatalogue
 import dev.pfongkye.ideas.ai.ondevice.ModelDownloadScheduler
 import dev.pfongkye.ideas.ai.ondevice.ModelDownloader
+import dev.pfongkye.ideas.ai.ondevice.ModelMemoryProfile
+import dev.pfongkye.ideas.ai.ondevice.ModelRuntime
+import dev.pfongkye.ideas.ai.ondevice.ModelTask
 import dev.pfongkye.ideas.ai.ondevice.ModelStore
 import dev.pfongkye.ideas.ai.ondevice.OnDeviceSpeechPolicy
 import dev.pfongkye.ideas.ai.ondevice.OnDeviceImageReader
@@ -74,7 +78,25 @@ class AppContainer(app: Application) {
         token = { secrets.getNamed(HF_TOKEN_NAME) },
     )
     val modelDownloads = ModelDownloadScheduler(app, settings)
-    val onDeviceRuntime = OnDeviceRuntime(LiteRtLmOnDeviceEngineFactory(), app.cacheDir, deviceProbe)
+    val onDeviceRuntime = OnDeviceRuntime(
+        factory = LiteRtLmOnDeviceEngineFactory(),
+        cacheDir = app.cacheDir,
+        probe = deviceProbe,
+        installedModels = {
+            modelCatalogue.models.filter { it.runtime == ModelRuntime.LITERT_LM && modelStore.isInstalled(it) }.map { model ->
+                val file = modelStore.installedFile(model)
+                ModelMemoryProfile(
+                    path = file.path,
+                    name = model.displayName,
+                    fileBytes = file.length(),
+                    minRamGb = model.minRamGb,
+                    benchmark = BenchmarkResult.fromJson(settings.lastBenchmarkJson(model.id)),
+                    readsImages = model.task == ModelTask.TEXT_IMAGE,
+                )
+            }
+        },
+        loadMarker = settings,
+    )
     val modelBenchmarkRunner = ModelBenchmarkRunner(
         catalogue = modelCatalogue,
         store = modelStore,

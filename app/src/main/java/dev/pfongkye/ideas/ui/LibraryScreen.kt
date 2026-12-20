@@ -202,7 +202,7 @@ private fun CaptureRow(
             }
             Text(captureStatusText(item, queuedReason, context), style = MaterialTheme.typography.bodySmall)
             item.error?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                Text(storedErrorText(context, it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (item.status == CaptureStatus.FAILED) {

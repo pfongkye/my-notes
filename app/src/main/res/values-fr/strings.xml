@@ -296,4 +296,17 @@
     <string name="modules_intro">Les modules supplémentaires ajoutent un onglet dans une barre en bas de l\'écran. Notes est toujours là. Désactiver un module masque son onglet et conserve ses données.</string>
     <string name="pdf_empty_title">Le remplissage de formulaires PDF arrive</string>
     <string name="pdf_empty_body">Bientôt, vous pourrez ouvrir ici un formulaire scolaire ou administratif, le remplir à la voix et au stylet, puis le signer. Il n\'y a encore rien à faire sur cet écran. Notes fonctionne comme avant.</string>
+    <string name="error_low_memory">Pas assez de mémoire libre pour lancer %1$s : %2$s disponibles, environ %3$s nécessaires. Fermez d\'autres applications, puis touchez Réessayer.</string>
+    <string name="error_low_memory_alternative">%1$s demande moins de mémoire. Pour l\'utiliser pour les images et les PDF, choisissez-le dans %2$s → %3$s.</string>
+    <string name="error_low_memory_device">Ce téléphone n\'a pas assez de mémoire pour %1$s : %2$s au total, environ %3$s nécessaires.</string>
+    <string name="error_input_too_long">Cette capture est trop longue pour être structurée sur l\'appareil.</string>
+    <string name="error_vision_unavailable">Ce téléphone ne peut pas lancer la lecture d\'images sur l\'appareil.</string>
+    <string name="error_model_not_installed">Aucun modèle sur l\'appareil n\'est installé pour cette étape. Installez-en un dans Modèles d\'IA.</string>
+    <string name="error_busy">Le modèle sur l\'appareil est utilisé par une autre tâche. Touchez Réessayer dans un instant.</string>
+    <string name="error_audio_decode">L\'enregistrement n\'a pas pu être décodé.</string>
+    <string name="error_empty_transcript">Aucune parole n\'a été détectée dans l\'enregistrement.</string>
+    <string name="error_empty_content">Aucun texte n\'a été trouvé dans la capture.</string>
+    <string name="error_missing_media">Un fichier de cette capture est introuvable.</string>
+    <string name="error_missing_audio">Le fichier de l\'enregistrement est introuvable.</string>
+    <string name="error_unexpected">Le traitement a échoué de façon inattendue.</string>
 </resources>
