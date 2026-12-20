@@ -44,7 +44,7 @@
     <string name="library_ideas_title">Idées</string>
     <string name="library_card_untitled">Idée sans titre</string>
     <string name="status_queued_on_device_only">Enregistré. En attente car « Confidentialité : sur l\'appareil uniquement » est activé</string>
-    <string name="status_queued_on_device_mode">Enregistré. En attente car une étape est réglée sur l\'appareil, ce qui n\'est pas encore disponible pour elle</string>
+    <string name="status_queued_on_device_mode">Enregistré. En attente car une étape est réglée sur l\'appareil et son modèle n\'est pas installé (voir Modèles d\'IA)</string>
     <string name="status_queued_missing_key">Enregistré. En attente d\'une clé d\'API (voir Réglages)</string>
     <string name="status_queued_waiting">Enregistré. En attente d\'une connexion réseau</string>
     <string name="card_status_inbox">À trier</string>
@@ -72,12 +72,11 @@
     <string name="settings_title">Réglages</string>
     <string name="settings_ai_title">Traitement par IA</string>
     <string name="settings_on_device_only_title">Confidentialité : sur l\'appareil uniquement</string>
-    <string name="settings_on_device_only_description">Activé, rien n\'est jamais envoyé à un fournisseur cloud. Les notes vocales peuvent quand même être transcrites sur ce téléphone, mais les fiches ne sont pas écrites tant que la structuration ne tourne pas sur l\'appareil : les enregistrements restent en attente.</string>
+    <string name="settings_on_device_only_description">Activé, rien n\'est jamais envoyé à un fournisseur cloud. Chaque étape réglée sur l\'appareil tourne sur ce téléphone. Une capture n\'est terminée sans réseau que si toutes les étapes dont elle a besoin sont sur l\'appareil et que leur modèle est installé. Sinon elle reste en attente.</string>
     <string name="settings_capability_stt">Transcription vocale</string>
     <string name="settings_capability_structuring">Structuration</string>
     <string name="settings_mode_cloud">Cloud</string>
     <string name="settings_mode_on_device">Sur l\'appareil</string>
-    <string name="settings_mode_on_device_unavailable">Sur l\'appareil : disponible dans une prochaine version</string>
     <string name="settings_provider_label">Fournisseur</string>
     <string name="settings_model_label">Nom du modèle</string>
     <string name="settings_capability_image_reading">Lecture d\'images et de PDF</string>
@@ -268,6 +267,10 @@
     <string name="models_test_error_audio">L\'enregistrement n\'a pas pu être lu.</string>
     <string name="models_test_error_other">La transcription a échoué.</string>
     <string name="settings_on_device_stt_missing">Aucun modèle vocal n\'est installé, donc les enregistrements attendent. Installez Gemma 4 E2B dans Modèles d\'IA. Rien n\'est envoyé au cloud en attendant.</string>
-    <string name="settings_on_device_stt_ready">La parole est transcrite sur ce téléphone par un modèle installé. L\'audio ne quitte jamais l\'appareil. La structuration utilise encore le cloud : le texte de la transcription lui est envoyé.</string>
+    <string name="settings_on_device_stt_ready">La parole est transcrite sur ce téléphone par un modèle installé. L\'audio ne quitte jamais l\'appareil. Le texte obtenu ne quitte l\'appareil que si la structuration est réglée sur le cloud.</string>
+    <string name="settings_on_device_structuring_missing">Aucun modèle n\'est installé, donc la structuration attend. Installez Gemma 4 E2B dans Modèles d\'IA. Rien n\'est envoyé au cloud en attendant.</string>
+    <string name="settings_on_device_structuring_ready">Le texte ou la transcription est structuré sur ce téléphone par un modèle installé. Rien n\'est envoyé à cette étape.</string>
+    <string name="settings_on_device_image_missing">Aucun modèle capable de lire des images n\'est installé, donc les images et PDF attendent. Installez Gemma 4 E2B dans Modèles d\'IA. Rien n\'est envoyé au cloud en attendant.</string>
+    <string name="settings_on_device_image_ready">Les images et PDF sont lus sur ce téléphone par un modèle installé et ne quittent jamais l\'appareil. Seules les premières pages d\'un PDF sont lues et les images sont réduites avant la lecture : les petits caractères peuvent être manqués.</string>
     <string name="processing_on_device_notification">Transcription sur ce téléphone</string>
 </resources>

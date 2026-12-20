@@ -19,6 +19,7 @@ import dev.pfongkye.ideas.ai.ondevice.ModelDownloader
 import dev.pfongkye.ideas.ai.ondevice.ModelStore
 import dev.pfongkye.ideas.ai.ondevice.OnDeviceSpeechPolicy
 import dev.pfongkye.ideas.ai.ondevice.OnDeviceImageReader
+import dev.pfongkye.ideas.ai.ondevice.OnDeviceModelPolicy
 import dev.pfongkye.ideas.ai.ondevice.OnDeviceRuntime
 import dev.pfongkye.ideas.ai.ondevice.OnDeviceSpeechToText
 import dev.pfongkye.ideas.ai.ondevice.OnDeviceStructurer
@@ -117,6 +118,9 @@ class AppContainer(app: Application) {
 
     /** True when a model that can transcribe is installed, so on-device speech-to-text can run. */
     fun onDeviceSpeechReady(): Boolean = OnDeviceSpeechPolicy.pickModel(modelCatalogue, modelStore::isInstalled) != null
+
+    /** True when a model that can structure text and read images is installed. */
+    fun onDeviceModelReady(): Boolean = OnDeviceModelPolicy.pickModel(modelCatalogue, modelStore::isInstalled) != null
 
     companion object {
         /** Name of the Hugging Face token in the [dev.pfongkye.ideas.ai.SecretStore]. */

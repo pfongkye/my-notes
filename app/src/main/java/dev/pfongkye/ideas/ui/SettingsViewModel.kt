@@ -23,6 +23,8 @@ data class SettingsUiState(
     val keySaved: Map<Provider, Boolean>,
     /** True when a model that can transcribe is installed, so the on-device option can run. */
     val onDeviceSpeechReady: Boolean = false,
+    /** True when a model that can structure text and read images is installed. */
+    val onDeviceModelReady: Boolean = false,
     /** Bumped when a model name is reset, so the text field reloads the default. */
     val resetCount: Int = 0,
 ) {
@@ -31,6 +33,10 @@ data class SettingsUiState(
         Capability.STRUCTURING -> structuring
         Capability.IMAGE_READING -> imageReading
     }
+
+    /** Whether the on-device option of [capability] has an installed model to run. */
+    fun onDeviceReady(capability: Capability) =
+        if (capability == Capability.SPEECH_TO_TEXT) onDeviceSpeechReady else onDeviceModelReady
 }
 
 private val PRINTABLE_ASCII = 0x21..0x7E
@@ -102,6 +108,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         imageReading = capabilityState(Capability.IMAGE_READING),
         keySaved = Provider.entries.associateWith { secrets.has(it) },
         onDeviceSpeechReady = container.onDeviceSpeechReady(),
+        onDeviceModelReady = container.onDeviceModelReady(),
         resetCount = resetCount,
     )
 

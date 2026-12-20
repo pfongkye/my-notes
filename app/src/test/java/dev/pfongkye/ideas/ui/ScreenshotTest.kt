@@ -541,4 +541,22 @@ class ScreenshotTest {
             false, null, LanguageChoice.AUTO, LanguageChoice.FR, noActions,
         )
     }
+
+    private fun onDeviceAll(speechReady: Boolean, modelReady: Boolean) = settings.copy(
+        speechToText = CapabilityState(ProcessingMode.ON_DEVICE, Provider.GEMINI, "gemini-3.8-flash"),
+        structuring = CapabilityState(ProcessingMode.ON_DEVICE, Provider.GEMINI, "gemini-3.8-flash"),
+        imageReading = CapabilityState(ProcessingMode.ON_DEVICE, Provider.GEMINI, "gemini-3.8-flash"),
+        onDeviceSpeechReady = speechReady,
+        onDeviceModelReady = modelReady,
+    )
+
+    @Test
+    fun settingsOnDeviceStructuringAndImagesInstalled() = shootScaled("settings-on-device-all-installed-font1.3", 1.3f, height = 2600) {
+        SettingsScreen(onDeviceAll(true, true).copy(onDeviceOnly = true), false, null, LanguageChoice.AUTO, LanguageChoice.FR, noActions)
+    }
+
+    @Test
+    fun settingsOnDeviceStructuringAndImagesNotInstalled() = shootScaled("settings-on-device-all-not-installed-font1.3", 1.3f, height = 2600) {
+        SettingsScreen(onDeviceAll(false, false), false, null, LanguageChoice.AUTO, LanguageChoice.FR, noActions)
+    }
 }

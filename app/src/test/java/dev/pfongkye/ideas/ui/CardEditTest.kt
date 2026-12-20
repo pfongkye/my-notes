@@ -61,7 +61,7 @@ class CardEditTest {
     @Test
     fun queuedReasonPicksTheMostSpecificCause() {
         assertEquals(QueuedReason.ON_DEVICE_ONLY, queuedReason(FakeConfig(onDeviceOnly = true)) { true })
-        assertEquals(QueuedReason.ON_DEVICE_MODE, queuedReason(FakeConfig(mode = ProcessingMode.ON_DEVICE)) { true })
+        assertEquals(QueuedReason.ON_DEVICE_MODE, queuedReason(FakeConfig(mode = ProcessingMode.ON_DEVICE), onDeviceReady = { false }) { true })
         assertEquals(QueuedReason.MISSING_KEY, queuedReason(FakeConfig()) { false })
         assertEquals(QueuedReason.WAITING, queuedReason(FakeConfig()) { true })
     }
@@ -85,8 +85,16 @@ class CardEditTest {
         val voice = requiredCapabilities(listOf(MediaKind.AUDIO))
         val image = requiredCapabilities(listOf(MediaKind.IMAGE))
         assertEquals(QueuedReason.WAITING, queuedReason(imageOff, voice) { true })
-        assertEquals(QueuedReason.ON_DEVICE_MODE, queuedReason(imageOff, image) { true })
-        assertEquals(QueuedReason.ON_DEVICE_MODE, queuedReason(imageOff) { true })
+        assertEquals(QueuedReason.ON_DEVICE_MODE, queuedReason(imageOff, image, onDeviceReady = { false }) { true })
+        assertEquals(QueuedReason.ON_DEVICE_MODE, queuedReason(imageOff, onDeviceReady = { false }) { true })
+    }
+
+    @Test
+    fun onDeviceStepWithAnInstalledModelIsNotHeldUpByTheModeNorByAKey() {
+        val onDevice = FakeConfig(mode = ProcessingMode.ON_DEVICE)
+        assertEquals(QueuedReason.WAITING, queuedReason(onDevice, onDeviceReady = { true }) { false })
+        // Only the steps that are on-device are checked for a model.
+        assertEquals(QueuedReason.ON_DEVICE_MODE, queuedReason(onDevice, onDeviceReady = { it != Capability.IMAGE_READING }) { true })
     }
 
     @Test

@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.pfongkye.ideas.IdeasApp
+import dev.pfongkye.ideas.ai.Capability
 import dev.pfongkye.ideas.ai.Provider
 import dev.pfongkye.ideas.capture.CameraFiles
 import dev.pfongkye.ideas.data.CaptureStatus
@@ -66,7 +67,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Only the AI steps this capture needs are checked, so an image-reading setting does not hold up a voice note. */
     fun queuedReason(item: CaptureItem): QueuedReason =
-        queuedReason(container.settings, requiredCapabilities(item.mediaKinds)) { provider: Provider ->
+        queuedReason(container.settings, requiredCapabilities(item.mediaKinds), onDeviceReady = { capability ->
+            if (capability == Capability.SPEECH_TO_TEXT) container.onDeviceSpeechReady() else container.onDeviceModelReady()
+        }) { provider: Provider ->
             container.secrets.has(provider)
         }
 
