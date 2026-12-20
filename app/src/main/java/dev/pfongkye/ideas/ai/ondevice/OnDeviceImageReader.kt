@@ -32,10 +32,12 @@ class OnDeviceImageReader(
     private val store: ModelStore,
     private val runtime: OnDeviceRuntime,
     private val prompts: PromptLoader,
+    /** The image-reading model the user chose in Settings, or null for automatic. */
+    private val chosenModelId: () -> String? = { null },
     private val preparer: ImagePreparer,
 ) : ImageReader {
     override suspend fun read(file: File, mimeType: String, lang: String?): ImageContent {
-        val model = OnDeviceModelPolicy.pickModel(catalogue, store::isInstalled)
+        val model = OnDeviceModelPolicy.pickImageModel(catalogue, chosenModelId(), store::isInstalled)
             ?: throw AiException.ModelNotInstalled(Capability.IMAGE_READING)
         val textPrompt = prompts.load(PromptNames.READ_TEXT_ON_DEVICE).render(mapOf("language" to (lang ?: "auto")))
         val prepared = withContext(Dispatchers.IO) { guarded { preparer.prepare(file, mimeType) } }

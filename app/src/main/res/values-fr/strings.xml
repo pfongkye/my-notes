@@ -278,5 +278,8 @@
     <string name="settings_on_device_structuring_ready">Le texte ou la transcription est structuré sur ce téléphone par un modèle installé. Rien n\'est envoyé à cette étape.</string>
     <string name="settings_on_device_image_missing">Aucun modèle capable de lire des images n\'est installé, donc les images et PDF attendent. Installez Gemma 4 E2B dans Modèles d\'IA. Rien n\'est envoyé au cloud en attendant.</string>
     <string name="settings_on_device_image_ready">Les images et PDF sont lus sur ce téléphone par un modèle installé et ne quittent jamais l\'appareil. Seules les premières pages d\'un PDF sont lues et les images sont réduites avant la lecture : les petits caractères peuvent être manqués.</string>
+    <string name="settings_image_model_label">Modèle pour lire les images</string>
+    <string name="settings_image_model_auto">Automatique</string>
+    <string name="settings_image_model_hint">Automatique utilise le premier modèle installé. E4B est plus lent et demande plus de mémoire, mais lit peut-être mieux les dessins.</string>
     <string name="processing_on_device_notification">Transcription sur ce téléphone</string>
 </resources>

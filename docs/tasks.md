@@ -75,6 +75,11 @@ Step 3: on-device structuring and image reading with Gemma (built, device test p
 - [x] Settings enables On-device for structuring and image reading, with the not-installed prompt, new disclosure texts and privacy-switch text. Screenshots in `docs/pr-screenshots/m6-ondevice-structuring/`.
 - [x] Test transcription: model picker and per-chunk view.
 - [ ] Device test: structuring and image reading quality and speed, vision on GPU, memory, PDF pages, the cause of the garbled sentence near the first chunk boundary (decisions.md).
+Step 3b: on-device diagrams (built, device test pending: nothing ran on a phone; a first on-device test read text but built no Mermaid workflow). (R3.4, R3.8, R8.20, R8.21)
+- [x] Two-pass reading, `MermaidValidator`, retry once, Raw view line when no diagram could be built.
+- [x] Relire button with confirmation, keeping user edits.
+- [x] Image-reading model choice in Settings (Automatic or an installed vision model) with fallback. Screenshots in `docs/pr-screenshots/ondevice-mermaid/` (en and fr).
+- [ ] Device test: diagram quality of E2B and E4B on hand-drawn sketches (unproven), speed and memory of switching models.
 Step 4:
 - [ ] Compare cloud and on-device output on the fixture set and write down the findings.
 - [ ] Embeddings on device.

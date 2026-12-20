@@ -14,6 +14,9 @@ import kotlinx.coroutines.launch
 
 data class CapabilityState(val mode: ProcessingMode, val provider: Provider, val model: String)
 
+/** An installed model that can read images. */
+data class ImageModelOption(val id: String, val name: String)
+
 data class SettingsUiState(
     val onDeviceOnly: Boolean,
     val speechToText: CapabilityState,
@@ -25,6 +28,10 @@ data class SettingsUiState(
     val onDeviceSpeechReady: Boolean = false,
     /** True when a model that can structure text and read images is installed. */
     val onDeviceModelReady: Boolean = false,
+    /** Installed models the user can pick for on-device image reading. */
+    val imageModels: List<ImageModelOption> = emptyList(),
+    /** The chosen model id, or null for automatic. Already null when the chosen model is no longer installed. */
+    val imageModelChoice: String? = null,
     /** Bumped when a model name is reset, so the text field reloads the default. */
     val resetCount: Int = 0,
 ) {
@@ -59,6 +66,12 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         settings.setMode(capability, mode)
         refresh()
         runWaitingCaptures()
+    }
+
+    /** null means "Automatique". */
+    fun setImageModel(id: String?) {
+        settings.onDeviceImageModelId = id
+        refresh()
     }
 
     /** Captures that waited for a setting get another run. Running ones are left alone. */
@@ -101,16 +114,21 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         _state.value = read(_state.value.resetCount + if (bumpReset) 1 else 0)
     }
 
-    private fun read(resetCount: Int) = SettingsUiState(
-        onDeviceOnly = settings.onDeviceOnly,
-        speechToText = capabilityState(Capability.SPEECH_TO_TEXT),
-        structuring = capabilityState(Capability.STRUCTURING),
-        imageReading = capabilityState(Capability.IMAGE_READING),
-        keySaved = Provider.entries.associateWith { secrets.has(it) },
-        onDeviceSpeechReady = container.onDeviceSpeechReady(),
-        onDeviceModelReady = container.onDeviceModelReady(),
-        resetCount = resetCount,
-    )
+    private fun read(resetCount: Int): SettingsUiState {
+        val imageModels = container.onDeviceImageModels()
+        return SettingsUiState(
+            onDeviceOnly = settings.onDeviceOnly,
+            speechToText = capabilityState(Capability.SPEECH_TO_TEXT),
+            structuring = capabilityState(Capability.STRUCTURING),
+            imageReading = capabilityState(Capability.IMAGE_READING),
+            keySaved = Provider.entries.associateWith { secrets.has(it) },
+            onDeviceSpeechReady = container.onDeviceSpeechReady(),
+            onDeviceModelReady = container.onDeviceModelReady(),
+            imageModels = imageModels.map { ImageModelOption(it.id, it.displayName) },
+            imageModelChoice = settings.onDeviceImageModelId?.takeIf { id -> imageModels.any { it.id == id } },
+            resetCount = resetCount,
+        )
+    }
 
     private fun capabilityState(capability: Capability): CapabilityState {
         val provider = settings.provider(capability)

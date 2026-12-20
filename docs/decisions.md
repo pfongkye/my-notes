@@ -126,6 +126,12 @@ Measured by the maintainer on a Samsung Galaxy S23, Android 16, French, with the
 - One sentence about splitting a run came out garbled where the cloud has "au niveau de chaque split". It lies about 20 to 35 s into the clip, near the first chunk boundary at about 28 s. Whether the cause is the join of the overlapping chunks or the model is unknown. The per-chunk view of the test screen (text of each clip before the join, repeated words dropped, join position) exists to find out. Not yet investigated.
 - The word error rate is relative to the cloud text, which has its own errors, so these numbers are agreement, not accuracy.
 
+## On-device diagrams: two passes, validator, model choice
+- **Why two passes.** One prompt asking a 2B model for JSON with text and Mermaid mixed made it fail at both. Reading text first is easy and gives the labels, then a Mermaid-only prompt with those labels is a narrower task. Pass B can also fail alone without losing the text.
+- **Why a validator instead of trusting the model.** Small models emit fenced code, unquoted parentheses, unbalanced brackets or prose. A bad diagram breaks the viewer, so the app checks it, repairs quoting, retries once with the error, and otherwise stores nothing and says so in the Raw view.
+- **Model choice.** E4B may read drawings better but is slower and uses more memory, so the default stays automatic and the user can choose any installed vision model. A missing chosen model falls back to automatic. The runtime already closes the old engine before loading another path, so only one model is in memory.
+- **Not proven.** Diagram quality of a 2B model on hand-drawn sketches is unproven. In first tests the on-device model read text acceptably but did not create a Mermaid workflow. Gemini remains the reliable option for diagrams. Device test pending.
+
 ## On-device structuring and image reading (M6 step 3)
 - **Model choice.** One installed Gemma model that takes text and images serves both steps; a model with audio is preferred. A missing model leaves the capture queued, never sent to the cloud.
 - **Image limits found.** Google AI Edge Gallery resizes pictures to fit 1024 px and sends bytes. LiteRT-LM maps each picture to a fixed visual token budget (about 280 for Gemma 4 with 2520 patches and pooling 3, 256 for Gemma 3n), so larger images only add memory and decode time. Chosen: long edge 1024 px. PDFs: first 6 pages at 1024 px, with a note in the text for skipped pages. Structurer input is capped at 16000 characters and refused beyond it.

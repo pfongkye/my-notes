@@ -8,6 +8,7 @@ import dev.pfongkye.ideas.ai.KeystoreSecretStore
 import dev.pfongkye.ideas.ai.SettingsProviderRegistry
 import dev.pfongkye.ideas.ai.ondevice.AndroidDeviceProbe
 import dev.pfongkye.ideas.ai.ondevice.AndroidImagePreparer
+import dev.pfongkye.ideas.ai.ondevice.CatalogueModel
 import dev.pfongkye.ideas.ai.ondevice.LiteRtLmEngineFactory
 import dev.pfongkye.ideas.ai.ondevice.LiteRtLmOnDeviceEngineFactory
 import dev.pfongkye.ideas.ai.ondevice.MediaCodecAudioDecoder
@@ -101,7 +102,11 @@ class AppContainer(app: Application) {
         languageTag = { settings.speechLanguageTag },
     )
     private val onDeviceStructurer = OnDeviceStructurer(modelCatalogue, modelStore, onDeviceRuntime, prompts)
-    private val onDeviceImageReader = OnDeviceImageReader(modelCatalogue, modelStore, onDeviceRuntime, prompts, AndroidImagePreparer())
+    private val onDeviceImageReader = OnDeviceImageReader(
+        modelCatalogue, modelStore, onDeviceRuntime, prompts,
+        chosenModelId = { settings.onDeviceImageModelId },
+        preparer = AndroidImagePreparer(),
+    )
     private val registry = SettingsProviderRegistry(
         config = settings,
         gateway = gateway,
@@ -121,6 +126,9 @@ class AppContainer(app: Application) {
 
     /** True when a model that can structure text and read images is installed. */
     fun onDeviceModelReady(): Boolean = OnDeviceModelPolicy.pickModel(modelCatalogue, modelStore::isInstalled) != null
+
+    /** The installed models the user can pick for on-device image reading. */
+    fun onDeviceImageModels(): List<CatalogueModel> = OnDeviceModelPolicy.imageModels(modelCatalogue, modelStore::isInstalled)
 
     companion object {
         /** Name of the Hugging Face token in the [dev.pfongkye.ideas.ai.SecretStore]. */

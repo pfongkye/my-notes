@@ -68,6 +68,11 @@ class Settings(context: Context) : AiConfig, ModelPrefs {
             if (model.isBlank()) remove(modelKey(capability, provider)) else putString(modelKey(capability, provider), model.trim())
         }
 
+    /** Id of the model chosen for on-device image reading, or null for "Automatique". */
+    var onDeviceImageModelId: String?
+        get() = prefs.getString(KEY_IMAGE_MODEL, null)?.takeIf { it.isNotBlank() }
+        set(value) = prefs.edit { if (value.isNullOrBlank()) remove(KEY_IMAGE_MODEL) else putString(KEY_IMAGE_MODEL, value) }
+
     /** Lets model downloads use mobile data. Off by default: models are large, so Wi-Fi only. */
     override var allowMobileData: Boolean
         get() = prefs.getBoolean(KEY_ALLOW_MOBILE_DATA, false)
@@ -106,6 +111,7 @@ class Settings(context: Context) : AiConfig, ModelPrefs {
     private companion object {
         const val KEY_ON_DEVICE_ONLY = "on_device_only"
         const val KEY_SPEECH_LANGUAGE = "speech_language"
+        const val KEY_IMAGE_MODEL = "ondevice_image_model"
         const val KEY_ALLOW_MOBILE_DATA = "models_allow_mobile_data"
         const val KEY_HEADSET_TRIGGER = "headset_trigger_enabled"
     }

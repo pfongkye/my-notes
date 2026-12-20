@@ -150,6 +150,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                     onProvider = settingsViewModel::setProvider,
                     onModel = settingsViewModel::setModel,
                     onResetModel = settingsViewModel::resetModel,
+                    onImageModel = settingsViewModel::setImageModel,
                     onSaveKey = settingsViewModel::saveKey,
                     onRemoveKey = settingsViewModel::removeKey,
                     onHeadsetChange = { enable ->

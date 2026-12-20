@@ -121,7 +121,7 @@ class OnDeviceStructuringTest {
         return Env(
             log, runtime, store,
             OnDeviceStructurer(catalogue, store, runtime, Prompts()),
-            OnDeviceImageReader(catalogue, store, runtime, Prompts(), preparer),
+            OnDeviceImageReader(catalogue, store, runtime, Prompts(), preparer = preparer),
             prepared,
         )
     }
