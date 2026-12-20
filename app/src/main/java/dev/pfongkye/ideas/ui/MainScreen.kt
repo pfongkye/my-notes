@@ -252,6 +252,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                 onPlay = detailViewModel::togglePlayback,
                 onDelete = { detailViewModel.delete { route = Route.Library } },
                 onEditDrawing = { mediaId -> route = Route.Draw(DrawTarget.Card(current.cardId, mediaId)) },
+                onReread = detailViewModel::reread,
             )
         }
 

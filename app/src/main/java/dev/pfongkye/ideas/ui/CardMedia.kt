@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -43,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import dev.pfongkye.ideas.R
+import dev.pfongkye.ideas.data.CaptureStatus
 import java.io.File
 
 /**
@@ -110,11 +112,27 @@ internal fun DiagramSection(diagrams: List<String>) {
 
 /** Thumbnails of the source images. Tapping one opens it larger. */
 @Composable
-internal fun SourceImages(source: CardSource?, onEditDrawing: (mediaId: String) -> Unit = {}) {
+internal fun SourceImages(source: CardSource?, onEditDrawing: (mediaId: String) -> Unit = {}, onReread: () -> Unit = {}) {
     if (source == null || (source.images.isEmpty() && source.pdfCount == 0)) return
     var enlarged by rememberSaveable { mutableStateOf<String?>(null) }
+    var confirmReread by rememberSaveable { mutableStateOf(false) }
+    val busy = source.status == CaptureStatus.QUEUED || source.status == CaptureStatus.PROCESSING
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.card_images_title), style = MaterialTheme.typography.titleSmall)
+        if (source.hasVisualMedia) {
+            OutlinedButton(onClick = { confirmReread = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.card_reread))
+            }
+        }
+        if (busy) {
+            Text(stringResource(R.string.card_reread_running), style = MaterialTheme.typography.bodySmall)
+        } else if (source.status == CaptureStatus.FAILED) {
+            Text(
+                stringResource(R.string.card_reread_failed, source.error.orEmpty()),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
         if (source.pdfCount > 0) {
             Text(
                 pluralStringResource(R.plurals.card_pdf_count, source.pdfCount, source.pdfCount),
@@ -144,6 +162,22 @@ internal fun SourceImages(source: CardSource?, onEditDrawing: (mediaId: String) 
                 }
             }
         }
+    }
+    if (confirmReread) {
+        AlertDialog(
+            onDismissRequest = { confirmReread = false },
+            title = { Text(stringResource(R.string.card_reread_title)) },
+            text = { Text(stringResource(R.string.card_reread_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmReread = false
+                    onReread()
+                }) { Text(stringResource(R.string.card_reread)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmReread = false }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
     }
     enlarged?.let { path ->
         Dialog(onDismissRequest = { enlarged = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {

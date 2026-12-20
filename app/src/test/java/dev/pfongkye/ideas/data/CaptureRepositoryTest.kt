@@ -12,6 +12,7 @@ import dev.pfongkye.ideas.ai.ImageContentParser
 import dev.pfongkye.ideas.ai.pipeline.ProcessingQueue
 import dev.pfongkye.ideas.draw.DrawingFiles
 import dev.pfongkye.ideas.draw.PendingDrawing
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -239,5 +240,71 @@ class CaptureRepositoryTest {
         assertEquals(CaptureStatus.QUEUED, db.captureDao().getCapture(id)!!.status)
         assertEquals(listOf(id), retried)
         assertEquals(setOf(file.name, sidecar.name), file.parentFile!!.list()!!.toSet())
+    }
+
+    private suspend fun extraction(id: String, captureId: String, mediaId: String?, kind: ExtractionKind, text: String) =
+        db.cardDao().upsertExtraction(ExtractionEntity(id, captureId, mediaId, kind, text, "GEMINI", "m", null, 1))
+
+    @Test
+    fun rereadImages_dropsOcrAndDiagramOfVisualMediaKeepsTranscriptAndQueues() = runBlocking {
+        val id = repo.importCapture(listOf(add("a", "image/jpeg", 10), add("b", "application/pdf", 10)), drawings = listOf(drawing()))
+        val media = repo.listMedia(id)
+        db.captureDao().updateCaptureStatus(id, CaptureStatus.DONE, null, 5)
+        media.forEach {
+            extraction("o-${it.id}", id, it.id, ExtractionKind.OCR, "old")
+            extraction("d-${it.id}", id, it.id, ExtractionKind.DIAGRAM, "flowchart TD\nA-->B")
+        }
+        extraction("t", id, null, ExtractionKind.TRANSCRIPT, "voice")
+        queued.clear()
+
+        assertTrue(repo.rereadImages(id))
+
+        assertEquals(listOf("t"), db.cardDao().getExtractions(id).map { it.id })
+        assertEquals(CaptureStatus.QUEUED, db.captureDao().getCapture(id)!!.status)
+        assertEquals(listOf(id), retried)
+        assertEquals(3, repo.listMedia(id).size)
+    }
+
+    @Test
+    fun rereadImages_withoutVisualMediaChangesNothing() = runBlocking {
+        TestProvider.files["n.txt"] = "text/plain" to ByteArray(3) { 65 }
+        val id = repo.importCapture(emptyList(), sharedText = "hello")
+        db.captureDao().updateCaptureStatus(id, CaptureStatus.DONE, null, 5)
+        extraction("t", id, null, ExtractionKind.TRANSCRIPT, "voice")
+
+        assertFalse(repo.rereadImages(id))
+
+        assertEquals(CaptureStatus.DONE, db.captureDao().getCapture(id)!!.status)
+        assertEquals(listOf("t"), db.cardDao().getExtractions(id).map { it.id })
+        assertTrue(retried.isEmpty())
+    }
+
+    @Test
+    fun rereadImages_thenRefreshKeepsEditedFieldsAndResolvedQuestions() = runBlocking {
+        val id = repo.importCapture(emptyList(), drawings = listOf(drawing()))
+        val media = repo.listMedia(id).single()
+        val cards = CardRepository(db, db.cardDao())
+        db.cardDao().insertDraftAsCard(
+            CardEntity("c1", "T", "S", "B", CardStatus.INBOX, 1, 1, "", "structure.v1"),
+            id,
+            listOf("a"),
+            listOf("again?", "gone?"),
+        )
+        db.captureDao().updateCaptureStatus(id, CaptureStatus.DONE, null, 5)
+        extraction("o", id, media.id, ExtractionKind.OCR, "old")
+        cards.editText(db.cardDao().observeCard("c1").first()!!.card, "My title", "S", "B")
+        val again = db.cardDao().observeCard("c1").first()!!.questions.first { it.text == "again?" }
+        cards.setQuestionResolved(again.id, true)
+
+        assertTrue(repo.rereadImages(id))
+        // What the pipeline does next for a capture that already has a card.
+        val redraft = dev.pfongkye.ideas.ai.IdeaDraft("Fresh", "Fresh S", "Fresh B", emptyList(), listOf("again?", "new?"), "structure.v2")
+        assertTrue(db.cardDao().refreshFromDraft(id, redraft, 9))
+
+        val after = db.cardDao().observeCard("c1").first()!!
+        assertEquals("My title", after.card.title)
+        assertEquals("Fresh S", after.card.summary)
+        assertEquals(listOf(true, false), after.questions.sortedBy { it.position }.map { it.resolved })
+        assertEquals(CaptureStatus.QUEUED, db.captureDao().getCapture(id)!!.status)
     }
 }

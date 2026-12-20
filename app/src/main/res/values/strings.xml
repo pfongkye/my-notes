@@ -136,6 +136,11 @@
     <string name="action_close">Close</string>
     <string name="card_diagram_copied">Copied</string>
     <string name="card_images_title">Source files</string>
+    <string name="card_reread">Read again</string>
+    <string name="card_reread_title">Read images again?</string>
+    <string name="card_reread_message">The text read from the images and the diagram will be replaced, using the current settings. Fields you edited are kept.</string>
+    <string name="card_reread_running">Reading the images again…</string>
+    <string name="card_reread_failed">Reading failed: %1$s</string>
     <string name="card_image_description">Source image</string>
     <plurals name="card_pdf_count">
         <item quantity="one">%d PDF</item>

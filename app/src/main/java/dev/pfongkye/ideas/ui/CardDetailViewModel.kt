@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.pfongkye.ideas.IdeasApp
+import dev.pfongkye.ideas.data.CaptureStatus
 import dev.pfongkye.ideas.data.CardEntity
 import dev.pfongkye.ideas.data.CardField
 import dev.pfongkye.ideas.data.CardStatus
@@ -46,6 +47,10 @@ data class CardSource(
     val pdfCount: Int = 0,
     /** Stored id of each image that was drawn in the app and can be edited, by file path. */
     val drawings: Map<String, String> = emptyMap(),
+    /** Whether an image, drawing or PDF is attached, so it can be read again. */
+    val hasVisualMedia: Boolean = false,
+    val status: CaptureStatus = CaptureStatus.DONE,
+    val error: String? = null,
 )
 
 /** Text read from images and PDFs (R3.4): the OCR text per file and Mermaid code of diagrams. */
@@ -80,15 +85,11 @@ class CardDetailViewModel(application: Application, private val cardId: String) 
         viewModelScope.launch {
             val captureId = container.cards.captureIds(cardId).firstOrNull() ?: return@launch
             _transcript.value = container.cards.transcript(captureId)?.text
-            val extractions = container.cards.extractions(captureId)
-            _extras.value = CardExtras(
-                ocr = extractions.filter { it.kind == ExtractionKind.OCR }.map { it.text },
-                diagrams = extractions.filter { it.kind == ExtractionKind.DIAGRAM }.map { it.text }.filter { it.isNotBlank() },
-                diagramFailed = extractions.any { it.kind == ExtractionKind.DIAGRAM && it.text.isBlank() },
-            )
             container.captures.observeCaptures()
                 .map { list -> list.firstOrNull { it.capture.id == captureId } }
                 .collect { found ->
+                    // Readings change only when processing ends, so they are loaded again then.
+                    if (found == null || found.capture.status == CaptureStatus.DONE) loadExtras(captureId)
                     _source.value = found?.let {
                         val audio = it.media.firstOrNull { m -> m.kind == MediaKind.AUDIO }
                         CardSource(
@@ -103,10 +104,32 @@ class CardDetailViewModel(application: Application, private val cardId: String) 
                                 .map { m -> container.captures.mediaFile(m) to m.id }
                                 .filter { (file, _) -> file.exists() && DrawingFiles.strokesOf(file) != null }
                                 .associate { (file, id) -> file.path to id },
+                            hasVisualMedia = it.media.any { m -> m.kind == MediaKind.IMAGE || m.kind == MediaKind.PDF },
+                            status = it.capture.status,
+                            error = it.capture.error,
                         )
                     }
                 }
         }
+    }
+
+    private suspend fun loadExtras(captureId: String) {
+        val extractions = container.cards.extractions(captureId)
+        _extras.value = CardExtras(
+            ocr = extractions.filter { it.kind == ExtractionKind.OCR }.map { it.text },
+            diagrams = extractions.filter { it.kind == ExtractionKind.DIAGRAM }.map { it.text }.filter { it.isNotBlank() },
+            diagramFailed = extractions.any { it.kind == ExtractionKind.DIAGRAM && it.text.isBlank() },
+        )
+    }
+
+    /**
+     * Reads the images, drawings and PDFs again with the current settings. Does nothing when the
+     * capture has none or is already being processed.
+     */
+    fun reread() {
+        val source = _source.value ?: return
+        if (!source.hasVisualMedia || source.status == CaptureStatus.QUEUED || source.status == CaptureStatus.PROCESSING) return
+        viewModelScope.launch { container.captures.rereadImages(source.captureId) }
     }
 
     fun setStatus(status: CardStatus) {
