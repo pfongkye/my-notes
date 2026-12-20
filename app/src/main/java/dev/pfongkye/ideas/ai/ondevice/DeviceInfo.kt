@@ -13,6 +13,9 @@ interface DeviceProbe {
     val totalRamBytes: Long
     val availableRamBytes: Long
 
+    /** True when the system itself says memory is low (`MemoryInfo.lowMemory`). */
+    val lowMemory: Boolean get() = false
+
     /** One of the `PowerManager.THERMAL_STATUS_*` values. */
     val thermalStatus: Int
 
@@ -34,6 +37,7 @@ class AndroidDeviceProbe(context: Context) : DeviceProbe {
 
     override val totalRamBytes: Long get() = memoryInfo().totalMem
     override val availableRamBytes: Long get() = memoryInfo().availMem
+    override val lowMemory: Boolean get() = memoryInfo().lowMemory
     override val thermalStatus: Int get() = powerManager.currentThermalStatus
     override val nativeHeapBytes: Long get() = Debug.getNativeHeapAllocatedSize()
     override val processPssBytes: Long get() = Debug.getPss() * 1024L

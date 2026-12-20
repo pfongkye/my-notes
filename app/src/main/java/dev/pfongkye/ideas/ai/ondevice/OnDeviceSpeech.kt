@@ -17,15 +17,6 @@ import java.io.File
 
 /** Pure choices for on-device transcription. */
 object OnDeviceSpeechPolicy {
-    /**
-     * Memory kept free on top of the model file when loading. Not measured: it needs a device,
-     * so a failed check is a retryable error, never a cloud fallback.
-     */
-    const val LOAD_HEADROOM_BYTES = 256L * 1024 * 1024
-
-    fun hasMemoryToLoad(availableRamBytes: Long, modelFileBytes: Long): Boolean =
-        availableRamBytes >= modelFileBytes + LOAD_HEADROOM_BYTES
-
     /** The first catalogue model that takes audio and is installed. The catalogue order is the preference order. */
     fun pickModel(catalogue: ModelCatalogue, isInstalled: (CatalogueModel) -> Boolean): CatalogueModel? =
         catalogue.models.firstOrNull { it.supportsAudio && it.runtime == ModelRuntime.LITERT_LM && isInstalled(it) }

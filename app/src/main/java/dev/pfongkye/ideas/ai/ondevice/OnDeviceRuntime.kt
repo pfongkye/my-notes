@@ -55,6 +55,20 @@ object OnDeviceModelPolicy {
 }
 
 /**
+ * Remembers which model file a load has started and not finished. Loading a model that does not fit can get the
+ * process killed without any exception, so the mark survives a restart. It is cleared when the load ends.
+ */
+interface LoadMarker {
+    var loadingPath: String?
+
+    companion object {
+        val None = object : LoadMarker {
+            override var loadingPath: String? = null
+        }
+    }
+}
+
+/**
  * Owns the one loaded engine and the lock that keeps a benchmark, a test transcription and the capture
  * steps from running together (two copies of a multi-GB model would not fit). The engine stays loaded
  * between the steps of a capture and between captures, and is closed by [release] when the queue is empty.
@@ -63,6 +77,9 @@ class OnDeviceRuntime(
     private val factory: OnDeviceEngineFactory,
     private val cacheDir: File,
     private val probe: DeviceProbe,
+    /** The installed models, for the memory policy. A file that is not listed is judged by its size alone. */
+    private val installedModels: () -> List<ModelMemoryProfile> = { emptyList() },
+    private val loadMarker: LoadMarker = LoadMarker.None,
 ) {
     private val mutex = Mutex()
     private var engine: OnDeviceEngine? = null
@@ -108,13 +125,29 @@ class OnDeviceRuntime(
     private suspend fun loaded(modelFile: File): OnDeviceEngine {
         engine?.let { if (loadedPath == modelFile.path) return it }
         closeEngine()
-        if (!OnDeviceSpeechPolicy.hasMemoryToLoad(probe.availableRamBytes, modelFile.length())) {
-            throw AiException.OnDeviceLowMemory()
+        checkMemory(modelFile)
+        loadMarker.loadingPath = modelFile.path
+        val fresh = try {
+            withContext(Dispatchers.Default) { factory.load(modelFile.path, cacheDir.path) }
+        } finally {
+            loadMarker.loadingPath = null
         }
-        val fresh = withContext(Dispatchers.Default) { factory.load(modelFile.path, cacheDir.path) }
         engine = fresh
         loadedPath = modelFile.path
         return fresh
+    }
+
+    private fun checkMemory(modelFile: File) {
+        val models = installedModels()
+        val profile = models.firstOrNull { it.path == modelFile.path }
+            ?: ModelMemoryProfile(modelFile.path, modelFile.name, modelFile.length(), null, null, readsImages = false)
+        val memory = MemorySnapshot(probe.totalRamBytes, probe.availableRamBytes, probe.lowMemory)
+        val interrupted = loadMarker.loadingPath
+        val decision = OnDeviceMemoryPolicy.check(profile, memory, loadWasInterrupted = interrupted == modelFile.path)
+        if (decision is MemoryDecision.Refused) {
+            val alternative = OnDeviceMemoryPolicy.fittingAlternative(profile, models, memory, interrupted)
+            throw AiException.OnDeviceLowMemory(profile.name, decision.availableBytes, decision.neededBytes, decision.reason, alternative?.name)
+        }
     }
 
     private fun closeEngine() {

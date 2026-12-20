@@ -98,7 +98,7 @@ class ProcessingPipeline(
     }
 
     private suspend fun handle(captureId: String, e: AiException, isLastAttempt: Boolean): PipelineOutcome {
-        val message = e.message ?: "Processing failed"
+        val message = e.toStoredError()
         return if (e.retryable && !isLastAttempt) {
             PipelineOutcome.Retry(message)
         } else {
