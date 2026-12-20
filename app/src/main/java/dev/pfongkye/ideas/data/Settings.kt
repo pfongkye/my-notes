@@ -32,6 +32,16 @@ class Settings(context: Context) : AiConfig, ModelPrefs {
         get() = prefs.getBoolean(KEY_HEADSET_TRIGGER, false)
         set(value) = prefs.edit { putBoolean(KEY_HEADSET_TRIGGER, value) }
 
+    /** Ids of the optional modules the user switched on (see `AppModule`). Empty by default: the app is Notes only. */
+    var enabledModuleIds: Set<String>
+        get() = prefs.getStringSet(KEY_MODULES, emptySet()).orEmpty().toSet()
+        private set(value) = prefs.edit { putStringSet(KEY_MODULES, value) }
+
+    /** Switching a module off only hides it. Whatever data it stored is kept. */
+    fun setModuleEnabled(id: String, enabled: Boolean) {
+        enabledModuleIds = if (enabled) enabledModuleIds + id else enabledModuleIds - id
+    }
+
     /** Language the speech-to-text step should expect. Stored now, used from M2. */
     var speechLanguage: LanguageChoice
         get() = LanguageChoice.fromName(prefs.getString(KEY_SPEECH_LANGUAGE, null))
@@ -107,6 +117,7 @@ class Settings(context: Context) : AiConfig, ModelPrefs {
         const val KEY_ON_DEVICE_ONLY = "on_device_only"
         const val KEY_SPEECH_LANGUAGE = "speech_language"
         const val KEY_ALLOW_MOBILE_DATA = "models_allow_mobile_data"
+        const val KEY_MODULES = "enabled_modules"
         const val KEY_HEADSET_TRIGGER = "headset_trigger_enabled"
     }
 }

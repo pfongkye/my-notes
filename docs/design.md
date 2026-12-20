@@ -143,6 +143,15 @@ Saving an edited drawing replaces the PNG and sidecar, deletes that media's OCR 
 - The composer draft (attachments and recording) is lost if the process dies before Save.
 - No device run yet for the items listed at the top of this section.
 
+## Modules and bottom bar (M8)
+- **Registry.** `modules/AppModules.kt`: enum `AppModule` (id, tab label, title, description, icon, `primary`, `comingSoon`). `NOTES` is primary and always on; `PDF_FORMS` is optional. Adding a module means one enum entry, strings, an icon and a branch in `ui/ModuleHost.kt`.
+- **Persistence.** `Settings.enabledModuleIds` (string set in the `settings` SharedPreferences, empty by default) and `setModuleEnabled`.
+- **Rules.** `ModuleTabs` holds the pure functions: `visible` (empty when no optional module is on, so no bar), `resolveSelected` (falls back to Notes when the saved tab is gone), `showBar` (tabs exist and the selected module is at its top level) and `backTarget`.
+- **Navigation.** The `Route` stack stays Notes-only. The selected module id is a separate `rememberSaveable` in `MainScreen`. `ModuleHost` renders the selected module inside `SaveableStateProvider` keyed by module id, so each module keeps its scroll state while another is shown. A `BackHandler` returns to Notes from other modules. `Route.Modules` (Settings > Modules) returns to Settings.
+- **Bar and insets.** Material 3 `NavigationBar` in a `Column` under the content. The bar pads for the system navigation bar itself, and the content box calls `consumeWindowInsets(NavigationBarDefaults.windowInsets)` while the bar is shown, so screens above do not pad twice. Icons are vector drawables (`ic_tab_notes`, `ic_tab_pdf`), no icon library.
+- **Visibility.** Bar shown on Notes only when `route == Route.Library`; hidden on card detail, draw, composer, settings, models, modules. The Mermaid viewer is full screen inside card detail, so it is hidden too.
+- **Share target.** Shared PDFs still go to Notes import. A later PR may ask where a shared PDF should go once the PDF module is enabled.
+
 ## Provider interfaces (core-ai)
 ```kotlin
 interface SpeechToText { suspend fun transcribe(audio: File, lang: String?): Transcript }

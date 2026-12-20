@@ -133,3 +133,11 @@ Measured by the maintainer on a Samsung Galaxy S23, Android 16, French, with the
 - **Parsing.** Small models wrap or bend JSON, so the draft and image parsers accept fences, surrounding text, unquoted keys, lists given as strings and nulls. The pipeline retries invalid output once, then fails.
 - **Privacy switch.** With it on, a whole capture can finish on the device when all its steps are on-device. The old text said cards were not written while structuring was cloud-only.
 - **Not verified on a device:** everything in this section (engine load with vision, output quality of the small models for cards and Mermaid, speed, memory with images, PDF handling). Tests use fake engines because LiteRT-LM natives do not load on the JVM.
+
+## Modules and bottom bar (M8 step 1)
+- **Bottom bar over drawer or top switch.** Two to three top-level destinations used often fit a bottom bar, one tap away, and Material 3 provides it. A drawer hides them. A top switch crowds the Notes app bar. The bar appears only once a module is enabled, so the default app is unchanged.
+- **Compiled-in modules, toggled in Settings.** Google Play dynamic feature delivery needs Play distribution, and the app is sideloaded. Modules ship in the one APK and a switch shows or hides them. Large module assets such as models can be downloaded on demand through the AI models infrastructure.
+- **Navigation: small custom state, no Navigation Compose.** The app already uses a sealed `Route` with no library. Per-tab back stacks are not needed: only Notes has depth, and the bar is hidden on deeper screens, so a tab switch can only happen at the top level. A saved tab id plus `SaveableStateProvider` per module keeps scroll state. Adding Navigation Compose would be a new dependency and a rewrite for no gain today. Revisit if a module gets its own deep stack that must survive tab switches.
+- **Disabled means hidden, not deleted.** Data deletion will be an explicit separate action.
+- **Not verified on a device:** insets with gesture and 3-button navigation, rotation and process death, back behaviour.
+

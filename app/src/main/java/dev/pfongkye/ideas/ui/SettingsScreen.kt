@@ -50,6 +50,7 @@ import dev.pfongkye.ideas.data.LanguageChoice
 class SettingsActions(
     val onBack: () -> Unit,
     val onOpenModels: () -> Unit,
+    val onOpenModules: () -> Unit,
     val onOnDeviceOnly: (Boolean) -> Unit,
     val onMode: (Capability, ProcessingMode) -> Unit,
     val onProvider: (Capability, Provider) -> Unit,
@@ -101,6 +102,9 @@ fun SettingsScreen(
             Text(stringResource(R.string.settings_keys_description), style = MaterialTheme.typography.bodySmall)
             Provider.entries.forEach { provider ->
                 KeyCard(provider, state.keySaved[provider] == true, actions.onSaveKey, actions.onRemoveKey)
+            }
+            OutlinedButton(onClick = actions.onOpenModules, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.settings_open_modules))
             }
             Text(stringResource(R.string.settings_device_title), style = MaterialTheme.typography.titleMedium)
             HeadsetTriggerCard(headsetEnabled, headsetLastKey, actions.onHeadsetChange)

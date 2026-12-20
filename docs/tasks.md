@@ -85,6 +85,21 @@ Step 4:
 - [ ] Test on your partner's phone.
 - [ ] Decide on commercial path: backend proxy, accounts, sync, billing, store listing.
 
+## M8 Modules: PDF forms
+Step 1: module framework and empty PDF screen (built, device test pending: only JVM tests and Robolectric screenshots ran, nothing on a phone). (R10)
+- [x] Module registry, enabled flags in Settings, pure visibility and selection rules with JVM tests.
+- [x] Settings > Modules with a switch per module, English and French, checked at font scale 1.3 and 360 dp. Screenshots in `docs/pr-screenshots/modules/`.
+- [x] Bottom bar (Notes, PDF) only when a module is enabled and only on top-level screens, state kept per tab, back to Notes.
+- [x] Empty PDF screen.
+- [ ] Device test: bar insets with gesture and 3-button navigation, rotation, process death, back behaviour, TalkBack.
+Later steps:
+- [ ] Open a PDF and place and fill text.
+- [ ] Signature pad and signature placement.
+- [ ] Voice filling with the on-device Gemma model.
+- [ ] "My details" profile used to fill forms.
+- [ ] Explicit "delete module data" action.
+- [ ] Ask where a shared PDF goes once the PDF module is enabled.
+
 ## Open questions
 1. Is a Markdown spec enough for "prototype" in v1 (A1)? Assumed yes until told otherwise.
 2. Which Android version does the Pixel 8 run? Assumed 14 or newer.
