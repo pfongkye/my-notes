@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onParent
 import androidx.compose.ui.test.onRoot
@@ -58,6 +59,9 @@ import org.junit.Rule
 import org.junit.Test
 import dev.pfongkye.ideas.ai.AiException
 import dev.pfongkye.ideas.ai.LowMemoryReason
+import dev.pfongkye.ideas.ai.StructuringDiagnostics
+import dev.pfongkye.ideas.ai.pipeline.CondensedNote
+import androidx.compose.ui.platform.LocalConfiguration
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -127,20 +131,27 @@ class ScreenshotTest {
     private val mermaid = "flowchart TD\n    A[Capture] --> B{Network?}\n    B -- yes --> C[Send to provider]\n    B -- no --> D[Keep in queue]\n    D --> B"
 
     /** Same as [shoot], on a 360dp wide screen with the font scaled by [fontScale], to check that labels still fit. */
-    private fun shootScaled(name: String, fontScale: Float, height: Int = 891, content: @Composable () -> Unit) =
-        shoot(name, height) {
+    private fun shootScaled(
+        name: String, fontScale: Float, height: Int = 891, openDetails: Boolean = false, content: @Composable () -> Unit,
+    ) =
+        shoot(name, height, openDetails) {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
                 Box(Modifier.width(360.dp)) { content() }
             }
         }
 
-    private fun shoot(name: String, height: Int = 891, content: @Composable () -> Unit) {
+    private fun shoot(name: String, height: Int = 891, openDetails: Boolean = false, content: @Composable () -> Unit) {
         assumeTrue(System.getProperty("screenshots") == "true")
         val dir = File(System.getProperty("screenshotDir")!!).apply { mkdirs() }
         for (lang in listOf("en", "fr")) {
             RuntimeEnvironment.setQualifiers("+$lang-h${height}dp")
             compose.setContent { IdeasTheme { content() } }
+            // The disclosure state is saved, so the second language can start already open.
+            val copy = if (lang == "en") "Copy" else "Copier"
+            if (openDetails && compose.onAllNodesWithText(copy).fetchSemanticsNodes().isEmpty()) {
+                compose.onNodeWithText(if (lang == "en") "Technical details" else "Détails techniques").performClick()
+            }
             compose.onRoot().captureRoboImage(File(dir, "$name-$lang.png").path)
         }
     }
@@ -203,6 +214,48 @@ class ScreenshotTest {
         LibraryScreen(
             false, 0, null, emptyList(), items, null, { QueuedReason.WAITING }, attach, {}, {}, {}, {}, {}, {}, {},
         )
+    }
+
+    private fun invalidOutputItems(): List<CaptureItem> {
+        val diagnostics = StructuringDiagnostics(
+            replyChars = 1480, endsWithBrace = false, estimatedTokensIn = 5200, estimatedTokensOut = 620, inputChars = 15_600,
+            head = "{\"title\": \"Quarterly report\", \"summary\": \"Revenue grew\", \"body_md\": \"## Highlights\\n- Revenue up",
+            tail = "- Hiring plan for the second half\\n- Risks: supply delays and currency\", \"tags\": [\"finance\", \"rep",
+            retry = true,
+        )
+        val failure = AiException.InvalidOutput("The model reply could not be read", diagnostics)
+        return listOf(CaptureItem("p1", now + 1000, CaptureStatus.FAILED, failure.toStoredError(), null, null, CaptureType.PDF, setOf(MediaKind.PDF)))
+    }
+
+    private fun invalidOutputLibrary() = @Composable {
+        LibraryScreen(false, 0, null, emptyList(), invalidOutputItems(), null, { QueuedReason.WAITING }, attach, {}, {}, {}, {}, {}, {}, {})
+    }
+
+    @Test
+    fun libraryInvalidOutputClosed() = shootScaled("library-invalid-output-closed", 1.3f, height = 820, content = invalidOutputLibrary())
+
+    @Test
+    fun libraryInvalidOutputOpen() =
+        shootScaled("library-invalid-output-open", 1.3f, height = 1300, openDetails = true, content = invalidOutputLibrary())
+
+    @Test
+    fun cardCondensedNote() = shootScaled("card-condensed-note", 1.3f, height = 1000) {
+        val note = CondensedNote.forLanguage(if (LocalConfiguration.current.locales[0].language == "fr") "fr" else "en")
+        val body = detail.card.bodyMd + "\n\n" + note
+        CardDetailScreen(
+            detail.copy(card = detail.card.copy(bodyMd = body)), "So I was thinking about the offline sync...", source, null,
+            {}, {}, { _, _ -> }, {}, {},
+        )
+    }
+
+    @Test
+    fun settingsPdfPages() = shootScaled("settings-pdf-pages", 1.3f, height = 1900) {
+        val onDevice = CapabilityState(ProcessingMode.ON_DEVICE, Provider.GEMINI, "gemini-3.8-flash")
+        val ui = settings.copy(
+            imageReading = onDevice, onDeviceModelReady = true, pdfPages = 3,
+            imageModels = listOf(ImageModelOption("e2b", "Gemma 4 E2B"), ImageModelOption("e4b", "Gemma 4 E4B")),
+        )
+        SettingsScreen(ui, false, null, LanguageChoice.AUTO, LanguageChoice.FR, noActions)
     }
 
     @Test
