@@ -138,7 +138,7 @@ class OnDeviceStructuringTest {
         val draft = e.structurer.structure(CaptureContent("une idée de banc", "fr"))
         assertEquals("Solar bench", draft.title)
         assertEquals(listOf("solar", "urban"), draft.tags)
-        assertEquals("structure-ondevice.v1", draft.promptVersion)
+        assertEquals("structure-ondevice.v2", draft.promptVersion)
         val prompt = e.log.prompts.single()
         assertTrue(prompt.contains("lang=fr"))
         assertTrue(prompt.endsWith("INPUT:\nune idée de banc"))

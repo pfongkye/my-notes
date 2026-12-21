@@ -82,6 +82,7 @@ private class FakeProviders(
 ) : ProviderRegistry {
     var sttCalls = 0
     var structureCalls = 0
+    var retryCalls = 0
     val readFiles = mutableListOf<String>()
     var lastLang: String? = "unset"
     var lastContent: CaptureContent? = null
@@ -102,6 +103,11 @@ private class FakeProviders(
             structureCalls++
             lastContent = input
             return structureFn(input)
+        }
+
+        override suspend fun structureRetry(input: CaptureContent): IdeaDraft {
+            retryCalls++
+            return structure(input)
         }
     }
 
@@ -199,6 +205,23 @@ class ProcessingPipelineTest {
         assertEquals(PipelineOutcome.Done, pipeline(store, providers).run("c1"))
         assertEquals(2, providers.structureCalls)
         assertEquals(DRAFT, store.card)
+    }
+
+    @Test
+    fun theSecondStructuringTryIsTheRetryCall() = runTest {
+        var calls = 0
+        val providers = FakeProviders(structureFn = { if (calls++ == 0) throw AiException.InvalidOutput("bad") else DRAFT })
+        assertEquals(PipelineOutcome.Done, pipeline(FakeStore(audio()), providers).run("c1"))
+        assertEquals(1, providers.retryCalls)
+    }
+
+    @Test
+    fun aTruncatedDraftGetsALocalisedNoteInTheCard() = runTest {
+        val providers = FakeProviders(structureFn = { DRAFT.copy(truncated = true) })
+        val store = FakeStore(audio())
+        pipeline(store, providers, lang = "fr").run("c1")
+        assertTrue(store.card!!.bodyMd.endsWith(TruncationNote.forLanguage("fr")))
+        assertEquals(0, providers.retryCalls)
     }
 
     @Test

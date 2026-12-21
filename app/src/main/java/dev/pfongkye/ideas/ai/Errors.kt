@@ -33,7 +33,11 @@ sealed class AiException(message: String, val retryable: Boolean, cause: Throwab
     class Network(cause: Throwable) : AiException("Network error, will retry", retryable = true, cause = cause)
 
     /** The provider answered, but the answer is unusable (blocked, refused, or not valid JSON). */
-    class InvalidOutput(message: String) : AiException(message, retryable = false)
+    class InvalidOutput(message: String, val diagnostics: StructuringDiagnostics? = null) : AiException(message, retryable = false) {
+        /** Only the on-device structurer attaches [diagnostics]. Provider messages stay as they are. */
+        override val errorKey get() = diagnostics?.let { "invalid_output" }
+        override val errorArgs get() = diagnostics?.toArgs().orEmpty()
+    }
 
     class ModelNotInstalled(val capability: Capability) :
         AiException(
@@ -158,5 +162,64 @@ object StoredError {
         if (stored == null || !stored.startsWith(PREFIX)) return null
         val parts = stored.removePrefix(PREFIX).split('|')
         return Parsed(parts.first(), parts.drop(1))
+    }
+}
+
+/**
+ * What is known about a structuring reply that could not be read, for the "Technical details" of a failed capture.
+ * Sizes and a short start and end of the reply only: enough to see whether the model was cut off. The token
+ * counts are estimates (about 4 characters per token).
+ */
+data class StructuringDiagnostics(
+    val replyChars: Int,
+    val endsWithBrace: Boolean,
+    val estimatedTokensIn: Int,
+    val estimatedTokensOut: Int,
+    val inputChars: Int,
+    val head: String,
+    val tail: String,
+    val retry: Boolean = false,
+) {
+    fun toArgs(): List<String> = listOf(
+        replyChars.toString(), endsWithBrace.toString(), estimatedTokensIn.toString(), estimatedTokensOut.toString(),
+        inputChars.toString(), head.oneLine(), tail.oneLine(), retry.toString(),
+    )
+
+    /** The line written to Logcat. It has no content of the capture. */
+    fun logLine(): String =
+        "structuring reply unreadable: retry=$retry replyChars=$replyChars endsWithBrace=$endsWithBrace " +
+            "inputChars=$inputChars estTokensIn=$estimatedTokensIn estTokensOut=$estimatedTokensOut"
+
+    companion object {
+        const val SNIPPET_CHARS = 150
+
+        fun of(reply: String, prompt: String, inputChars: Int, retry: Boolean) = StructuringDiagnostics(
+            replyChars = reply.length,
+            endsWithBrace = reply.trimEnd().endsWith("}"),
+            estimatedTokensIn = estimateTokens(prompt),
+            estimatedTokensOut = estimateTokens(reply),
+            inputChars = inputChars,
+            head = reply.take(SNIPPET_CHARS),
+            tail = reply.takeLast(SNIPPET_CHARS),
+            retry = retry,
+        )
+
+        fun estimateTokens(text: String) = (text.length + 3) / 4
+
+        fun fromArgs(args: List<String>): StructuringDiagnostics? {
+            if (args.size < 7) return null
+            return StructuringDiagnostics(
+                replyChars = args[0].toIntOrNull() ?: return null,
+                endsWithBrace = args[1].toBoolean(),
+                estimatedTokensIn = args[2].toIntOrNull() ?: return null,
+                estimatedTokensOut = args[3].toIntOrNull() ?: return null,
+                inputChars = args[4].toIntOrNull() ?: return null,
+                head = args[5],
+                tail = args[6],
+                retry = args.getOrNull(7).toBoolean(),
+            )
+        }
+
+        private fun String.oneLine() = replace(Regex("\\s+"), " ")
     }
 }

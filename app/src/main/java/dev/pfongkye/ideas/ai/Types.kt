@@ -57,6 +57,8 @@ data class IdeaDraft(
     val openQuestions: List<String>,
     /** Id of the prompt file that produced this draft, for traceability. */
     val promptVersion: String = "",
+    /** True when the model's reply or the input was cut short, so the card may be incomplete. */
+    val truncated: Boolean = false,
 )
 
 interface SpeechToText {
@@ -70,4 +72,10 @@ interface ImageReader {
 
 interface Structurer {
     suspend fun structure(input: CaptureContent): IdeaDraft
+
+    /**
+     * The second try after [AiException.InvalidOutput]. Providers that return schema-constrained JSON repeat the
+     * same call. The on-device structurer asks for a shorter card from a shorter input.
+     */
+    suspend fun structureRetry(input: CaptureContent): IdeaDraft = structure(input)
 }

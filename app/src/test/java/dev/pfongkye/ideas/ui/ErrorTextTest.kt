@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import dev.pfongkye.ideas.ai.AiException
 import dev.pfongkye.ideas.ai.Capability
 import dev.pfongkye.ideas.ai.LowMemoryReason
+import dev.pfongkye.ideas.ai.StructuringDiagnostics
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -87,5 +88,22 @@ class ErrorTextTest {
     fun unknownKeysAndProviderTextAreShownAsTheyAre() {
         assertEquals("ERR:something_new|1", storedErrorText(context("en"), "ERR:something_new|1"))
         assertEquals("The provider rejected the request (HTTP 400)", storedErrorText(context("fr"), "The provider rejected the request (HTTP 400)"))
+    }
+
+    @Test
+    fun invalidOutputIsTranslatedAndHasTechnicalDetails() {
+        val details = StructuringDiagnostics.of("{\"title\":\"cut", "prompt", 400, retry = true)
+        val stored = AiException.InvalidOutput("x", details).toStoredError()
+        val en = storedErrorText(context("en"), stored)
+        val fr = storedErrorText(context("fr"), stored)
+        assertFalse(en.startsWith("ERR:"))
+        assertTrue(en != fr)
+        assertTrue(fr.contains("réessayez"))
+        val enDetails = storedErrorDetails(context("en"), stored)!!
+        assertTrue(enDetails.contains("13 characters"))
+        assertTrue(enDetails.contains("second attempt"))
+        assertTrue(storedErrorDetails(context("fr"), stored)!!.contains("13 caractères"))
+        assertEquals(null, storedErrorDetails(context("en"), "ERR:busy"))
+        assertEquals(null, storedErrorDetails(context("en"), "plain message"))
     }
 }

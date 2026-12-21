@@ -4,8 +4,10 @@ import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Content
 import com.google.ai.edge.litertlm.Contents
 import com.google.ai.edge.litertlm.Conversation
+import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
+import com.google.ai.edge.litertlm.ResponseFormat
 import dev.pfongkye.ideas.ai.AiException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collect
@@ -111,18 +113,22 @@ private class LiteRtLmOnDeviceEngine(private val engine: Engine, private val vis
 
     override suspend fun generate(prompt: String): String = converse(Contents.of(Content.Text(prompt)))
 
+    /** Constrained decoding with [ResponseFormat.json]: the conversation must be created with enableResponseFormat. */
+    override suspend fun generateJson(prompt: String, schema: String): String =
+        converse(Contents.of(Content.Text(prompt)), ResponseFormat.json(schema))
+
     override suspend fun readImage(image: ByteArray, prompt: String): String {
         if (!visionAvailable) throw AiException.OnDeviceVisionUnavailable()
         return converse(Contents.of(Content.ImageBytes(image), Content.Text(prompt)))
     }
 
     /** A fresh conversation per request, so requests do not see each other's text. */
-    private suspend fun converse(contents: Contents): String {
-        val conversation = engine.createConversation()
+    private suspend fun converse(contents: Contents, format: ResponseFormat? = null): String {
+        val conversation = if (format == null) engine.createConversation() else engine.createConversation(ConversationConfig(enableResponseFormat = true))
         try {
             val reply = StringBuilder()
             try {
-                conversation.sendMessageAsync(contents).collect { message -> reply.append(message.toString()) }
+                (if (format == null) conversation.sendMessageAsync(contents) else conversation.sendMessageAsync(contents, responseFormat = format)).collect { message -> reply.append(message.toString()) }
             } catch (e: CancellationException) {
                 try {
                     conversation.cancelProcess()

@@ -179,17 +179,25 @@ class ProcessingPipeline(
         }
     }
 
-    /** Invalid model output is retried once, then the capture fails (docs/design.md). */
+    /** Invalid model output is retried once, with a different request for on-device models, then the capture fails (docs/design.md). */
     private suspend fun structure(content: CaptureContent): IdeaDraft {
         val structurer = providers.structurer()
-        return try {
+        val draft = try {
             structurer.structure(content)
         } catch (e: AiException.InvalidOutput) {
-            structurer.structure(content)
+            structurer.structureRetry(content)
         }
+        return if (draft.truncated) draft.copy(bodyMd = draft.bodyMd.trimEnd() + "\n\n" + TruncationNote.forLanguage(content.languageHint)) else draft
     }
 
     private companion object {
         const val MIN_TRANSCRIPT_CHARS = 3
     }
+}
+
+/** Added to the body of a card whose structuring was cut short. Like the skipped-pages note, it is text in the card, in the capture language. */
+object TruncationNote {
+    fun forLanguage(lang: String?): String =
+        if (lang?.lowercase()?.startsWith("fr") == true) "_Note : la fiche peut être incomplète, le modèle a été interrompu ou le texte raccourci._"
+        else "_Note: this card may be incomplete, the model was cut off or the text was shortened._"
 }
