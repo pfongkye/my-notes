@@ -25,7 +25,7 @@ class LongInputTest {
 
     private val sent = mutableListOf<String>()
 
-    private fun structurer(condenseReply: (Int) -> String = { "- note $it" }): OnDeviceStructurer {
+    private fun structurer(reply: () -> String = { DRAFT_JSON }, condenseReply: (Int) -> String = { "- note $it" }): OnDeviceStructurer {
         val store = ModelStore(tempDir())
         store.modelDir(model).mkdirs()
         store.installedFile(model).writeBytes(ByteArray(10))
@@ -34,7 +34,7 @@ class LongInputTest {
                 override suspend fun transcribe(wav: ByteArray, prompt: String) = error("unused")
                 override suspend fun generate(prompt: String): String {
                     sent += prompt
-                    return if (prompt.startsWith("Write a short note")) condenseReply(sent.size) else DRAFT_JSON
+                    return if (prompt.startsWith("Write a short note")) condenseReply(sent.size) else reply()
                 }
                 override suspend fun readImage(image: ByteArray, prompt: String) = error("unused")
                 override fun close() = Unit
@@ -166,13 +166,34 @@ class LongInputTest {
 
     @Test
     fun inputBeyondTheHardMaximumIsRefusedBeforeAnyCall() = runTest {
-        val input = CaptureContent("", "en", documents = listOf("x".repeat(TokenBudget.HARD_MAX_CHARS)))
+        val input = CaptureContent("x".repeat(TokenBudget.HARD_MAX_CHARS + 1), "en")
         try {
             structurer().structure(input)
             fail("expected OnDeviceInputTooLong")
         } catch (_: AiException.OnDeviceInputTooLong) {
         }
         assertEquals(0, sent.size)
+    }
+
+    @Test
+    fun denseDocumentsAreCutForStructuringOnlyAndTheCardIsFlagged() = runTest {
+        val note = "[Pages 7 to 9 of 9 were not read: the on-device reader reads the first 6 pages only.]"
+        val input = CaptureContent("", "en", documents = listOf("word ".repeat(10_000) + "\n\n" + note))
+        val draft = structurer().structure(input)
+        assertTrue(draft.truncated)
+        assertTrue(sent.last().contains(note))
+        // A complete reply is not retried, although the card is flagged.
+        assertEquals(1, sent.count { !it.startsWith("Write a short note") })
+        assertEveryCallFits()
+    }
+
+    @Test
+    fun aRetryThatCannotFitKeepsTheFirstCard() = runTest {
+        var calls = 0
+        val input = CaptureContent("hello", "en")
+        val draft = structurer(reply = { if (calls++ == 0) "{\"title\":\"T\",\"summary\":\"cut" else error("engine failed") }).structure(input)
+        assertTrue(draft.truncated)
+        assertEquals("T", draft.title)
     }
 
     @Test
@@ -209,6 +230,27 @@ class LongInputTest {
         val result = reader.read(File("a.pdf"), "application/pdf", null)
         assertEquals(listOf(3), asked)
         assertTrue(result.text.contains("Pages 4 to 9 of 9 were not read"))
+    }
+
+    @Test
+    fun readerKeepsTheFullTextOfADensePage() = runTest {
+        val store = ModelStore(tempDir())
+        store.modelDir(model).mkdirs()
+        store.installedFile(model).writeBytes(ByteArray(10))
+        val dense = "dense ".repeat(1_000).trim()
+        val runtime = onDeviceRuntime { _, _ ->
+            object : OnDeviceEngine {
+                override suspend fun transcribe(wav: ByteArray, prompt: String) = error("unused")
+                override suspend fun generate(prompt: String) = error("unused")
+                override suspend fun readImage(image: ByteArray, prompt: String) = dense
+                override fun close() = Unit
+            }
+        }
+        val preparer = ImagePreparer { _, _, _ -> PreparedImages(listOf(byteArrayOf(1)), PagePlan.of(1, 1)) }
+        val reader = OnDeviceImageReader(ModelCatalogue(listOf(model)), store, runtime, FilePrompts(), preparer = preparer)
+        val result = reader.read(File("a.pdf"), "application/pdf", null)
+        assertTrue(dense.length > TokenBudget.PAGE_MAX_CHARS)
+        assertTrue(result.text.contains(dense))
     }
 
     @Test

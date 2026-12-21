@@ -36,18 +36,48 @@ class OnDeviceStructurer(
      * The retry's card is kept when it is complete, otherwise the first (repaired) card is kept.
      */
     override suspend fun structure(input: CaptureContent): IdeaDraft {
-        val first = run(input, retry = false)
-        if (!first.truncated) return first
+        val (capped, pagesCut) = capDocuments(input)
+        val first = run(capped, retry = false)
+        if (!first.truncated) return first.flagCut(pagesCut)
+        // Any failure of the retry keeps the usable first card.
         val second = try {
-            run(input, retry = true)
-        } catch (e: AiException.InvalidOutput) {
-            return first
+            run(capped, retry = true)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return first.flagCut(pagesCut)
         }
-        return if (second.truncated) first else second
+        return (if (second.truncated) first else second).flagCut(pagesCut)
     }
 
     /** A different call: the brief card prompt and at most [RETRY_MAX_INPUT_CHARS] of input. */
-    override suspend fun structureRetry(input: CaptureContent): IdeaDraft = run(input, retry = true)
+    override suspend fun structureRetry(input: CaptureContent): IdeaDraft {
+        val (capped, pagesCut) = capDocuments(input)
+        return run(capped, retry = true).flagCut(pagesCut)
+    }
+
+    private fun IdeaDraft.flagCut(cut: Boolean) = if (cut) copy(truncated = true) else this
+
+    /**
+     * Document text beyond [TokenBudget.HARD_MAX_CHARS] in total is cut here, for structuring only: the stored
+     * extraction (Raw view) keeps all of it. Lines about unread PDF pages are kept. Returns true when text was cut, so the card is flagged truncated.
+     */
+    private fun capDocuments(input: CaptureContent): Pair<CaptureContent, Boolean> {
+        if (input.copy(diagrams = emptyList()).toPromptText().length <= TokenBudget.HARD_MAX_CHARS || input.documents.isEmpty()) return input to false
+        val others = input.copy(documents = emptyList(), diagrams = emptyList()).toPromptText().length
+        val headers = input.documents.size * DOCUMENT_HEADER_CHARS
+        val each = (TokenBudget.HARD_MAX_CHARS - others - headers) / input.documents.size
+        if (each <= 0) return input to false
+        val notice = Regex("""(?m)^\[Pages .* not read.*\]$""")
+        val documents = input.documents.map { doc ->
+            if (doc.length <= each) doc else {
+                val kept = notice.findAll(doc).map { it.value }.joinToString("\n")
+                val room = each - if (kept.isEmpty()) 0 else kept.length + 2
+                (cutAtLine(notice.replace(doc, "").trim(), maxOf(room, 0)) + if (kept.isEmpty()) "" else "\n\n$kept")
+            }
+        }
+        return input.copy(documents = documents) to true
+    }
 
     private suspend fun run(input: CaptureContent, retry: Boolean): IdeaDraft {
         val model = OnDeviceModelPolicy.pickModel(catalogue, store::isInstalled)
@@ -144,6 +174,7 @@ class OnDeviceStructurer(
         private const val NOTE_MAX_CHARS = 1_200
         private const val MIN_NOTE_CHARS = 200
         private const val MIN_NOTES_CHARS = 600
+        private const val DOCUMENT_HEADER_CHARS = 50
 
         /** The second try reads this much at most, so the card has room even when the first reply was cut off. */
         const val RETRY_MAX_INPUT_CHARS = 8_000
