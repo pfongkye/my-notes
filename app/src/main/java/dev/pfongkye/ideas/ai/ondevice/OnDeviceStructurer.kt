@@ -10,6 +10,8 @@ import dev.pfongkye.ideas.ai.PromptNames
 import dev.pfongkye.ideas.ai.Structurer
 import dev.pfongkye.ideas.ai.StructuringDiagnostics
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /**
  * Structuring with an installed Gemma model through LiteRT-LM. Same card as the cloud structurers. Invalid JSON
@@ -32,13 +34,31 @@ class OnDeviceStructurer(
     private suspend fun run(input: CaptureContent, retry: Boolean): IdeaDraft {
         val model = OnDeviceModelPolicy.pickModel(catalogue, store::isInstalled)
             ?: throw AiException.ModelNotInstalled(Capability.STRUCTURING)
+        // Diagrams are never sent to condensing: they are put back after the notes, so the copy rule still applies.
+        val body = input.copy(diagrams = emptyList()).toPromptText()
+        if (body.length > TokenBudget.HARD_MAX_CHARS) throw AiException.OnDeviceInputTooLong()
         val full = input.toPromptText()
-        if (full.length > MAX_INPUT_CHARS) throw AiException.OnDeviceInputTooLong()
-        val cut = retry && full.length > RETRY_MAX_INPUT_CHARS
-        val text = if (cut) cutAtLine(full, RETRY_MAX_INPUT_CHARS) else full
         val prompt = prompts.load(if (retry) PromptNames.STRUCTURE_ON_DEVICE_RETRY else PromptNames.STRUCTURE_ON_DEVICE)
+        val language = input.languageHint ?: "auto"
+        val normalLimit = TokenBudget.maxInputChars(prompts.load(PromptNames.STRUCTURE_ON_DEVICE).text.length)
+        val limit = if (retry) minOf(RETRY_MAX_INPUT_CHARS, normalLimit) else normalLimit
+        var condensed = false
+        var cut = false
+        val text = when {
+            full.length <= limit -> full
+            // The first try did not condense, so the second only shortens, as before.
+            retry && full.length <= normalLimit -> cutAtLine(full, limit).also { cut = true }
+            else -> {
+                val diagrams = full.substring(body.length).trim()
+                val room = limit - diagrams.length - 2
+                if (room < MIN_NOTES_CHARS) throw AiException.OnDeviceInputTooLong()
+                condensed = true
+                val notes = condense(model, body, language, room)
+                if (diagrams.isEmpty()) notes else notes + "\n\n" + diagrams
+            }
+        }
         // The input goes in last, so text that looks like a placeholder is not replaced.
-        val message = prompt.render(mapOf("language" to (input.languageHint ?: "auto"))).replace("{{input}}", text)
+        val message = prompt.render(mapOf("language" to language)).replace("{{input}}", text)
         val reply = runtime.withEngine(store.installedFile(model)) { engine -> guarded { if (retry) constrained(engine, message) else engine.generate(message) } }
         val draft = try {
             IdeaDraftParser.parse(reply)
@@ -47,7 +67,30 @@ class OnDeviceStructurer(
             diagnostics(details.logLine())
             throw AiException.InvalidOutput(e.message.orEmpty(), details)
         }
-        return draft.copy(promptVersion = prompt.version, truncated = draft.truncated || cut)
+        return draft.copy(promptVersion = prompt.version, truncated = draft.truncated || cut, condensed = condensed)
+    }
+
+    /**
+     * A short plain-text note per chunk of [body], joined, at most [room] characters. The notice about PDF pages
+     * that were not read is kept word for word, since a note could drop it. One engine load serves every chunk.
+     */
+    private suspend fun condense(model: CatalogueModel, body: String, language: String, room: Int): String {
+        val template = prompts.load(PromptNames.CONDENSE_ON_DEVICE)
+        val notice = Regex("""(?m)^\[Pages .* not read.*\]$""")
+        val kept = notice.findAll(body).map { it.value }.toList()
+        val chunks = TokenBudget.chunk(notice.replace(body, ""), TokenBudget.chunkChars(template.text.length))
+        val keptText = kept.joinToString("\n")
+        val notesRoom = room - if (keptText.isEmpty()) 0 else keptText.length + 2
+        val perNote = minOf(NOTE_MAX_CHARS, notesRoom / maxOf(1, chunks.size))
+        if (perNote < MIN_NOTE_CHARS) throw AiException.OnDeviceInputTooLong()
+        val notes = runtime.withEngine(store.installedFile(model)) { engine ->
+            chunks.map { chunk ->
+                currentCoroutineContext().ensureActive()
+                val message = template.render(mapOf("language" to language)).replace("{{input}}", chunk)
+                cutAtLine(guarded { engine.generate(message) }.trim(), perNote)
+            }
+        }
+        return (notes.filter { it.isNotBlank() } + kept).joinToString("\n\n")
     }
 
     /**
@@ -71,11 +114,9 @@ class OnDeviceStructurer(
     }
 
     companion object {
-        /**
-         * About 4000 tokens of input, which with the prompt and a card of 700 tokens fits the 8192 token context of
-         * [LiteRtLmOnDeviceEngineFactory]. Longer captures fail with a clear error instead of being cut silently.
-         */
-        const val MAX_INPUT_CHARS = 16_000
+        private const val NOTE_MAX_CHARS = 1_200
+        private const val MIN_NOTE_CHARS = 200
+        private const val MIN_NOTES_CHARS = 600
 
         /** The second try reads this much at most, so the card has room even when the first reply was cut off. */
         const val RETRY_MAX_INPUT_CHARS = 8_000

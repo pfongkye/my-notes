@@ -176,6 +176,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                     onModel = settingsViewModel::setModel,
                     onResetModel = settingsViewModel::resetModel,
                     onImageModel = settingsViewModel::setImageModel,
+                    onPdfPages = settingsViewModel::setPdfPages,
                     onSaveKey = settingsViewModel::saveKey,
                     onRemoveKey = settingsViewModel::removeKey,
                     onHeadsetChange = { enable ->

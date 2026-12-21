@@ -282,6 +282,8 @@
     <string name="settings_on_device_image_ready">Images and PDFs are read on this phone by an installed model, which never leaves the device. PDFs are read from their first pages only, and pictures are shrunk before reading, so fine print can be missed.</string>
     <string name="settings_image_model_label">Model for reading images</string>
     <string name="settings_image_model_auto">Automatic</string>
+    <string name="settings_pdf_pages_label">PDF pages to read</string>
+    <string name="settings_pdf_pages_hint">Each page takes the model a minute or so. Fewer pages are faster, and a long PDF is condensed before it becomes a card.</string>
     <string name="settings_image_model_hint">Automatic uses the first installed model. E4B is slower and needs more memory, but may read drawings better.</string>
     <string name="processing_on_device_notification">Transcribing on this phone</string>
 

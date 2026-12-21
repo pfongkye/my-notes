@@ -187,7 +187,10 @@ class ProcessingPipeline(
         } catch (e: AiException.InvalidOutput) {
             structurer.structureRetry(content)
         }
-        return if (draft.truncated) draft.copy(bodyMd = draft.bodyMd.trimEnd() + "\n\n" + TruncationNote.forLanguage(content.languageHint)) else draft
+        var body = draft.bodyMd
+        if (draft.condensed) body = body.trimEnd() + "\n\n" + CondensedNote.forLanguage(content.languageHint)
+        if (draft.truncated) body = body.trimEnd() + "\n\n" + TruncationNote.forLanguage(content.languageHint)
+        return if (body == draft.bodyMd) draft else draft.copy(bodyMd = body)
     }
 
     private companion object {
@@ -200,4 +203,11 @@ object TruncationNote {
     fun forLanguage(lang: String?): String =
         if (lang?.lowercase()?.startsWith("fr") == true) "_Note : la fiche peut être incomplète, le modèle a été interrompu ou le texte raccourci._"
         else "_Note: this card may be incomplete, the model was cut off or the text was shortened._"
+}
+
+/** Added to the body of a card made from notes of a long document. The raw view keeps the full text. */
+object CondensedNote {
+    fun forLanguage(lang: String?): String =
+        if (lang?.lowercase()?.startsWith("fr") == true) "_Note : un long document a été résumé. Le texte complet est dans la vue Brute._"
+        else "_Note: a long document was condensed. The full text is in the Raw view._"
 }

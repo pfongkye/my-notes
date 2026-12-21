@@ -128,6 +128,7 @@ class AppContainer(app: Application) {
         modelCatalogue, modelStore, onDeviceRuntime, prompts,
         chosenModelId = { settings.onDeviceImageModelId },
         preparer = AndroidImagePreparer(),
+        maxPdfPages = { settings.pdfPagesOnDevice },
         diagnostics = { android.util.Log.i("OnDeviceImageReader", it) },
     )
     private val registry = SettingsProviderRegistry(

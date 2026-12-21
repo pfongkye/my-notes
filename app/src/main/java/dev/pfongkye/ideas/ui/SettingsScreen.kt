@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import dev.pfongkye.ideas.R
 import dev.pfongkye.ideas.ai.Capability
 import dev.pfongkye.ideas.ai.ProcessingMode
+import dev.pfongkye.ideas.ai.ondevice.ImageSizing
 import dev.pfongkye.ideas.ai.Provider
 import dev.pfongkye.ideas.data.LanguageChoice
 
@@ -62,6 +63,7 @@ class SettingsActions(
     val onAppLanguage: (LanguageChoice) -> Unit,
     val onSpeechLanguage: (LanguageChoice) -> Unit,
     val onImageModel: (String?) -> Unit = {},
+    val onPdfPages: (Int) -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -166,7 +168,10 @@ private fun CapabilityCard(
             )
             if (onDevice) {
                 OnDeviceNote(capability, onDeviceReady, actions.onOpenModels)
-                if (capability == Capability.IMAGE_READING && onDeviceReady) ImageModelChoice(ui, actions.onImageModel)
+                if (capability == Capability.IMAGE_READING && onDeviceReady) {
+                    ImageModelChoice(ui, actions.onImageModel)
+                    PdfPagesChoice(ui.pdfPages, actions.onPdfPages)
+                }
                 return@Column
             }
             Text(stringResource(R.string.settings_provider_label), style = MaterialTheme.typography.labelMedium)
@@ -238,6 +243,18 @@ private fun ImageModelChoice(ui: SettingsUiState, onChange: (String?) -> Unit) {
         }
     }
     Text(stringResource(R.string.settings_image_model_hint), style = MaterialTheme.typography.bodySmall)
+}
+
+/** How many PDF pages are read on the phone: each page costs one model call. */
+@Composable
+private fun PdfPagesChoice(selected: Int, onChange: (Int) -> Unit) {
+    Text(stringResource(R.string.settings_pdf_pages_label), style = MaterialTheme.typography.labelMedium)
+    FlowRow(modifier = Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        ImageSizing.PDF_PAGE_CHOICES.forEach { pages ->
+            ChoiceRow(selected = selected == pages, enabled = true, label = pages.toString(), onSelect = { onChange(pages) })
+        }
+    }
+    Text(stringResource(R.string.settings_pdf_pages_hint), style = MaterialTheme.typography.bodySmall)
 }
 
 @Composable

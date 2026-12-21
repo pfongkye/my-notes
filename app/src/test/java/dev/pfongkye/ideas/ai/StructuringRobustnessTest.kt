@@ -152,7 +152,7 @@ class StructuringRobustnessTest {
         val s = structurer(listOf(DRAFT_JSON, DRAFT_JSON), prompts)
         val long = (1..400).joinToString("\n") { "line $it of a long document" }
         val big = long
-        assertTrue(big.length in (OnDeviceStructurer.RETRY_MAX_INPUT_CHARS + 1)..OnDeviceStructurer.MAX_INPUT_CHARS)
+        assertTrue(big.length in (OnDeviceStructurer.RETRY_MAX_INPUT_CHARS + 1)..16_000)
         val first = s.structure(CaptureContent(big, "en"))
         val retry = s.structureRetry(CaptureContent(big, "en"))
         assertTrue(prompts[0].startsWith("PROMPT ${PromptNames.STRUCTURE_ON_DEVICE} "))

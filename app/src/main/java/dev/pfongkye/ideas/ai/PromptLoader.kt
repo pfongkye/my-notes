@@ -33,6 +33,7 @@ object PromptNames {
     const val READ_IMAGE = "read-image.v1"
     const val STRUCTURE_ON_DEVICE = "structure-ondevice.v2"
     const val STRUCTURE_ON_DEVICE_RETRY = "structure-ondevice-retry.v1"
+    const val CONDENSE_ON_DEVICE = "condense-ondevice.v1"
     const val READ_TEXT_ON_DEVICE = "read-image-text-ondevice.v2"
     const val READ_DIAGRAM_ON_DEVICE = "read-diagram-ondevice.v1"
     const val READ_DIAGRAM_RETRY_ON_DEVICE = "read-diagram-retry-ondevice.v1"

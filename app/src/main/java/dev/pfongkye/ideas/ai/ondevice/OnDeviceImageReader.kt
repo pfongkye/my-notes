@@ -36,13 +36,15 @@ class OnDeviceImageReader(
     private val chosenModelId: () -> String? = { null },
     /** Receives one line saying why the diagram pass ran or was skipped, for the device log. */
     private val diagnostics: (String) -> Unit = {},
+    /** How many PDF pages to read, from Settings. */
+    private val maxPdfPages: () -> Int = { ImageSizing.MAX_PDF_PAGES },
     private val preparer: ImagePreparer,
 ) : ImageReader {
     override suspend fun read(file: File, mimeType: String, lang: String?): ImageContent {
         val model = OnDeviceModelPolicy.pickImageModel(catalogue, chosenModelId(), store::isInstalled)
             ?: throw AiException.ModelNotInstalled(Capability.IMAGE_READING)
         val textPrompt = prompts.load(PromptNames.READ_TEXT_ON_DEVICE).render(mapOf("language" to (lang ?: "auto")))
-        val prepared = withContext(Dispatchers.IO) { guarded { preparer.prepare(file, mimeType) } }
+        val prepared = withContext(Dispatchers.IO) { guarded { preparer.prepare(file, mimeType, maxPdfPages()) } }
         val drawingLabels = withContext(Dispatchers.IO) { drawingLabels(file) }
         val result = runtime.withEngine(store.installedFile(model)) { engine ->
             val texts = prepared.pages.map { page ->

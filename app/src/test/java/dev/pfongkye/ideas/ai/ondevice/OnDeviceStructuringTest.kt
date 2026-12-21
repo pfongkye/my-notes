@@ -117,7 +117,7 @@ class OnDeviceStructuringTest {
         }
         val prepared = mutableListOf<Pair<String, String>>()
         val notes = mutableListOf<String>()
-        val preparer = ImagePreparer { file, mime ->
+        val preparer = ImagePreparer { file, mime, _ ->
             prepared += file.name to mime
             PreparedImages(List(pages) { byteArrayOf(it.toByte()) }, PagePlan(pages, totalPages))
         }
@@ -181,7 +181,7 @@ class OnDeviceStructuringTest {
     fun structurerRefusesInputBeyondTheContextWithoutLoading() = runTest {
         val e = env(emptyList())
         try {
-            e.structurer.structure(CaptureContent("x".repeat(OnDeviceStructurer.MAX_INPUT_CHARS + 1), null))
+            e.structurer.structure(CaptureContent("x".repeat(TokenBudget.HARD_MAX_CHARS + 1), null))
             fail("expected OnDeviceInputTooLong")
         } catch (_: AiException.OnDeviceInputTooLong) {
         }
@@ -375,7 +375,7 @@ class OnDeviceStructuringTest {
     @Test
     fun unreadableFilesAreReportedByThePreparer() = runTest {
         val e = env(emptyList())
-        val failing = OnDeviceImageReader(catalogue, e.store, e.runtime, Prompts()) { _, mime -> throw AiException.UnsupportedFile(mime) }
+        val failing = OnDeviceImageReader(catalogue, e.store, e.runtime, Prompts()) { _, mime, _ -> throw AiException.UnsupportedFile(mime) }
         try {
             failing.read(File("a.bin"), "image/x-weird", null)
             fail("expected UnsupportedFile")

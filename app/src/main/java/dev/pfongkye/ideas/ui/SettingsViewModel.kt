@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import dev.pfongkye.ideas.IdeasApp
 import dev.pfongkye.ideas.ai.Capability
 import dev.pfongkye.ideas.ai.ProcessingMode
+import dev.pfongkye.ideas.ai.ondevice.ImageSizing
 import dev.pfongkye.ideas.ai.Provider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -32,6 +33,7 @@ data class SettingsUiState(
     val imageModels: List<ImageModelOption> = emptyList(),
     /** The chosen model id, or null for automatic. Already null when the chosen model is no longer installed. */
     val imageModelChoice: String? = null,
+    val pdfPages: Int = ImageSizing.MAX_PDF_PAGES,
     /** Bumped when a model name is reset, so the text field reloads the default. */
     val resetCount: Int = 0,
 ) {
@@ -71,6 +73,11 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     /** null means "Automatique". */
     fun setImageModel(id: String?) {
         settings.onDeviceImageModelId = id
+        refresh()
+    }
+
+    fun setPdfPages(pages: Int) {
+        settings.pdfPagesOnDevice = pages
         refresh()
     }
 
@@ -126,6 +133,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             onDeviceModelReady = container.onDeviceModelReady(),
             imageModels = imageModels.map { ImageModelOption(it.id, it.displayName) },
             imageModelChoice = settings.onDeviceImageModelId?.takeIf { id -> imageModels.any { it.id == id } },
+            pdfPages = settings.pdfPagesOnDevice,
             resetCount = resetCount,
         )
     }

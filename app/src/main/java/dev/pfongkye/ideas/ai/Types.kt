@@ -59,6 +59,8 @@ data class IdeaDraft(
     val promptVersion: String = "",
     /** True when the model's reply or the input was cut short, so the card may be incomplete. */
     val truncated: Boolean = false,
+    /** True when a long input was summarised in pieces before structuring, so the card is built from notes. */
+    val condensed: Boolean = false,
 )
 
 interface SpeechToText {
