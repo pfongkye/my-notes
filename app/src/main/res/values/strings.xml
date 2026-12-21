@@ -282,6 +282,8 @@
     <string name="settings_on_device_image_ready">Images and PDFs are read on this phone by an installed model, which never leaves the device. PDFs are read from their first pages only, and pictures are shrunk before reading, so fine print can be missed.</string>
     <string name="settings_image_model_label">Model for reading images</string>
     <string name="settings_image_model_auto">Automatic</string>
+    <string name="settings_pdf_pages_label">PDF pages to read</string>
+    <string name="settings_pdf_pages_hint">Each page takes the model a minute or so. Fewer pages are faster, and a long PDF is condensed before it becomes a card.</string>
     <string name="settings_image_model_hint">Automatic uses the first installed model. E4B is slower and needs more memory, but may read drawings better.</string>
     <string name="processing_on_device_notification">Transcribing on this phone</string>
 
@@ -311,4 +313,10 @@
     <string name="error_missing_media">A file of this capture is missing.</string>
     <string name="error_missing_audio">The recording file is missing.</string>
     <string name="error_unexpected">Processing failed unexpectedly.</string>
+    <string name="error_invalid_output">The model\'s answer could not be read. The document may be long: try again, or add only its first pages.</string>
+    <string name="error_details_title">Technical details</string>
+    <string name="error_details_copy">Copy</string>
+    <string name="error_details_attempt_first">first attempt</string>
+    <string name="error_details_attempt_retry">second attempt (shorter)</string>
+    <string name="error_details_invalid_output">Reply: %1$d characters, ends with a closing brace: %2$s\nEstimated tokens: %3$d in, %4$d out\nInput: %5$d characters\nAttempt: %6$s\nStart: %7$s\nEnd: %8$s</string>
 </resources>

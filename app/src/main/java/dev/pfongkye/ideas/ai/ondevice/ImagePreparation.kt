@@ -27,6 +27,9 @@ object ImageSizing {
     /** A page costs one model call of tens of seconds, so a long PDF is read only in part. */
     const val MAX_PDF_PAGES = 6
 
+    /** The page counts offered in Settings. The last one is the default. */
+    val PDF_PAGE_CHOICES = listOf(1, 3, MAX_PDF_PAGES)
+
     /** The size that fits [width] x [height] within [maxEdge] on the long side, keeping the aspect ratio. Never below 1 px. */
     fun fit(width: Int, height: Int, maxEdge: Int = MAX_EDGE_PX, allowUpscale: Boolean = false): Pair<Int, Int> {
         require(width > 0 && height > 0 && maxEdge > 0) { "sizes must be positive" }
@@ -63,14 +66,14 @@ class PreparedImages(val pages: List<ByteArray>, val plan: PagePlan)
 
 /** Turns an image file or a PDF into downscaled PNG pages. Android only, so tests use a fake. */
 fun interface ImagePreparer {
-    /** Blocking. Throws [AiException.UnsupportedFile] when the file cannot be decoded. */
-    fun prepare(file: File, mimeType: String): PreparedImages
+    /** Blocking. Reads at most [maxPages] pages of a PDF. Throws [AiException.UnsupportedFile] when the file cannot be decoded. */
+    fun prepare(file: File, mimeType: String, maxPages: Int): PreparedImages
 }
 
 /** Uses [BitmapFactory] and the platform [PdfRenderer], with no extra library. */
 class AndroidImagePreparer : ImagePreparer {
-    override fun prepare(file: File, mimeType: String): PreparedImages =
-        if (mimeType == "application/pdf") preparePdf(file) else prepareImage(file, mimeType)
+    override fun prepare(file: File, mimeType: String, maxPages: Int): PreparedImages =
+        if (mimeType == "application/pdf") preparePdf(file, maxPages) else prepareImage(file, mimeType)
 
     private fun prepareImage(file: File, mimeType: String): PreparedImages {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -84,11 +87,11 @@ class AndroidImagePreparer : ImagePreparer {
         return PreparedImages(listOf(png(onWhite(scaled))), PagePlan(1, 1))
     }
 
-    private fun preparePdf(file: File): PreparedImages {
+    private fun preparePdf(file: File, maxPages: Int): PreparedImages {
         try {
             ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
                 PdfRenderer(fd).use { renderer ->
-                    val plan = PagePlan.of(renderer.pageCount)
+                    val plan = PagePlan.of(renderer.pageCount, maxPages)
                     val pages = (0 until plan.read).map { index ->
                         renderer.openPage(index).use { page ->
                             val (w, h) = ImageSizing.fit(page.width, page.height, allowUpscale = true)

@@ -3,6 +3,7 @@ package dev.pfongkye.ideas.ui
 import android.content.Context
 import dev.pfongkye.ideas.R
 import dev.pfongkye.ideas.ai.StoredError
+import dev.pfongkye.ideas.ai.StructuringDiagnostics
 import dev.pfongkye.ideas.ai.ondevice.DeviceInfo
 
 /**
@@ -31,6 +32,19 @@ fun storedErrorText(context: Context, stored: String): String {
     }
 }
 
+/** The technical details of a failed structuring, as plain text to read or copy, or null for any other error. */
+fun storedErrorDetails(context: Context, stored: String): String? {
+    val parsed = StoredError.parse(stored) ?: return null
+    if (parsed.key != "invalid_output") return null
+    val d = StructuringDiagnostics.fromArgs(parsed.args) ?: return null
+    return context.getString(
+        R.string.error_details_invalid_output,
+        d.replyChars, d.endsWithBrace.toString(), d.estimatedTokensIn, d.estimatedTokensOut, d.inputChars,
+        context.getString(if (d.retry) R.string.error_details_attempt_retry else R.string.error_details_attempt_first),
+        d.head, d.tail,
+    )
+}
+
 private fun alternativeHint(context: Context, name: String) = context.getString(
     R.string.error_low_memory_alternative,
     name,
@@ -49,4 +63,5 @@ private val simpleErrors = mapOf(
     "missing_media" to R.string.error_missing_media,
     "missing_audio" to R.string.error_missing_audio,
     "unexpected" to R.string.error_unexpected,
+    "invalid_output" to R.string.error_invalid_output,
 )

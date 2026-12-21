@@ -83,7 +83,7 @@ class ImageModelChoiceTest {
             events += "load $id"
             Engine(id, events)
         }
-        val preparer = ImagePreparer { _, _ -> PreparedImages(listOf(byteArrayOf(1)), PagePlan(1, 1)) }
+        val preparer = ImagePreparer { _, _, _ -> PreparedImages(listOf(byteArrayOf(1)), PagePlan(1, 1)) }
         return OnDeviceImageReader(catalogue, store, runtime, Prompts(), chosen, preparer = preparer) to runtime
     }
 

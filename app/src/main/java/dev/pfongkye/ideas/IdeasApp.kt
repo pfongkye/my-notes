@@ -123,11 +123,12 @@ class AppContainer(app: Application) {
         benchmarkRunning = { modelBenchmarkRunner.running.value != null },
         languageTag = { settings.speechLanguageTag },
     )
-    private val onDeviceStructurer = OnDeviceStructurer(modelCatalogue, modelStore, onDeviceRuntime, prompts)
+    private val onDeviceStructurer = OnDeviceStructurer(modelCatalogue, modelStore, onDeviceRuntime, prompts, diagnostics = { android.util.Log.w("IdeasStructure", it) })
     private val onDeviceImageReader = OnDeviceImageReader(
         modelCatalogue, modelStore, onDeviceRuntime, prompts,
         chosenModelId = { settings.onDeviceImageModelId },
         preparer = AndroidImagePreparer(),
+        maxPdfPages = { settings.pdfPagesOnDevice },
         diagnostics = { android.util.Log.i("OnDeviceImageReader", it) },
     )
     private val registry = SettingsProviderRegistry(

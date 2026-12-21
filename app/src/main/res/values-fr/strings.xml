@@ -280,6 +280,8 @@
     <string name="settings_on_device_image_ready">Les images et PDF sont lus sur ce téléphone par un modèle installé et ne quittent jamais l\'appareil. Seules les premières pages d\'un PDF sont lues et les images sont réduites avant la lecture : les petits caractères peuvent être manqués.</string>
     <string name="settings_image_model_label">Modèle pour lire les images</string>
     <string name="settings_image_model_auto">Automatique</string>
+    <string name="settings_pdf_pages_label">Pages de PDF à lire</string>
+    <string name="settings_pdf_pages_hint">Chaque page demande environ une minute au modèle. Moins de pages va plus vite, et un long PDF est résumé avant de devenir une fiche.</string>
     <string name="settings_image_model_hint">Automatique utilise le premier modèle installé. E4B est plus lent et demande plus de mémoire, mais lit peut-être mieux les dessins.</string>
     <string name="processing_on_device_notification">Transcription sur ce téléphone</string>
 
@@ -309,4 +311,10 @@
     <string name="error_missing_media">Un fichier de cette capture est introuvable.</string>
     <string name="error_missing_audio">Le fichier de l\'enregistrement est introuvable.</string>
     <string name="error_unexpected">Le traitement a échoué de façon inattendue.</string>
+    <string name="error_invalid_output">La réponse du modèle n\'a pas pu être lue. Le document est peut-être long : réessayez, ou n\'ajoutez que ses premières pages.</string>
+    <string name="error_details_title">Détails techniques</string>
+    <string name="error_details_copy">Copier</string>
+    <string name="error_details_attempt_first">première tentative</string>
+    <string name="error_details_attempt_retry">seconde tentative (plus courte)</string>
+    <string name="error_details_invalid_output">Réponse : %1$d caractères, finit par une accolade fermante : %2$s\nJetons estimés : %3$d en entrée, %4$d en sortie\nEntrée : %5$d caractères\nTentative : %6$s\nDébut : %7$s\nFin : %8$s</string>
 </resources>

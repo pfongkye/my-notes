@@ -18,6 +18,12 @@ interface OnDeviceEngine : AutoCloseable {
     /** Sends a text-only prompt in a fresh conversation (structuring). Returns the raw model reply. */
     suspend fun generate(prompt: String): String
 
+    /**
+     * Like [generate], with the reply constrained to the JSON [schema] (constrained decoding), so it cannot be
+     * malformed. Engines without it answer as [generate] does. Not verified on a device.
+     */
+    suspend fun generateJson(prompt: String, schema: String): String = generate(prompt)
+
     /** Sends one encoded image (PNG or JPEG bytes) followed by [prompt] in a fresh conversation. Returns the raw reply. */
     suspend fun readImage(image: ByteArray, prompt: String): String
 }

@@ -7,6 +7,7 @@ import dev.pfongkye.ideas.ai.AiConfig
 import dev.pfongkye.ideas.ai.Capability
 import dev.pfongkye.ideas.ai.ProcessingMode
 import dev.pfongkye.ideas.ai.Provider
+import dev.pfongkye.ideas.ai.ondevice.ImageSizing
 import dev.pfongkye.ideas.ai.ondevice.LoadMarker
 import dev.pfongkye.ideas.ai.ondevice.ModelPrefs
 
@@ -84,6 +85,11 @@ class Settings(context: Context) : AiConfig, ModelPrefs, LoadMarker {
         get() = prefs.getString(KEY_IMAGE_MODEL, null)?.takeIf { it.isNotBlank() }
         set(value) = prefs.edit { if (value.isNullOrBlank()) remove(KEY_IMAGE_MODEL) else putString(KEY_IMAGE_MODEL, value) }
 
+    /** How many PDF pages on-device image reading reads: 1, 3 or 6 (default). */
+    var pdfPagesOnDevice: Int
+        get() = prefs.getInt(KEY_PDF_PAGES, ImageSizing.MAX_PDF_PAGES).takeIf { it in ImageSizing.PDF_PAGE_CHOICES } ?: ImageSizing.MAX_PDF_PAGES
+        set(value) = prefs.edit { if (value in ImageSizing.PDF_PAGE_CHOICES) putInt(KEY_PDF_PAGES, value) }
+
     /** Lets model downloads use mobile data. Off by default: models are large, so Wi-Fi only. */
     override var allowMobileData: Boolean
         get() = prefs.getBoolean(KEY_ALLOW_MOBILE_DATA, false)
@@ -128,6 +134,7 @@ class Settings(context: Context) : AiConfig, ModelPrefs, LoadMarker {
         const val KEY_ON_DEVICE_ONLY = "on_device_only"
         const val KEY_SPEECH_LANGUAGE = "speech_language"
         const val KEY_IMAGE_MODEL = "ondevice_image_model"
+        const val KEY_PDF_PAGES = "ondevice_pdf_pages"
         const val KEY_LOADING_MODEL = "ondevice_loading_model"
         const val KEY_ALLOW_MOBILE_DATA = "models_allow_mobile_data"
         const val KEY_MODULES = "enabled_modules"
