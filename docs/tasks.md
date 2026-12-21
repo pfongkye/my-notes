@@ -107,6 +107,13 @@ Later steps:
 - [ ] Explicit "delete module data" action.
 - [ ] Ask where a shared PDF goes once the PDF module is enabled.
 
+## On-device long input (fix/ondevice-long-input)
+Built, device test pending: only JVM tests and Robolectric screenshots ran. (R3.9 to R3.12)
+- [x] Salvage of cut-off or sloppy structuring JSON, truncated-card note.
+- [x] Retry with a brief prompt and less input, constrained JSON on the retry, diagnostics with a Technical details disclosure and Copy.
+- [x] Token budget, condensing of long documents, hard maximum, PDF page limit setting. Screenshots in `docs/pr-screenshots/ondevice-long-input/`.
+- [ ] Device test: a long PDF end to end, token estimate against real counts, constrained decoding on the retry (crash or hang), speed of condensing.
+
 ## Open questions
 1. Is a Markdown spec enough for "prototype" in v1 (A1)? Assumed yes until told otherwise.
 2. Which Android version does the Pixel 8 run? Assumed 14 or newer.
