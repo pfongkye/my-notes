@@ -29,9 +29,31 @@ class StructuringRobustnessTest {
             e
         }
 
+    /** The on-device way: a reply that was cut off is repaired. */
+    private fun onDevice(text: String) = IdeaDraftParser.parse(text, allowTruncated = true)
+
+    @Test
+    fun aReplyCutInsideAUnicodeEscapeIsRepaired() {
+        listOf("\\u", "\\u0", "\\u00", "\\u004").forEach { cut ->
+            val d = onDevice("{\"title\":\"T\",\"body_md\":\"caf$cut")
+            assertEquals("caf", d.bodyMd)
+            assertTrue(d.truncated)
+        }
+        // A complete escape and an escaped backslash followed by u are kept.
+        assertEquals("caf\u00e9", onDevice("{\"title\":\"T\",\"body_md\":\"caf\\u00e9").bodyMd)
+        assertEquals("a\\u00", onDevice("{\"title\":\"T\",\"body_md\":\"a\\\\u00").bodyMd)
+    }
+
+    @Test
+    fun cloudParsingStaysStrictForCutOffReplies() {
+        invalid("""{"title":"Solar bench","summary":"A bench.","body_md":"- Charges phones\n- Lights at ni""")
+        invalid("""{"title":"T","body_md":"b","tags":["a","b""")
+        assertEquals("Solar bench", IdeaDraftParser.parse(DRAFT_JSON).title)
+    }
+
     @Test
     fun truncatedInsideBodyKeepsWhatWasWritten() {
-        val d = IdeaDraftParser.parse("""{"title":"Solar bench","summary":"A bench.","body_md":"- Charges phones\n- Lights at ni""")
+        val d = onDevice("""{"title":"Solar bench","summary":"A bench.","body_md":"- Charges phones\n- Lights at ni""")
         assertEquals("Solar bench", d.title)
         assertEquals("A bench.", d.summary)
         assertEquals("- Charges phones\n- Lights at ni", d.bodyMd)
@@ -40,7 +62,7 @@ class StructuringRobustnessTest {
 
     @Test
     fun truncatedAfterBodyDropsTheHalfWrittenKeyAndKeepsTags() {
-        val d = IdeaDraftParser.parse("""{"title":"T","summary":"s","body_md":"b","tags":["a","b"],"open_que""")
+        val d = onDevice("""{"title":"T","summary":"s","body_md":"b","tags":["a","b"],"open_que""")
         assertEquals(listOf("a", "b"), d.tags)
         assertEquals(emptyList<String>(), d.openQuestions)
         assertTrue(d.truncated)
@@ -48,20 +70,20 @@ class StructuringRobustnessTest {
 
     @Test
     fun truncatedInsideArrayAndAfterColon() {
-        val inArray = IdeaDraftParser.parse("""{"title":"T","body_md":"b","tags":["a","b""")
+        val inArray = onDevice("""{"title":"T","body_md":"b","tags":["a","b""")
         assertEquals(listOf("a", "b"), inArray.tags)
-        val afterColon = IdeaDraftParser.parse("""{"title":"T","body_md":"b","summary":""")
+        val afterColon = onDevice("""{"title":"T","body_md":"b","summary":""")
         assertEquals("", afterColon.summary)
         assertEquals("b", afterColon.bodyMd)
-        val afterComma = IdeaDraftParser.parse("""{"title":"T","body_md":"b",""")
+        val afterComma = onDevice("""{"title":"T","body_md":"b",""")
         assertEquals("T", afterComma.title)
     }
 
     @Test
     fun truncatedAfterABackslashAndInsideOpenQuestions() {
-        val d = IdeaDraftParser.parse("{\"title\":\"T\",\"body_md\":\"line\\")
+        val d = onDevice("{\"title\":\"T\",\"body_md\":\"line\\")
         assertEquals("line", d.bodyMd)
-        val q = IdeaDraftParser.parse("""{"title":"T","body_md":"b","tags":[],"open_questions":["Why?","How""")
+        val q = onDevice("""{"title":"T","body_md":"b","tags":[],"open_questions":["Why?","How""")
         assertEquals(listOf("Why?", "How"), q.openQuestions)
     }
 
@@ -96,9 +118,9 @@ class StructuringRobustnessTest {
 
     @Test
     fun titleOnlyOrBodyOnlyIsKept() {
-        val bodyOnly = IdeaDraftParser.parse("""{"body_md":"# Big plan\nmore","tags":[""")
+        val bodyOnly = onDevice("""{"body_md":"# Big plan\nmore","tags":[""")
         assertEquals("Big plan", bodyOnly.title)
-        val titleOnly = IdeaDraftParser.parse("""{"title":"Just a title","summary":"s""")
+        val titleOnly = onDevice("""{"title":"Just a title","summary":"s""")
         assertEquals("s", titleOnly.bodyMd)
     }
 
@@ -178,6 +200,27 @@ class StructuringRobustnessTest {
         assertEquals("Solar bench", s.structureRetry(CaptureContent("note", null)).title)
         assertEquals(3, prompts.size)
         assertTrue(notes.single().startsWith("constrained decoding failed"))
+    }
+
+    @Test
+    fun aTruncatedFirstReplyIsRetriedAndTheCompleteCardWins() = runTest {
+        val prompts = mutableListOf<String>()
+        val cut = """{"title":"Cut","body_md":"half"""
+        val d = structurer(listOf(cut, DRAFT_JSON), prompts).structure(CaptureContent("note", null))
+        assertEquals("Solar bench", d.title)
+        assertFalse(d.truncated)
+        assertTrue(prompts[1].startsWith("PROMPT ${PromptNames.STRUCTURE_ON_DEVICE_RETRY} "))
+        assertEquals(1, schemas.size)
+    }
+
+    @Test
+    fun aTruncatedRetryOrAnUnreadableRetryKeepsTheFirstRepairedCard() = runTest {
+        val cut = """{"title":"Cut","body_md":"half"""
+        val both = structurer(listOf(cut, """{"title":"Cut2","body_md":"less"""), mutableListOf()).structure(CaptureContent("note", null))
+        assertEquals("Cut", both.title)
+        assertTrue(both.truncated)
+        val unreadable = structurer(listOf(cut, "no json here"), mutableListOf()).structure(CaptureContent("note", null))
+        assertEquals("Cut", unreadable.title)
     }
 
     @Test

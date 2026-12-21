@@ -157,6 +157,18 @@ class ProvidersTest {
         server.close()
     }
 
+    @Test
+    fun cloudStructurersRejectRepliesCutOffByTheTokenLimitSoThePipelineRetries() = runTest {
+        val cut = """{"title":"Solar bench","summary":"A bench.","body_md":"- Charges phones\n- Lights at ni"""
+        val gemini = newServer(json(geminiBody(cut)))
+        val g = GeminiStructurer(gatewayFor(config), config, FakePromptLoader(), base(gemini))
+        expectInvalid { g.structure(CaptureContent("t", null)) }
+        gemini.close()
+        val openAi = newServer(json(openAiChat(cut)))
+        expectInvalid { OpenAiStructurer(gatewayFor(config), config, FakePromptLoader(), base(openAi)).structure(CaptureContent("t", null)) }
+        openAi.close()
+    }
+
     // OpenAI speech to text
 
     @Test

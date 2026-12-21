@@ -1,4 +1,4 @@
-Turn the INPUT below into a brief idea card. A first attempt was too long and was cut off. Reply with one JSON object on a single line and nothing else: no text before or after it, no code fence.
+Turn the INPUT below into a brief idea card. A first attempt did not give a usable card, so keep this one short. Reply with one JSON object on a single line and nothing else: no text before or after it, no code fence.
 
 Skeleton, all keys required:
 {"title":"...","summary":"...","body_md":"...","tags":["..."],"open_questions":[]}

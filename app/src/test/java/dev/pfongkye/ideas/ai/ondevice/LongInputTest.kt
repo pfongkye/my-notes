@@ -128,6 +128,43 @@ class LongInputTest {
     }
 
     @Test
+    fun aLongTranscriptWithADiagramAndNoDocumentsKeepsTheDiagramAsTheSuffix() = runTest {
+        val mermaid = "graph TD\n  A --> B"
+        val input = CaptureContent("spoken ".repeat(3200), "en", diagrams = listOf(mermaid))
+        val draft = structurer().structure(input)
+        assertTrue(draft.condensed)
+        val last = sent.last()
+        assertTrue(last.contains("```mermaid\ngraph TD\n  A --> B\n```"))
+        assertFalse(last.contains("spoken spoken"))
+        assertFalse(last.contains("## Voice transcript"))
+        assertTrue(sent.dropLast(1).none { it.contains("graph TD") })
+        assertEveryCallFits()
+    }
+
+    @Test
+    fun theRetryKeepsTheDiagramWholeWhenItShortensTheText() = runTest {
+        val mermaid = "graph TD\n" + "  A --> B\n".repeat(30) + "  B --> END"
+        val input = CaptureContent("", "en", documents = listOf((1..400).joinToString("\n") { "line $it of a long document" }), diagrams = listOf(mermaid))
+        val draft = structurer().structureRetry(input)
+        assertTrue(draft.truncated)
+        assertTrue(sent.single().contains("  B --> END\n```"))
+        assertTrue(sent.single().length <= OnDeviceStructurer.RETRY_MAX_INPUT_CHARS + 1500)
+    }
+
+    @Test
+    fun theRetryReusesTheNotesOfTheFirstTry() = runTest {
+        val input = CaptureContent("", "en", documents = (1..6).map { page(it, 3900) })
+        val s = structurer()
+        s.structure(input)
+        val condenseCalls = sent.count { it.startsWith("Write a short note") }
+        assertTrue(condenseCalls > 1)
+        s.structureRetry(input)
+        assertEquals(condenseCalls, sent.count { it.startsWith("Write a short note") })
+        assertEquals(condenseCalls + 2, sent.size)
+        assertEveryCallFits()
+    }
+
+    @Test
     fun inputBeyondTheHardMaximumIsRefusedBeforeAnyCall() = runTest {
         val input = CaptureContent("", "en", documents = listOf("x".repeat(TokenBudget.HARD_MAX_CHARS)))
         try {

@@ -110,6 +110,8 @@ internal object ModelJson {
         if (stack.isEmpty()) return null
         // The reply ended inside the object. Close what is open, dropping a member that has no value yet.
         if (escaped && out.isNotEmpty()) out.setLength(out.length - 1)
+        // A \u escape cut after fewer than four hex digits is not valid JSON: drop it.
+        if (inString) partialEscape.find(out)?.let { out.setLength(it.groups[1]!!.range.first) }
         if (inString) out.append('"')
         val top = stack.last()
         val cutKey = top.isObject && top.expectKey && out.length > top.memberStart
@@ -121,6 +123,8 @@ internal object ModelJson {
         }
         return Repaired(out.toString(), text.length, true)
     }
+
+    private val partialEscape = Regex("""(?<!\\)(?:\\\\)*(\\u[0-9a-fA-F]{0,3})$""")
 
     private fun dropTrailingComma(out: StringBuilder) {
         var n = out.length

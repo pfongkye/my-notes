@@ -49,7 +49,8 @@ class OnDeviceImageReader(
         val result = runtime.withEngine(store.installedFile(model)) { engine ->
             val texts = prepared.pages.map { page ->
                 currentCoroutineContext().ensureActive()
-                ImageContentParser.parsePlainText(guarded { engine.readImage(page, textPrompt) })
+                // One dense page must not push a PDF past the hard maximum of the structuring step.
+                ImageContentParser.parsePlainText(guarded { engine.readImage(page, textPrompt) }).take(TokenBudget.PAGE_MAX_CHARS)
             }
             val labels = (drawingLabels.orEmpty() + labelLines(texts.firstOrNull().orEmpty())).distinct().take(MAX_LABELS)
             val first = prepared.pages.firstOrNull()

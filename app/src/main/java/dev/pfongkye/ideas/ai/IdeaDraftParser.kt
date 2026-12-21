@@ -12,14 +12,17 @@ object IdeaDraftParser {
     /**
      * Parses and validates the model's JSON. Tolerates what on-device models produce (see [ModelJson]).
      * Throws [AiException.InvalidOutput] when there is no object, or no title and no body.
+     * A reply cut off before its object was closed is invalid too, unless [allowTruncated] (on-device only): the cloud
+     * structurers keep the strict behaviour, so the pipeline retries a cut-off reply instead of keeping half a card.
      */
-    fun parse(text: String): IdeaDraft {
+    fun parse(text: String, allowTruncated: Boolean = false): IdeaDraft {
         val lenient = ModelJson.extractObjectLenient(text)
         if (lenient == null) {
             // Distinguish "no JSON at all" from "JSON with nothing usable" for the message only.
             if (ModelJson.extractObject(text) != null) throw AiException.InvalidOutput("The model returned no title")
             throw AiException.InvalidOutput("The model did not return valid JSON")
         }
+        if (lenient.truncated && !allowTruncated) throw AiException.InvalidOutput("The model reply was cut off")
         val obj = lenient.obj
         val title = ModelJson.text(obj["title"])?.trim().orEmpty()
         val body = ModelJson.text(obj["body_md"])?.trim().orEmpty()

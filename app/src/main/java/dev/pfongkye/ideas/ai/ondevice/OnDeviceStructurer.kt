@@ -26,7 +26,25 @@ class OnDeviceStructurer(
     /** Receives one line without capture content when a reply cannot be read (Logcat in the app). */
     private val diagnostics: (String) -> Unit = {},
 ) : Structurer {
-    override suspend fun structure(input: CaptureContent): IdeaDraft = run(input, retry = false)
+    /** Notes of the last condensed input, so a retry of the same capture does not run every chunk again. */
+    private class CondensedNotes(val body: String, val language: String, val notes: String)
+
+    private var lastNotes: CondensedNotes? = null
+
+    /**
+     * A reply cut off mid-card is repaired, then tried once more with the brief prompt and constrained decoding.
+     * The retry's card is kept when it is complete, otherwise the first (repaired) card is kept.
+     */
+    override suspend fun structure(input: CaptureContent): IdeaDraft {
+        val first = run(input, retry = false)
+        if (!first.truncated) return first
+        val second = try {
+            run(input, retry = true)
+        } catch (e: AiException.InvalidOutput) {
+            return first
+        }
+        return if (second.truncated) first else second
+    }
 
     /** A different call: the brief card prompt and at most [RETRY_MAX_INPUT_CHARS] of input. */
     override suspend fun structureRetry(input: CaptureContent): IdeaDraft = run(input, retry = true)
@@ -38,6 +56,8 @@ class OnDeviceStructurer(
         val body = input.copy(diagrams = emptyList()).toPromptText()
         if (body.length > TokenBudget.HARD_MAX_CHARS) throw AiException.OnDeviceInputTooLong()
         val full = input.toPromptText()
+        // Only the diagrams, built from the input: they are the end of the prompt text, but not a suffix of [body] when there are no documents.
+        val diagrams = input.copy(transcript = "", documents = emptyList()).toPromptText().trim()
         val prompt = prompts.load(if (retry) PromptNames.STRUCTURE_ON_DEVICE_RETRY else PromptNames.STRUCTURE_ON_DEVICE)
         val language = input.languageHint ?: "auto"
         val normalLimit = TokenBudget.maxInputChars(prompts.load(PromptNames.STRUCTURE_ON_DEVICE).text.length)
@@ -47,13 +67,20 @@ class OnDeviceStructurer(
         val text = when {
             full.length <= limit -> full
             // The first try did not condense, so the second only shortens, as before.
-            retry && full.length <= normalLimit -> cutAtLine(full, limit).also { cut = true }
+            // The diagrams stay whole, since the prompt says to copy them unchanged.
+            retry && full.length <= normalLimit -> {
+                cut = true
+                val room = limit - diagrams.length - 2
+                if (diagrams.isEmpty()) cutAtLine(full, limit)
+                else if (room < MIN_NOTES_CHARS) throw AiException.OnDeviceInputTooLong()
+                else cutAtLine(body, room) + "\n\n" + diagrams
+            }
             else -> {
-                val diagrams = full.substring(body.length).trim()
                 val room = limit - diagrams.length - 2
                 if (room < MIN_NOTES_CHARS) throw AiException.OnDeviceInputTooLong()
                 condensed = true
-                val notes = condense(model, body, language, room)
+                val notes = lastNotes?.takeIf { it.body == body && it.language == language }?.let { cutAtLine(it.notes, room) }
+                    ?: condense(model, body, language, room).also { lastNotes = CondensedNotes(body, language, it) }
                 if (diagrams.isEmpty()) notes else notes + "\n\n" + diagrams
             }
         }
@@ -61,7 +88,7 @@ class OnDeviceStructurer(
         val message = prompt.render(mapOf("language" to language)).replace("{{input}}", text)
         val reply = runtime.withEngine(store.installedFile(model)) { engine -> guarded { if (retry) constrained(engine, message) else engine.generate(message) } }
         val draft = try {
-            IdeaDraftParser.parse(reply)
+            IdeaDraftParser.parse(reply, allowTruncated = true)
         } catch (e: AiException.InvalidOutput) {
             val details = StructuringDiagnostics.of(reply, message, text.length, retry)
             diagnostics(details.logLine())
