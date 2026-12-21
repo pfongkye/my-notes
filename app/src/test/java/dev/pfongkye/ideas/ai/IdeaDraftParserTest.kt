@@ -103,6 +103,9 @@ class IdeaDraftParserTest {
         assertInvalid("I could not do that.")
         assertInvalid("[1, 2]")
         assertInvalid("""{"title":"T","body_md":["",""]}""")
-        assertInvalid("""{"title":"T","body_md":"b""")
+        // A reply cut off inside a string is no longer invalid: it is repaired and flagged as truncated.
+        val cut = IdeaDraftParser.parse("""{"title":"T","body_md":"b""")
+        assertEquals("b", cut.bodyMd)
+        assertTrue(cut.truncated)
     }
 }
