@@ -1,0 +1,258 @@
+package dev.pfongkye.ideas.ui
+
+import android.app.Application
+import android.content.Context
+import android.graphics.Bitmap
+import android.net.Uri
+import android.util.LruCache
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import dev.pfongkye.ideas.IdeasApp
+import dev.pfongkye.ideas.R
+import dev.pfongkye.ideas.pdf.DEFAULT_MARK_SIZE
+import dev.pfongkye.ideas.pdf.DEFAULT_TEXT_SIZE
+import dev.pfongkye.ideas.pdf.FormChange
+import dev.pfongkye.ideas.pdf.FormField
+import dev.pfongkye.ideas.pdf.MarkItem
+import dev.pfongkye.ideas.pdf.MarkKind
+import dev.pfongkye.ideas.pdf.OverlayItem
+import dev.pfongkye.ideas.pdf.PageSize
+import dev.pfongkye.ideas.pdf.PdfApiGate
+import dev.pfongkye.ideas.pdf.PdfEditorSession
+import dev.pfongkye.ideas.pdf.PdfSharing
+import dev.pfongkye.ideas.pdf.PlatformPdfEngine
+import dev.pfongkye.ideas.pdf.TextItem
+import dev.pfongkye.ideas.pdf.formatFrenchDate
+import dev.pfongkye.ideas.pdf.newOverlayId
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.LocalDate
+
+/** What a tap on the page does. [SELECT] selects items and opens form fields; the others place something. */
+enum class PdfTool { SELECT, TEXT, DATE, TICK, CROSS }
+
+/** State of the editor of one PDF. The session is created off the main thread. */
+class PdfEditorViewModel(application: Application, private val documentId: String) : AndroidViewModel(application) {
+    private val container = (application as IdeasApp).container
+    private val store = container.pdfStore
+
+    var session by mutableStateOf<PdfEditorSession?>(null)
+        private set
+    var openFailed by mutableStateOf(false)
+        private set
+    var title by mutableStateOf("")
+        private set
+    var pageSizes by mutableStateOf<List<PageSize>>(emptyList())
+        private set
+
+    var tool by mutableStateOf(PdfTool.SELECT)
+    var selectedId by mutableStateOf<String?>(null)
+    /** The text item whose text is being edited in a dialog. */
+    var editingTextId by mutableStateOf<String?>(null)
+    var zoom by mutableFloatStateOf(1f)
+    var busy by mutableStateOf(false)
+        private set
+    /** A short status line for the bottom of the screen: a string resource. */
+    var status by mutableStateOf<Int?>(null)
+        private set
+    val fields = mutableStateMapOf<Int, List<FormField>>()
+
+    private val cache = object : LruCache<String, Bitmap>(CACHE_BYTES) {
+        override fun sizeOf(key: String, value: Bitmap) = value.byteCount
+    }
+
+    init {
+        viewModelScope.launch {
+            try {
+                val created = withContext(Dispatchers.IO) {
+                    val meta = store.get(documentId) ?: error("missing document")
+                    val gate = PdfApiGate.forDevice()
+                    val engine = PlatformPdfEngine(store.original(documentId), gate)
+                    PdfEditorSession(
+                        meta, store, engine, gate, viewModelScope,
+                        openEngine = { PlatformPdfEngine(it, gate) },
+                    ).also { it.restore() }
+                }
+                title = created.meta.name
+                pageSizes = List(created.engine.pageCount) { created.engine.pageSize(it) }
+                session = created
+            } catch (e: Exception) {
+                openFailed = true
+            }
+        }
+    }
+
+    /** The picture of a page. Cached by page, width and the version that changes after a form edit. */
+    suspend fun render(page: Int, widthPx: Int, version: Int): Bitmap {
+        val key = "$page/$widthPx/$version"
+        cache.get(key)?.let { return it }
+        val bitmap = session!!.engine.render(page, widthPx)
+        cache.put(key, bitmap)
+        return bitmap
+    }
+
+    fun loadFields(page: Int) {
+        val current = session ?: return
+        viewModelScope.launch { fields[page] = current.fields(page) }
+    }
+
+    // Flat items
+
+    private fun changed() = session?.scheduleSave()
+
+    fun place(page: Int, xPts: Float, yPts: Float) {
+        val s = session ?: return
+        when (tool) {
+            PdfTool.SELECT -> selectedId = null
+            PdfTool.TEXT -> {
+                val item = TextItem(newOverlayId(), page, xPts, yPts, DEFAULT_TEXT_SIZE, "")
+                s.overlay.add(item)
+                selectedId = item.id
+                editingTextId = item.id
+            }
+            PdfTool.DATE -> {
+                val text = formatFrenchDate(LocalDate.now())
+                val item = TextItem(newOverlayId(), page, xPts, yPts, DEFAULT_TEXT_SIZE, text)
+                s.overlay.add(item)
+                selectedId = item.id
+            }
+            PdfTool.TICK, PdfTool.CROSS -> {
+                val kind = if (tool == PdfTool.TICK) MarkKind.TICK else MarkKind.CROSS
+                val item = MarkItem(newOverlayId(), page, xPts - DEFAULT_MARK_SIZE / 2, yPts - DEFAULT_MARK_SIZE / 2, DEFAULT_MARK_SIZE, kind)
+                s.overlay.add(item)
+                selectedId = item.id
+            }
+        }
+        changed()
+    }
+
+    fun item(id: String?): OverlayItem? = session?.overlay?.items?.value?.firstOrNull { it.id == id }
+
+    fun beginMove() {
+        session?.overlay?.checkpoint()
+    }
+
+    fun moveBy(id: String, dxPts: Float, dyPts: Float) {
+        val s = session ?: return
+        val current = item(id) ?: return
+        s.overlay.replace(current.movedTo(current.x + dxPts, current.y + dyPts), record = false)
+        changed()
+    }
+
+    fun resize(id: String, delta: Float) {
+        val s = session ?: return
+        val current = item(id) ?: return
+        s.overlay.replace(current.withSize(current.size + delta))
+        changed()
+    }
+
+    fun delete(id: String) {
+        session?.overlay?.remove(id)
+        if (selectedId == id) selectedId = null
+        if (editingTextId == id) editingTextId = null
+        changed()
+    }
+
+    /** Ends the text dialog. An empty text removes the item, so cancelling a new text leaves nothing behind. */
+    fun commitText(id: String, text: String) {
+        val s = session ?: return
+        val current = item(id) as? TextItem
+        editingTextId = null
+        if (current == null) return
+        if (text.isBlank()) {
+            delete(id)
+        } else if (text != current.text) {
+            s.overlay.replace(current.copy(text = text))
+            changed()
+        }
+    }
+
+    fun undo() {
+        session?.overlay?.undo()
+        if (item(selectedId) == null) selectedId = null
+        changed()
+    }
+
+    fun redo() {
+        session?.overlay?.redo()
+        changed()
+    }
+
+    // Form fields
+
+    fun change(field: FormField, change: FormChange) {
+        val s = session ?: return
+        viewModelScope.launch {
+            val ok = s.applyField(field, change)
+            if (ok) {
+                fields[field.page] = s.fields(field.page)
+            } else {
+                status = R.string.pdf_field_refused
+            }
+        }
+    }
+
+    // Saving and sharing
+
+    private fun run(onDone: suspend (java.io.File) -> Unit) {
+        val s = session ?: return
+        if (busy) return
+        busy = true
+        status = R.string.pdf_saving
+        viewModelScope.launch {
+            try {
+                val file = withContext(Dispatchers.IO) { s.saveCopy() }
+                status = R.string.pdf_saved
+                onDone(file)
+            } catch (e: Exception) {
+                status = R.string.pdf_save_failed
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun saveCopy() = run { }
+
+    /** Saves a fresh copy, then hands it to [launch] as a send intent ready for the share sheet. */
+    fun share(context: Context, launch: (android.content.Intent) -> Unit) = run { file ->
+        val shared = withContext(Dispatchers.IO) { PdfSharing.prepare(context, file, title) }
+        launch(PdfSharing.sendIntent(context, shared))
+    }
+
+    /** Saves a fresh copy, then writes it to [target], chosen with the system file dialog. */
+    fun saveAs(context: Context, target: Uri) = run { file ->
+        withContext(Dispatchers.IO) {
+            context.contentResolver.openOutputStream(target)?.use { out -> file.inputStream().use { it.copyTo(out) } }
+                ?: throw java.io.IOException("cannot open target")
+        }
+        status = R.string.pdf_saved_as
+    }
+
+    override fun onCleared() {
+        val s = session
+        if (s != null) {
+            // Writes the last edits to overlay.json.
+            s.close()
+        }
+        cache.evictAll()
+    }
+
+    class Factory(private val application: Application, private val documentId: String) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T = PdfEditorViewModel(application, documentId) as T
+    }
+
+    private companion object {
+        /** About 64 MB of page pictures, a few pages at screen width. */
+        const val CACHE_BYTES = 64 * 1024 * 1024
+    }
+}

@@ -41,6 +41,15 @@ class ModuleTabsTest {
     }
 
     @Test
+    fun barOnlyOnPdfHomeNotInTheEditor() {
+        val tabs = ModuleTabs.visible(setOf(AppModule.PDF_FORMS.id))
+        assertTrue(ModuleTabs.showBar(tabs, AppModule.PDF_FORMS, notesAtTopLevel = false, pdfAtHome = true))
+        assertFalse(ModuleTabs.showBar(tabs, AppModule.PDF_FORMS, notesAtTopLevel = true, pdfAtHome = false))
+        // The state of the other module does not matter.
+        assertTrue(ModuleTabs.showBar(tabs, AppModule.NOTES, notesAtTopLevel = true, pdfAtHome = false))
+    }
+
+    @Test
     fun noBarWithoutModules() {
         assertFalse(ModuleTabs.showBar(emptyList(), AppModule.NOTES, notesAtTopLevel = true))
     }

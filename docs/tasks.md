@@ -99,13 +99,19 @@ Step 1: module framework and empty PDF screen (built, device test pending: only 
 - [x] Bottom bar (Notes, PDF) only when a module is enabled and only on top-level screens, state kept per tab, back to Notes.
 - [x] Empty PDF screen.
 - [ ] Device test: bar insets with gesture and 3-button navigation, rotation, process death, back behaviour, TalkBack.
-Later steps:
-- [ ] Open a PDF and place and fill text.
+Step 2: open, fill, save and share (branch feat/pdf-forms-fill; built, device test pending: JVM tests and Robolectric screenshots only, nothing ran on a phone or emulator). Screenshots in `docs/pr-screenshots/pdf-forms/`.
+- [x] Open a PDF from the picker or the share sheet, stored in app-private no-backup storage, list with thumbnail, date, pages and Filled/Original state, delete one.
+- [x] Fill: text, date (dd/MM/yyyy), tick and cross on any PDF, with move, resize, undo and redo, saved to `overlay.json` after each change.
+- [x] Fill AcroForm fields (text, checkbox, radio, combo box, list box) with the platform `PdfRenderer` on Android 15 or Android 14 with extension 13. XFA and older builds get a message and the flat tools.
+- [x] Save a copy (`filled.pdf`, original untouched), share, save as.
+- [x] Ask Notes or Forms when a single PDF is shared and the module is on.
+- [x] Delete all PDF module data from Settings > Modules with the size shown, and the privacy statement.
+- [ ] Device test: opening real PDFs (password, scans, rotated pages, large files), AcroForm editing and `FormEditRecord` arguments, checkbox state, saved file opens in other apps, flatten size and quality at 150 dpi, share sheet, Save as, shared PDF while the app is closed, TalkBack, rotation and process death in the editor.
+- [ ] Use page annotations (extension 18) so text stays selectable. Not done, see `docs/decisions.md`.
+Later steps (not in this PR):
 - [ ] Signature pad and signature placement.
 - [ ] Voice filling with the on-device Gemma model.
 - [ ] "My details" profile used to fill forms.
-- [ ] Explicit "delete module data" action.
-- [ ] Ask where a shared PDF goes once the PDF module is enabled.
 
 ## On-device long input (fix/ondevice-long-input)
 Built, device test pending: only JVM tests and Robolectric screenshots ran. (R3.9 to R3.12)

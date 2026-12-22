@@ -41,6 +41,8 @@ import dev.pfongkye.ideas.data.CardRepository
 import dev.pfongkye.ideas.data.CaptureRepository
 import dev.pfongkye.ideas.data.IdeasDatabase
 import dev.pfongkye.ideas.data.Settings
+import dev.pfongkye.ideas.pdf.PdfStore
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -59,6 +61,12 @@ class AppContainer(app: Application) {
     val scheduler = ProcessingScheduler(app, settings) { id -> database.captureDao().listMedia(id).map { it.kind } }
     val captures = CaptureRepository(app, database.captureDao(), scheduler)
     val cards = CardRepository(database, database.cardDao())
+
+    /** PDFs of the forms module. In the no-backup folder like the models: they are never uploaded. */
+    val pdfStore = PdfStore(File(app.noBackupFilesDir, "pdf"))
+
+    /** Id of a PDF the share receiver just stored. The main screen opens it and clears this. */
+    val pdfToOpen = MutableStateFlow<String?>(null)
 
     private val okHttpClient = OkHttpClient.Builder()
         .callTimeout(120, TimeUnit.SECONDS)

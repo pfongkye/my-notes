@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
     <cache-path name="camera" path="camera/" />
+    <!-- A copy of a filled PDF handed to the share sheet. The module storage itself is never shared. -->
+    <cache-path name="pdf_share" path="pdf-share/" />
 </paths>

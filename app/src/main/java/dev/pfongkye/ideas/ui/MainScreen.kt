@@ -9,6 +9,7 @@ import android.content.ContextWrapper
 import android.content.pm.PackageManager
 import android.os.LocaleList
 import android.os.SystemClock
+import android.text.format.Formatter
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -25,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -68,6 +70,19 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
 
     var enabledModules by remember { mutableStateOf(viewModel.settings.enabledModuleIds) }
     var selectedModuleId by rememberSaveable { mutableStateOf(AppModule.default.id) }
+    var openPdfId by rememberSaveable { mutableStateOf<String?>(null) }
+    val pdfHome: PdfHomeViewModel = viewModel()
+    val resources = LocalResources.current
+    val pdfHomeState by pdfHome.state.collectAsStateWithLifecycle()
+    // A PDF stored by the share receiver (answer "Forms") opens here, once.
+    val pdfToOpen by (context.applicationContext as IdeasApp).container.pdfToOpen.collectAsStateWithLifecycle()
+    LaunchedEffect(pdfToOpen) {
+        val id = pdfToOpen ?: return@LaunchedEffect
+        pdfHome.refresh()
+        openPdfId = id
+        selectedModuleId = AppModule.PDF_FORMS.id
+        (context.applicationContext as IdeasApp).container.pdfToOpen.value = null
+    }
     val tabs = ModuleTabs.visible(enabledModules)
     val selectedModule = ModuleTabs.resolveSelected(selectedModuleId, tabs)
     // From another module, back returns to Notes before the app closes.
@@ -132,9 +147,9 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
     ModuleHost(
         tabs = tabs,
         selected = selectedModule,
-        showBar = ModuleTabs.showBar(tabs, selectedModule, notesAtTopLevel = route == Route.Library),
+        showBar = ModuleTabs.showBar(tabs, selectedModule, notesAtTopLevel = route == Route.Library, pdfAtHome = openPdfId == null),
         onSelect = { selectedModuleId = it.id },
-        pdf = { PdfHomeScreen() },
+        pdf = { PdfModule(pdfHome, openPdfId) { openPdfId = it } },
         notes = {
     when (val current = route) {
         Route.Library -> LibraryScreen(
@@ -202,7 +217,16 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
             )
         }
 
-        Route.Modules -> ModulesScreen(
+        Route.Modules -> {
+        LaunchedEffect(Unit) { pdfHome.refresh() }
+        ModulesScreen(
+            pdfBytes = pdfHomeState.totalBytes,
+            onDeleteAllPdf = {
+                pdfHome.deleteAll { freed ->
+                    openPdfId = null
+                    Toast.makeText(context, resources.getString(R.string.pdf_delete_all_done, Formatter.formatShortFileSize(context, freed)), Toast.LENGTH_LONG).show()
+                }
+            },
             enabledIds = enabledModules,
             onToggle = { module, enabled ->
                 viewModel.settings.setModuleEnabled(module.id, enabled)
@@ -210,6 +234,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
             },
             onBack = { route = Route.Settings },
         )
+        }
 
         Route.Models -> {
             val modelsViewModel: ModelsViewModel = viewModel()

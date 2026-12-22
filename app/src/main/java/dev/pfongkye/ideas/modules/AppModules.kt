@@ -37,7 +37,7 @@ enum class AppModule(
         description = R.string.module_pdf_description,
         icon = R.drawable.ic_tab_pdf,
         primary = false,
-        comingSoon = true,
+        comingSoon = false,
     );
 
     companion object {
@@ -69,11 +69,14 @@ object ModuleTabs {
 
     /**
      * The bar shows when there are tabs and the current screen is the top level of its module.
-     * [notesAtTopLevel] says whether Notes shows its library rather than a deeper screen.
-     * Other modules only have a top-level screen so far.
+     * [notesAtTopLevel] says whether Notes shows its library rather than a deeper screen, and
+     * [pdfAtHome] whether the PDF module shows its list rather than a document being filled in.
      */
-    fun showBar(visible: List<AppModule>, selected: AppModule, notesAtTopLevel: Boolean): Boolean =
-        visible.isNotEmpty() && (selected != AppModule.default || notesAtTopLevel)
+    fun showBar(visible: List<AppModule>, selected: AppModule, notesAtTopLevel: Boolean, pdfAtHome: Boolean = true): Boolean =
+        visible.isNotEmpty() && when (selected) {
+            AppModule.NOTES -> notesAtTopLevel
+            AppModule.PDF_FORMS -> pdfAtHome
+        }
 
     /** Where back goes from a top-level screen: Notes from any other module, otherwise out of the app (null). */
     fun backTarget(selected: AppModule): AppModule? = if (selected == AppModule.default) null else AppModule.default
