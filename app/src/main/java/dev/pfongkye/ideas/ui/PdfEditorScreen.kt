@@ -8,11 +8,20 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.rememberTransformableState
-import androidx.compose.foundation.gestures.transformable
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.runtime.snapshotFlow
+import dev.pfongkye.ideas.pdf.ViewerMath
+import dev.pfongkye.ideas.pdf.ViewerMath.ViewPosition
+import kotlin.math.ceil
+import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -26,14 +35,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -61,7 +68,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -82,7 +88,6 @@ import dev.pfongkye.ideas.pdf.OverlayPainter
 import dev.pfongkye.ideas.pdf.PageSize
 import dev.pfongkye.ideas.pdf.PdfApiGate.FormSupport
 import dev.pfongkye.ideas.pdf.TextItem
-import kotlin.math.min
 
 /** Everything the editor draws, gathered so the content can be shown with fixed data in tests and screenshots. */
 class EditorUi(
@@ -93,8 +98,11 @@ class EditorUi(
     val pageVersions: Map<Int, Int> = emptyMap(),
     val support: FormSupport = FormSupport.NO_FORM,
     val tool: PdfTool = PdfTool.SELECT,
+    /** The tool stays armed after placing an item (it was armed with a long press). */
+    val toolKept: Boolean = false,
     val selectedId: String? = null,
-    val zoom: Float = 1f,
+    /** Where the view starts: zoom, pan and page. Read when the editor opens, the viewer owns it afterwards. */
+    val view: ViewPosition = ViewPosition(),
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
     val busy: Boolean = false,
@@ -107,7 +115,8 @@ class EditorActions(
     val onBack: () -> Unit = {},
     val onTool: (PdfTool) -> Unit = {},
     val onSelect: (String?) -> Unit = {},
-    val onZoom: (Float) -> Unit = {},
+    val onToolKeep: (PdfTool) -> Unit = {},
+    val onView: (ViewPosition) -> Unit = {},
     val onPlace: (page: Int, x: Float, y: Float) -> Unit = { _, _, _ -> },
     val onBeginMove: () -> Unit = {},
     val onMove: (id: String, dx: Float, dy: Float) -> Unit = { _, _, _ -> },
@@ -147,15 +156,16 @@ fun PdfEditorScreen(documentId: String, onClose: () -> Unit) {
     }
     val ui = EditorUi(
         title = vm.title, pageSizes = vm.pageSizes, items = items, fields = vm.fields, pageVersions = versions,
-        support = session.support, tool = vm.tool, selectedId = vm.selectedId, zoom = vm.zoom, canUndo = canUndo,
+        support = session.support, tool = vm.tool, toolKept = vm.toolKept, selectedId = vm.selectedId, view = vm.view, canUndo = canUndo,
         canRedo = canRedo, busy = vm.busy, status = vm.status, editingTextId = vm.editingTextId,
     )
     val actions = EditorActions(
         render = vm::render,
         onBack = onClose,
-        onTool = { vm.tool = if (vm.tool == it) PdfTool.SELECT else it },
+        onTool = vm::toggleTool,
+        onToolKeep = vm::keepTool,
         onSelect = { vm.selectedId = it },
-        onZoom = { vm.zoom = it.coerceIn(1f, 4f) },
+        onView = { vm.view = it },
         onPlace = vm::place,
         onBeginMove = vm::beginMove,
         onMove = vm::moveBy,
@@ -188,6 +198,10 @@ private fun PdfOpenFailed(onClose: () -> Unit) {
 @Composable
 fun PdfEditorContent(ui: EditorUi, actions: EditorActions, initialField: FormField? = null) {
     var editingField by remember { mutableStateOf(initialField) }
+    val controller = remember { ViewerController(LazyListState(), ui.view) }
+    controller.sizes = ui.pageSizes
+    controller.gapPx = with(LocalDensity.current) { PAGE_GAP.toPx() }
+    controller.onPosition = actions.onView
     Scaffold(topBar = {
         TopAppBar(
             title = { Text(ui.title, maxLines = 1) },
@@ -208,7 +222,7 @@ fun PdfEditorContent(ui: EditorUi, actions: EditorActions, initialField: FormFie
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                Pages(ui, actions, onField = { field ->
+                Pages(ui, actions, controller, onField = { field ->
                     when (field.kind) {
                         FieldKind.CHECKBOX, FieldKind.RADIO -> actions.onField(field, FormChange.Toggle)
                         FieldKind.TEXT, FieldKind.CHOICE -> editingField = field
@@ -216,7 +230,8 @@ fun PdfEditorContent(ui: EditorUi, actions: EditorActions, initialField: FormFie
                     }
                 })
             }
-            ToolPanel(ui, actions)
+            PageNavigator(controller, ui.pageSizes.size, Modifier.fillMaxWidth().padding(horizontal = 8.dp))
+            ToolPanel(ui, actions, controller)
         }
     }
 
@@ -287,7 +302,7 @@ private fun FieldDialog(field: FormField, onDismiss: () -> Unit, onChange: (Form
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ToolPanel(ui: EditorUi, actions: EditorActions) {
+private fun ToolPanel(ui: EditorUi, actions: EditorActions, controller: ViewerController) {
     Surface(tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             ui.status?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall) }
@@ -298,16 +313,25 @@ private fun ToolPanel(ui: EditorUi, actions: EditorActions) {
                     PdfTool.TICK to R.string.pdf_tool_tick,
                     PdfTool.CROSS to R.string.pdf_tool_cross,
                 ).forEach { (tool, label) ->
-                    FilterChip(selected = ui.tool == tool, onClick = { actions.onTool(tool) }, label = { Text(stringResource(label)) })
+                    ToolChip(
+                        text = stringResource(label), selected = ui.tool == tool, kept = ui.tool == tool && ui.toolKept,
+                        onClick = { actions.onTool(tool) }, onLongClick = { actions.onToolKeep(tool) },
+                    )
                 }
+            }
+            if (ui.tool != PdfTool.SELECT) {
+                Text(
+                    stringResource(if (ui.toolKept) R.string.pdf_tool_kept_hint else R.string.pdf_tool_keep_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = actions.onUndo, enabled = ui.canUndo) { Text(stringResource(R.string.pdf_undo)) }
                 TextButton(onClick = actions.onRedo, enabled = ui.canRedo) { Text(stringResource(R.string.pdf_redo)) }
                 val zoomOut = stringResource(R.string.pdf_zoom_out)
                 val zoomIn = stringResource(R.string.pdf_zoom_in)
-                TextButton(onClick = { actions.onZoom(ui.zoom - 0.5f) }, enabled = ui.zoom > 1f, modifier = Modifier.semantics { contentDescription = zoomOut }) { Text("−") }
-                TextButton(onClick = { actions.onZoom(ui.zoom + 0.5f) }, enabled = ui.zoom < 4f, modifier = Modifier.semantics { contentDescription = zoomIn }) { Text("+") }
+                TextButton(onClick = { controller.zoomCentered(controller.zoom - 0.5f) }, enabled = controller.zoom > ViewerMath.MIN_ZOOM, modifier = Modifier.semantics { contentDescription = zoomOut }) { Text("−") }
+                TextButton(onClick = { controller.zoomCentered(controller.zoom + 0.5f) }, enabled = controller.zoom < ViewerMath.MAX_ZOOM, modifier = Modifier.semantics { contentDescription = zoomIn }) { Text("+") }
             }
             val selected = ui.items.firstOrNull { it.id == ui.selectedId }
             if (selected != null) {
@@ -317,6 +341,7 @@ private fun ToolPanel(ui: EditorUi, actions: EditorActions) {
                     if (selected is TextItem) TextButton(onClick = { actions.onEditText(selected.id) }) { Text(stringResource(R.string.action_edit)) }
                     TextButton(onClick = { actions.onDelete(selected.id) }) { Text(stringResource(R.string.action_delete)) }
                 }
+                NudgeControls(onBegin = actions.onBeginMove, onStep = { dx, dy -> actions.onMove(selected.id, dx, dy) })
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = actions.onSaveCopy, enabled = !ui.busy) { Text(stringResource(R.string.pdf_save_copy)) }
@@ -327,91 +352,108 @@ private fun ToolPanel(ui: EditorUi, actions: EditorActions) {
     }
 }
 
+/** A tool button. A tap arms it or disarms it, a long press arms it and keeps it armed after each placement. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ToolChip(text: String, selected: Boolean, kept: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+    val shape = RoundedCornerShape(8.dp)
+    val color = MaterialTheme.colorScheme
+    val keptLabel = stringResource(R.string.pdf_tool_kept_description, text)
+    Box(
+        Modifier.heightIn(min = 48.dp)
+            .clip(shape)
+            .background(if (selected) color.secondaryContainer else Color.Transparent)
+            .border(if (kept) 2.dp else 1.dp, if (kept) color.primary else color.outline, shape)
+            .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onLongClick)
+            .semantics { if (kept) contentDescription = keptLabel }
+            .padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(if (kept) "$text \u2022" else text, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
 /** Largest picture width asked from the renderer. Wider zoom levels scale this picture up. */
 private const val MAX_RENDER_WIDTH_PX = 2400
 
+/** Width asked from the renderer is rounded up to this, so a pinch does not render a new picture at every frame. */
+private const val RENDER_STEP_PX = 128
+
+/** Space between pages. */
+private val PAGE_GAP = 12.dp
+
 @Composable
-private fun Pages(ui: EditorUi, actions: EditorActions, onField: (FormField) -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val pageWidth = maxWidth * ui.zoom
-        val currentZoom by rememberUpdatedState(ui.zoom)
-        val zoomState = rememberTransformableState { factor, _, _ -> actions.onZoom(currentZoom * factor) }
-        Box(
-            Modifier.fillMaxSize()
-                .horizontalScroll(rememberScrollState())
-                .transformable(zoomState, canPan = { false }),
-        ) {
-            LazyColumn(Modifier.width(pageWidth), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                itemsIndexed(ui.pageSizes) { index, size ->
-                    PdfPage(index, size, pageWidth, ui, actions, onField)
+private fun Pages(ui: EditorUi, actions: EditorActions, controller: ViewerController, onField: (FormField) -> Unit) {
+    val density = LocalDensity.current.density
+    val items by rememberUpdatedState(ui.items)
+    val tool by rememberUpdatedState(ui.tool)
+    val selectedId by rememberUpdatedState(ui.selectedId)
+    val fields by rememberUpdatedState(ui.fields)
+    val callbacks = ViewerCallbacks(
+        onSelectedItem = { t ->
+            val selected = items.firstOrNull { it.id == selectedId }
+            selected != null && ViewerMath.hitTest(listOf(selected), t.page, t.x, t.y, t.pxPerPt, density) != null
+        },
+        onTap = { t ->
+            val hit = ViewerMath.hitTest(items, t.page, t.x, t.y, t.pxPerPt, density)
+            when {
+                hit != null -> actions.onSelect(hit.id)
+                tool != PdfTool.SELECT -> actions.onPlace(t.page, t.x, t.y)
+                else -> {
+                    val field = fields[t.page].orEmpty().lastOrNull { it.rect.contains(t.x, t.y) }
+                    if (field != null && field.editable) onField(field) else actions.onSelect(null)
                 }
+            }
+        },
+        tapIsImmediate = { t -> tool != PdfTool.SELECT || ViewerMath.hitTest(items, t.page, t.x, t.y, t.pxPerPt, density) != null },
+        onBeginMove = actions.onBeginMove,
+        onMove = { dx, dy -> selectedId?.let { actions.onMove(it, dx, dy) } },
+    )
+    BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().viewerGestures(controller, callbacks)) {
+        val widthPx = constraints.maxWidth.toFloat()
+        val heightPx = constraints.maxHeight.toFloat()
+        LaunchedEffect(widthPx, heightPx) { controller.onViewport(widthPx, heightPx) }
+        LaunchedEffect(controller) {
+            snapshotFlow { controller.lazy.firstVisibleItemIndex to controller.lazy.firstVisibleItemScrollOffset }
+                .collect { controller.onScrolled() }
+        }
+        val pageWidthPx = widthPx * controller.zoom
+        val pageWidth = with(LocalDensity.current) { pageWidthPx.toDp() }
+        LazyColumn(
+            Modifier.layout { measurable, constraints ->
+                val placeable = measurable.measure(Constraints.fixed(pageWidthPx.roundToInt(), constraints.maxHeight))
+                layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(controller.panX.roundToInt(), 0) }
+            },
+            state = controller.lazy,
+            verticalArrangement = Arrangement.spacedBy(PAGE_GAP),
+        ) {
+            itemsIndexed(ui.pageSizes) { index, size ->
+                PdfPage(index, size, pageWidth, ui, actions)
             }
         }
     }
 }
 
+/** Draws one page with its fields, items and selection. Touch is handled by the viewer, not here. */
 @Composable
-private fun PdfPage(
-    index: Int,
-    size: PageSize,
-    width: androidx.compose.ui.unit.Dp,
-    ui: EditorUi,
-    actions: EditorActions,
-    onField: (FormField) -> Unit,
-) {
+private fun PdfPage(index: Int, size: PageSize, width: androidx.compose.ui.unit.Dp, ui: EditorUi, actions: EditorActions) {
     val density = LocalDensity.current
     val widthPx = with(density) { width.toPx() }
     val heightDp = width * (size.height / size.width)
     val version = ui.pageVersions[index] ?: 0
-    val bitmap by produceState<Bitmap?>(null, index, widthPx.toInt(), version) {
-        value = actions.render(index, min(widthPx.toInt(), MAX_RENDER_WIDTH_PX).coerceAtLeast(1), version)
+    val renderWidth = (ceil(widthPx / RENDER_STEP_PX).toInt() * RENDER_STEP_PX).coerceIn(1, MAX_RENDER_WIDTH_PX)
+    val bitmap by produceState<Bitmap?>(null, index, renderWidth, version) {
+        value = actions.render(index, renderWidth, version)
     }
     LaunchedEffect(index, version) { actions.onLoadFields(index) }
 
     val items by rememberUpdatedState(ui.items)
     val fields by rememberUpdatedState(ui.fields[index].orEmpty())
-    val tool by rememberUpdatedState(ui.tool)
     val scale = widthPx / size.width
     val primary = MaterialTheme.colorScheme.primary
-    var dragging by remember { mutableStateOf<String?>(null) }
 
     Box(
         Modifier.width(width).height(heightDp).background(Color.White)
-            .pointerInput(index, scale) {
-                detectTapGestures { offset ->
-                    val x = offset.x / scale
-                    val y = offset.y / scale
-                    val hit = OverlayPainter.hit(items, index, x, y)
-                    when {
-                        hit != null -> actions.onSelect(hit.id)
-                        tool != PdfTool.SELECT -> actions.onPlace(index, x, y)
-                        else -> {
-                            val field = fields.lastOrNull { it.rect.contains(x, y) }
-                            if (field != null && field.editable) onField(field) else actions.onSelect(null)
-                        }
-                    }
-                }
-            }
-            .pointerInput(index, scale) {
-                detectDragGestures(
-                    onDragStart = { offset ->
-                        val hit = OverlayPainter.hit(items, index, offset.x / scale, offset.y / scale)
-                        dragging = hit?.id
-                        if (hit != null) {
-                            actions.onSelect(hit.id)
-                            actions.onBeginMove()
-                        }
-                    },
-                    onDragEnd = { dragging = null },
-                    onDragCancel = { dragging = null },
-                    onDrag = { change, amount ->
-                        dragging?.let {
-                            change.consume()
-                            actions.onMove(it, amount.x / scale, amount.y / scale)
-                        }
-                    },
-                )
-            }
             .drawWithContent {
                 drawContent()
                 fields.forEach { f ->

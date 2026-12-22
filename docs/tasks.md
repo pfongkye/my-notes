@@ -112,6 +112,7 @@ Step 2: open, fill, save and share (branch feat/pdf-forms-fill; built, device te
 - [x] Save a copy (`filled.pdf`, original untouched), share, save as.
 - [x] Ask Notes or Forms when a single PDF is shared and the module is on.
 - [x] Delete all PDF module data from Settings > Modules with the size shown, and the privacy statement.
+- [x] PDF editor navigation (part 1 of pdf-editor-ux): one-finger scroll, pinch zoom and pan, double tap, page indicator, previous and next, slider, zoom and position kept through rotation and process death, tool returns to Move, 48 dp hit areas, nudge buttons, 9 pt default text. Device test pending: gestures, fling, pinch feel, rotation.
 - [ ] Device test: opening real PDFs (password, scans, rotated pages, large files), AcroForm editing and `FormEditRecord` arguments, checkbox state, saved file opens in other apps, flatten size and quality at 150 dpi, share sheet, Save as, shared PDF while the app is closed, TalkBack, rotation and process death in the editor.
 - [ ] Use page annotations (extension 18) so text stays selectable. Not done, see `docs/decisions.md`.
 Later steps (not in this PR):

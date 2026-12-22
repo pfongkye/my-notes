@@ -133,6 +133,9 @@ M3 status: R8.2 and R8.4 are built, and R8.1 for speech-to-text, image reading a
 - R11.7 When a single PDF is shared to the app and the module is on, the app asks "Notes or Forms". The answer is not remembered. With the module off, or for other shares, import into Notes is unchanged.
 - R11.8 Settings > Modules has "Delete all PDF module data" with a confirmation that shows the size, and reports the size freed. Switching the module off keeps the data.
 - R11.9 The bottom bar shows on the PDF home only, not in the editor.
+- R11.11 One-handed navigation: a one-finger drag that does not start on the selected item scrolls the document, in every mode and tool. Pinch zooms (1x to 4x) and pans, a double tap zooms in on that spot and a second one fits the width. A page indicator ("Page 2/3"), previous and next buttons and a slider move through the document. Zoom and position survive rotation and process death.
+- R11.12 A tap places an item only when a tool is armed, and the tool returns to Move after one placement unless it was armed with a long press. A tap on an item selects it, dragging the selected item moves it without scrolling the page. Items are drawn small but can be hit anywhere in a 48 dp square. Arrow buttons nudge the selected item by 1 pt (hold to repeat).
+- R11.13 New text is 9 pt, or the size last chosen.
 - R11.10 Not included: signature, voice filling, "My details" profile.
 
 ## Non-functional requirements

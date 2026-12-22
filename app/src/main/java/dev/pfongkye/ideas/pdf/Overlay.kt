@@ -57,7 +57,8 @@ data class MarkItem(
 
 const val MIN_SIZE = 6f
 const val MAX_SIZE = 72f
-const val DEFAULT_TEXT_SIZE = 12f
+/** Printed labels of school forms are 7 to 8 pt, so 9 pt text fits on the lines next to them. */
+const val DEFAULT_TEXT_SIZE = 9f
 const val DEFAULT_MARK_SIZE = 14f
 
 /** A form edit remembered so that it can be replayed when the document is opened again (process death, rotation). */

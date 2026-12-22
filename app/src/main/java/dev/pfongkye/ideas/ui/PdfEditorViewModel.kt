@@ -6,11 +6,15 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.util.LruCache
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.CreationExtras
+import dev.pfongkye.ideas.pdf.ViewerMath
+import dev.pfongkye.ideas.pdf.ViewerMath.ViewPosition
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -40,7 +44,11 @@ import java.time.LocalDate
 enum class PdfTool { SELECT, TEXT, DATE, TICK, CROSS }
 
 /** State of the editor of one PDF. The session is created off the main thread. */
-class PdfEditorViewModel(application: Application, private val documentId: String) : AndroidViewModel(application) {
+class PdfEditorViewModel(
+    application: Application,
+    private val documentId: String,
+    private val saved: SavedStateHandle = SavedStateHandle(),
+) : AndroidViewModel(application) {
     private val container = (application as IdeasApp).container
     private val store = container.pdfStore
 
@@ -54,10 +62,26 @@ class PdfEditorViewModel(application: Application, private val documentId: Strin
         private set
 
     var tool by mutableStateOf(PdfTool.SELECT)
+    /** The tool was armed with a long press and stays armed after placing an item. */
+    var toolKept by mutableStateOf(false)
+        private set
     var selectedId by mutableStateOf<String?>(null)
     /** The text item whose text is being edited in a dialog. */
     var editingTextId by mutableStateOf<String?>(null)
-    var zoom by mutableFloatStateOf(1f)
+    /**
+     * Zoom, pan and page of the viewer. It lives in the view model (rotation) and in the saved state (process death),
+     * in units that do not depend on the screen size. Not Compose state: the viewer owns the live value.
+     */
+    var view: ViewPosition
+        get() = ViewPosition(
+            saved[KEY_ZOOM] ?: 1f, saved[KEY_PAN] ?: 0f, saved[KEY_PAGE] ?: 0, saved[KEY_PAGE_FRACTION] ?: 0f,
+        )
+        set(v) {
+            saved[KEY_ZOOM] = v.zoom
+            saved[KEY_PAN] = v.panFraction
+            saved[KEY_PAGE] = v.page
+            saved[KEY_PAGE_FRACTION] = v.pageFraction
+        }
     var busy by mutableStateOf(false)
         private set
     /** A short status line for the bottom of the screen: a string resource. */
@@ -90,6 +114,27 @@ class PdfEditorViewModel(application: Application, private val documentId: Strin
         }
     }
 
+    private val prefs = application.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /** The last text size the user chose, or null before the first time. */
+    private var lastTextSize: Float?
+        get() = if (prefs.contains(KEY_TEXT_SIZE)) prefs.getFloat(KEY_TEXT_SIZE, DEFAULT_TEXT_SIZE) else null
+        set(value) {
+            if (value != null) prefs.edit().putFloat(KEY_TEXT_SIZE, value).apply()
+        }
+
+    /** A tap on a tool button: arms it for one placement, or disarms it. */
+    fun toggleTool(chosen: PdfTool) {
+        toolKept = false
+        tool = if (tool == chosen) PdfTool.SELECT else chosen
+    }
+
+    /** A long press on a tool button: arms it and keeps it armed after each placement. */
+    fun keepTool(chosen: PdfTool) {
+        tool = chosen
+        toolKept = true
+    }
+
     /** The picture of a page. Cached by page, width and the version that changes after a form edit. */
     suspend fun render(page: Int, widthPx: Int, version: Int): Bitmap {
         val key = "$page/$widthPx/$version"
@@ -110,27 +155,30 @@ class PdfEditorViewModel(application: Application, private val documentId: Strin
 
     fun place(page: Int, xPts: Float, yPts: Float) {
         val s = session ?: return
-        when (tool) {
+        val placing = tool
+        when (placing) {
             PdfTool.SELECT -> selectedId = null
             PdfTool.TEXT -> {
-                val item = TextItem(newOverlayId(), page, xPts, yPts, DEFAULT_TEXT_SIZE, "")
+                val item = TextItem(newOverlayId(), page, xPts, yPts, ViewerMath.newTextSize(lastTextSize), "")
                 s.overlay.add(item)
                 selectedId = item.id
                 editingTextId = item.id
             }
             PdfTool.DATE -> {
                 val text = formatFrenchDate(LocalDate.now())
-                val item = TextItem(newOverlayId(), page, xPts, yPts, DEFAULT_TEXT_SIZE, text)
+                val item = TextItem(newOverlayId(), page, xPts, yPts, ViewerMath.newTextSize(lastTextSize), text)
                 s.overlay.add(item)
                 selectedId = item.id
             }
             PdfTool.TICK, PdfTool.CROSS -> {
-                val kind = if (tool == PdfTool.TICK) MarkKind.TICK else MarkKind.CROSS
+                val kind = if (placing == PdfTool.TICK) MarkKind.TICK else MarkKind.CROSS
                 val item = MarkItem(newOverlayId(), page, xPts - DEFAULT_MARK_SIZE / 2, yPts - DEFAULT_MARK_SIZE / 2, DEFAULT_MARK_SIZE, kind)
                 s.overlay.add(item)
                 selectedId = item.id
             }
         }
+        // Back to moving and scrolling, unless the tool was kept armed with a long press.
+        if (placing != PdfTool.SELECT && !toolKept) tool = PdfTool.SELECT
         changed()
     }
 
@@ -150,7 +198,9 @@ class PdfEditorViewModel(application: Application, private val documentId: Strin
     fun resize(id: String, delta: Float) {
         val s = session ?: return
         val current = item(id) ?: return
-        s.overlay.replace(current.withSize(current.size + delta))
+        val resized = current.withSize(current.size + delta)
+        s.overlay.replace(resized)
+        if (resized is TextItem) lastTextSize = resized.size
         changed()
     }
 
@@ -248,11 +298,18 @@ class PdfEditorViewModel(application: Application, private val documentId: Strin
 
     class Factory(private val application: Application, private val documentId: String) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T = PdfEditorViewModel(application, documentId) as T
+        override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T =
+            PdfEditorViewModel(application, documentId, extras.createSavedStateHandle()) as T
     }
 
     private companion object {
         /** About 64 MB of page pictures, a few pages at screen width. */
         const val CACHE_BYTES = 64 * 1024 * 1024
+        const val PREFS = "pdf_editor"
+        const val KEY_TEXT_SIZE = "last_text_size"
+        const val KEY_ZOOM = "view_zoom"
+        const val KEY_PAN = "view_pan"
+        const val KEY_PAGE = "view_page"
+        const val KEY_PAGE_FRACTION = "view_page_fraction"
     }
 }
