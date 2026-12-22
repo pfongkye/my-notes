@@ -6,6 +6,34 @@ import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -108,6 +136,10 @@ class EditorUi(
     val busy: Boolean = false,
     val status: Int? = null,
     val editingTextId: String? = null,
+    /** Full screen: no top bar and no tool strip. */
+    val immersive: Boolean = false,
+    /** Show the usage hint once when the editor opens. */
+    val showHint: Boolean = true,
 )
 
 class EditorActions(
@@ -131,6 +163,8 @@ class EditorActions(
     val onSaveCopy: () -> Unit = {},
     val onShare: () -> Unit = {},
     val onSaveAs: () -> Unit = {},
+    val onImmersive: () -> Unit = {},
+    val onStatusShown: () -> Unit = {},
 )
 
 /** The screen of one open PDF. Creates the view model that owns the session. */
@@ -157,7 +191,7 @@ fun PdfEditorScreen(documentId: String, onClose: () -> Unit) {
     val ui = EditorUi(
         title = vm.title, pageSizes = vm.pageSizes, items = items, fields = vm.fields, pageVersions = versions,
         support = session.support, tool = vm.tool, toolKept = vm.toolKept, selectedId = vm.selectedId, view = vm.view, canUndo = canUndo,
-        canRedo = canRedo, busy = vm.busy, status = vm.status, editingTextId = vm.editingTextId,
+        canRedo = canRedo, busy = vm.busy, status = vm.status, editingTextId = vm.editingTextId, immersive = vm.immersive,
     )
     val actions = EditorActions(
         render = vm::render,
@@ -180,6 +214,8 @@ fun PdfEditorScreen(documentId: String, onClose: () -> Unit) {
         onSaveCopy = vm::saveCopy,
         onShare = { vm.share(context) { intent -> context.startActivity(Intent.createChooser(intent, null)) } },
         onSaveAs = { saveAs.launch("${vm.title}.pdf") },
+        onImmersive = vm::toggleImmersive,
+        onStatusShown = vm::statusShown,
     )
     PdfEditorContent(ui, actions)
 }
@@ -194,44 +230,85 @@ private fun PdfOpenFailed(onClose: () -> Unit) {
     }) { padding -> Text(stringResource(R.string.pdf_open_failed), Modifier.padding(padding).padding(16.dp)) }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PdfEditorContent(ui: EditorUi, actions: EditorActions, initialField: FormField? = null) {
-    var editingField by remember { mutableStateOf(initialField) }
+    var editingKey by rememberSaveable { mutableStateOf(initialField?.let { "${it.page}:${it.index}" }) }
+    val editingField = editingKey?.let { key ->
+        ui.fields.values.flatten().firstOrNull { "${it.page}:${it.index}" == key } ?: initialField?.takeIf { "${it.page}:${it.index}" == key }
+    }
     val controller = remember { ViewerController(LazyListState(), ui.view) }
     controller.sizes = ui.pageSizes
     controller.gapPx = with(LocalDensity.current) { PAGE_GAP.toPx() }
     controller.onPosition = actions.onView
-    Scaffold(topBar = {
-        TopAppBar(
-            title = { Text(ui.title, maxLines = 1) },
-            navigationIcon = { TextButton(onClick = actions.onBack) { Text(stringResource(R.string.action_back)) } },
-        )
-    }) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            Text(
-                stringResource(
-                    when (ui.support) {
-                        FormSupport.NO_FORM -> R.string.pdf_hint_no_form
-                        FormSupport.FIELDS -> R.string.pdf_hint_fields
-                        FormSupport.XFA -> R.string.pdf_hint_xfa
-                        FormSupport.DEVICE_TOO_OLD -> R.string.pdf_hint_old_android
-                    },
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            )
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                Pages(ui, actions, controller, onField = { field ->
-                    when (field.kind) {
-                        FieldKind.CHECKBOX, FieldKind.RADIO -> actions.onField(field, FormChange.Toggle)
-                        FieldKind.TEXT, FieldKind.CHOICE -> editingField = field
-                        FieldKind.UNSUPPORTED -> Unit
+
+    val snackbar = remember { SnackbarHostState() }
+    val hint = stringResource(
+        when (ui.support) {
+            FormSupport.NO_FORM -> R.string.pdf_hint_no_form
+            FormSupport.FIELDS -> R.string.pdf_hint_fields
+            FormSupport.XFA -> R.string.pdf_hint_xfa
+            FormSupport.DEVICE_TOO_OLD -> R.string.pdf_hint_old_android
+        },
+    )
+    val keepHint = stringResource(R.string.pdf_tool_keep_hint)
+    val keptHint = stringResource(R.string.pdf_tool_kept_hint)
+    val statusText = ui.status?.let { stringResource(it) }
+    var hintShown by rememberSaveable { mutableStateOf(false) }
+    // The usage hint is shown once per editor, as a snackbar that does not take page space. The menu shows it again.
+    LaunchedEffect(Unit) {
+        if (ui.showHint && !hintShown) {
+            hintShown = true
+            snackbar.showSnackbar("$hint $keepHint", withDismissAction = true, duration = SnackbarDuration.Long)
+        }
+    }
+    LaunchedEffect(statusText) {
+        if (statusText != null) {
+            snackbar.showSnackbar(statusText, duration = SnackbarDuration.Short)
+            actions.onStatusShown()
+        }
+    }
+    LaunchedEffect(ui.toolKept) {
+        if (ui.toolKept) snackbar.showSnackbar(keptHint, duration = SnackbarDuration.Short)
+    }
+    var tipsRequest by remember { mutableIntStateOf(0) }
+    LaunchedEffect(tipsRequest) {
+        if (tipsRequest > 0) snackbar.showSnackbar("$hint $keepHint", withDismissAction = true, duration = SnackbarDuration.Long)
+    }
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val fontScale = LocalDensity.current.fontScale
+        val layout = layoutClassFor(maxWidth.value, maxHeight.value, fontScale)
+        val chrome = !ui.immersive
+        val windowHeight = maxHeight.value
+        Scaffold(
+            topBar = { if (chrome) EditorTopBar(ui, actions, controller, onTips = { tipsRequest++ }) },
+            bottomBar = { if (chrome && layout == EditorLayoutClass.PORTRAIT_COMPACT) ToolStrip(ui, actions) },
+            snackbarHost = { SnackbarHost(snackbar) },
+        ) { padding ->
+            Row(Modifier.fillMaxSize().padding(padding)) {
+                if (chrome && layout == EditorLayoutClass.LANDSCAPE_RAIL) ToolRail(ui, actions, fontScale, windowHeight - EditorChrome.TOP_BAR_DP)
+                Box(Modifier.weight(1f).fillMaxHeight()) {
+                    Pages(ui, actions, controller, onField = { field ->
+                        when (field.kind) {
+                            FieldKind.CHECKBOX, FieldKind.RADIO -> actions.onField(field, FormChange.Toggle)
+                            FieldKind.TEXT, FieldKind.CHOICE -> editingKey = "${field.page}:${field.index}"
+                            FieldKind.UNSUPPORTED -> Unit
+                        }
+                    })
+                    PageOverlays(ui, actions, controller, compactNavigator = layout == EditorLayoutClass.PORTRAIT_COMPACT)
+                    if (ui.immersive) {
+                        Surface(
+                            shape = CircleShape, tonalElevation = 3.dp, color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+                            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+                        ) {
+                            IconButton(onClick = actions.onImmersive) {
+                                Icon(PdfIcons.FullscreenExit, stringResource(R.string.pdf_fullscreen_exit))
+                            }
+                        }
                     }
-                })
+                }
             }
-            PageNavigator(controller, ui.pageSizes.size, Modifier.fillMaxWidth().padding(horizontal = 8.dp))
-            ToolPanel(ui, actions, controller)
         }
     }
 
@@ -250,8 +327,8 @@ fun PdfEditorContent(ui: EditorUi, actions: EditorActions, initialField: FormFie
         )
     }
     editingField?.let { field ->
-        FieldDialog(field, onDismiss = { editingField = null }, onChange = { change ->
-            editingField = null
+        FieldDialog(field, onDismiss = { editingKey = null }, onChange = { change ->
+            editingKey = null
             actions.onField(field, change)
         })
     }
@@ -300,76 +377,187 @@ private fun FieldDialog(field: FormField, onDismiss: () -> Unit, onChange: (Form
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+private val TOOLS = listOf(
+    Triple(PdfTool.TEXT, R.string.pdf_tool_text, PdfIcons.Text),
+    Triple(PdfTool.DATE, R.string.pdf_tool_date, PdfIcons.Date),
+    Triple(PdfTool.TICK, R.string.pdf_tool_tick, PdfIcons.Tick),
+    Triple(PdfTool.CROSS, R.string.pdf_tool_cross, PdfIcons.Cross),
+    Triple(PdfTool.SIGNATURE, R.string.pdf_tool_signature, PdfIcons.Signature),
+    Triple(PdfTool.PEN, R.string.pdf_tool_pen, PdfIcons.Pen),
+)
+
+/** Slim top bar: back, title, undo, redo and the overflow menu (save, share, full screen, zoom). */
 @Composable
-private fun ToolPanel(ui: EditorUi, actions: EditorActions, controller: ViewerController) {
+private fun EditorTopBar(ui: EditorUi, actions: EditorActions, controller: ViewerController, onTips: () -> Unit) {
     Surface(tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            ui.status?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall) }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(
-                    PdfTool.TEXT to R.string.pdf_tool_text,
-                    PdfTool.DATE to R.string.pdf_tool_date,
-                    PdfTool.TICK to R.string.pdf_tool_tick,
-                    PdfTool.CROSS to R.string.pdf_tool_cross,
-                ).forEach { (tool, label) ->
-                    ToolChip(
-                        text = stringResource(label), selected = ui.tool == tool, kept = ui.tool == tool && ui.toolKept,
-                        onClick = { actions.onTool(tool) }, onLongClick = { actions.onToolKeep(tool) },
-                    )
+        Row(
+            Modifier.windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                .height(EditorChrome.TOP_BAR_DP.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = actions.onBack) { Icon(PdfIcons.Back, stringResource(R.string.action_back)) }
+            Text(ui.title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+            IconButton(onClick = actions.onUndo, enabled = ui.canUndo) { Icon(PdfIcons.Undo, stringResource(R.string.pdf_undo)) }
+            IconButton(onClick = actions.onRedo, enabled = ui.canRedo) { Icon(PdfIcons.Redo, stringResource(R.string.pdf_redo)) }
+            var open by remember { mutableStateOf(false) }
+            Box {
+                IconButton(onClick = { open = true }) { Icon(PdfIcons.More, stringResource(R.string.pdf_more)) }
+                DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                    val close = { open = false }
+                    MenuEntry(R.string.pdf_save_copy, !ui.busy, close, actions.onSaveCopy)
+                    MenuEntry(R.string.pdf_share, !ui.busy, close, actions.onShare)
+                    MenuEntry(R.string.pdf_save_as, !ui.busy, close, actions.onSaveAs)
+                    HorizontalDivider()
+                    MenuEntry(R.string.pdf_fullscreen, true, close, actions.onImmersive)
+                    MenuEntry(R.string.pdf_zoom_in, controller.zoom < ViewerMath.MAX_ZOOM, close) { controller.zoomCentered(controller.zoom + 0.5f) }
+                    MenuEntry(R.string.pdf_zoom_out, controller.zoom > ViewerMath.MIN_ZOOM, close) { controller.zoomCentered(controller.zoom - 0.5f) }
+                    MenuEntry(R.string.pdf_tips, true, close, onTips)
                 }
-            }
-            if (ui.tool != PdfTool.SELECT) {
-                Text(
-                    stringResource(if (ui.toolKept) R.string.pdf_tool_kept_hint else R.string.pdf_tool_keep_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = actions.onUndo, enabled = ui.canUndo) { Text(stringResource(R.string.pdf_undo)) }
-                TextButton(onClick = actions.onRedo, enabled = ui.canRedo) { Text(stringResource(R.string.pdf_redo)) }
-                val zoomOut = stringResource(R.string.pdf_zoom_out)
-                val zoomIn = stringResource(R.string.pdf_zoom_in)
-                TextButton(onClick = { controller.zoomCentered(controller.zoom - 0.5f) }, enabled = controller.zoom > ViewerMath.MIN_ZOOM, modifier = Modifier.semantics { contentDescription = zoomOut }) { Text("−") }
-                TextButton(onClick = { controller.zoomCentered(controller.zoom + 0.5f) }, enabled = controller.zoom < ViewerMath.MAX_ZOOM, modifier = Modifier.semantics { contentDescription = zoomIn }) { Text("+") }
-            }
-            val selected = ui.items.firstOrNull { it.id == ui.selectedId }
-            if (selected != null) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = { actions.onResize(selected.id, -2f) }) { Text(stringResource(R.string.pdf_size_smaller)) }
-                    TextButton(onClick = { actions.onResize(selected.id, 2f) }) { Text(stringResource(R.string.pdf_size_larger)) }
-                    if (selected is TextItem) TextButton(onClick = { actions.onEditText(selected.id) }) { Text(stringResource(R.string.action_edit)) }
-                    TextButton(onClick = { actions.onDelete(selected.id) }) { Text(stringResource(R.string.action_delete)) }
-                }
-                NudgeControls(onBegin = actions.onBeginMove, onStep = { dx, dy -> actions.onMove(selected.id, dx, dy) })
-            }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = actions.onSaveCopy, enabled = !ui.busy) { Text(stringResource(R.string.pdf_save_copy)) }
-                OutlinedButton(onClick = actions.onShare, enabled = !ui.busy) { Text(stringResource(R.string.pdf_share)) }
-                OutlinedButton(onClick = actions.onSaveAs, enabled = !ui.busy) { Text(stringResource(R.string.pdf_save_as)) }
             }
         }
     }
 }
 
-/** A tool button. A tap arms it or disarms it, a long press arms it and keeps it armed after each placement. */
+@Composable
+private fun MenuEntry(label: Int, enabled: Boolean, close: () -> Unit, onClick: () -> Unit) {
+    DropdownMenuItem(text = { Text(stringResource(label)) }, enabled = enabled, onClick = { close(); onClick() })
+}
+
+/** The tools in a row under the page, for portrait. */
+@Composable
+private fun ToolStrip(ui: EditorUi, actions: EditorActions) {
+    Surface(tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                .horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            TOOLS.forEach { (tool, label, icon) -> ToolButton(ui, actions, tool, label, icon) }
+        }
+    }
+}
+
+/** The tools on the left, for landscape: one column, or two when the window is too short for one. */
+@Composable
+private fun ToolRail(ui: EditorUi, actions: EditorActions, fontScale: Float, availableHeightDp: Float) {
+    val columns = railColumns(availableHeightDp, fontScale, TOOLS.size)
+    Surface(tonalElevation = 3.dp) {
+        Row(
+            Modifier.width((railWidthDp(fontScale) * columns).dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(vertical = 4.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+        ) {
+            TOOLS.chunked((TOOLS.size + columns - 1) / columns).forEach { column ->
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    column.forEach { (tool, label, icon) -> ToolButton(ui, actions, tool, label, icon) }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * An icon with a short label. A tap arms the tool for one placement or disarms it, a long press arms it and keeps it
+ * armed after each placement (shown by a thicker border).
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ToolChip(text: String, selected: Boolean, kept: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
-    val shape = RoundedCornerShape(8.dp)
-    val color = MaterialTheme.colorScheme
+private fun ToolButton(ui: EditorUi, actions: EditorActions, tool: PdfTool, label: Int, icon: ImageVector) {
+    val selected = ui.tool == tool
+    val kept = selected && ui.toolKept
+    val text = stringResource(label)
     val keptLabel = stringResource(R.string.pdf_tool_kept_description, text)
-    Box(
-        Modifier.heightIn(min = 48.dp)
+    val shape = RoundedCornerShape(12.dp)
+    val color = MaterialTheme.colorScheme
+    Column(
+        Modifier.defaultMinSize(minWidth = 52.dp, minHeight = 48.dp)
             .clip(shape)
             .background(if (selected) color.secondaryContainer else Color.Transparent)
-            .border(if (kept) 2.dp else 1.dp, if (kept) color.primary else color.outline, shape)
-            .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onLongClick)
-            .semantics { if (kept) contentDescription = keptLabel }
-            .padding(horizontal = 16.dp),
-        contentAlignment = Alignment.Center,
+            .then(if (kept) Modifier.border(2.dp, color.primary, shape) else Modifier)
+            .combinedClickable(role = Role.Button, onClick = { actions.onTool(tool) }, onLongClick = { actions.onToolKeep(tool) })
+            .semantics(mergeDescendants = true) {
+                this.selected = selected
+                if (kept) contentDescription = keptLabel
+            }
+            .padding(horizontal = 4.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(if (kept) "$text \u2022" else text, style = MaterialTheme.typography.labelLarge)
+        Icon(icon, null, Modifier.size(24.dp))
+        Text(text, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+    }
+}
+
+/** Things drawn over the page: the bar of the selected item, the nudge buttons and the page indicator. */
+@Composable
+private fun BoxScope.PageOverlays(ui: EditorUi, actions: EditorActions, controller: ViewerController, compactNavigator: Boolean) {
+    val selected = ui.items.firstOrNull { it.id == ui.selectedId }
+    if (selected != null) {
+        val b = OverlayPainter.bounds(selected)
+        val pad = with(LocalDensity.current) { 3.dp.toPx() }
+        val rect = controller.pageRectToViewport(selected.page, b.left, b.top, b.right, b.bottom)?.inflate(pad)
+        if (rect != null && rect.bottom > 0f && rect.top < controller.viewportH) {
+            FloatingItemBar(rect, selected, actions)
+        }
+        Surface(
+            shape = RoundedCornerShape(24.dp), tonalElevation = 3.dp, color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+            modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
+        ) {
+            NudgeControls(onBegin = actions.onBeginMove, onStep = { dx, dy -> actions.onMove(selected.id, dx, dy) }, showLabel = false)
+        }
+    }
+    if (ui.pageSizes.isNotEmpty()) {
+        // With an item selected the nudge buttons take the bottom right, so the indicator shrinks to the page number.
+        val indicatorOnly = selected != null && compactNavigator
+        Surface(
+            shape = RoundedCornerShape(24.dp), tonalElevation = 3.dp, color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+            modifier = Modifier.align(if (selected != null) Alignment.BottomStart else Alignment.BottomCenter).padding(8.dp),
+        ) {
+            if (indicatorOnly) {
+                Text(
+                    stringResource(R.string.pdf_page_indicator, controller.currentPage + 1, ui.pageSizes.size),
+                    style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
+                )
+            } else {
+                PageNavigator(controller, ui.pageSizes.size, Modifier.padding(horizontal = 4.dp), showSlider = ui.pageSizes.size > 3)
+            }
+        }
+    }
+}
+
+/** Smaller, larger, edit (text) and delete, next to the selected item. Shown only while an item is selected. */
+@Composable
+private fun FloatingItemBar(anchor: Rect, item: OverlayItem, actions: EditorActions) {
+    val density = LocalDensity.current
+    val gap = with(density) { 8.dp.toPx() }
+    val margin = with(density) { 8.dp.toPx() }
+    Layout(
+        content = {
+            Surface(shape = RoundedCornerShape(24.dp), tonalElevation = 6.dp, shadowElevation = 4.dp) {
+                Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { actions.onResize(item.id, -2f) }) { Icon(PdfIcons.Remove, stringResource(R.string.pdf_size_smaller)) }
+                    if (item is TextItem) {
+                        val size = item.size.roundToInt()
+                        val sizeLabel = stringResource(R.string.pdf_size_value, size)
+                        Text(
+                            size.toString(), style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.semantics { contentDescription = sizeLabel },
+                        )
+                    }
+                    IconButton(onClick = { actions.onResize(item.id, 2f) }) { Icon(PdfIcons.Add, stringResource(R.string.pdf_size_larger)) }
+                    if (item is TextItem) {
+                        IconButton(onClick = { actions.onEditText(item.id) }) { Icon(PdfIcons.Edit, stringResource(R.string.action_edit)) }
+                    }
+                    IconButton(onClick = { actions.onDelete(item.id) }) { Icon(PdfIcons.Delete, stringResource(R.string.action_delete)) }
+                }
+            }
+        },
+        modifier = Modifier.fillMaxSize(),
+    ) { measurables, constraints ->
+        val bar = measurables.single().measure(constraints.copy(minWidth = 0, minHeight = 0))
+        val at = floatingBarPlacement(
+            anchor.left, anchor.top, anchor.right, anchor.bottom,
+            bar.width.toFloat(), bar.height.toFloat(), constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat(), gap, margin,
+        )
+        layout(constraints.maxWidth, constraints.maxHeight) { bar.place(at.x.roundToInt(), at.y.roundToInt()) }
     }
 }
 

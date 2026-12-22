@@ -27,6 +27,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
@@ -178,11 +179,20 @@ class ScreenshotTest {
             }
         }
 
-    private fun shoot(name: String, height: Int = 891, openDetails: Boolean = false, content: @Composable () -> Unit) {
+    /** Same as [shoot], in landscape: [width] by [height] dp with the font scaled by [fontScale]. */
+    private fun shootLandscape(name: String, fontScale: Float, width: Int = 800, height: Int = 360, content: @Composable () -> Unit) =
+        shoot(name, height, width = width) {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+                Box(Modifier.size(width.dp, height.dp)) { content() }
+            }
+        }
+
+    private fun shoot(name: String, height: Int = 891, openDetails: Boolean = false, width: Int? = null, content: @Composable () -> Unit) {
         assumeTrue(System.getProperty("screenshots") == "true")
         val dir = File(System.getProperty("screenshotDir")!!).apply { mkdirs() }
         for (lang in listOf("en", "fr")) {
-            RuntimeEnvironment.setQualifiers("+$lang-h${height}dp")
+            RuntimeEnvironment.setQualifiers("+$lang-${if (width != null) "w${width}dp-" else ""}h${height}dp")
             compose.setContent { IdeasTheme { content() } }
             // The disclosure state is saved, so the second language can start already open.
             val copy = if (lang == "en") "Copy" else "Copier"
@@ -910,6 +920,49 @@ class ScreenshotTest {
     fun pdfEditorOldAndroidMessage() = shootScaled("pdf-editor-old-android", 1.3f, height = 800) {
         PdfEditorContent(
             EditorUi("Inscription cantine 2026", pdfSizes, support = dev.pfongkye.ideas.pdf.PdfApiGate.FormSupport.DEVICE_TOO_OLD),
+            EditorActions(render = pdfRender),
+        )
+    }
+
+    private val pdfUxTitle = "Inscription cantine 2026"
+    private val pdfUxFields = dev.pfongkye.ideas.pdf.PdfApiGate.FormSupport.FIELDS
+
+    @Test
+    fun pdfEditorUxPortrait() = shootScaled("pdf-editor-portrait-font1.3", 1.3f, height = 780) {
+        PdfEditorContent(
+            EditorUi(pdfUxTitle, pdfSizes, items = pdfFlatItems, fields = pdfFields, support = pdfUxFields, canUndo = true, showHint = false),
+            EditorActions(render = pdfRender),
+        )
+    }
+
+    @Test
+    fun pdfEditorUxHint() = shootScaled("pdf-editor-hint-snackbar-font1.3", 1.3f, height = 780) {
+        PdfEditorContent(
+            EditorUi(pdfUxTitle, pdfSizes, items = pdfFlatItems, fields = pdfFields, support = pdfUxFields),
+            EditorActions(render = pdfRender),
+        )
+    }
+
+    @Test
+    fun pdfEditorUxLandscape() = shootLandscape("pdf-editor-landscape-font1.3", 1.3f) {
+        PdfEditorContent(
+            EditorUi(pdfUxTitle, pdfSizes, items = pdfFlatItems, fields = pdfFields, support = pdfUxFields, canUndo = true, showHint = false),
+            EditorActions(render = pdfRender),
+        )
+    }
+
+    @Test
+    fun pdfEditorUxSelected() = shootScaled("pdf-editor-selected-font1.3", 1.3f, height = 780) {
+        PdfEditorContent(
+            EditorUi(pdfUxTitle, pdfSizes, items = pdfFlatItems, fields = pdfFields, support = pdfUxFields, selectedId = "t2", canUndo = true, showHint = false),
+            EditorActions(render = pdfRender),
+        )
+    }
+
+    @Test
+    fun pdfEditorUxSelectedLandscape() = shootLandscape("pdf-editor-selected-landscape-font1.3", 1.3f) {
+        PdfEditorContent(
+            EditorUi(pdfUxTitle, pdfSizes, items = pdfFlatItems, fields = pdfFields, support = pdfUxFields, selectedId = "t1", tool = PdfTool.SIGNATURE, showHint = false),
             EditorActions(render = pdfRender),
         )
     }

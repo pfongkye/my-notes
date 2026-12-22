@@ -368,6 +368,13 @@
     <string name="pdf_tool_keep_hint">Appui long sur un outil pour le garder actif.</string>
     <string name="pdf_tool_kept_hint">Outil gardé actif. Touchez-le à nouveau pour l\'arrêter.</string>
     <string name="pdf_tool_kept_description">%1$s, gardé actif</string>
+    <string name="pdf_tool_signature">Signature</string>
+    <string name="pdf_tool_pen">Stylo</string>
+    <string name="pdf_fullscreen">Plein écran</string>
+    <string name="pdf_fullscreen_exit">Quitter le plein écran</string>
+    <string name="pdf_more">Plus d\'options</string>
+    <string name="pdf_tips">Conseils</string>
+    <string name="pdf_size_value">Taille %1$d</string>
     <string name="share_target_title">Importer ce PDF dans</string>
     <string name="share_target_notes">Notes</string>
     <string name="share_target_forms">Formulaires</string>

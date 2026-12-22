@@ -40,8 +40,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
-/** What a tap on the page does. [SELECT] selects items and opens form fields; the others place something. */
-enum class PdfTool { SELECT, TEXT, DATE, TICK, CROSS }
+/**
+ * What a tap on the page does. [SELECT] selects items and opens form fields; the others place something.
+ * [SIGNATURE] and [PEN] can be armed from the tool strip, they place nothing yet.
+ */
+enum class PdfTool { SELECT, TEXT, DATE, TICK, CROSS, SIGNATURE, PEN }
 
 /** State of the editor of one PDF. The session is created off the main thread. */
 class PdfEditorViewModel(
@@ -82,9 +85,12 @@ class PdfEditorViewModel(
             saved[KEY_PAGE] = v.page
             saved[KEY_PAGE_FRACTION] = v.pageFraction
         }
+    /** Full screen: the top bar and the tool strip are hidden. Kept in the saved state like the view position. */
+    var immersive by mutableStateOf(saved[KEY_IMMERSIVE] ?: false)
+        private set
     var busy by mutableStateOf(false)
         private set
-    /** A short status line for the bottom of the screen: a string resource. */
+    /** A short message for the snackbar: a string resource. Cleared once shown. */
     var status by mutableStateOf<Int?>(null)
         private set
     val fields = mutableStateMapOf<Int, List<FormField>>()
@@ -123,6 +129,16 @@ class PdfEditorViewModel(
             if (value != null) prefs.edit().putFloat(KEY_TEXT_SIZE, value).apply()
         }
 
+    fun toggleImmersive() {
+        immersive = !immersive
+        saved[KEY_IMMERSIVE] = immersive
+    }
+
+    /** The snackbar showed the status. */
+    fun statusShown() {
+        status = null
+    }
+
     /** A tap on a tool button: arms it for one placement, or disarms it. */
     fun toggleTool(chosen: PdfTool) {
         toolKept = false
@@ -158,6 +174,8 @@ class PdfEditorViewModel(
         val placing = tool
         when (placing) {
             PdfTool.SELECT -> selectedId = null
+            // Armed from the strip, nothing to place yet. The tool stays armed.
+            PdfTool.SIGNATURE, PdfTool.PEN -> return
             PdfTool.TEXT -> {
                 val item = TextItem(newOverlayId(), page, xPts, yPts, ViewerMath.newTextSize(lastTextSize), "")
                 s.overlay.add(item)
@@ -311,5 +329,6 @@ class PdfEditorViewModel(
         const val KEY_PAN = "view_pan"
         const val KEY_PAGE = "view_page"
         const val KEY_PAGE_FRACTION = "view_page_fraction"
+        const val KEY_IMMERSIVE = "immersive"
     }
 }

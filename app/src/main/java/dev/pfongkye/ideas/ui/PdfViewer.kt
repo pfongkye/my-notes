@@ -159,6 +159,18 @@ class ViewerController(val lazy: LazyListState, private val initial: ViewPositio
         scrollFraction = fraction.coerceIn(0f, 1f)
     }
 
+    /**
+     * Where a rectangle of page [page], in page points, is in the viewer in pixels, or null before the first layout.
+     * Reads the scroll state, so a composable calling it follows scrolling, zooming and panning.
+     */
+    fun pageRectToViewport(page: Int, left: Float, top: Float, right: Float, bottom: Float): androidx.compose.ui.geometry.Rect? {
+        if (sizes.isEmpty() || viewportW <= 0f || page !in sizes.indices) return null
+        val h = heights()
+        val pageTop = ViewerMath.absoluteY(page, 0f, h, gapPx) - scrollY()
+        val k = ViewerMath.pxPerPoint(viewportW, zoom, sizes[page].width)
+        return androidx.compose.ui.geometry.Rect(panX + left * k, pageTop + top * k, panX + right * k, pageTop + bottom * k)
+    }
+
     /** The page and page point under a viewer pixel, or null in the gap between pages. */
     fun touchAt(x: Float, y: Float): PageTouch? {
         if (sizes.isEmpty() || viewportW <= 0f) return null
@@ -271,7 +283,7 @@ fun Modifier.viewerGestures(controller: ViewerController, callbacks: ViewerCallb
  * composable so the editor layout can place it anywhere.
  */
 @Composable
-fun PageNavigator(controller: ViewerController, pageCount: Int, modifier: Modifier = Modifier) {
+fun PageNavigator(controller: ViewerController, pageCount: Int, modifier: Modifier = Modifier, showSlider: Boolean = true) {
     if (pageCount <= 0) return
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         val previous = stringResource(R.string.pdf_page_previous)
@@ -290,7 +302,7 @@ fun PageNavigator(controller: ViewerController, pageCount: Int, modifier: Modifi
             enabled = controller.currentPage < pageCount - 1,
             modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).semantics { contentDescription = next },
         ) { Text("›") }
-        if (pageCount > 1) {
+        if (pageCount > 1 && showSlider) {
             val slider = stringResource(R.string.pdf_page_slider)
             Slider(
                 value = controller.scrollFraction,
@@ -309,9 +321,9 @@ enum class Nudge(val dx: Float, val dy: Float) { LEFT(-1f, 0f), UP(0f, -1f), DOW
  * dotted line. [onBegin] is called once per press-and-hold (one undo step), [onStep] for every step.
  */
 @Composable
-fun NudgeControls(onBegin: () -> Unit, onStep: (dx: Float, dy: Float) -> Unit, modifier: Modifier = Modifier) {
+fun NudgeControls(onBegin: () -> Unit, onStep: (dx: Float, dy: Float) -> Unit, modifier: Modifier = Modifier, showLabel: Boolean = true) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.pdf_nudge_label), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(end = 4.dp))
+        if (showLabel) Text(stringResource(R.string.pdf_nudge_label), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(end = 4.dp))
         Nudge.entries.forEach { direction ->
             val description = stringResource(
                 when (direction) {

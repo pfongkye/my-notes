@@ -142,3 +142,5 @@ Built, device test pending: only JVM tests and Robolectric screenshots ran. (R3.
 1. Is a Markdown spec enough for "prototype" in v1 (A1)? Assumed yes until told otherwise.
 2. Which Android version does the Pixel 8 run? Assumed 14 or newer.
 3. Which earbuds will be used first? See `decisions.md`.
+
+- [x] PDF editor layout (part 2 of pdf-editor-ux): slim top bar with icons and overflow menu, tool strip and landscape rail, floating item bar, snackbars, full screen toggle, layout classes with tests. Screenshots in `docs/pr-screenshots/pdf-editor-ux/`. Device test pending: rotation with a field dialog open, landscape on a Galaxy S23, TalkBack, insets.

@@ -370,6 +370,13 @@
     <string name="pdf_tool_keep_hint">Long press a tool to keep it armed.</string>
     <string name="pdf_tool_kept_hint">Tool kept armed. Tap it again to stop.</string>
     <string name="pdf_tool_kept_description">%1$s, kept armed</string>
+    <string name="pdf_tool_signature">Signature</string>
+    <string name="pdf_tool_pen">Pen</string>
+    <string name="pdf_fullscreen">Full screen</string>
+    <string name="pdf_fullscreen_exit">Exit full screen</string>
+    <string name="pdf_more">More options</string>
+    <string name="pdf_tips">Tips</string>
+    <string name="pdf_size_value">Size %1$d</string>
     <string name="share_target_title">Import this PDF into</string>
     <string name="share_target_notes">Notes</string>
     <string name="share_target_forms">Forms</string>
