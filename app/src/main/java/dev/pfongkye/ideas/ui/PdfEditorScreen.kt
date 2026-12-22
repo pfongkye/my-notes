@@ -114,6 +114,11 @@ import dev.pfongkye.ideas.pdf.FormField
 import dev.pfongkye.ideas.pdf.OverlayItem
 import dev.pfongkye.ideas.pdf.OverlayPainter
 import dev.pfongkye.ideas.pdf.PageSize
+import dev.pfongkye.ideas.pdf.PenColor
+import dev.pfongkye.ideas.pdf.PenGeometry
+import dev.pfongkye.ideas.pdf.PenSettings
+import dev.pfongkye.ideas.pdf.PenStrokeItem
+import dev.pfongkye.ideas.pdf.PenWidth
 import dev.pfongkye.ideas.pdf.PdfApiGate.FormSupport
 import dev.pfongkye.ideas.pdf.NormalizedSignature
 import dev.pfongkye.ideas.pdf.Signature
@@ -152,6 +157,12 @@ class EditorUi(
     /** Saved signatures: the preview paints placed signatures from them. */
     val signatures: List<Signature> = emptyList(),
     val signatureScreen: SignatureScreen = SignatureScreen.NONE,
+    /** Width, color and eraser of the pen, shown in the pen toolbar while the pen is armed. */
+    val pen: PenSettings = PenSettings(),
+    /** The stroke being drawn, painted over its page but not yet part of [items]. */
+    val draft: PenStrokeItem? = null,
+    /** Show the one-time pen hint (one finger draws, two fingers scroll or zoom). */
+    val penHint: Boolean = false,
 )
 
 class EditorActions(
@@ -185,6 +196,12 @@ class EditorActions(
     val onSignatureInk: (String, SignatureInk) -> Unit = { _, _ -> },
     val onResizeHandle: (id: String, dx: Float, dy: Float) -> Unit = { _, _, _ -> },
     val onPinchItem: (id: String, factor: Float) -> Unit = { _, _ -> },
+    val onPen: (PenSettings) -> Unit = {},
+    val onPenDown: (page: Int, x: Float, y: Float, pxPerPt: Float, density: Float) -> Unit = { _, _, _, _, _ -> },
+    val onPenMove: (x: Float, y: Float, pxPerPt: Float, density: Float) -> Unit = { _, _, _, _ -> },
+    val onPenEnd: () -> Unit = {},
+    val onPenCancel: () -> Unit = {},
+    val onPenHintShown: () -> Unit = {},
 )
 
 /** The screen of one open PDF. Creates the view model that owns the session. */
@@ -212,7 +229,7 @@ fun PdfEditorScreen(documentId: String, onClose: () -> Unit) {
         title = vm.title, pageSizes = vm.pageSizes, items = items, fields = vm.fields, pageVersions = versions,
         support = session.support, tool = vm.tool, toolKept = vm.toolKept, selectedId = vm.selectedId, view = vm.view, canUndo = canUndo,
         canRedo = canRedo, busy = vm.busy, status = vm.status, statusDetail = vm.statusDetail, editingTextId = vm.editingTextId, immersive = vm.immersive,
-        signatures = vm.signatures, signatureScreen = vm.signatureScreen,
+        signatures = vm.signatures, signatureScreen = vm.signatureScreen, pen = vm.pen, draft = vm.draft, penHint = vm.penHint,
     )
     val actions = EditorActions(
         render = vm::render,
@@ -245,6 +262,12 @@ fun PdfEditorScreen(documentId: String, onClose: () -> Unit) {
         onSignatureInk = vm::setSignatureInk,
         onResizeHandle = vm::resizeByHandle,
         onPinchItem = vm::pinchSignature,
+        onPen = vm::changePen,
+        onPenDown = vm::penDown,
+        onPenMove = vm::penMove,
+        onPenEnd = vm::penEnd,
+        onPenCancel = vm::penCancel,
+        onPenHintShown = vm::penHintShown,
     )
     PdfEditorContent(ui, actions)
 }
@@ -307,6 +330,13 @@ fun PdfEditorContent(
     LaunchedEffect(ui.toolKept) {
         if (ui.toolKept) snackbar.showSnackbar(keptHint, duration = SnackbarDuration.Short)
     }
+    val penHintText = stringResource(R.string.pdf_pen_hint)
+    LaunchedEffect(ui.penHint) {
+        if (ui.penHint) {
+            actions.onPenHintShown()
+            snackbar.showSnackbar(penHintText, withDismissAction = true, duration = SnackbarDuration.Long)
+        }
+    }
     var tipsRequest by remember { mutableIntStateOf(0) }
     LaunchedEffect(tipsRequest) {
         if (tipsRequest > 0) snackbar.showSnackbar("$hint $keepHint", withDismissAction = true, duration = SnackbarDuration.Long)
@@ -333,6 +363,7 @@ fun PdfEditorContent(
                         }
                     })
                     PageOverlays(ui, actions, controller, compactNavigator = layout == EditorLayoutClass.PORTRAIT_COMPACT)
+                    if (ui.tool == PdfTool.PEN) PenToolbar(ui.pen, actions.onPen, Modifier.align(Alignment.TopCenter).padding(8.dp))
                     if (ui.immersive) {
                         Surface(
                             shape = CircleShape, tonalElevation = 3.dp, color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
@@ -673,7 +704,8 @@ private val PAGE_GAP = 12.dp
 @Composable
 private fun Pages(ui: EditorUi, actions: EditorActions, controller: ViewerController, onField: (FormField) -> Unit) {
     val density = LocalDensity.current.density
-    val items by rememberUpdatedState(ui.items)
+    // Strokes are not selectable: a tap on one would hide the form field under it. The eraser removes them.
+    val items by rememberUpdatedState(ui.items.filterNot { it is PenStrokeItem })
     val tool by rememberUpdatedState(ui.tool)
     val selectedId by rememberUpdatedState(ui.selectedId)
     val fields by rememberUpdatedState(ui.fields)
@@ -703,6 +735,11 @@ private fun Pages(ui: EditorUi, actions: EditorActions, controller: ViewerContro
         tapIsImmediate = { t -> tool != PdfTool.SELECT || ViewerMath.hitTest(items, t.page, t.x, t.y, t.pxPerPt, density) != null },
         onBeginMove = actions.onBeginMove,
         onMove = { dx, dy -> selectedId?.let { actions.onMove(it, dx, dy) } },
+        penArmed = { tool == PdfTool.PEN },
+        onPenDown = { t -> actions.onPenDown(t.page, t.x, t.y, t.pxPerPt, density) },
+        onPenMove = { t -> actions.onPenMove(t.x, t.y, t.pxPerPt, density) },
+        onPenEnd = actions.onPenEnd,
+        onPenCancel = actions.onPenCancel,
     )
     BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().viewerGestures(controller, callbacks)) {
         val widthPx = constraints.maxWidth.toFloat()
@@ -745,6 +782,7 @@ private fun PdfPage(index: Int, size: PageSize, width: androidx.compose.ui.unit.
     val items by rememberUpdatedState(ui.items)
     val fields by rememberUpdatedState(ui.fields[index].orEmpty())
     val signatures by rememberUpdatedState(ui.signatures)
+    val draft by rememberUpdatedState(ui.draft)
     val scale = widthPx / size.width
     val primary = MaterialTheme.colorScheme.primary
 
@@ -761,6 +799,7 @@ private fun PdfPage(index: Int, size: PageSize, width: androidx.compose.ui.unit.
                 }
                 val pageItems = items.filter { it.page == index }
                 OverlayPainter.draw(drawContext.canvas.nativeCanvas, pageItems, scale) { id -> signatures.firstOrNull { it.id == id } }
+                draft?.takeIf { it.page == index }?.let { OverlayPainter.draw(drawContext.canvas.nativeCanvas, listOf(it), scale) }
                 pageItems.firstOrNull { it.id == ui.selectedId }?.let { selected ->
                     val b = OverlayPainter.bounds(selected)
                     val pad = 3f * density.density

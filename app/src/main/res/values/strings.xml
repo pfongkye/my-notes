@@ -401,6 +401,13 @@
     <string name="pdf_signature_discard_message">The signature you drew will be lost.</string>
     <string name="pdf_signature_save_failed">The signature could not be saved.</string>
     <string name="pdf_save_signature_missing">The copy was not saved: the signature \"%1$s\" is no longer on this phone. Delete it from the page and place a signature again.</string>
+    <string name="pdf_pen_hint">One finger draws, two fingers scroll or zoom.</string>
+    <string name="pdf_pen_width_thin">Thin line</string>
+    <string name="pdf_pen_width_thick">Thick line</string>
+    <string name="pdf_pen_color_black">Black</string>
+    <string name="pdf_pen_color_blue">Blue</string>
+    <string name="pdf_pen_color_red">Red</string>
+    <string name="pdf_pen_eraser">Eraser: touch a stroke to remove it</string>
     <string name="share_target_title">Import this PDF into</string>
     <string name="share_target_notes">Notes</string>
     <string name="share_target_forms">Forms</string>

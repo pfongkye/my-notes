@@ -1026,6 +1026,44 @@ class ScreenshotTest {
         )
     }
 
+    /** Pen strokes are plain data, so they are shown without Ink: a circled option, a crossed out line, a short note. */
+    private val penStrokes = run {
+        fun ellipse(cx: Float, cy: Float, rx: Float, ry: Float) =
+            (0..24).flatMap { i -> val a = i * 2 * Math.PI / 24; listOf((cx + rx * Math.cos(a)).toFloat(), (cy + ry * Math.sin(a)).toFloat()) }
+        listOf(
+            dev.pfongkye.ideas.pdf.PenStrokeItem("pen1", 0, ellipse(160f, 311f, 28f, 16f), dev.pfongkye.ideas.pdf.PenColor.RED, 1.2f),
+            dev.pfongkye.ideas.pdf.PenStrokeItem("pen2", 0, listOf(120f, 262f, 300f, 266f), dev.pfongkye.ideas.pdf.PenColor.BLUE, 3f),
+            dev.pfongkye.ideas.pdf.PenStrokeItem(
+                "pen3", 0, listOf(130f, 380f, 140f, 360f, 150f, 395f, 162f, 362f, 172f, 392f, 184f, 366f, 200f, 384f, 216f, 372f),
+                dev.pfongkye.ideas.pdf.PenColor.BLUE, 1.2f,
+            ),
+        )
+    }
+
+    @Test
+    fun penOnThePage() = shootScaled("pen-strokes-font1.3", 1.3f, height = 780) {
+        PdfEditorContent(
+            EditorUi(
+                pdfUxTitle, pdfSizes, items = pdfFlatItems + penStrokes, fields = pdfFields, support = pdfUxFields,
+                tool = PdfTool.PEN, canUndo = true, showHint = false,
+                pen = dev.pfongkye.ideas.pdf.PenSettings(dev.pfongkye.ideas.pdf.PenWidth.THIN, dev.pfongkye.ideas.pdf.PenColor.BLUE),
+            ),
+            EditorActions(render = pdfRender),
+        )
+    }
+
+    @Test
+    fun penOnThePageLandscape() = shootLandscape("pen-strokes-landscape-font1.3", 1.3f) {
+        PdfEditorContent(
+            EditorUi(
+                pdfUxTitle, pdfSizes, items = pdfFlatItems + penStrokes, fields = pdfFields, support = pdfUxFields,
+                tool = PdfTool.PEN, canUndo = true, showHint = false,
+                pen = dev.pfongkye.ideas.pdf.PenSettings(dev.pfongkye.ideas.pdf.PenWidth.THICK, dev.pfongkye.ideas.pdf.PenColor.RED),
+            ),
+            EditorActions(render = pdfRender),
+        )
+    }
+
     /** A dialog is a separate window, so it is captured on its own. One language per test (see [cardRereadConfirmation]). */
     private fun pdfDialogShot(name: String, lang: String, height: Int = 900, content: @Composable () -> Unit) {
         assumeTrue(System.getProperty("screenshots") == "true")

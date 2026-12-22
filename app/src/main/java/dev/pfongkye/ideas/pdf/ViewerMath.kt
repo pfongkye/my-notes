@@ -39,6 +39,57 @@ object ViewerMath {
         }
     }
 
+    /** What the fingers do while the pen is armed. */
+    enum class PenRole { DRAW, NAVIGATE }
+
+    /**
+     * One finger draws, two fingers scroll and zoom. Once a second finger has touched, the gesture stays
+     * [PenRole.NAVIGATE] until every finger is up ([navigating]), so lifting one finger of a pinch does not start a
+     * stroke with the finger left.
+     */
+    fun penRole(pressedCount: Int, navigating: Boolean): PenRole =
+        if (navigating || pressedCount >= 2) PenRole.NAVIGATE else PenRole.DRAW
+
+    // Screen to page
+
+    /** A place on a page: the page, the point in page points and the pixels per page point there. */
+    data class PageHit(val page: Int, val x: Float, val y: Float, val pxPerPt: Float)
+
+    /**
+     * The page and page point under the viewer pixel ([sx], [sy]) for the current zoom, pan and scroll in [view], or
+     * null in a gap between pages or outside them. [sizes] are the displayed sizes of the pages (after /Rotate, see
+     * `PageGeometry`), so a rotated page needs no special case: the pixel position follows the displayed size.
+     */
+    fun screenToPage(sizes: List<PageSize>, viewportW: Float, gap: Float, view: View, sx: Float, sy: Float): PageHit? {
+        if (sizes.isEmpty() || viewportW <= 0f) return null
+        val heights = pageHeights(sizes, viewportW, view.zoom)
+        val at = locate(view.scrollY + sy, heights, gap)
+        val k = pxPerPoint(viewportW, view.zoom, sizes[at.page].width)
+        if (k <= 0f || at.offset < 0f || at.offset > heights[at.page]) return null
+        val px = sx - view.panX
+        if (px < 0f || px > viewportW * view.zoom) return null
+        return PageHit(at.page, px / k, at.offset / k, k)
+    }
+
+    /** The point of [page] under the viewer pixel, even when the pixel is outside the page. For a stroke that started on it. */
+    fun screenToPagePoint(sizes: List<PageSize>, viewportW: Float, gap: Float, view: View, page: Int, sx: Float, sy: Float): PageHit? {
+        if (page !in sizes.indices || viewportW <= 0f) return null
+        val heights = pageHeights(sizes, viewportW, view.zoom)
+        val k = pxPerPoint(viewportW, view.zoom, sizes[page].width)
+        if (k <= 0f) return null
+        val offset = view.scrollY + sy - absoluteY(page, 0f, heights, gap)
+        return PageHit(page, (sx - view.panX) / k, offset / k, k)
+    }
+
+    /** The inverse of [screenToPagePoint]: the viewer pixel of the point ([x], [y]) of [page]. */
+    fun pageToScreen(sizes: List<PageSize>, viewportW: Float, gap: Float, view: View, page: Int, x: Float, y: Float): Pt? {
+        if (page !in sizes.indices || viewportW <= 0f) return null
+        val heights = pageHeights(sizes, viewportW, view.zoom)
+        val k = pxPerPoint(viewportW, view.zoom, sizes[page].width)
+        if (k <= 0f) return null
+        return Pt(view.panX + x * k, absoluteY(page, y * k, heights, gap) - view.scrollY)
+    }
+
     // Hit testing
 
     /**

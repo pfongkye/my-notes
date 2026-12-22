@@ -28,6 +28,9 @@ import dev.pfongkye.ideas.pdf.MarkItem
 import dev.pfongkye.ideas.pdf.MarkKind
 import dev.pfongkye.ideas.pdf.OverlayItem
 import dev.pfongkye.ideas.pdf.PageSize
+import dev.pfongkye.ideas.pdf.PenGeometry
+import dev.pfongkye.ideas.pdf.PenSettings
+import dev.pfongkye.ideas.pdf.PenStrokeItem
 import dev.pfongkye.ideas.pdf.PdfApiGate
 import dev.pfongkye.ideas.pdf.PdfEditorSession
 import dev.pfongkye.ideas.pdf.MissingSignatureException
@@ -51,7 +54,7 @@ enum class SignatureScreen { NONE, CHOOSER, PAD, MANAGER }
 
 /**
  * What a tap on the page does. [SELECT] selects items and opens form fields; the others place something.
- * [SIGNATURE] places the chosen saved signature. [PEN] can be armed from the tool strip, it places nothing yet.
+ * [SIGNATURE] places the chosen saved signature. [PEN] draws freehand: one finger draws or erases, two fingers scroll and zoom, see the pen functions below.
  */
 enum class PdfTool { SELECT, TEXT, DATE, TICK, CROSS, SIGNATURE, PEN }
 
@@ -105,6 +108,15 @@ class PdfEditorViewModel(
     /** The signature the Signature tool places. */
     var activeSignatureId by mutableStateOf<String?>(null)
         private set
+    /** Width, color and eraser of the pen. */
+    var pen by mutableStateOf(PenSettings())
+        private set
+    /** The stroke being drawn, not yet in the overlay. Null when no finger is drawing. */
+    var draft by mutableStateOf<PenStrokeItem?>(null)
+        private set
+    /** The one-time pen hint is due: set when the pen is armed for the first time. */
+    var penHint by mutableStateOf(false)
+        private set
     var busy by mutableStateOf(false)
         private set
     /** Fills the placeholder of [status] when it has one, for example the name of a missing signature. */
@@ -153,6 +165,74 @@ class PdfEditorViewModel(
             if (value != null) prefs.edit().putFloat(KEY_TEXT_SIZE, value).apply()
         }
 
+    private fun armedPen() {
+        if (tool == PdfTool.PEN && !prefs.getBoolean(KEY_PEN_HINT_SHOWN, false)) penHint = true
+    }
+
+    /** The pen hint was shown: it is not shown again. */
+    fun penHintShown() {
+        penHint = false
+        prefs.edit().putBoolean(KEY_PEN_HINT_SHOWN, true).apply()
+    }
+
+    fun changePen(settings: PenSettings) {
+        pen = settings
+    }
+
+    // Pen
+
+    /** A finger went down with the pen armed: starts a stroke, or erases the stroke under it. */
+    fun penDown(page: Int, xPts: Float, yPts: Float, pxPerPt: Float, density: Float) {
+        selectedId = null
+        if (pen.eraser) {
+            penErase(page, xPts, yPts, pxPerPt, density)
+            return
+        }
+        val size = pageSizes.getOrNull(page) ?: return
+        draft = PenStrokeItem(
+            newOverlayId(), page, PenGeometry.withPoint(emptyList(), xPts, yPts, size), pen.color, pen.width.points,
+        )
+    }
+
+    fun penMove(xPts: Float, yPts: Float, pxPerPt: Float, density: Float) {
+        if (pen.eraser) {
+            val page = lastErasePage ?: return
+            penErase(page, xPts, yPts, pxPerPt, density)
+            return
+        }
+        val d = draft ?: return
+        val size = pageSizes.getOrNull(d.page) ?: return
+        val points = PenGeometry.withPoint(d.points, xPts, yPts, size)
+        if (points !== d.points) draft = d.copy(points = points)
+    }
+
+    private var lastErasePage: Int? = null
+
+    private fun penErase(page: Int, xPts: Float, yPts: Float, pxPerPt: Float, density: Float) {
+        lastErasePage = page
+        val s = session ?: return
+        val hit = PenGeometry.hitStroke(s.overlay.items.value, page, xPts, yPts, PenGeometry.eraserTolerance(pxPerPt, density)) ?: return
+        // One undo step per erased stroke.
+        delete(hit.id)
+    }
+
+    /** The only finger lifted: the stroke becomes one undo step. */
+    fun penEnd() {
+        lastErasePage = null
+        val d = draft ?: return
+        draft = null
+        val s = session ?: return
+        if (d.points.size < 2) return
+        s.overlay.add(d)
+        changed()
+    }
+
+    /** A second finger arrived: the stroke is dropped, nothing is added. */
+    fun penCancel() {
+        lastErasePage = null
+        draft = null
+    }
+
     fun toggleImmersive() {
         immersive = !immersive
         saved[KEY_IMMERSIVE] = immersive
@@ -173,6 +253,8 @@ class PdfEditorViewModel(
             return
         }
         tool = if (tool == chosen) PdfTool.SELECT else chosen
+        penCancel()
+        armedPen()
     }
 
     /** A long press on a tool button: arms it and keeps it armed after each placement. */
@@ -183,6 +265,8 @@ class PdfEditorViewModel(
         }
         tool = chosen
         toolKept = true
+        penCancel()
+        armedPen()
     }
 
     /** The picture of a page. Cached by page, width and the version that changes after a form edit. */
@@ -450,6 +534,7 @@ class PdfEditorViewModel(
         const val KEY_PAN = "view_pan"
         const val KEY_PAGE = "view_page"
         const val KEY_PAGE_FRACTION = "view_page_fraction"
+        const val KEY_PEN_HINT_SHOWN = "pen_hint_shown"
         const val KEY_IMMERSIVE = "immersive"
     }
 }

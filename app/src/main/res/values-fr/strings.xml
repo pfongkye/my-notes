@@ -399,6 +399,13 @@
     <string name="pdf_signature_discard_message">La signature dessinée sera perdue.</string>
     <string name="pdf_signature_save_failed">La signature n\'a pas pu être enregistrée.</string>
     <string name="pdf_save_signature_missing">La copie n\'a pas été enregistrée : la signature \"%1$s\" n\'est plus sur ce téléphone. Supprimez-la de la page et placez une signature à nouveau.</string>
+    <string name="pdf_pen_hint">Un doigt dessine, deux doigts font défiler ou zoomer.</string>
+    <string name="pdf_pen_width_thin">Trait fin</string>
+    <string name="pdf_pen_width_thick">Trait épais</string>
+    <string name="pdf_pen_color_black">Noir</string>
+    <string name="pdf_pen_color_blue">Bleu</string>
+    <string name="pdf_pen_color_red">Rouge</string>
+    <string name="pdf_pen_eraser">Gomme : touchez un trait pour l\'effacer</string>
     <string name="share_target_title">Importer ce PDF dans</string>
     <string name="share_target_notes">Notes</string>
     <string name="share_target_forms">Formulaires</string>

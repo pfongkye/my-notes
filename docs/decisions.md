@@ -230,3 +230,11 @@ Measured by the maintainer on a Samsung Galaxy S23, Android 16, French, with the
 - **Flattening.** Same pipeline as text and marks: drawn on the 150 dpi page picture with a transparent background, so only ink is painted over the page.
 - **Pinch on a selected signature scales it instead of zooming the page**, and a drag from the corner handle resizes it. Elsewhere pinch zooms as before.
 - **Not verified on a device:** finger drawing and smoothness, the feel of the handle (24 dp touch radius) and pinch, rendering of the saved PDF.
+
+## Freehand pen strokes as point lists (pdf-editor-ux part 4)
+
+Decision: pen strokes are plain lists of points in page points inside `overlay.json`, drawn with `android.graphics.Path`, not Ink strokes in a binary blob. Why: they are testable on the JVM (Ink natives do not load under Robolectric), independent of resolution and zoom, human readable, and the preview and the export share one drawing function. Cost: no pressure or tilt, and a long stroke is a few kilobytes of text (points closer than 0.4 pt are dropped and values rounded to 0.1 pt). Unlike signatures, strokes are part of the document, so they are in `overlay.json` and in the backup.
+
+Eraser reach: 24 dp radius (a 48 dp wide touch target) rather than 48 dp radius, because a radius of 48 dp would erase neighbouring strokes when crossing out text. Whole-stroke erase only; each erase is one undo step.
+
+Two fingers scroll or zoom while the pen is armed (one finger draws), with a one-time hint kept in preferences (`pen_hint_shown`).

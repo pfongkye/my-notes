@@ -143,6 +143,12 @@ class ViewerController(val lazy: LazyListState, private val initial: ViewPositio
 
     fun doubleTap(fx: Float, fy: Float) = zoomAbout(ViewerMath.doubleTapZoom(zoom), fx, fy)
 
+    /** Scrolls the document by [dy] pixels (positive goes down), clamped. */
+    fun scrollBy(dy: Float) {
+        if (viewportW <= 0f || dy == 0f || !dy.isFinite()) return
+        setScroll(scrollY() + dy)
+    }
+
     fun panBy(dx: Float) {
         panX = ViewerMath.panBy(ViewerMath.View(zoom, panX, 0f), dx, viewportW).panX
     }
@@ -171,19 +177,15 @@ class ViewerController(val lazy: LazyListState, private val initial: ViewPositio
         return androidx.compose.ui.geometry.Rect(panX + left * k, pageTop + top * k, panX + right * k, pageTop + bottom * k)
     }
 
+    private fun view() = ViewerMath.View(zoom, panX, scrollY())
+
     /** The page and page point under a viewer pixel, or null in the gap between pages. */
-    fun touchAt(x: Float, y: Float): PageTouch? {
-        if (sizes.isEmpty() || viewportW <= 0f) return null
-        val h = heights()
-        val at = ViewerMath.locate(scrollY() + y, h, gapPx)
-        val height = h.getOrElse(at.page) { 0f }
-        if (at.offset < 0f || at.offset > height) return null
-        val size = sizes[at.page]
-        val pxPerPt = ViewerMath.pxPerPoint(viewportW, zoom, size.width)
-        val px = x - panX
-        if (px < 0f || px > viewportW * zoom) return null
-        return PageTouch(at.page, px / pxPerPt, at.offset / pxPerPt, pxPerPt)
-    }
+    fun touchAt(x: Float, y: Float): PageTouch? =
+        ViewerMath.screenToPage(sizes, viewportW, gapPx, view(), x, y)?.let { PageTouch(it.page, it.x, it.y, it.pxPerPt) }
+
+    /** The point of [page] under a viewer pixel, also outside the page: a stroke goes on after leaving it. */
+    fun pagePointAt(page: Int, x: Float, y: Float): PageTouch? =
+        ViewerMath.screenToPagePoint(sizes, viewportW, gapPx, view(), page, x, y)?.let { PageTouch(it.page, it.x, it.y, it.pxPerPt) }
 }
 
 /** What the viewer gesture handler needs from the editor, read at the time of each gesture. */
@@ -202,6 +204,14 @@ class ViewerCallbacks(
     /** True when a pinch that starts on the selected item scales it instead of zooming the page. */
     val canPinchItem: () -> Boolean = { false },
     val onPinchItem: (factor: Float) -> Unit = {},
+    /** The pen is armed: one finger draws (or erases) and two fingers scroll and zoom. */
+    val penArmed: () -> Boolean = { false },
+    val onPenDown: (PageTouch) -> Unit = {},
+    val onPenMove: (PageTouch) -> Unit = {},
+    /** The only finger lifted: the stroke is complete. */
+    val onPenEnd: () -> Unit = {},
+    /** A second finger arrived: the stroke is dropped, so a pinch leaves no dot. */
+    val onPenCancel: () -> Unit = {},
 )
 
 /**
@@ -215,17 +225,26 @@ suspend fun PointerInputScope.viewerGestures(controller: ViewerController, callb
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
         val cb = callbacks()
         val start = controller.touchAt(down.position.x, down.position.y)
-        val onHandle = start != null && cb.onHandle(start)
-        val onSelected = onHandle || (start != null && cb.onSelectedItem(start))
+        // With the pen armed a touch on a page draws: it is consumed so the list does not scroll under it.
+        val penning = start != null && cb.penArmed()
+        val onHandle = !penning && start != null && cb.onHandle(start)
+        val onSelected = !penning && (onHandle || (start != null && cb.onSelectedItem(start)))
         var pinchBegun = false
         var total = androidx.compose.ui.geometry.Offset.Zero
         var outcome = ViewerMath.Gesture.PENDING
         var pinched = false
         var last = down.position
+        if (penning && start != null) {
+            down.consume()
+            cb.onPenDown(start)
+        }
         do {
             val event = awaitPointerEvent(PointerEventPass.Initial)
             val pressed = event.changes.count { it.pressed }
-            if (pressed >= 2 || pinched && pressed >= 1) {
+            val navigate = if (penning) ViewerMath.penRole(pressed, pinched) == ViewerMath.PenRole.NAVIGATE && pressed >= 1
+            else pressed >= 2 || pinched && pressed >= 1
+            if (navigate) {
+                if (penning && !pinched) cb.onPenCancel()
                 pinched = true
                 if (pressed >= 2) {
                     val zoomChange = event.calculateZoom()
@@ -238,12 +257,20 @@ suspend fun PointerInputScope.viewerGestures(controller: ViewerController, callb
                         if (zoomChange != 1f && centroid.isSpecified()) controller.zoomAbout(controller.zoom * zoomChange, centroid.x, centroid.y)
                         val pan = event.changes.fold(androidx.compose.ui.geometry.Offset.Zero) { acc, c -> acc + c.positionChange() } / pressed.toFloat()
                         controller.panBy(pan.x)
+                        // With the pen armed the list cannot scroll by itself (the fingers are consumed here), so two fingers move it.
+                        if (penning) controller.scrollBy(-pan.y)
                     }
                 }
                 event.changes.forEach { it.consume() }
                 continue
             }
             val change = event.changes.firstOrNull { it.id == down.id } ?: break
+            if (penning && start != null) {
+                if (pinched) continue
+                change.consume()
+                controller.pagePointAt(start.page, change.position.x, change.position.y)?.let(cb.onPenMove)
+                continue
+            }
             val delta = change.positionChange()
             total += delta
             last = change.position
@@ -266,6 +293,10 @@ suspend fun PointerInputScope.viewerGestures(controller: ViewerController, callb
             }
         } while (event.changes.any { it.pressed })
 
+        if (penning) {
+            if (!pinched) cb.onPenEnd()
+            return@awaitEachGesture
+        }
         if (pinched || outcome != ViewerMath.Gesture.PENDING || start == null) return@awaitEachGesture
         if (cb.tapIsImmediate(start)) {
             cb.onTap(start)

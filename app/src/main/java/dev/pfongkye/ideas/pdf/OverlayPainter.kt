@@ -30,6 +30,7 @@ object OverlayPainter {
         }
         is MarkItem -> PageRect(item.x, item.y, item.x + item.size, item.y + item.size)
         is SignatureItem -> PageRect(item.x, item.y, item.x + item.size, item.y + SignatureGeometry.heightFor(item.size, item.aspect))
+        is PenStrokeItem -> PenGeometry.bounds(item)
     }
 
     /** The topmost item of [page] within [slop] points of ([x], [y]), or null. Later items are on top. */
@@ -47,6 +48,7 @@ object OverlayPainter {
             when (item) {
                 is TextItem -> drawText(canvas, item, scale)
                 is MarkItem -> drawMark(canvas, item, scale)
+                is PenStrokeItem -> drawPen(canvas, item, scale)
                 is SignatureItem -> {
                     val signature = signatures.get(item.signatureId)
                     if (signature != null) {
@@ -85,15 +87,39 @@ object OverlayPainter {
                 canvas.drawPoint(px(0), py(0), paint)
                 continue
             }
-            val path = Path()
-            path.moveTo(px(0), py(0))
-            // Curves through the midpoints of the samples give a smooth line from a polyline.
-            for (i in 1 until count - 1) {
-                path.quadTo(px(i), py(i), (px(i) + px(i + 1)) / 2, (py(i) + py(i + 1)) / 2)
-            }
-            path.lineTo(px(count - 1), py(count - 1))
+            val path = smoothPath(count, ::px, ::py)
             canvas.drawPath(path, paint)
         }
+    }
+
+    /**
+     * A line through [count] samples. Curves through the midpoints of the samples give a smooth line from a
+     * polyline. Signatures and pen strokes share this, so the preview and the saved PDF agree.
+     */
+    private fun smoothPath(count: Int, x: (Int) -> Float, y: (Int) -> Float): Path {
+        val path = Path()
+        path.moveTo(x(0), y(0))
+        for (i in 1 until count - 1) {
+            path.quadTo(x(i), y(i), (x(i) + x(i + 1)) / 2, (y(i) + y(i + 1)) / 2)
+        }
+        path.lineTo(x(count - 1), y(count - 1))
+        return path
+    }
+
+    /** A freehand stroke: round caps and joins, a lone point is a dot. */
+    private fun drawPen(canvas: Canvas, item: PenStrokeItem, scale: Float) {
+        val count = item.points.size / 2
+        if (count == 0) return
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = item.color.argb
+            style = Paint.Style.STROKE
+            strokeWidth = item.width * scale
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        fun px(i: Int) = item.points[2 * i] * scale
+        fun py(i: Int) = item.points[2 * i + 1] * scale
+        if (count == 1) canvas.drawPoint(px(0), py(0), paint) else canvas.drawPath(smoothPath(count, ::px, ::py), paint)
     }
 
     private fun drawMissingSignature(canvas: Canvas, item: SignatureItem, scale: Float) {
