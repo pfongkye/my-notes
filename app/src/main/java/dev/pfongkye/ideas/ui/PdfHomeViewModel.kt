@@ -65,7 +65,10 @@ class PdfHomeViewModel(application: Application) : AndroidViewModel(application)
     /** Deletes every PDF of the module and reports the bytes freed. */
     fun deleteAll(onDone: (Long) -> Unit) {
         viewModelScope.launch {
-            val freed = withContext(Dispatchers.IO) { store.deleteAll() }
+            val freed = withContext(Dispatchers.IO) {
+                dev.pfongkye.ideas.pdf.PdfSharing.clear(getApplication())
+                store.deleteAll()
+            }
             refresh()
             onDone(freed)
         }

@@ -57,9 +57,10 @@ class PlatformPdfEngine(file: File, private val gate: PdfApiGate = PdfApiGate.fo
 
     override val pageCount: Int = renderer.pageCount
 
+    /** From the renderer when the device has the form APIs, else a best-effort look at the file (see [FormSniffer]). */
     @SuppressLint("NewApi")
     override val formType: PdfFormType =
-        if (gate.formEditing) FormWidgetMapping.formType(renderer.pdfFormType) else PdfFormType.NONE
+        if (gate.formEditing) FormWidgetMapping.formType(renderer.pdfFormType) else FormSniffer.sniff(file)
 
     private val sizes: List<PageSize> = List(pageCount) { i ->
         renderer.openPage(i).use { PageSize(it.width.toFloat(), it.height.toFloat()) }
@@ -140,5 +141,26 @@ class PlatformPdfEngine(file: File, private val gate: PdfApiGate = PdfApiGate.fo
         /** Page count and form type of [file] for the import. */
         fun probe(file: File, gate: PdfApiGate = PdfApiGate.forDevice()): PdfProbe =
             PlatformPdfEngine(file, gate).use { PdfProbe(it.pageCount, it.formType) }
+    }
+}
+
+/** Looks for form markers in the raw file, for phones whose `PdfRenderer` cannot report the form type. */
+object FormSniffer {
+    fun sniff(file: File): PdfFormType {
+        var acro = false
+        var xfa = false
+        file.inputStream().buffered().use { input ->
+            val chunk = ByteArray(256 * 1024)
+            var carry = ""
+            while (true) {
+                val n = input.read(chunk)
+                if (n < 0) break
+                val text = carry + String(chunk, 0, n, Charsets.ISO_8859_1)
+                if (text.contains("/XFA")) xfa = true
+                if (text.contains("/AcroForm")) acro = true
+                carry = text.takeLast(16)
+            }
+        }
+        return if (xfa) PdfFormType.XFA else if (acro) PdfFormType.ACRO_FORM else PdfFormType.NONE
     }
 }
