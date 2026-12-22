@@ -249,4 +249,33 @@ class StopThenRetryProgressTest {
         assertTrue(second.isCompleted)
         assertTrue(progress.steps.value.isEmpty())
     }
+
+    @Test
+    fun aStoppedRunThatFailsLateWritesNoStatusAndAsksForNoRetry() = runTest {
+        val file = tmp.newFile("audio2.m4a").apply { writeBytes(byteArrayOf(9)) }
+        val media = listOf(StoredMedia("a1", MediaKind.AUDIO, file, "audio/mp4"))
+        val release = CompletableDeferred<Unit>()
+        val failing = ScriptedProviders(structure = {
+            try {
+                CompletableDeferred<IdeaDraft>().await()
+            } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                // The native call ends with its own error, not with a cancellation.
+                withContext(NonCancellable) { release.await() }
+                throw AiException.Unexpected(RuntimeException("native failure"))
+            }
+        })
+        val store = MemoryStore(media)
+        var outcome: PipelineOutcome? = null
+        val first = launch { outcome = ProcessingPipeline(store, failing, { null }).run("c1") }
+        runCurrent()
+        first.cancel()
+        runCurrent()
+        // Retry has started by now and owns the status.
+        store.statuses.clear()
+        release.complete(Unit)
+        runCurrent()
+        assertTrue(first.isCancelled)
+        assertNull(outcome)
+        assertTrue(store.statuses.isEmpty())
+    }
 }

@@ -55,13 +55,13 @@ abstract class CardDao {
     @Query("DELETE FROM question WHERE cardId = :cardId")
     abstract suspend fun clearQuestions(cardId: String)
 
+    @Query("SELECT status FROM capture WHERE id = :id")
+    abstract suspend fun captureStatus(id: String): CaptureStatus?
+
     /**
      * Creates the card for a capture in one transaction. Returns false, and writes nothing, when
      * the capture already has a card, so an existing card is never overwritten (R4.3).
      */
-    @Query("SELECT status FROM capture WHERE id = :id")
-    abstract suspend fun captureStatus(id: String): CaptureStatus?
-
     @Transaction
     open suspend fun insertDraftAsCard(
         card: CardEntity,

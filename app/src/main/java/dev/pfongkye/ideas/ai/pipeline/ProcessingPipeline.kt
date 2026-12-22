@@ -96,21 +96,29 @@ class ProcessingPipeline(
             PipelineOutcome.Done
         } catch (e: CancellationException) {
             throw e
-        } catch (e: AiException.CloudBlocked) {
-            store.setStatus(captureId, CaptureStatus.QUEUED, null)
-            PipelineOutcome.Waiting
-        } catch (e: AiException.ModelNotInstalled) {
-            // A missing on-device model waits like a blocked cloud step: the capture stays queued until the model is installed.
-            store.setStatus(captureId, CaptureStatus.QUEUED, null)
-            PipelineOutcome.Waiting
         } catch (e: Exception) {
-            val ai = e as? AiException ?: AiException.Unexpected(e)
-            handle(captureId, ai, isLastAttempt)
+            // A stopped run can fail with a plain exception while it unwinds from native code. It must not
+            // write FAILED or QUEUED over the status of a retry, nor ask for another attempt.
+            currentCoroutineContext().ensureActive()
+            handleError(captureId, e, isLastAttempt)
         } finally {
             // Done, failed, waiting, retrying or stopped: the step text is only for a job that is running.
             // Only this run's own entry: after Stop and Retry the new run may already have written its step.
             progress.clear(captureId, reporter.run)
         }
+    }
+
+    private suspend fun handleError(captureId: String, e: Exception, isLastAttempt: Boolean): PipelineOutcome = when (e) {
+        is AiException.CloudBlocked -> {
+            store.setStatus(captureId, CaptureStatus.QUEUED, null)
+            PipelineOutcome.Waiting
+        }
+        is AiException.ModelNotInstalled -> {
+            // A missing on-device model waits like a blocked cloud step: the capture stays queued until the model is installed.
+            store.setStatus(captureId, CaptureStatus.QUEUED, null)
+            PipelineOutcome.Waiting
+        }
+        else -> handle(captureId, e as? AiException ?: AiException.Unexpected(e), isLastAttempt)
     }
 
     private suspend fun handle(captureId: String, e: AiException, isLastAttempt: Boolean): PipelineOutcome {
