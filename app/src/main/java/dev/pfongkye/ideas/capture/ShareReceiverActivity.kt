@@ -6,21 +6,28 @@ import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.lifecycle.lifecycleScope
 import dev.pfongkye.ideas.IdeasApp
+import dev.pfongkye.ideas.MainActivity
 import dev.pfongkye.ideas.R
 import dev.pfongkye.ideas.data.importCandidates
 import dev.pfongkye.ideas.data.planImport
+import dev.pfongkye.ideas.modules.AppModule
+import dev.pfongkye.ideas.pdf.PdfImportOutcome
+import dev.pfongkye.ideas.pdf.PdfImporter
+import dev.pfongkye.ideas.ui.IdeasTheme
+import dev.pfongkye.ideas.ui.ShareTargetDialog
 import kotlinx.coroutines.launch
 
 /**
  * Receives ACTION_SEND and ACTION_SEND_MULTIPLE (images, PDFs, text) and stores everything shared
- * in one capture, which is queued like any other. It has no screen: it shows a toast and closes.
+ * in one capture, which is queued like any other. It has no screen: it shows a toast and closes. A single PDF
+ * with the forms module on first asks whether it goes to Notes or to Forms.
  */
 class ShareReceiverActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val repository = (application as IdeasApp).container.captures
         val candidates = importCandidates(this, streamUris(intent))
         val plan = planImport(candidates, intent.getStringExtra(Intent.EXTRA_TEXT))
         if (plan.isEmpty) {
@@ -28,12 +35,50 @@ class ShareReceiverActivity : ComponentActivity() {
             finish()
             return
         }
+        val container = (application as IdeasApp).container
+        val enabled = AppModule.PDF_FORMS.id in container.settings.enabledModuleIds
+        if (ShareRouting.decide(enabled, candidates) == ShareRoute.ASK_NOTES_OR_FORMS) {
+            val uri = plan.items.first()
+            setContent {
+                IdeasTheme {
+                    ShareTargetDialog(
+                        onNotes = { importToNotes(plan) },
+                        onForms = { importToForms(uri) },
+                        onDismiss = { finish() },
+                    )
+                }
+            }
+        } else {
+            importToNotes(plan)
+        }
+    }
+
+    private fun importToNotes(plan: dev.pfongkye.ideas.data.ImportPlan<Uri>) {
+        val repository = (application as IdeasApp).container.captures
         lifecycleScope.launch {
             try {
                 repository.importCapture(plan.items, plan.text)
                 toast(if (plan.skipped > 0) R.string.import_saved_some_skipped else R.string.import_saved)
             } catch (e: Exception) {
                 toast(R.string.import_failed)
+            }
+            finish()
+        }
+    }
+
+    /** Stores the PDF in the forms module, then opens the app on it. */
+    private fun importToForms(uri: Uri) {
+        val container = (application as IdeasApp).container
+        lifecycleScope.launch {
+            val result = PdfImporter(applicationContext, container.pdfStore).import(uri)
+            if (result.outcome == PdfImportOutcome.OPENED) {
+                container.pdfToOpen.value = result.id
+                startActivity(
+                    Intent(this@ShareReceiverActivity, MainActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                )
+            } else {
+                toast(if (result.outcome == PdfImportOutcome.NOT_A_PDF) R.string.pdf_import_not_pdf else R.string.pdf_import_failed)
             }
             finish()
         }

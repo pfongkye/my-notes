@@ -69,22 +69,3 @@ fun ModuleBar(tabs: List<AppModule>, selected: AppModule, onSelect: (AppModule) 
         }
     }
 }
-
-/** Placeholder of the PDF module: says what is coming and offers nothing to press. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun PdfHomeScreen() {
-    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.module_pdf_title)) }) }) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(horizontal = 16.dp, vertical = 24.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(stringResource(R.string.pdf_empty_title), style = MaterialTheme.typography.titleLarge)
-            Text(stringResource(R.string.pdf_empty_body), style = MaterialTheme.typography.bodyLarge)
-        }
-    }
-}

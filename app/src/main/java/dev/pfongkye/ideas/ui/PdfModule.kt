@@ -1,0 +1,50 @@
+package dev.pfongkye.ideas.ui
+
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.pfongkye.ideas.R
+import dev.pfongkye.ideas.pdf.PdfImportOutcome
+
+/** MIME types offered by the picker. Providers report PDFs in several ways, so the import checks the file again. */
+internal val PDF_PICKER_TYPES = arrayOf("application/pdf", "application/x-pdf", "application/octet-stream")
+
+/** The PDF forms module: the home list, or the document [openId] being filled in. */
+@Composable
+fun PdfModule(
+    home: PdfHomeViewModel,
+    openId: String?,
+    onOpenChange: (String?) -> Unit,
+) {
+    val context = LocalContext.current
+    val state by home.state.collectAsStateWithLifecycle()
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            home.import(uri) { outcome, id ->
+                when (outcome) {
+                    PdfImportOutcome.OPENED -> onOpenChange(id)
+                    PdfImportOutcome.NOT_A_PDF -> Toast.makeText(context, R.string.pdf_import_not_pdf, Toast.LENGTH_LONG).show()
+                    PdfImportOutcome.FAILED -> Toast.makeText(context, R.string.pdf_import_failed, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+    if (openId != null && state.documents.any { it.id == openId }) {
+        BackHandler { onOpenChange(null); home.refresh() }
+        PdfEditorScreen(documentId = openId, onClose = { onOpenChange(null); home.refresh() })
+    } else {
+        PdfHomeScreen(
+            state = state,
+            thumbnail = home::thumbnail,
+            onPickPdf = { picker.launch(PDF_PICKER_TYPES) },
+            onOpen = { onOpenChange(it) },
+            onDelete = home::delete,
+        )
+    }
+}
