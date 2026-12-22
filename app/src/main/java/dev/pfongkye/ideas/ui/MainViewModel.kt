@@ -76,7 +76,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Only the AI steps this capture needs are checked, so an image-reading setting does not hold up a voice note. */
     fun queuedReason(item: CaptureItem): QueuedReason =
         queuedReason(container.settings, requiredCapabilities(item.mediaKinds), onDeviceReady = { capability ->
-            if (capability == Capability.SPEECH_TO_TEXT) container.onDeviceSpeechReady() else container.onDeviceModelReady()
+            when (capability) {
+                Capability.SPEECH_TO_TEXT -> container.onDeviceSpeechReady()
+                Capability.STRUCTURING -> container.onDeviceModelReady()
+                Capability.IMAGE_READING -> container.onDeviceImageModels().isNotEmpty()
+            }
         }) { provider: Provider ->
             container.secrets.has(provider)
         }

@@ -47,6 +47,8 @@ class OnDeviceStructurer(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            // The class name only: the message may quote the capture.
+            diagnostics("structuring retry failed (${e.javaClass.simpleName}), keeping the first card")
             return first.flagCut(pagesCut)
         }
         return (if (second.truncated) first else second).flagCut(pagesCut)
@@ -70,7 +72,7 @@ class OnDeviceStructurer(
         val headers = input.documents.size * DOCUMENT_HEADER_CHARS
         val each = (TokenBudget.HARD_MAX_CHARS - others - headers) / input.documents.size
         if (each <= 0) return input to false
-        val notice = Regex("""(?m)^\[Pages .* not read.*\]$""")
+        val notice = UNREAD_NOTICE
         val documents = input.documents.map { doc ->
             if (doc.length <= each) doc else {
                 val kept = notice.findAll(doc).map { it.value }.joinToString("\n")
@@ -136,7 +138,7 @@ class OnDeviceStructurer(
      */
     private suspend fun condense(model: CatalogueModel, body: String, language: String, room: Int): String {
         val template = prompts.load(PromptNames.CONDENSE_ON_DEVICE)
-        val notice = Regex("""(?m)^\[Pages .* not read.*\]$""")
+        val notice = UNREAD_NOTICE
         val kept = notice.findAll(body).map { it.value }.toList()
         val chunks = TokenBudget.chunk(notice.replace(body, ""), TokenBudget.chunkChars(template.text.length))
         val keptText = kept.joinToString("\n")
@@ -175,6 +177,8 @@ class OnDeviceStructurer(
     }
 
     companion object {
+        /** The lines the image reader adds about PDF pages it left out or could not read. They are kept word for word. */
+        private val UNREAD_NOTICE = Regex("""(?m)^\[(Pages .* not read.*|Page \d+ could not be read.*|La page \d+ n'a pas pu être lue.*)\]$""")
         private const val NOTE_MAX_CHARS = 1_200
         private const val MIN_NOTE_CHARS = 200
         private const val MIN_NOTES_CHARS = 600

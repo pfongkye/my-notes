@@ -62,7 +62,22 @@ data class PagePlan(val read: Int, val total: Int) {
 }
 
 /** Encoded images (PNG) ready for the model, one per page read, and the page count of the source. */
-class PreparedImages(val pages: List<ByteArray>, val plan: PagePlan)
+class PreparedImages(
+    val pages: List<ByteArray>,
+    val plan: PagePlan,
+    /** The 1-based number of each entry of [pages], so a page that could not be rendered leaves a gap. */
+    val pageNumbers: List<Int> = pages.indices.map { it + 1 },
+) {
+    /** Pages inside the plan that could not be rendered. */
+    val unrenderable: List<Int> get() = (1..plan.read).filter { it !in pageNumbers }
+}
+
+/** The line added to the text of a document for a page that could not be read, in the capture language. Kept word for word by the condensing step. */
+object PageNotice {
+    fun unreadable(page: Int, lang: String?): String =
+        if (lang?.lowercase()?.startsWith("fr") == true) "[La page $page n'a pas pu être lue.]"
+        else "[Page $page could not be read.]"
+}
 
 /** Turns an image file or a PDF into downscaled PNG pages. Android only, so tests use a fake. */
 fun interface ImagePreparer {
@@ -92,15 +107,27 @@ class AndroidImagePreparer : ImagePreparer {
             ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
                 PdfRenderer(fd).use { renderer ->
                     val plan = PagePlan.of(renderer.pageCount, maxPages)
-                    val pages = (0 until plan.read).map { index ->
-                        renderer.openPage(index).use { page ->
-                            val (w, h) = ImageSizing.fit(page.width, page.height, allowUpscale = true)
-                            val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.WHITE) }
-                            page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                            png(bitmap)
+                    val numbers = mutableListOf<Int>()
+                    val pages = mutableListOf<ByteArray>()
+                    for (index in 0 until plan.read) {
+                        // One bad page does not cost the others.
+                        val bytes = try {
+                            renderer.openPage(index).use { page ->
+                                val (w, h) = ImageSizing.fit(page.width, page.height, allowUpscale = true)
+                                val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.WHITE) }
+                                page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                                png(bitmap)
+                            }
+                        } catch (e: RuntimeException) {
+                            null
+                        }
+                        if (bytes != null) {
+                            numbers += index + 1
+                            pages += bytes
                         }
                     }
-                    return PreparedImages(pages, plan)
+                    if (pages.isEmpty()) throw AiException.UnsupportedFile("application/pdf")
+                    return PreparedImages(pages, plan, numbers)
                 }
             }
         } catch (e: IOException) {

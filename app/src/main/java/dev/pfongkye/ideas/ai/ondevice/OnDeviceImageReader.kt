@@ -48,14 +48,31 @@ class OnDeviceImageReader(
         val textPrompt = prompts.load(PromptNames.READ_TEXT_ON_DEVICE).render(mapOf("language" to (lang ?: "auto")))
         val prepared = withContext(Dispatchers.IO) { guarded { preparer.prepare(file, mimeType, maxPdfPages()) } }
         val drawingLabels = withContext(Dispatchers.IO) { drawingLabels(file) }
+        var pageNotices = emptyList<String>()
         val result = runtime.withEngine(store.installedFile(model)) { engine ->
-            val texts = prepared.pages.mapIndexed { index, page ->
+            // A page the model fails on is reported and the other pages are kept. The capture fails only when no page was read.
+            val failedPages = prepared.unrenderable.toMutableList()
+            var firstFailure: AiException? = null
+            val texts = mutableListOf<String>()
+            var firstRead: ByteArray? = null
+            // Page 1 is the one the diagram pass looks at, so it stays first in [texts] when it was read.
+            prepared.pages.forEachIndexed { index, page ->
                 currentCoroutineContext().ensureActive()
                 reportProgress(ProgressStep.ReadingPage(index + 1, prepared.pages.size))
-                ImageContentParser.parsePlainText(guarded { engine.readImage(page, textPrompt) })
+                try {
+                    texts += ImageContentParser.parsePlainText(guarded { engine.readImage(page, textPrompt) })
+                    if (firstRead == null) firstRead = page
+                } catch (e: AiException) {
+                    if (prepared.plan.read == 1) throw e
+                    firstFailure = firstFailure ?: e
+                    failedPages += prepared.pageNumbers[index]
+                    diagnostics("Page ${prepared.pageNumbers[index]} could not be read (${e.javaClass.simpleName})")
+                }
             }
+            if (texts.isEmpty() && prepared.pages.isNotEmpty()) throw firstFailure ?: AiException.UnsupportedFile(mimeType)
+            if (failedPages.isNotEmpty()) pageNotices = failedPages.sorted().map { PageNotice.unreadable(it, lang) }
             val labels = (drawingLabels.orEmpty() + labelLines(texts.firstOrNull().orEmpty())).distinct().take(MAX_LABELS)
-            val first = prepared.pages.firstOrNull()
+            val first = firstRead
             val shortLabels = labels.count { it.length <= MAX_LABEL_CHARS }
             val pageText = texts.firstOrNull().orEmpty().length
             val reason = when {
@@ -69,35 +86,55 @@ class OnDeviceImageReader(
             diagnostics("Diagram pass " + (reason?.let { "runs ($it)" } ?: "skipped") + ": $shortLabels short labels, $pageText characters on page 1")
             val diagram =
                 if (first != null && reason != null) {
-                    buildDiagram(engine, first, labels, isDrawing = drawingLabels != null)
+                    buildDiagram(engine, first, labels, isDrawing = drawingLabels != null, looksLikeDiagram = shortLabels >= MIN_LABELS)
                 } else {
                     DiagramResult(null, failed = false)
                 }
-            texts to diagram
+            texts.toList() to diagram
         }
         val (texts, diagram) = result
-        val text = (texts + listOfNotNull(prepared.plan.note())).filter { it.isNotBlank() }.joinToString("\n\n")
+        val text = (texts + listOfNotNull(prepared.plan.note()) + pageNotices).filter { it.isNotBlank() }.joinToString("\n\n")
         return ImageContent(text, diagram.mermaid, ON_DEVICE_PROVIDER, model.id, diagram.failed)
     }
 
     private class DiagramResult(val mermaid: String?, val failed: Boolean)
 
-    private suspend fun buildDiagram(engine: OnDeviceEngine, page: ByteArray, labels: List<String>, isDrawing: Boolean): DiagramResult {
+    /**
+     * [looksLikeDiagram] is false when pass B ran only because the page had little text. A reply that is NONE or
+     * that never validates then says nothing about the user's picture, so no failure is reported for it.
+     */
+    private suspend fun buildDiagram(engine: OnDeviceEngine, page: ByteArray, labels: List<String>, isDrawing: Boolean, looksLikeDiagram: Boolean): DiagramResult {
         reportProgress(ProgressStep.Diagram)
+        val reportFailure = isDrawing || looksLikeDiagram
         val labelBlock = if (labels.isEmpty()) "(none)" else labels.joinToString("\n") { "- $it" }
         val template = prompts.load(PromptNames.READ_DIAGRAM_ON_DEVICE)
         val first = ask(engine, page, template.render(mapOf("labels" to labelBlock, "feedback" to "")))
-        if (isNone(first)) return DiagramResult(null, failed = isDrawing)
+        if (isNone(first)) {
+            diagnostics("Diagram reply: NONE")
+            return DiagramResult(null, failed = isDrawing)
+        }
         val firstCheck = MermaidValidator.check(first)
-        if (firstCheck is MermaidCheck.Valid) return DiagramResult(firstCheck.source, failed = false)
+        if (firstCheck is MermaidCheck.Valid) {
+            diagnostics("Diagram reply: valid after 1 attempt")
+            return DiagramResult(firstCheck.source, failed = false)
+        }
         val reason = (firstCheck as MermaidCheck.Invalid).reason
         val feedback = prompts.load(PromptNames.READ_DIAGRAM_RETRY_ON_DEVICE)
             .render(mapOf("error" to reason, "previous" to first.trim().take(MAX_PREVIOUS_CHARS)))
         val second = ask(engine, page, template.render(mapOf("labels" to labelBlock, "feedback" to feedback)))
-        if (isNone(second)) return DiagramResult(null, failed = true)
+        if (isNone(second)) {
+            diagnostics("Diagram reply: NONE after retry")
+            return DiagramResult(null, failed = reportFailure)
+        }
         return when (val check = MermaidValidator.check(second)) {
-            is MermaidCheck.Valid -> DiagramResult(check.source, failed = false)
-            is MermaidCheck.Invalid -> DiagramResult(null, failed = true)
+            is MermaidCheck.Valid -> {
+                diagnostics("Diagram reply: valid after 2 attempts")
+                DiagramResult(check.source, failed = false)
+            }
+            is MermaidCheck.Invalid -> {
+                diagnostics("Diagram reply: failed after retry")
+                DiagramResult(null, failed = reportFailure)
+            }
         }
     }
 

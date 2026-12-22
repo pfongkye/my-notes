@@ -211,16 +211,16 @@ class ProcessingPipeline(
     }
 }
 
-/** Added to the body of a card whose structuring was cut short. Like the skipped-pages note, it is text in the card, in the capture language. */
+/** Added to the body of a card whose structuring was cut short. Like the skipped-pages note, it is text in the card, in the capture language. Card bodies are plain text, so the notes carry no Markdown emphasis. */
 object TruncationNote {
     fun forLanguage(lang: String?): String =
-        if (lang?.lowercase()?.startsWith("fr") == true) "_Note : la fiche peut être incomplète, le modèle a été interrompu ou le texte raccourci._"
-        else "_Note: this card may be incomplete, the model was cut off or the text was shortened._"
+        if (lang?.lowercase()?.startsWith("fr") == true) "Note : la fiche peut être incomplète, le modèle a été interrompu ou le texte raccourci."
+        else "Note: this card may be incomplete, the model was cut off or the text was shortened."
 }
 
 /** Added to the body of a card made from notes of a long document. The raw view keeps the full text. */
 object CondensedNote {
     fun forLanguage(lang: String?): String =
-        if (lang?.lowercase()?.startsWith("fr") == true) "_Note : un long document a été résumé. Le texte complet est dans la vue Brute._"
-        else "_Note: a long document was condensed. The full text is in the Raw view._"
+        if (lang?.lowercase()?.startsWith("fr") == true) "Note : un long document a été résumé. Le texte complet est dans la vue Brute."
+        else "Note: a long document was condensed. The full text is in the Raw view."
 }

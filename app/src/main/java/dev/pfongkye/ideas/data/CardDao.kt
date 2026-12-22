@@ -160,4 +160,15 @@ abstract class CardDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun upsertExtraction(extraction: ExtractionEntity)
+
+    /** Stores a reading of an image in one transaction: a crash cannot leave the text without its diagram, or the old reading beside the new one. */
+    @Transaction
+    open suspend fun replaceImageReading(
+        mediaId: String,
+        extractions: List<ExtractionEntity>,
+        dropped: List<ExtractionKind>,
+    ) {
+        extractions.forEach { upsertExtraction(it) }
+        deleteExtractionsOfKinds(mediaId, dropped)
+    }
 }

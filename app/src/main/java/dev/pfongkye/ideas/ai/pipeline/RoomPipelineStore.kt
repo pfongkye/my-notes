@@ -34,13 +34,37 @@ class RoomPipelineStore(
 
     override suspend fun saveImageContent(captureId: String, mediaId: String, content: ImageContent, language: String?) {
         // A blank DIAGRAM extraction records that a diagram was attempted and none could be built.
-        (content.mermaid ?: "".takeIf { content.diagramFailed })?.let {
-            save(captureId, mediaId, ExtractionKind.DIAGRAM, it, content.provider, content.model, language)
+        val diagram = (content.mermaid ?: "".takeIf { content.diagramFailed })?.let {
+            extraction(captureId, mediaId, ExtractionKind.DIAGRAM, it, content.provider, content.model, language)
         }
-        save(captureId, mediaId, ExtractionKind.OCR, content.text, content.provider, content.model, language)
+        val ocr = extraction(captureId, mediaId, ExtractionKind.OCR, content.text, content.provider, content.model, language)
         // The reading that "Relire" set aside is replaced now that the new one is saved.
-        cardDao.deleteExtractionsOfKinds(mediaId, listOf(ExtractionKind.OCR_PREVIOUS, ExtractionKind.DIAGRAM_PREVIOUS))
+        cardDao.replaceImageReading(
+            mediaId,
+            listOfNotNull(diagram, ocr),
+            listOf(ExtractionKind.OCR_PREVIOUS, ExtractionKind.DIAGRAM_PREVIOUS),
+        )
     }
+
+    private fun extraction(
+        captureId: String,
+        mediaId: String,
+        kind: ExtractionKind,
+        text: String,
+        provider: String,
+        model: String,
+        language: String?,
+    ) = ExtractionEntity(
+        id = UUID.randomUUID().toString(),
+        captureId = captureId,
+        mediaId = mediaId,
+        kind = kind,
+        text = text,
+        provider = provider,
+        model = model,
+        language = language,
+        createdAt = System.currentTimeMillis(),
+    )
 
     private suspend fun save(
         captureId: String,
@@ -51,19 +75,7 @@ class RoomPipelineStore(
         model: String,
         language: String?,
     ) {
-        cardDao.upsertExtraction(
-            ExtractionEntity(
-                id = UUID.randomUUID().toString(),
-                captureId = captureId,
-                mediaId = mediaId,
-                kind = kind,
-                text = text,
-                provider = provider,
-                model = model,
-                language = language,
-                createdAt = System.currentTimeMillis(),
-            ),
-        )
+        cardDao.upsertExtraction(extraction(captureId, mediaId, kind, text, provider, model, language))
     }
 
     override suspend fun hasCard(captureId: String): Boolean = cardDao.cardCountForCapture(captureId) > 0

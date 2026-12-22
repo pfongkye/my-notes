@@ -270,13 +270,75 @@ class OnDeviceStructuringTest {
     }
 
     @Test
+    fun readerLogsHowTheDiagramReplyWentWithoutContent() = runTest {
+        val none = env(listOf("Gateway\nProvider", "NONE"))
+        none.reader.read(File("a.png"), "image/png", null)
+        assertTrue(none.notes.last(), none.notes.last() == "Diagram reply: NONE")
+
+        val once = env(listOf("Gateway\nProvider", flow))
+        once.reader.read(File("a.png"), "image/png", null)
+        assertEquals("Diagram reply: valid after 1 attempt", once.notes.last())
+
+        val twice = env(listOf("Gateway\nProvider", "A --> B", flow))
+        twice.reader.read(File("a.png"), "image/png", null)
+        assertEquals("Diagram reply: valid after 2 attempts", twice.notes.last())
+
+        val failed = env(listOf("Gateway\nProvider", "A --> B", "still not a diagram"))
+        failed.reader.read(File("a.png"), "image/png", null)
+        assertEquals("Diagram reply: failed after retry", failed.notes.last())
+        assertTrue(failed.notes.none { it.contains("Gateway") || it.contains("still not") })
+    }
+
+    @Test
+    fun aNearEmptyPhotoWhoseDiagramPassFailsIsNotReportedAsAFailedDiagram() = runTest {
+        val e = env(listOf("", "garbage", "more garbage"))
+        val result = e.reader.read(File("photo.jpg"), "image/jpeg", null)
+        assertNull(result.mermaid)
+        assertFalse(result.diagramFailed)
+        assertEquals("Diagram reply: failed after retry", e.notes.last())
+    }
+
+    @Test
+    fun aPdfKeepsThePagesThatWereReadAndNamesTheOnesThatFailed() = runTest {
+        val e = env(listOf("first page", "THROW: boom", "third page", "NONE"), pages = 3)
+        val result = e.reader.read(File("a.pdf"), "application/pdf", "en")
+        assertEquals("first page\n\nthird page\n\n[Page 2 could not be read.]", result.text)
+        val fr = env(listOf("THROW: boom", "page deux", "NONE"), pages = 2).reader.read(File("a.pdf"), "application/pdf", "fr")
+        assertEquals("page deux\n\n[La page 1 n'a pas pu être lue.]", fr.text)
+        assertTrue(e.notes.any { it.startsWith("Page 2 could not be read") && !it.contains("boom") })
+    }
+
+    @Test
+    fun aPdfFailsWhenNoPageCouldBeRead() = runTest {
+        val e = env(listOf("THROW: a", "THROW: b"), pages = 2)
+        try {
+            e.reader.read(File("a.pdf"), "application/pdf", null)
+            fail("expected a failure")
+        } catch (_: AiException) {
+        }
+    }
+
+    @Test
+    fun aPagesThatCouldNotBeRenderedIsNamedToo() = runTest {
+        val store = ModelStore(tempDir())
+        store.modelDir(model).mkdirs()
+        store.installedFile(model).writeBytes(ByteArray(10))
+        val queue = ArrayDeque(listOf("one", "three", "NONE"))
+        val log = Log()
+        val runtime = onDeviceRuntime { _, _ -> FakeEngine(queue, log) }
+        val preparer = ImagePreparer { _, _, _ -> PreparedImages(listOf(byteArrayOf(1), byteArrayOf(3)), PagePlan(3, 3), listOf(1, 3)) }
+        val result = OnDeviceImageReader(catalogue, store, runtime, Prompts(), preparer = preparer).read(File("a.pdf"), "application/pdf", "en")
+        assertEquals("one\n\nthree\n\n[Page 2 could not be read.]", result.text)
+    }
+
+    @Test
     fun readerTriesTheDiagramPassWhenTheTextPassFindsLittleText() = runTest {
         for (reply in listOf("", "Only one line", "This line is much longer than forty characters so it is not a label")) {
             val e = env(listOf(reply, flow))
             val result = e.reader.read(File("a.png"), "image/png", null)
             assertEquals(flow, result.mermaid)
             assertEquals(2, e.log.calls.size)
-            assertTrue(e.notes.single().startsWith("Diagram pass runs (little text)"))
+            assertTrue(e.notes.first().startsWith("Diagram pass runs (little text)"))
         }
     }
 
