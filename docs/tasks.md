@@ -90,7 +90,7 @@ Step 4:
 ## M7 Hardening for a second user
 - [ ] Full library export and per-capture delete. (R9)
 - Backup plan in `docs/backup-design.md` (options compared, recommendation: system file picker first, Drive REST only if needed).
-  - [ ] Spike: Settings > "Sauvegarde (expérimental)" writes and reads back test files in a folder picked with the system picker (built, device test pending: SAF and Google Drive behaviour cannot be tested in the sandbox, only the pure helpers have JVM tests). Screenshots in `docs/pr-screenshots/backup-spike/`. Remove the `backupspike` package if SAF with Drive proves unusable.
+  - [x] Spike: writing to a folder picked with the system picker, including Google Drive, worked on a device. The spike code was replaced by the backup screen.
   - [ ] PR 1: manual full backup ZIP (database, media, drawings, safe settings, manifest) and restore.
   - [ ] PR 2: readable export (Markdown, media, JSON index) and share sheet. (R9.2)
   - [ ] PR 3: scheduled backup to a chosen folder with WorkManager, optional passphrase encryption.

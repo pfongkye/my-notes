@@ -31,6 +31,9 @@ import dev.pfongkye.ideas.ai.ondevice.OnDeviceStructurer
 import dev.pfongkye.ideas.ai.ondevice.TestAudio
 import dev.pfongkye.ideas.ai.ondevice.TestTranscriptionRunner
 import dev.pfongkye.ideas.ai.ON_DEVICE_PROVIDER
+import dev.pfongkye.ideas.backup.BackupPrefs
+import dev.pfongkye.ideas.backup.ManifestCounts
+import dev.pfongkye.ideas.backup.RestoreFinished
 import dev.pfongkye.ideas.data.MediaKind
 import dev.pfongkye.ideas.ai.pipeline.ProcessingPipeline
 import dev.pfongkye.ideas.ai.ProcessingMode
@@ -55,6 +58,24 @@ import java.util.concurrent.TimeUnit
 class AppContainer(app: Application) {
     private val database: IdeasDatabase =
         Room.databaseBuilder(app, IdeasDatabase::class.java, "ideas.db").build()
+
+    /** Closes Room for a restore. The process restarts afterwards, so the container is never used again. */
+    fun closeDatabase() = database.close()
+
+    /** Rows of the live library, for the backup screen and the restore confirmation. Blocking. */
+    fun libraryCounts(): ManifestCounts = ManifestCounts(
+        captures = countRows("capture"),
+        cards = countRows("card"),
+        media = countRows("media"),
+    )
+
+    private fun countRows(table: String): Int =
+        database.openHelper.readableDatabase.query("SELECT COUNT(*) FROM $table").use { if (it.moveToFirst()) it.getInt(0) else 0 }
+
+    /** Set by a finished restore that closed the database. The main screen then asks for a restart. */
+    val restoreFinished = MutableStateFlow<RestoreFinished?>(null)
+
+    val backupPrefs = BackupPrefs(app)
 
     val settings = Settings(app)
     val secrets = KeystoreSecretStore(app)

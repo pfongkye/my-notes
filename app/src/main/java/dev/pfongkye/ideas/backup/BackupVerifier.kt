@@ -42,4 +42,39 @@ object BackupVerifier {
     } catch (e: Exception) {
         null
     }
+
+    /**
+     * Reads [input] once from the start: the first entry must be the manifest and equal [expected], every other
+     * entry must read completely (ZipInputStream checks the CRC-32 of each) and the entries and sizes must be
+     * exactly the ones the manifest lists. Used where the file cannot be opened with random access.
+     */
+    fun verifyStream(input: InputStream, expected: BackupManifest, isCancelled: () -> Boolean = { false }): Boolean = try {
+        val zip = ZipInputStream(input)
+        val first = zip.nextEntry
+        if (first == null || first.name != BackupManifest.NAME) {
+            false
+        } else {
+            val bytes = zip.readNBytes((MAX_MANIFEST_BYTES + 1).toInt())
+            if (bytes.size > MAX_MANIFEST_BYTES || BackupManifest.parse(bytes.toString(Charsets.UTF_8)) != expected) {
+                false
+            } else {
+                val sizes = mutableMapOf<String, Long>()
+                val buffer = ByteArray(BackupEngine.BUFFER)
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    var n = 0L
+                    while (true) {
+                        if (isCancelled()) throw BackupCancelledException()
+                        val r = zip.read(buffer)
+                        if (r < 0) break
+                        n += r
+                    }
+                    if (sizes.put(entry.name, n) != null) return false
+                }
+                sizes == expected.files.associate { it.path to it.size }
+            }
+        }
+    } catch (e: java.io.IOException) {
+        false
+    }
 }

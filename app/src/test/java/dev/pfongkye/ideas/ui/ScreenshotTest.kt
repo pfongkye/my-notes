@@ -53,13 +53,6 @@ import dev.pfongkye.ideas.data.CardStatus
 import dev.pfongkye.ideas.data.LanguageChoice
 import dev.pfongkye.ideas.data.MediaKind
 import dev.pfongkye.ideas.draw.DrawTool
-import dev.pfongkye.ideas.backupspike.BackupSpikeScreen
-import dev.pfongkye.ideas.backupspike.BackupSpikeState
-import dev.pfongkye.ideas.backupspike.PermissionStatus
-import dev.pfongkye.ideas.backupspike.SpikeError
-import dev.pfongkye.ideas.backupspike.SpikeErrorKind
-import dev.pfongkye.ideas.backupspike.VerifyResult
-import dev.pfongkye.ideas.backupspike.WriteResult
 import dev.pfongkye.ideas.modules.AppModule
 import dev.pfongkye.ideas.modules.ModuleTabs
 import dev.pfongkye.ideas.draw.DrawingState
@@ -195,40 +188,6 @@ class ScreenshotTest {
     @Test
     fun modulesOn() = shootScaled("settings-modules-on", 1.3f, height = 800) {
         ModulesScreen(setOf(AppModule.PDF_FORMS.id), { _, _ -> }, {})
-    }
-
-    private val spikeFolder = BackupSpikeState(
-        folder = "content://com.google.android.apps.docs.storage/tree/acc%3D1%3Bdoc%3Dencoded%3D123",
-        authority = "com.google.android.apps.docs.storage",
-        providerLabel = "Drive",
-        permission = PermissionStatus.KEPT,
-        listable = true,
-    )
-
-    @Test
-    fun backupSpikeInitial() = shootScaled("backup-spike-initial", 1.3f, height = 800) {
-        BackupSpikeScreen(BackupSpikeState(), {}, {}, {}, {})
-    }
-
-    @Test
-    fun backupSpikeSuccess() = shootScaled("backup-spike-success", 1.3f, height = 1100) {
-        BackupSpikeScreen(
-            spikeFolder.copy(
-                write = WriteResult(20L * 1024 * 1024 + 55, 8_400_000_000),
-                verify = VerifyResult(smallOk = true, largeOk = true, bytes = 20L * 1024 * 1024 + 55, nanos = 3_100_000_000),
-            ),
-            {}, {}, {}, {},
-        )
-    }
-
-    @Test
-    fun backupSpikeFailure() = shootScaled("backup-spike-failure", 1.3f, height = 1100) {
-        BackupSpikeScreen(
-            spikeFolder.copy(
-                error = SpikeError(SpikeErrorKind.WRITE, "IOException: The provider refused to create ideas-backup-test-large.bin"),
-            ),
-            {}, {}, {}, {},
-        )
     }
 
     @Test

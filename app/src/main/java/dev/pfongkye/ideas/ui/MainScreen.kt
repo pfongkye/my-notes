@@ -36,10 +36,10 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.pfongkye.ideas.IdeasApp
 import dev.pfongkye.ideas.R
+import dev.pfongkye.ideas.backup.RestartApp
 import dev.pfongkye.ideas.capture.RecorderState
 import dev.pfongkye.ideas.capture.RecordingService
 import dev.pfongkye.ideas.data.LanguageChoice
-import dev.pfongkye.ideas.backupspike.BackupSpikeRoute
 import dev.pfongkye.ideas.modules.AppModule
 import dev.pfongkye.ideas.modules.ModuleTabs
 import kotlinx.coroutines.delay
@@ -54,6 +54,12 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 @Composable
 fun MainScreen(viewModel: MainViewModel = viewModel()) {
     val context = LocalContext.current
+    // A restore closed the database: nothing else may run until the process restarts.
+    val restoreFinished by (context.applicationContext as IdeasApp).container.restoreFinished.collectAsStateWithLifecycle()
+    restoreFinished?.let { finished ->
+        RestoreFinishedScreen(finished) { RestartApp.restart(context) }
+        return
+    }
     val recorder by RecorderState.state.collectAsStateWithLifecycle()
     val cards by viewModel.cards.collectAsStateWithLifecycle()
     val pending by viewModel.pendingCaptures.collectAsStateWithLifecycle()
@@ -65,7 +71,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
         route = when (route) {
             Route.Models -> Route.Settings
             Route.Modules -> Route.Settings
-            Route.BackupSpike -> Route.Settings
+            Route.Backup -> Route.Settings
             else -> Route.Library
         }
     }
@@ -190,7 +196,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                     onBack = { route = Route.Library },
                     onOpenModels = { route = Route.Models },
                     onOpenModules = { route = Route.Modules },
-                    onOpenBackupSpike = { route = Route.BackupSpike },
+                    onOpenBackup = { route = Route.Backup },
                     onOnDeviceOnly = settingsViewModel::setOnDeviceOnly,
                     onMode = settingsViewModel::setMode,
                     onProvider = settingsViewModel::setProvider,
@@ -239,7 +245,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
         )
         }
 
-        Route.BackupSpike -> BackupSpikeRoute(onBack = { route = Route.Settings })
+        Route.Backup -> BackupRoute(onBack = { route = Route.Settings })
 
         Route.Models -> {
             val modelsViewModel: ModelsViewModel = viewModel()

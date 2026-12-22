@@ -17,7 +17,7 @@ import androidx.room.TypeConverters
         CardTagEntity::class,
         QuestionEntity::class,
     ],
-    version = 3,
+    version = IdeasDatabase.VERSION,
     exportSchema = true,
     autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
@@ -26,6 +26,11 @@ abstract class IdeasDatabase : RoomDatabase() {
     abstract fun captureDao(): CaptureDao
 
     abstract fun cardDao(): CardDao
+
+    companion object {
+        /** Schema version. A backup made by a newer version is refused, an older one is migrated. */
+        const val VERSION = 3
+    }
 }
 
 class Converters {

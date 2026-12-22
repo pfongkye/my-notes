@@ -24,7 +24,11 @@ data class BackupProgress(val filesDone: Int, val filesTotal: Int, val bytesDone
 
 class BackupCancelledException : Exception("Backup cancelled")
 
-class BackupException(message: String, cause: Throwable? = null) : Exception(message, cause)
+/** Why a backup failed, mapped by the UI to a message. */
+enum class BackupFailure { NO_SPACE, FOLDER_ACCESS, WRITE_FAILED, RENAME_FAILED, VERIFY_FAILED, CHANGED_DURING_BACKUP }
+
+class BackupException(message: String, cause: Throwable? = null, val failure: BackupFailure = BackupFailure.WRITE_FAILED) :
+    Exception(message, cause)
 
 data class BackupResult(val name: String, val manifest: BackupManifest, val zipBytes: Long)
 
@@ -104,19 +108,51 @@ class BackupEngine(private val source: BackupSource) {
                     }
                     zip.closeEntry()
                     if (copied != item.size || hex(digest.digest()) != item.sha256) {
-                        throw BackupException("${item.path} changed while the backup ran")
+                        throw BackupException("${item.path} changed while the backup ran", failure = BackupFailure.CHANGED_DURING_BACKUP)
                     }
                     bytesDone += copied
                     onProgress(BackupProgress(index + 1, items.size, bytesDone, bytesTotal))
                 }
             }
+            destination.finish(name)
             return BackupResult(name, manifest, counting.count)
         } catch (e: Throwable) {
-            if (started) runCatching { destination.delete(name) }
+            if (started) runCatching { destination.abort(name) }
             throw e
         } finally {
             work.deleteRecursively()
         }
+    }
+
+    /**
+     * [run], then reads the finished file back from the destination: its size must equal what was written and
+     * every entry must read with a valid CRC and match the manifest ([BackupVerifier.verifyStream]). A backup that
+     * does not verify is deleted and reported as [BackupFailure.VERIFY_FAILED]. This reads the data without a
+     * seekable file, because a cloud provider may not support random access.
+     */
+    fun runVerified(
+        destination: BackupDestination,
+        now: Long = System.currentTimeMillis(),
+        onProgress: (BackupProgress) -> Unit = {},
+        isCancelled: () -> Boolean = { false },
+    ): BackupResult {
+        val result = run(destination, now, onProgress, isCancelled)
+        try {
+            val listed = destination.list().firstOrNull { it.name == result.name }
+            val ok = listed != null && listed.size == result.zipBytes &&
+                destination.openInput(result.name).use { BackupVerifier.verifyStream(it, result.manifest, isCancelled) }
+            if (!ok) throw BackupException("${result.name} did not verify after writing", failure = BackupFailure.VERIFY_FAILED)
+        } catch (e: BackupCancelledException) {
+            runCatching { destination.delete(result.name) }
+            throw e
+        } catch (e: BackupException) {
+            runCatching { destination.delete(result.name) }
+            throw e
+        } catch (e: Exception) {
+            runCatching { destination.delete(result.name) }
+            throw BackupException("${result.name} could not be read back", e, BackupFailure.VERIFY_FAILED)
+        }
+        return result
     }
 
     private fun entry(path: String, now: Long) = ZipEntry(path).apply { time = now }
