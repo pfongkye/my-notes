@@ -64,7 +64,7 @@ class SettingsActions(
     val onSpeechLanguage: (LanguageChoice) -> Unit,
     val onImageModel: (String?) -> Unit = {},
     val onPdfPages: (Int) -> Unit = {},
-    val onOpenBackupSpike: () -> Unit = {},
+    val onOpenBackup: () -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -110,8 +110,8 @@ fun SettingsScreen(
             OutlinedButton(onClick = actions.onOpenModules, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.settings_open_modules))
             }
-            OutlinedButton(onClick = actions.onOpenBackupSpike, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.settings_open_backup_spike))
+            OutlinedButton(onClick = actions.onOpenBackup, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.settings_open_backup))
             }
             Text(stringResource(R.string.settings_device_title), style = MaterialTheme.typography.titleMedium)
             HeadsetTriggerCard(headsetEnabled, headsetLastKey, actions.onHeadsetChange)

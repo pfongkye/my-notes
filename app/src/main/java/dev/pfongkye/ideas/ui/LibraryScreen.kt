@@ -45,6 +45,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.pfongkye.ideas.R
 import dev.pfongkye.ideas.ai.pipeline.Progress
+import dev.pfongkye.ideas.backup.RecoveryOutcome
+import dev.pfongkye.ideas.backup.RecoveryStatus
 import dev.pfongkye.ideas.data.CaptureStatus
 import dev.pfongkye.ideas.data.CaptureType
 import dev.pfongkye.ideas.data.CardStatus
@@ -70,6 +72,8 @@ fun LibraryScreen(
     onDelete: (CaptureItem) -> Unit,
     progress: Map<String, Progress> = emptyMap(),
     onStop: (CaptureItem) -> Unit = {},
+    recoveryNotice: RecoveryOutcome? = null,
+    onDismissRecoveryNotice: () -> Unit = {},
 ) {
     Scaffold(
         topBar = {
@@ -87,6 +91,7 @@ fun LibraryScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item { Spacer(Modifier.height(4.dp)) }
+            if (recoveryNotice != null) item { RecoveryNoticeCard(recoveryNotice, onDismissRecoveryNotice) }
             item { RecordCard(recording, elapsedMs, recorderError, onToggleRecord) }
             item { ImportCard(attach, onCompose) }
             if (cards.isEmpty() && pending.isEmpty()) {
@@ -114,6 +119,31 @@ fun LibraryScreen(
                 }
             }
             item { Spacer(Modifier.height(12.dp)) }
+        }
+    }
+}
+
+/** One-time notice after startup recovery rolled a restore back or failed to. */
+@Composable
+private fun RecoveryNoticeCard(outcome: RecoveryOutcome, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                if (outcome.status == RecoveryStatus.FAILED_KEPT_SAFETY_COPY) {
+                    stringResource(
+                        R.string.recovery_failed,
+                        android.text.format.Formatter.formatShortFileSize(context, outcome.safetySizeBytes),
+                    )
+                } else {
+                    stringResource(R.string.recovery_rolled_back)
+                },
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.recovery_dismiss)) }
         }
     }
 }

@@ -251,6 +251,14 @@ Stop calls `ProcessingQueue.stop`, which cancels the unique work `process-<id>`,
 - `OnDeviceImageReader` keeps the pages it read when one fails (`PreparedImages.pageNumbers`, `unrenderable`) and throws only when none was read. It logs `Diagram reply: NONE | valid after N attempt(s) | failed after retry` under the tag `OnDeviceImageReader`, never content. `diagramFailed` is set for drawings, or when the first page had two or more short label lines.
 - Settings readiness of image reading uses `onDeviceImageReady` (installed models from `OnDeviceModelPolicy.imageModels`), apart from structuring.
 
+## Backup and restore (M7 PR 1)
+Package `dev.pfongkye.ideas.backup`, screen `ui/BackupScreen.kt`. Full design and the S23 Drive spike result are in `docs/backup-design.md`.
+- **Format.** Plain ZIP: `manifest.json` first, then `database/ideas.db`, `settings.json` (allow-list only), `files/media/**` and `noBackupFilesDir/pdf/**`. The manifest has format and schema versions, counts, and size plus SHA-256 of every other entry. Secrets, models and the benchmark and load-marker settings are never included.
+- **Engine.** `DatabaseSnapshot` makes a consistent copy of the live database with `VACUUM INTO`. `BackupEngine` hashes in pass one and streams in pass two, so the manifest can be written first. A file that changes between the passes fails the backup. `BackupVerifier` reads the written file back as a stream (size, manifest equal, every entry CRC-read, sizes equal manifest).
+- **Destination.** `BackupDestination` hides SAF. `SafFolder` writes `<name>.zip.part`, then `DocumentsContract.renameDocument`. Failure of the rename deletes the partial file and reports `RENAME_FAILED`.
+- **Job.** One expedited `BackupWorker` for backup and restore (unique work `backup-job`, foreground type dataSync, notification with progress and Cancel). `BackupController` holds the screen logic without Android types and is tested with fakes.
+- **Restore.** The worker stops processing and model-download work, checks free space, copies the source to `noBackupFilesDir/backup-work/incoming`, then `RestoreValidator` verifies the whole ZIP and `RestoreApplier` stages the files, moves the current library into `backup-work/safety/<ts>` by renames, swaps, and rolls back on failure. The app then shows `RestoreFinishedScreen` with a Restart button.
+
 ## Privacy and security
 - Every outbound call goes through one `CloudGateway` class. It checks the per-capability setting and the "on-device only" switch before sending anything (N4).
 - Model downloads are the one network use outside `CloudGateway`. They send no user content (only the model URL and an optional Hugging Face token), so the "on-device only" switch does not block them.

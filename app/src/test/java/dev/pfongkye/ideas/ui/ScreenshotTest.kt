@@ -1,5 +1,22 @@
 package dev.pfongkye.ideas.ui
 
+import dev.pfongkye.ideas.backup.BackupItem
+import dev.pfongkye.ideas.backup.BackupManifest
+import dev.pfongkye.ideas.backup.BackupUiState
+import dev.pfongkye.ideas.backup.FolderPermission
+import dev.pfongkye.ideas.backup.FolderState
+import dev.pfongkye.ideas.backup.JobKind
+import dev.pfongkye.ideas.backup.JobOutcome
+import dev.pfongkye.ideas.backup.JobPhase
+import dev.pfongkye.ideas.backup.JobStatus
+import dev.pfongkye.ideas.backup.ManifestCounts
+import dev.pfongkye.ideas.backup.ManifestFile
+import dev.pfongkye.ideas.backup.RecoveryOutcome
+import dev.pfongkye.ideas.backup.RecoveryStatus
+import dev.pfongkye.ideas.backup.RejectReason
+import dev.pfongkye.ideas.backup.RestorePlan
+import dev.pfongkye.ideas.backup.RestoreSource
+import dev.pfongkye.ideas.backup.SchemaDecision
 import dev.pfongkye.ideas.ai.StoredError
 import dev.pfongkye.ideas.ai.pipeline.Progress
 import dev.pfongkye.ideas.ai.pipeline.ProgressStep
@@ -53,13 +70,6 @@ import dev.pfongkye.ideas.data.CardStatus
 import dev.pfongkye.ideas.data.LanguageChoice
 import dev.pfongkye.ideas.data.MediaKind
 import dev.pfongkye.ideas.draw.DrawTool
-import dev.pfongkye.ideas.backupspike.BackupSpikeScreen
-import dev.pfongkye.ideas.backupspike.BackupSpikeState
-import dev.pfongkye.ideas.backupspike.PermissionStatus
-import dev.pfongkye.ideas.backupspike.SpikeError
-import dev.pfongkye.ideas.backupspike.SpikeErrorKind
-import dev.pfongkye.ideas.backupspike.VerifyResult
-import dev.pfongkye.ideas.backupspike.WriteResult
 import dev.pfongkye.ideas.modules.AppModule
 import dev.pfongkye.ideas.modules.ModuleTabs
 import dev.pfongkye.ideas.draw.DrawingState
@@ -197,40 +207,6 @@ class ScreenshotTest {
         ModulesScreen(setOf(AppModule.PDF_FORMS.id), { _, _ -> }, {})
     }
 
-    private val spikeFolder = BackupSpikeState(
-        folder = "content://com.google.android.apps.docs.storage/tree/acc%3D1%3Bdoc%3Dencoded%3D123",
-        authority = "com.google.android.apps.docs.storage",
-        providerLabel = "Drive",
-        permission = PermissionStatus.KEPT,
-        listable = true,
-    )
-
-    @Test
-    fun backupSpikeInitial() = shootScaled("backup-spike-initial", 1.3f, height = 800) {
-        BackupSpikeScreen(BackupSpikeState(), {}, {}, {}, {})
-    }
-
-    @Test
-    fun backupSpikeSuccess() = shootScaled("backup-spike-success", 1.3f, height = 1100) {
-        BackupSpikeScreen(
-            spikeFolder.copy(
-                write = WriteResult(20L * 1024 * 1024 + 55, 8_400_000_000),
-                verify = VerifyResult(smallOk = true, largeOk = true, bytes = 20L * 1024 * 1024 + 55, nanos = 3_100_000_000),
-            ),
-            {}, {}, {}, {},
-        )
-    }
-
-    @Test
-    fun backupSpikeFailure() = shootScaled("backup-spike-failure", 1.3f, height = 1100) {
-        BackupSpikeScreen(
-            spikeFolder.copy(
-                error = SpikeError(SpikeErrorKind.WRITE, "IOException: The provider refused to create ideas-backup-test-large.bin"),
-            ),
-            {}, {}, {}, {},
-        )
-    }
-
     @Test
     fun notesWithBar() = shootScaled("notes-with-bar", 1.3f, height = 800) {
         ModuleHost(tabs(), AppModule.NOTES, showBar = true, onSelect = {}, notes = {
@@ -241,6 +217,14 @@ class ScreenshotTest {
     @Test
     fun pdfEmptyWithBar() = shootScaled("pdf-empty-with-bar", 1.3f, height = 800) {
         ModuleHost(tabs(), AppModule.PDF_FORMS, showBar = true, onSelect = {}, notes = {}, pdf = { PdfHomeScreen() })
+    }
+
+    @Test
+    fun recoveryNotice() = shootScaled("recovery-notice", 1.3f, height = 800) {
+        LibraryScreen(
+            false, 0, null, emptyList(), emptyList(), null, { QueuedReason.WAITING }, attach, {}, {}, {}, {}, {}, {}, {},
+            recoveryNotice = RecoveryOutcome(RecoveryStatus.FAILED_KEPT_SAFETY_COPY, "/safety", 48_300_000L),
+        )
     }
 
     @Test
@@ -1000,5 +984,90 @@ class ScreenshotTest {
         }
         compose.onAllNodesWithText(if (lang == "en") "Delete" else "Supprimer")[0].performClick()
         compose.onNode(isDialog()).captureRoboImage(File(dir, "pdf-delete-one-confirm-$lang.png").path)
+    }
+
+    private val backupActions = BackupActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+    private val keptFolder = FolderState(
+        "content://com.google.android.apps.docs.storage/tree/folder", "com.google.android.apps.docs.storage", "Drive", FolderPermission.KEPT,
+    )
+    private val sampleBackups = listOf(
+        BackupItem("ideas-backup-2026-05-02-0915.zip", 1_777_713_300_000, 48_300_000),
+        BackupItem("ideas-backup-2026-04-25-2140.zip", 1_777_149_600_000, 45_100_000),
+    )
+
+    @Test
+    fun backupNoFolder() = shootScaled("backup-no-folder", 1.3f, height = 900) {
+        BackupScreen(BackupUiState(), backupActions)
+    }
+
+    @Test
+    fun backupList() = shootScaled("backup-list", 1.3f, height = 1400) {
+        BackupScreen(BackupUiState(folder = keptFolder, backups = sampleBackups, lastBackupAt = 1_777_713_300_000), backupActions)
+    }
+
+    @Test
+    fun backupProgress() = shootScaled("backup-progress", 1.3f, height = 1400) {
+        BackupScreen(
+            BackupUiState(
+                folder = keptFolder, backups = sampleBackups,
+                job = JobStatus.Running(JobKind.BACKUP, JobPhase.WRITING, 120, 310, 21_000_000, 48_000_000),
+            ),
+            backupActions,
+        )
+    }
+
+    @Test
+    fun backupSuccess() = shootScaled("backup-success", 1.3f, height = 1400) {
+        BackupScreen(
+            BackupUiState(
+                folder = keptFolder, backups = sampleBackups, lastBackupAt = 1_777_713_300_000,
+                job = JobStatus.Finished("1", JobKind.BACKUP, JobOutcome.BackupDone("ideas-backup-2026-05-02-0915.zip", 48_300_000)),
+            ),
+            backupActions,
+        )
+    }
+
+    @Test
+    fun backupRestoreError() = shootScaled("backup-restore-error", 1.3f, height = 1400) {
+        BackupScreen(
+            BackupUiState(
+                folder = keptFolder, backups = sampleBackups,
+                job = JobStatus.Finished("2", JobKind.RESTORE, JobOutcome.Rejected(RejectReason.NEWER_SCHEMA)),
+            ),
+            backupActions,
+        )
+    }
+
+    @Test
+    fun backupReminder() = shootScaled("backup-reminder", 1.3f, height = 1400) {
+        BackupScreen(
+            BackupUiState(folder = keptFolder, backups = sampleBackups, lastBackupAt = 1_776_000_000_000, remind = true),
+            backupActions,
+        )
+    }
+
+    @Test
+    fun backupRestoreConfirm() {
+        assumeTrue(System.getProperty("screenshots") == "true")
+        val dir = File(System.getProperty("screenshotDir")!!).apply { mkdirs() }
+        val manifest = BackupManifest(
+            1, "1.0", 10, 3, 1_777_713_300_000, ManifestCounts(142, 380, 57),
+            List(310) { ManifestFile("files/media/$it", 150_000, "00") },
+        )
+        val plan = RestorePlan(RestoreSource.InFolder("x.zip"), manifest, ManifestCounts(3, 5, 1), SchemaDecision.OLDER_MIGRATES)
+        for (lang in listOf("en", "fr")) {
+            RuntimeEnvironment.setQualifiers("+$lang-h900dp")
+            compose.setContent {
+                IdeasTheme {
+                    val density = LocalDensity.current
+                    CompositionLocalProvider(LocalDensity provides Density(density.density, 1.3f)) {
+                        Box(Modifier.width(360.dp)) {
+                            BackupScreen(BackupUiState(folder = keptFolder, backups = sampleBackups, plan = plan), backupActions)
+                        }
+                    }
+                }
+            }
+            compose.onNode(isDialog()).captureRoboImage(File(dir, "backup-restore-confirm-$lang.png").path)
+        }
     }
 }

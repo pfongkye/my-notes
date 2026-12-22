@@ -1,6 +1,6 @@
 # Backup and export design
 
-Status: proposal plus an experimental spike (Settings > "Sauvegarde (expérimental)"). The spike has **not run on a phone**. The SAF (Storage Access Framework) behaviour of Google Drive on the Galaxy S23 is unknown until it does.
+Status: PR 1 (manual backup and restore, `dev.pfongkye.ideas.backup`) is built and tested on the JVM, device test pending. The Drive spike ran on the Galaxy S23, see "Result of the Drive spike on the S23" below. The spike code has been removed. The options sections below are the original proposal, written before the spike ran, so the unknowns they list are kept as history.
 
 ## How to read this document
 
@@ -226,7 +226,7 @@ Why:
 
 ## Phased plan
 
-**PR 0 (this PR).** This document and the experimental spike "Sauvegarde (expérimental)". Not wired to the library. Device test pending: it answers unknowns 1 to 3 and 5 to 6 above.
+**PR 0 (done).** This document and the experimental spike (since removed) "Sauvegarde (expérimental)". Not wired to the library. Device test pending: it answers unknowns 1 to 3 and 5 to 6 above.
 
 **PR 1: manual full backup and restore.** Settings > Backup: "Sauvegarder maintenant" using `ACTION_CREATE_DOCUMENT` (no persisted tree needed), full backup ZIP with manifest, progress and a verify step (re-read and check SHA-256 against the manifest). Restore from `ACTION_OPEN_DOCUMENT` with staging and schema check. JVM tests for the manifest, the file walker and the allow-list of settings, a Robolectric test for the DB copy and restore with the existing migration fixtures. Also covers the unstable-key cycle: save before uninstall, restore after. Closes the restorable half of M7.
 
@@ -239,6 +239,18 @@ Why:
 **PR 5 (conditional): Drive REST.** Only if the spike shows Drive provider writes are unreliable or blocked from workers. Needs a stable signing key, a Cloud project, `drive.file` (visible, so the user can see and copy it) or `drive.appdata`, a thin OkHttp client with resumable upload, and the test-user and weekly sign-in constraints made explicit.
 
 If the spike fails on Drive but works for another provider (local folder, Nextcloud), PR 3 still ships with that provider, and Drive is covered by PR 1 and the share sheet.
+
+## Result of the Drive spike on the S23
+
+The spike ran on the Galaxy S23 with Google Drive. Observed on the device:
+
+- Provider authority `com.google.android.apps.docs.storage`, label "Drive".
+- Access kept after picking: "Accès conservé : l'app peut encore écrire ici".
+- The folder was listable.
+- 20.0 MB written at 54.7 MB/s, read back at 35.6 MB/s, SHA-256 identical.
+- The root "Drive" could not be selected: "Impossible d'utiliser ce dossier. Pour protéger votre vie privée, choisissez un autre dossier", and the select button was disabled. The user created a folder in My Drive and picked that.
+
+What this does not show: the speeds are far above any upload speed, so Drive most likely wrote to its local cache and uploads in the background. Whether the file reached Drive on the web is **unconfirmed**. The app therefore says "written to the folder", and the install guide tells the user to check drive.google.com before uninstalling. Still untested on Drive: `renameDocument` (used by PR 1 for `.zip.part`), writes from a worker while the app is closed, and behaviour offline or signed out.
 
 ## Open questions for the user
 

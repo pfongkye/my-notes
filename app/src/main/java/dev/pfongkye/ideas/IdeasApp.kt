@@ -31,6 +31,12 @@ import dev.pfongkye.ideas.ai.ondevice.OnDeviceStructurer
 import dev.pfongkye.ideas.ai.ondevice.TestAudio
 import dev.pfongkye.ideas.ai.ondevice.TestTranscriptionRunner
 import dev.pfongkye.ideas.ai.ON_DEVICE_PROVIDER
+import dev.pfongkye.ideas.backup.BackupPrefs
+import dev.pfongkye.ideas.backup.ManifestCounts
+import dev.pfongkye.ideas.backup.RestoreFinished
+import dev.pfongkye.ideas.backup.RecoveryOutcome
+import dev.pfongkye.ideas.backup.RecoveryStatus
+import dev.pfongkye.ideas.backup.RestoreRecovery
 import dev.pfongkye.ideas.data.MediaKind
 import dev.pfongkye.ideas.ai.pipeline.ProcessingPipeline
 import dev.pfongkye.ideas.ai.ProcessingMode
@@ -53,8 +59,53 @@ import java.util.concurrent.TimeUnit
 
 /** Hand-wired dependencies. A DI framework is not worth it at this size. */
 class AppContainer(app: Application) {
+    /** What startup recovery found. The library screen shows a notice for a rollback or a failure, until dismissed. */
+    val recoveryNotice = MutableStateFlow<RecoveryOutcome?>(null)
+
+    init {
+        // Before Room opens the database: put back the library of a restore that was cut short, then drop the
+        // safety copy of the last restore (the app restarted, so the restored library is the one in use).
+        // Nothing here may throw: a failure must never stop the app from starting.
+        try {
+            val workDir = File(app.noBackupFilesDir, "backup-work")
+            val outcome = RestoreRecovery.recoverSafely(workDir)
+            if (outcome.status == RecoveryStatus.ROLLED_BACK || outcome.status == RecoveryStatus.FAILED_KEPT_SAFETY_COPY) {
+                recoveryNotice.value = outcome
+            }
+            if (outcome.status != RecoveryStatus.FAILED_KEPT_SAFETY_COPY) {
+                Thread({
+                    try {
+                        RestoreRecovery.deleteSafetyCopies(workDir)
+                    } catch (e: Throwable) {
+                        android.util.Log.w(RestoreRecovery.LOG_TAG, "safety cleanup failed: ${e.javaClass.simpleName}")
+                    }
+                }, "backup-safety-cleanup").start()
+            }
+        } catch (e: Throwable) {
+            android.util.Log.w(RestoreRecovery.LOG_TAG, "startup recovery failed: ${e.javaClass.simpleName}")
+        }
+    }
+
     private val database: IdeasDatabase =
         Room.databaseBuilder(app, IdeasDatabase::class.java, "ideas.db").build()
+
+    /** Closes Room for a restore. The process restarts afterwards, so the container is never used again. */
+    fun closeDatabase() = database.close()
+
+    /** Rows of the live library, for the backup screen and the restore confirmation. Blocking. */
+    fun libraryCounts(): ManifestCounts = ManifestCounts(
+        captures = countRows("capture"),
+        cards = countRows("card"),
+        media = countRows("media"),
+    )
+
+    private fun countRows(table: String): Int =
+        database.openHelper.readableDatabase.query("SELECT COUNT(*) FROM $table").use { if (it.moveToFirst()) it.getInt(0) else 0 }
+
+    /** Set by a finished restore that closed the database. The main screen then asks for a restart. */
+    val restoreFinished = MutableStateFlow<RestoreFinished?>(null)
+
+    val backupPrefs = BackupPrefs(app)
 
     val settings = Settings(app)
     val secrets = KeystoreSecretStore(app)

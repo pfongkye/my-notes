@@ -106,6 +106,13 @@ M3 status: R8.2 and R8.4 are built, and R8.1 for speech-to-text, image reading a
 - R9.1 All data is stored locally first.
 - R9.2 The user can export the whole library as a ZIP of Markdown files, original media and a JSON index.
 - R9.3 The user can delete a capture and everything derived from it.
+- R9.4 The user can back up the whole library (database, media, PDF forms data, safe settings) as one plain ZIP in a folder chosen with the system picker, for example a Google Drive folder. The backup runs in the background with progress and a cancel button, and is verified by reading it back.
+- R9.5 A backup is never encrypted by default and never contains API keys, the Hugging Face token or downloaded models. The screen says so.
+- R9.6 The user can restore from a backup in the chosen folder or from a ZIP picked as a file. Before anything changes, the app verifies the whole ZIP, refuses a backup made by a newer version, and shows the backup counts against the current ones for confirmation.
+- R9.7 A failed restore leaves the current library in place. After a successful restore the app asks the user to restart it.
+- R9.8 A backup and a restore never run at the same time. Restore is refused while a recording is in progress.
+- R9.9 The screen reminds the user when the last backup is older than 7 days or missing.
+- R9.10 The screen says that a file written to the folder is not proof that it reached the cloud, and tells the user to check in Drive before uninstalling.
 
 ### R10 Modules
 - R10.1 Settings > Modules lists the optional modules, starting with "PDF forms", each with a switch and a one-line description. A module without features says it is coming soon (none does now).
