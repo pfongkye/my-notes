@@ -316,4 +316,17 @@ class RestoreTest {
         }
         assertEquals(3, DatabaseSnapshot.userVersion(fresh.dbFile))
     }
+
+    @Test
+    fun restore_keepsTheSignatureFolder() {
+        val signatures = File(lib.pdfDir.parentFile, "pdf-signatures")
+        File(signatures, "sig-1.json").apply { parentFile!!.mkdirs() }.writeText("{\"mine\":true}")
+        File(lib.pdfDir, "doc-1/original.pdf").delete()
+
+        val result = RestoreApplier(lib.targets()).apply(zip, now = 99)
+
+        assertTrue("$result", result is RestoreResult.Success)
+        assertEquals("{\"mine\":true}", File(signatures, "sig-1.json").readText())
+        assertTrue(File(lib.pdfDir, "doc-1/original.pdf").exists())
+    }
 }

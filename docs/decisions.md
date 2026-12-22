@@ -212,8 +212,6 @@ Measured by the maintainer on a Samsung Galaxy S23, Android 16, French, with the
 - **Provider choice is not restored.** `ai_provider_*` and `ai_model_*` are out of the settings allow-list: a new phone may have no key for them. Old backups containing them are restored without them, and the phone keeps its own values. Mode, language, modules and licences are still restored.
 - **Device test still open.** The full backup and restore on the S23 (rename on Drive, worker with the app closed, offline) cannot be run in the sandbox. The user's report that a created Drive folder accepted writes matches the spike result and does not exercise those paths. It stays on the list in `docs/backup-design.md` and must be run before merge.
 
-- **Evidence and gaps.** Full comparison, sources and phased plan in `docs/backup-design.md`, each claim marked verified or unverified. Not verified: how Google Drive behaves as a SAF provider on the Galaxy S23 (tree access, overwrite, speed, background writes). The experimental Settings > "Sauvegarde (expérimental)" screen is there to find out, device test pending.
-
 ## PDF editor layout (pdf-editor-ux part 2)
 
 - Full screen toggle, not auto-hide on scroll. Bars that appear and disappear while scrolling change the page height under the finger, which moves the page while the user is placing an item, nudging or (later) drawing. A toggle is explicit and predictable, the state is saved, and an exit button stays over the page. Cost: one more tap to reach it (it is in the overflow menu).
