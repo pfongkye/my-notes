@@ -295,7 +295,11 @@ fun outcomeMessage(outcome: JobOutcome): Int = when (outcome) {
     is JobOutcome.RestoreFailed ->
         if (outcome.rolledBack) R.string.restore_failed_rolled_back else R.string.restore_failed_not_rolled_back
     is JobOutcome.Rejected ->
-        if (outcome.reason == RejectReason.NEWER_SCHEMA) R.string.restore_rejected_newer else R.string.restore_rejected_other
+        when (outcome.reason) {
+            RejectReason.NEWER_SCHEMA -> R.string.restore_rejected_newer
+            RejectReason.LIBRARY_CHANGED -> R.string.restore_rejected_changed
+            else -> R.string.restore_rejected_other
+        }
 }
 
 @Composable

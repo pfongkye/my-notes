@@ -34,6 +34,7 @@ import dev.pfongkye.ideas.ai.ON_DEVICE_PROVIDER
 import dev.pfongkye.ideas.backup.BackupPrefs
 import dev.pfongkye.ideas.backup.ManifestCounts
 import dev.pfongkye.ideas.backup.RestoreFinished
+import dev.pfongkye.ideas.backup.RestoreRecovery
 import dev.pfongkye.ideas.data.MediaKind
 import dev.pfongkye.ideas.ai.pipeline.ProcessingPipeline
 import dev.pfongkye.ideas.ai.ProcessingMode
@@ -56,6 +57,14 @@ import java.util.concurrent.TimeUnit
 
 /** Hand-wired dependencies. A DI framework is not worth it at this size. */
 class AppContainer(app: Application) {
+    init {
+        // Before Room opens the database: put back the library of a restore that was cut short, then drop the
+        // safety copy of the last restore (the app restarted, so the restored library is the one in use).
+        val workDir = File(app.noBackupFilesDir, "backup-work")
+        RestoreRecovery.recover(workDir)
+        Thread({ RestoreRecovery.deleteSafetyCopies(workDir) }, "backup-safety-cleanup").start()
+    }
+
     private val database: IdeasDatabase =
         Room.databaseBuilder(app, IdeasDatabase::class.java, "ideas.db").build()
 

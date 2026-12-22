@@ -125,7 +125,7 @@ class BackupEngine(private val source: BackupSource) {
     }
 
     /**
-     * [run], then reads the finished file back from the destination: its size must equal what was written and
+     * [run], then reads the finished file back from the destination: its size must equal what was written (or be unknown, as on a provider that reports none) and
      * every entry must read with a valid CRC and match the manifest ([BackupVerifier.verifyStream]). A backup that
      * does not verify is deleted and reported as [BackupFailure.VERIFY_FAILED]. This reads the data without a
      * seekable file, because a cloud provider may not support random access.
@@ -139,7 +139,7 @@ class BackupEngine(private val source: BackupSource) {
         val result = run(destination, now, onProgress, isCancelled)
         try {
             val listed = destination.list().firstOrNull { it.name == result.name }
-            val ok = listed != null && listed.size == result.zipBytes &&
+            val ok = listed != null && (listed.size == result.zipBytes || listed.size == SIZE_UNKNOWN) &&
                 destination.openInput(result.name).use { BackupVerifier.verifyStream(it, result.manifest, isCancelled) }
             if (!ok) throw BackupException("${result.name} did not verify after writing", failure = BackupFailure.VERIFY_FAILED)
         } catch (e: BackupCancelledException) {
@@ -193,6 +193,9 @@ class BackupEngine(private val source: BackupSource) {
 
     companion object {
         const val BUFFER = 64 * 1024
+
+        /** What a provider that gives no size reports. A real backup is never empty, so 0 means unknown. */
+        const val SIZE_UNKNOWN = 0L
 
         fun hex(bytes: ByteArray): String = bytes.joinToString("") { "%02x".format(it) }
 

@@ -37,7 +37,10 @@ interface DocumentTree {
  * ([BackupFailure.RENAME_FAILED]): writing straight to the final name as a fallback was rejected, because a
  * crash during that write would leave a truncated file that looks like a backup.
  */
-class TreeBackupDestination(private val tree: DocumentTree) : BackupDestination {
+class TreeBackupDestination(
+    private val tree: DocumentTree,
+    private val clock: () -> Long = System::currentTimeMillis,
+) : BackupDestination {
     private fun children(): List<TreeEntry> = tree.children()
 
     private fun find(name: String): TreeEntry? = children().firstOrNull { it.name == name }
@@ -96,10 +99,18 @@ class TreeBackupDestination(private val tree: DocumentTree) : BackupDestination 
     }
 
     override fun cleanupPartials() {
-        children().filter { it.name.startsWith(BackupFormat.PREFIX) && it.name.endsWith(PART) }.forEach { tree.delete(it.id) }
+        val now = clock()
+        // A recent partial can belong to another device that backs up into the same folder. One with an unknown
+        // date is kept too: stray partials are harmless, deleting someone's running backup is not.
+        children().filter {
+            it.name.startsWith(BackupFormat.PREFIX) && it.name.endsWith(PART) && it.lastModified > 0 && now - it.lastModified > PARTIAL_MAX_AGE_MS
+        }.forEach { tree.delete(it.id) }
     }
 
     companion object {
         const val PART = ".part"
+
+        /** A partial file younger than this is left alone by [cleanupPartials]. */
+        const val PARTIAL_MAX_AGE_MS = 24L * 60 * 60 * 1000
     }
 }

@@ -17,6 +17,9 @@ enum class RejectReason {
     HASH_MISMATCH,
     TOO_LARGE,
     DATABASE_MISSING,
+
+    /** Not about the archive: the library changed while the restore was preparing. */
+    LIBRARY_CHANGED,
 }
 
 sealed interface ValidationResult {

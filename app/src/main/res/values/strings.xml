@@ -431,10 +431,11 @@
     <string name="backup_cancelled">Cancelled. No incomplete file was kept.</string>
     <string name="backup_dismiss">OK</string>
     <string name="restore_rejected_newer">This backup comes from a newer version of the app. Update the app and try again.</string>
+    <string name="restore_rejected_changed">The library changed while the restore was getting ready, so nothing was replaced. Try again without capturing or editing.</string>
     <string name="restore_rejected_other">This file is not a valid backup, or it is damaged. Nothing was changed.</string>
     <string name="restore_failed_title">Restore failed</string>
     <string name="restore_failed_rolled_back">The previous library was put back. Restart the app to continue.</string>
-    <string name="restore_failed_not_rolled_back">The previous library could not be put back completely. A safety copy remains on the phone. Restart the app.</string>
+    <string name="restore_failed_not_rolled_back">The previous library could not be put back completely. Restart the app: it tries again when it starts.</string>
     <string name="backup_notice_no_folder">Choose a folder first.</string>
     <string name="backup_notice_lost">Access to the folder was lost. Choose it again.</string>
     <string name="backup_notice_busy">A backup or a restore is already running.</string>
@@ -447,7 +448,7 @@
     <string name="restore_plan_title">Restore this backup?</string>
     <string name="restore_plan_backup">Backup of %1$s: %2$d captures, %3$d cards, %4$d files (%5$s).</string>
     <string name="restore_plan_current">On this phone now: %1$d captures, %2$d cards.</string>
-    <string name="restore_plan_warning">Your current library will be replaced. A safety copy stays on the phone until the next restore. The app restarts afterwards. Your API keys and downloaded models are kept.</string>
+    <string name="restore_plan_warning">Your current library will be replaced. A safety copy is kept until the app has restarted, and put back if the restore is interrupted. Do not capture or edit anything until the restore is done. The app restarts afterwards. Your API keys and downloaded models are kept. The cloud provider choice is not restored.</string>
     <string name="restore_plan_older">This backup was made by an older version of the app. It is updated when the app restarts.</string>
     <string name="restore_plan_confirm">Replace my library</string>
     <string name="restore_done_title">Restore complete</string>

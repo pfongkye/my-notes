@@ -50,12 +50,12 @@ class BackupManifestTest {
     @Test
     fun settingsAllowList() {
         for (ok in listOf("on_device_only", "speech_language", "enabled_modules", "headset_trigger_enabled", "ondevice_image_model",
-            "ondevice_pdf_pages", "models_allow_mobile_data", "ai_mode_structuring", "ai_provider_speech_to_text",
-            "ai_model_image_reading_openai", "model_license_gemma-3n")) {
+            "ondevice_pdf_pages", "models_allow_mobile_data", "ai_mode_structuring",
+            "model_license_gemma-3n")) {
             assertTrue(ok, SettingsAllowList.isAllowed(ok))
         }
         for (bad in listOf("key_gemini", "key_openai", "named_huggingface", "ondevice_loading_model", "model_benchmark_gemma",
-            "ai_model_api_key", "ai_provider_token", "unknown_new_key", "ai_mode_")) {
+            "ai_model_api_key", "ai_provider_token", "ai_provider_speech_to_text", "ai_model_image_reading_openai", "unknown_new_key", "ai_mode_")) {
             assertFalse(bad, SettingsAllowList.isAllowed(bad))
         }
     }

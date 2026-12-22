@@ -31,13 +31,15 @@ class FakeTree : DocumentTree {
     var failCreate = false
     var corruptOnRename = false
     var failDelete = false
+    var reportSizes = true
+    var modified = 1000L
     private var next = 0
 
     val names get() = docs.map { it.name }.sorted()
 
     fun put(name: String, bytes: ByteArray = ByteArray(0)) = docs.add(Doc("d${next++}", name, bytes))
 
-    override fun children() = docs.map { TreeEntry(it.id, it.name, it.data.size.toLong(), 1000) }
+    override fun children() = docs.map { TreeEntry(it.id, it.name, if (reportSizes) it.data.size.toLong() else 0L, modified) }
 
     override fun create(name: String): String {
         if (failCreate) throw IOException("refused")
@@ -192,6 +194,37 @@ class TreeBackupDestinationTest {
         tree.put("holiday.zip.part", byteArrayOf(3))
         dest.cleanupPartials()
         assertEquals(listOf("holiday.zip.part", "ideas-backup-20250101-101010.zip"), tree.names)
+    }
+
+    @Test
+    fun cleanupPartials_keepsRecentAndUndatedPartials_ofOtherDevices() {
+        val now = 10L * TreeBackupDestination.PARTIAL_MAX_AGE_MS
+        val old = "ideas-backup-20250101-101010.zip.part"
+        val recent = "ideas-backup-20250102-101010.zip.part"
+        val undated = "ideas-backup-20250103-101010.zip.part"
+        tree.put(old, byteArrayOf(1))
+        tree.put(recent, byteArrayOf(1))
+        tree.put(undated, byteArrayOf(1))
+        val dates = mapOf(old to now - TreeBackupDestination.PARTIAL_MAX_AGE_MS - 1, recent to now - 60_000, undated to 0L)
+        val dated = object : DocumentTree by tree {
+            override fun children() = tree.children().map { it.copy(lastModified = dates.getValue(it.name)) }
+        }
+        TreeBackupDestination(dated, clock = { now }).cleanupPartials()
+        assertEquals(listOf(recent, undated), tree.names)
+    }
+
+    @Test
+    fun providerThatReportsNoSize_doesNotMakeAGoodBackupFailVerification() {
+        tree.reportSizes = false
+        val result = run()
+        assertEquals(listOf(result.name), tree.names)
+    }
+
+    @Test
+    fun providerThatReportsAWrongSize_isStillRejected() {
+        tree.corruptOnRename = true
+        assertFailure(BackupFailure.VERIFY_FAILED) { run() }
+        assertEquals(emptyList<String>(), tree.names)
     }
 
     @Test

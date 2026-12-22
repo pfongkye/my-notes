@@ -192,6 +192,7 @@ class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         val workDir = workDir()
         cleanWorkDir(workDir)
         val incoming = File(workDir, "incoming/restore.zip")
+        var dbClosed = false
         try {
             val manifest = SafFolderAccess(applicationContext).peekManifest(tree, source)
                 ?: return JobOutcome.Rejected(RejectReason.NOT_A_BACKUP)
@@ -207,6 +208,9 @@ class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             }
             container.onDeviceRuntime.release()
 
+            val targets = restoreTargets(workDir, container) { dbClosed = true }
+            // Anything written from here on makes the swap refuse (RestoreApplier compares this stamp).
+            val stamp = LibraryStamp.of(targets)
             report(BackupProgress(0, 1, 0, manifest.totalBytes), JobPhase.COPYING)
             SafFolderAccess(applicationContext).openSource(tree, source).use { input ->
                 incoming.outputStream().use { out ->
@@ -223,20 +227,7 @@ class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
                 }
             }
             report(BackupProgress(0, 1, 0, 0), JobPhase.APPLYING)
-            var dbClosed = false
-            val targets = RestoreTargets(
-                databaseFile = applicationContext.getDatabasePath(DATABASE_NAME),
-                mediaDir = File(applicationContext.filesDir, "media"),
-                pdfDir = File(applicationContext.noBackupFilesDir, "pdf"),
-                workDir = workDir,
-                settings = PrefsSettingsBackup(applicationContext.getSharedPreferences("settings", Context.MODE_PRIVATE)),
-                appSchemaVersion = IdeasDatabase.VERSION,
-                closeDatabase = {
-                    dbClosed = true
-                    container.closeDatabase()
-                },
-            )
-            return when (val result = RestoreApplier(targets).apply(incoming, isCancelled = { isStopped })) {
+            return when (val result = RestoreApplier(targets).apply(incoming, isCancelled = { isStopped }, libraryStamp = stamp)) {
                 is RestoreResult.Success -> {
                     val m = result.manifest
                     container.restoreFinished.value = RestoreFinished(JobOutcome.RestoreDone, m.counts, m.files.size, m.totalBytes)
@@ -254,6 +245,19 @@ class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             File(workDir, "incoming").deleteRecursively()
         }
     }
+
+    private fun restoreTargets(workDir: File, container: AppContainer, onClosed: () -> Unit) = RestoreTargets(
+        databaseFile = applicationContext.getDatabasePath(DATABASE_NAME),
+        mediaDir = File(applicationContext.filesDir, "media"),
+        pdfDir = File(applicationContext.noBackupFilesDir, "pdf"),
+        workDir = workDir,
+        settings = PrefsSettingsBackup(applicationContext.getSharedPreferences("settings", Context.MODE_PRIVATE)),
+        appSchemaVersion = IdeasDatabase.VERSION,
+        closeDatabase = {
+            onClosed()
+            container.closeDatabase()
+        },
+    )
 
     /** Removes what a run that was killed left behind. Never touches the `safety` folder of a restore. */
     private fun cleanWorkDir(workDir: File) {

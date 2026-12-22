@@ -155,7 +155,8 @@ class RestoreTest {
         assertEquals(1, closed)
         assertEquals(original.filterKeys { it != "db" }, lib.dataTree().filterKeys { it != "db" })
         assertTrue(lib.prefs.getBoolean("on_device_only", false))
-        assertFalse(lib.prefs.contains("ai_provider_structuring"))
+        // The cloud provider choice is not part of a backup: the phone keeps its own.
+        assertEquals("OPENAI", lib.prefs.getString("ai_provider_structuring", null))
         assertEquals(Library.SECRET_VALUE, lib.secrets.getString("key_gemini", null))
         assertEquals("/data/models/x", lib.prefs.getString("ondevice_loading_model", null))
         assertEquals(ManifestCounts(1, 1, 1), DatabaseSnapshot.counts(lib.dbFile))
@@ -181,6 +182,75 @@ class RestoreTest {
             assertEquals(failAt, ManifestCounts(1, 1, 1), DatabaseSnapshot.counts(lib.dbFile))
             assertFalse(failAt, File(lib.workDir, "staging").exists())
         }
+    }
+
+    @Test
+    fun libraryChangedWhilePreparing_refusesTheSwap_andKeepsTheNewCapture() {
+        val targets = lib.targets()
+        val stamp = LibraryStamp.of(targets)
+        File(lib.mediaDir, "c2/new.jpg").apply { parentFile!!.mkdirs() }.writeText("captured during restore")
+        val before = lib.dataTree()
+        var closed = false
+
+        val result = RestoreApplier(lib.targets(closeDatabase = { closed = true })).apply(zip, libraryStamp = stamp)
+
+        assertTrue("$result", result is RestoreResult.Rejected && result.reason == RejectReason.LIBRARY_CHANGED)
+        assertFalse(closed)
+        assertEquals(before, lib.dataTree())
+        assertFalse(File(lib.workDir, "staging").exists())
+        assertFalse(File(lib.workDir, "safety").exists())
+    }
+
+    @Test
+    fun unchangedLibrary_hasTheSameStamp_andChangesWhenAFileOrTheDatabaseChanges() {
+        val targets = lib.targets()
+        val stamp = LibraryStamp.of(targets)
+        assertEquals(stamp, LibraryStamp.of(targets))
+        File(lib.mediaDir, "c1/audio.m4a").writeText("longer audio content")
+        assertTrue(stamp != LibraryStamp.of(targets))
+        val stamp2 = LibraryStamp.of(targets)
+        File(lib.dbFile.path + "-wal").writeText("wal")
+        assertTrue(stamp2 != LibraryStamp.of(targets))
+    }
+
+    @Test
+    fun swapKilledHalfWay_isRepairedAtNextStart() {
+        val before = lib.dataTree()
+        // The process dies after the live items moved to safety and a new database was installed.
+        val marker = File(lib.workDir, "swap-in-progress")
+        val safety = File(lib.workDir, "safety/8").apply { mkdirs() }
+        val moves = listOf(lib.dbFile to File(safety, "0-ideas.db"), lib.mediaDir to File(safety, "4-media"), lib.pdfDir to File(safety, "5-pdf"))
+        RestoreRecovery.writeMarker(lib.workDir, moves)
+        for ((live, saved) in moves) move(live, saved)
+        // New database installed, media half installed, nothing else.
+        lib.dbFile.parentFile!!.mkdirs()
+        lib.dbFile.writeText("new database")
+        File(lib.mediaDir, "partial/x.jpg").apply { parentFile!!.mkdirs() }.writeText("partial")
+
+        assertTrue(RestoreRecovery.recover(lib.workDir))
+
+        assertEquals(before, lib.dataTree())
+        assertFalse(marker.exists())
+        assertFalse(File(lib.mediaDir, "partial").exists())
+    }
+
+    @Test
+    fun recovery_withoutMarker_doesNothing_andSafetyCopiesAreDeletedOnlyWithoutMarker() {
+        val safety = File(lib.workDir, "safety/1/x").apply { parentFile!!.mkdirs(); writeText("old") }
+        assertFalse(RestoreRecovery.recover(lib.workDir))
+        RestoreRecovery.writeMarker(lib.workDir, emptyList())
+        RestoreRecovery.deleteSafetyCopies(lib.workDir)
+        assertTrue("kept while a swap is unrepaired", safety.exists())
+        assertTrue(RestoreRecovery.recover(lib.workDir))
+        RestoreRecovery.deleteSafetyCopies(lib.workDir)
+        assertFalse(File(lib.workDir, "safety").exists())
+    }
+
+    @Test
+    fun successfulRestore_leavesNoMarker() {
+        val result = RestoreApplier(lib.targets()).apply(zip, now = 3)
+        assertTrue("$result", result is RestoreResult.Success)
+        assertFalse(File(lib.workDir, "swap-in-progress").exists())
     }
 
     @Test

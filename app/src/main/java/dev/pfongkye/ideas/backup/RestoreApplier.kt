@@ -1,9 +1,6 @@
 package dev.pfongkye.ideas.backup
 
 import java.io.File
-import java.nio.file.AtomicMoveNotSupportedException
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 
 /**
  * Where a restore writes. [workDir] must be app-private, not a cache, and on the same file system as the
@@ -49,10 +46,17 @@ class RestoreApplier(private val targets: RestoreTargets) {
     fun apply(
         zipFile: File,
         isCancelled: () -> Boolean = { false },
+        /**
+         * [LibraryStamp] of the live library taken when the restore started. If the library differs right
+         * before the swap, the restore is refused instead of moving new captures into the safety folder.
+         * Null takes the stamp when this call starts.
+         */
+        libraryStamp: Long? = null,
         /** Called before each swap step with its name. Tests use it to inject a failure. */
         beforeStep: (String) -> Unit = {},
         now: Long = System.currentTimeMillis(),
     ): RestoreResult {
+        val expectedStamp = libraryStamp ?: LibraryStamp.of(targets)
         val manifest = when (val v = RestoreValidator(targets.appSchemaVersion).validate(zipFile, isCancelled)) {
             is ValidationResult.Rejected -> return RestoreResult.Rejected(v.reason, v.detail)
             is ValidationResult.Valid -> v.manifest
@@ -73,6 +77,11 @@ class RestoreApplier(private val targets: RestoreTargets) {
             return RestoreResult.Failed("unpack failed: ${e.message}", rolledBack = true)
         }
 
+        if (LibraryStamp.of(targets) != expectedStamp) {
+            staging.deleteRecursively()
+            return RestoreResult.Rejected(RejectReason.LIBRARY_CHANGED, "the library changed during the restore")
+        }
+
         val safety = File(targets.workDir, "safety/$now").apply { deleteRecursively(); mkdirs() }
         val moved = mutableListOf<Move>()
         val installed = mutableListOf<File>()
@@ -90,13 +99,15 @@ class RestoreApplier(private val targets: RestoreTargets) {
                 targets.mediaDir to File(staging, "files/media"),
                 targets.pdfDir to File(staging, "noBackupFilesDir/pdf"),
             )
-            for ((i, pair) in live.withIndex()) {
-                val (current, _) = pair
-                if (!current.exists()) continue
-                beforeStep("safety:${current.name}")
-                val dest = File(safety, "$i-${current.name}")
-                move(current, dest)
-                moved += Move(current, dest)
+            // The plan is written before the first move, so that a process that dies half way can be repaired
+            // at the next start (see RestoreRecovery).
+            val plan = live.withIndex().filter { it.value.first.exists() }
+                .map { (i, pair) -> Move(pair.first, File(safety, "$i-${pair.first.name}")) }
+            RestoreRecovery.writeMarker(targets.workDir, plan.map { it.from to it.to })
+            for (m in plan) {
+                beforeStep("safety:${m.from.name}")
+                move(m.from, m.to)
+                moved += m
             }
             for ((current, staged) in live) {
                 if (staged == null || !staged.exists()) continue
@@ -113,9 +124,13 @@ class RestoreApplier(private val targets: RestoreTargets) {
         } catch (e: Throwable) {
             val ok = rollback(installed, moved, previousSettings, settingsApplied)
             staging.deleteRecursively()
-            if (ok) safety.deleteRecursively()
+            if (ok) {
+                safety.deleteRecursively()
+                RestoreRecovery.clearMarker(targets.workDir)
+            }
             return RestoreResult.Failed(e.message ?: e.javaClass.simpleName, rolledBack = ok)
         }
+        RestoreRecovery.clearMarker(targets.workDir)
         staging.deleteRecursively()
         File(targets.workDir, "safety").listFiles()?.filter { it != safety }?.forEach { it.deleteRecursively() }
         return RestoreResult.Success(manifest, safety)
@@ -141,15 +156,6 @@ class RestoreApplier(private val targets: RestoreTargets) {
         return ok
     }
 
-    private fun move(from: File, to: File) {
-        to.parentFile?.mkdirs()
-        try {
-            Files.move(from.toPath(), to.toPath(), StandardCopyOption.ATOMIC_MOVE)
-        } catch (e: AtomicMoveNotSupportedException) {
-            Files.move(from.toPath(), to.toPath())
-        }
-    }
-
     private fun unpack(zipFile: File, manifest: BackupManifest, staging: File, isCancelled: () -> Boolean) {
         val root = staging.canonicalFile
         java.util.zip.ZipFile(zipFile).use { zip ->
@@ -163,5 +169,87 @@ class RestoreApplier(private val targets: RestoreTargets) {
                 }
             }
         }
+    }
+}
+
+internal fun move(from: File, to: File) {
+    to.parentFile?.mkdirs()
+    try {
+        java.nio.file.Files.move(from.toPath(), to.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+    } catch (e: java.nio.file.AtomicMoveNotSupportedException) {
+        java.nio.file.Files.move(from.toPath(), to.toPath())
+    }
+}
+
+/**
+ * A number that changes when the live library changes: size and modification time of the database and its
+ * write-ahead log, and of every media and PDF file. The `-shm` file is left out because opening the database
+ * touches it. Used to refuse a restore when something was captured while it was preparing.
+ */
+object LibraryStamp {
+    fun of(targets: RestoreTargets): Long {
+        var h = 17L
+        fun add(f: File) {
+            h = h * 31 + f.path.hashCode()
+            h = h * 31 + f.length()
+            h = h * 31 + f.lastModified()
+        }
+        add(targets.databaseFile)
+        add(File(targets.databaseFile.path + "-wal"))
+        for (dir in listOf(targets.mediaDir, targets.pdfDir)) {
+            dir.walkTopDown().filter { it.isFile }.sortedBy { it.path }.forEach(::add)
+        }
+        return h
+    }
+}
+
+/**
+ * Repairs a swap that was cut short by a killed process. [RestoreApplier] writes a marker listing every
+ * `live -> safety` move before the first one and removes it when the swap ended (done, or rolled back
+ * completely). If a marker is found at start, each live item is replaced by its safety item again.
+ * Must run before the database is opened.
+ */
+object RestoreRecovery {
+    private const val MARKER = "swap-in-progress"
+
+    fun writeMarker(workDir: File, moves: List<Pair<File, File>>) {
+        workDir.mkdirs()
+        val tmp = File(workDir, "$MARKER.tmp")
+        tmp.writeText(moves.joinToString("") { "${it.first.path}\t${it.second.path}\n" })
+        move(tmp, File(workDir, MARKER))
+    }
+
+    fun clearMarker(workDir: File) {
+        File(workDir, MARKER).delete()
+    }
+
+    /** Returns true when a swap was found and every item is back in place. */
+    fun recover(workDir: File): Boolean {
+        val marker = File(workDir, MARKER)
+        if (!marker.exists()) return false
+        val moves = marker.readLines().mapNotNull { line ->
+            line.split('\t').takeIf { it.size == 2 }?.let { File(it[0]) to File(it[1]) }
+        }
+        var ok = true
+        for ((live, safety) in moves.asReversed()) {
+            if (!safety.exists()) continue
+            try {
+                if (live.exists()) live.deleteRecursively()
+                move(safety, live)
+            } catch (e: Exception) {
+                ok = false
+            }
+        }
+        if (ok) {
+            File(workDir, "staging").deleteRecursively()
+            marker.delete()
+        }
+        return ok
+    }
+
+    /** Deletes the safety copies. Call after [recover], when the library is in a known good state. */
+    fun deleteSafetyCopies(workDir: File) {
+        if (File(workDir, MARKER).exists()) return
+        File(workDir, "safety").deleteRecursively()
     }
 }

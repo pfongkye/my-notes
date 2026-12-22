@@ -429,10 +429,11 @@
     <string name="backup_cancelled">Annulé. Aucun fichier incomplet n\'a été conservé.</string>
     <string name="backup_dismiss">OK</string>
     <string name="restore_rejected_newer">Cette sauvegarde vient d\'une version plus récente de l\'application. Mettez l\'application à jour puis réessayez.</string>
+    <string name="restore_rejected_changed">La bibliothèque a changé pendant la préparation de la restauration, donc rien n\'a été remplacé. Réessayez sans capturer ni modifier.</string>
     <string name="restore_rejected_other">Ce fichier n\'est pas une sauvegarde valide, ou il est abîmé. Rien n\'a été modifié.</string>
     <string name="restore_failed_title">La restauration a échoué</string>
     <string name="restore_failed_rolled_back">La bibliothèque précédente a été remise en place. Redémarrez l\'application pour continuer.</string>
-    <string name="restore_failed_not_rolled_back">La bibliothèque précédente n\'a pas pu être entièrement remise en place. Une copie de sécurité reste sur le téléphone. Redémarrez l\'application.</string>
+    <string name="restore_failed_not_rolled_back">La bibliothèque précédente n\'a pas pu être entièrement remise en place. Redémarrez l\'application : elle réessaie au démarrage.</string>
     <string name="backup_notice_no_folder">Choisissez d\'abord un dossier.</string>
     <string name="backup_notice_lost">L\'accès au dossier a été perdu. Choisissez-le à nouveau.</string>
     <string name="backup_notice_busy">Une sauvegarde ou une restauration est déjà en cours.</string>
@@ -445,7 +446,7 @@
     <string name="restore_plan_title">Restaurer cette sauvegarde ?</string>
     <string name="restore_plan_backup">Sauvegarde du %1$s : %2$d captures, %3$d cartes, %4$d fichiers (%5$s).</string>
     <string name="restore_plan_current">Sur ce téléphone actuellement : %1$d captures, %2$d cartes.</string>
-    <string name="restore_plan_warning">Votre bibliothèque actuelle sera remplacée. Une copie de sécurité reste sur le téléphone jusqu\'à la prochaine restauration. L\'application redémarre ensuite. Vos clés d\'API et les modèles téléchargés sont conservés.</string>
+    <string name="restore_plan_warning">Votre bibliothèque actuelle sera remplacée. Une copie de sécurité est conservée jusqu\'au redémarrage de l\'application, et remise en place si la restauration est interrompue. Ne capturez et ne modifiez rien avant la fin de la restauration. L\'application redémarre ensuite. Vos clés d\'API et les modèles téléchargés sont conservés. Le choix du fournisseur cloud n\'est pas restauré.</string>
     <string name="restore_plan_older">Cette sauvegarde a été faite par une version plus ancienne de l\'application. Elle est mise à jour au redémarrage.</string>
     <string name="restore_plan_confirm">Remplacer ma bibliothèque</string>
     <string name="restore_done_title">Restauration terminée</string>

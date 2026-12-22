@@ -8,7 +8,8 @@ import kotlinx.serialization.json.Json
  * The settings a backup carries. This is an allow-list: a key that is not named here is never exported or
  * restored, so a new secret or device specific key stays out until someone decides to add it.
  *
- * Left out on purpose: API keys and the Hugging Face token (they live in the Keystore backed `secrets`
+ * Left out on purpose: the chosen cloud provider and model (`ai_provider_*`, `ai_model_*`: a new phone may
+ * have no key for them), API keys and the Hugging Face token (they live in the Keystore backed `secrets`
  * file, never in `settings`), `ondevice_loading_model` (path of an in-flight model load) and
  * `model_benchmark_*` (speed of this device).
  */
@@ -22,7 +23,7 @@ object SettingsAllowList {
         "ondevice_pdf_pages",
         "models_allow_mobile_data",
     )
-    private val prefixes = listOf("ai_mode_", "ai_provider_", "ai_model_", "model_license_")
+    private val prefixes = listOf("ai_mode_", "model_license_")
 
     /** Words that must never appear in an exported key, even under an allowed prefix. */
     private val forbiddenWords = listOf("api_key", "token", "secret", "password", "credential", "loading", "benchmark")
