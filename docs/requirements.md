@@ -108,14 +108,25 @@ M3 status: R8.2 and R8.4 are built, and R8.1 for speech-to-text, image reading a
 - R9.3 The user can delete a capture and everything derived from it.
 
 ### R10 Modules
-- R10.1 Settings > Modules lists the optional modules, starting with "PDF forms", each with a switch and a one-line description. A module without features says it is coming soon.
+- R10.1 Settings > Modules lists the optional modules, starting with "PDF forms", each with a switch and a one-line description. A module without features says it is coming soon (none does now).
 - R10.2 With no optional module enabled, the app looks and behaves as before: no bottom bar.
 - R10.3 With at least one enabled, a bottom bar shows Notes plus one tab per enabled module ("Formulaires" in French for PDF). Notes is selected by default and the app opens on it.
 - R10.4 The bar shows only on the top-level screen of each module (Notes library, PDF home). It is hidden on card detail, drawing, composer, settings, AI models, modules and the full-screen Mermaid viewer.
 - R10.5 The selected tab survives rotation and process death. Switching tabs keeps each module's scroll position. Back from another module goes to Notes before the app closes.
-- R10.6 Recording, widget, quick-settings tile, headset button and share target belong to Notes and do not depend on any other module. A shared PDF still goes to Notes import.
-- R10.7 Switching a module off hides its tab and keeps its data. Deleting module data is a separate explicit action (not built, no module has data yet).
-- R10.8 The PDF module screen is empty for now: a title and a short note that PDF form filling is coming.
+- R10.6 Recording, widget, quick-settings tile, headset button and share target belong to Notes and do not depend on any other module. A shared PDF goes to Notes import unless the PDF forms module is on (R11.7).
+- R10.7 Switching a module off hides its tab and keeps its data. Deleting module data is a separate explicit action (R11.8).
+
+### R11 PDF forms module
+- R11.1 The PDF home lists stored PDFs (name, date, page count, first-page thumbnail, Filled or Original) with an "Open a PDF" button and an empty state. Each PDF can be deleted after a confirmation.
+- R11.2 A PDF is opened from the system picker (PDFs reported with other MIME types are accepted when they start with `%PDF-`) and copied into app-private storage. Files over 50 MB, damaged or password-protected files are refused with a message.
+- R11.3 Every PDF can be filled in flat mode: text, a date button that inserts today as dd/MM/yyyy, tick and cross marks; items can be moved, resized, edited, deleted, and changes undone and redone. Edits survive rotation and process death.
+- R11.4 AcroForm fields (text, checkbox, radio, choice) are highlighted and editable where the platform allows it (Android 15, or Android 14 with SDK extension 13). XFA forms and older builds show a message and keep the flat tools.
+- R11.5 "Save a copy" writes a new file and never changes the original. The copy can be shared or saved elsewhere with the system file dialog.
+- R11.6 Everything stays on the phone: no network, nothing sent to the AI pipeline, nothing in cloud backup. Settings > Modules says so.
+- R11.7 When a single PDF is shared to the app and the module is on, the app asks "Notes or Forms". The answer is not remembered. With the module off, or for other shares, import into Notes is unchanged.
+- R11.8 Settings > Modules has "Delete all PDF module data" with a confirmation that shows the size, and reports the size freed. Switching the module off keeps the data.
+- R11.9 The bottom bar shows on the PDF home only, not in the editor.
+- R11.10 Not included: signature, voice filling, "My details" profile.
 
 ## Non-functional requirements
 - N1 Time from trigger to recording: under 2 seconds on a mid-range phone.

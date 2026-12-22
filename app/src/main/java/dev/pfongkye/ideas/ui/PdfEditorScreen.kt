@@ -186,8 +186,8 @@ private fun PdfOpenFailed(onClose: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun PdfEditorContent(ui: EditorUi, actions: EditorActions) {
-    var editingField by remember { mutableStateOf<FormField?>(null) }
+fun PdfEditorContent(ui: EditorUi, actions: EditorActions, initialField: FormField? = null) {
+    var editingField by remember { mutableStateOf(initialField) }
     Scaffold(topBar = {
         TopAppBar(
             title = { Text(ui.title, maxLines = 1) },

@@ -793,4 +793,171 @@ class ScreenshotTest {
             extras = CardExtras(listOf("Capture\nNetwork?\nSend to provider"), emptyList(), diagramFailed = true),
         )
     }
+
+    // PDF forms module
+
+    private val pdfDocs = listOf(
+        dev.pfongkye.ideas.pdf.PdfDocumentMeta("d1", "Inscription cantine 2026", now, now, 2, dev.pfongkye.ideas.pdf.PdfFormType.ACRO_FORM, filled = true),
+        dev.pfongkye.ideas.pdf.PdfDocumentMeta("d2", "Autorisation de sortie scolaire", now - 86_400_000, now - 86_400_000, 1, dev.pfongkye.ideas.pdf.PdfFormType.NONE),
+        dev.pfongkye.ideas.pdf.PdfDocumentMeta("d3", "Fiche sanitaire de liaison", now - 5 * 86_400_000, now - 5 * 86_400_000, 3, dev.pfongkye.ideas.pdf.PdfFormType.ACRO_FORM),
+    )
+
+    /** A page that looks like a form, drawn at [widthPx] wide for A4 proportions (595 x 842 points). */
+    private fun formPage(widthPx: Int): Bitmap {
+        val scale = widthPx / 595f
+        val bitmap = Bitmap.createBitmap(widthPx, (842 * scale).toInt(), Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(Color.WHITE)
+        val ink = Paint().apply { color = Color.DKGRAY; isAntiAlias = true; textSize = 16f * scale }
+        val line = Paint().apply { color = Color.GRAY; style = Paint.Style.STROKE; strokeWidth = scale }
+        canvas.drawText("Fiche d'inscription", 40f * scale, 60f * scale, ink.apply { textSize = 22f * scale })
+        ink.textSize = 14f * scale
+        canvas.drawText("Nom", 40f * scale, 168f * scale, ink)
+        canvas.drawRect(120f * scale, 150f * scale, 500f * scale, 178f * scale, line)
+        canvas.drawText("Prénom", 40f * scale, 218f * scale, ink)
+        canvas.drawRect(120f * scale, 200f * scale, 500f * scale, 228f * scale, line)
+        canvas.drawText("Date", 40f * scale, 268f * scale, ink)
+        canvas.drawRect(120f * scale, 250f * scale, 300f * scale, 278f * scale, line)
+        canvas.drawText("Demi-pension", 40f * scale, 318f * scale, ink)
+        canvas.drawRect(150f * scale, 302f * scale, 168f * scale, 320f * scale, line)
+        return bitmap
+    }
+
+    private val pdfSizes = listOf(dev.pfongkye.ideas.pdf.PageSize(595f, 842f), dev.pfongkye.ideas.pdf.PageSize(595f, 842f))
+    private val pdfRender: suspend (Int, Int, Int) -> Bitmap = { _, width, _ -> formPage(width) }
+
+    private val pdfFlatItems = listOf(
+        dev.pfongkye.ideas.pdf.TextItem("t1", 0, 124f, 153f, 14f, "Dupont"),
+        dev.pfongkye.ideas.pdf.TextItem("t2", 0, 124f, 253f, 14f, "05/03/2026"),
+        dev.pfongkye.ideas.pdf.MarkItem("m1", 0, 151f, 302f, 16f, dev.pfongkye.ideas.pdf.MarkKind.TICK),
+    )
+
+    private fun pdfField(index: Int, kind: dev.pfongkye.ideas.pdf.FieldKind, l: Float, t: Float, r: Float, b: Float, label: String, text: String = "", options: List<dev.pfongkye.ideas.pdf.FieldOption> = emptyList()) =
+        dev.pfongkye.ideas.pdf.FormField(index, 0, kind, dev.pfongkye.ideas.pdf.PageRect(l, t, r, b), label, text = text, options = options)
+
+    private val pdfFields = mapOf(
+        0 to listOf(
+            pdfField(0, dev.pfongkye.ideas.pdf.FieldKind.TEXT, 120f, 150f, 500f, 178f, "Nom"),
+            pdfField(1, dev.pfongkye.ideas.pdf.FieldKind.TEXT, 120f, 200f, 500f, 228f, "Prénom", "Marie"),
+            pdfField(2, dev.pfongkye.ideas.pdf.FieldKind.TEXT, 120f, 250f, 300f, 278f, "Date"),
+            pdfField(3, dev.pfongkye.ideas.pdf.FieldKind.CHECKBOX, 150f, 302f, 168f, 320f, "Demi-pension"),
+        ),
+    )
+
+    @Test
+    fun pdfHomeWithDocuments() = shootScaled("pdf-home-documents", 1.3f, height = 800) {
+        val thumb = picture("pdf-thumb", Color.rgb(235, 235, 235))
+        ModuleHost(tabs(), AppModule.PDF_FORMS, showBar = true, onSelect = {}, notes = {}, pdf = {
+            PdfHomeScreen(PdfHomeState(pdfDocs, 4_200_000), thumbnail = { thumb })
+        })
+    }
+
+    @Test
+    fun pdfHomeEmpty() = shootScaled("pdf-home-empty", 1.3f, height = 800) {
+        ModuleHost(tabs(), AppModule.PDF_FORMS, showBar = true, onSelect = {}, notes = {}, pdf = { PdfHomeScreen(PdfHomeState()) })
+    }
+
+    @Test
+    fun pdfEditorFlat() = shootScaled("pdf-editor-flat", 1.3f, height = 800) {
+        PdfEditorContent(
+            EditorUi("Autorisation de sortie scolaire", pdfSizes, items = pdfFlatItems, tool = PdfTool.TEXT, selectedId = "t1", canUndo = true),
+            EditorActions(render = pdfRender),
+        )
+    }
+
+    @Test
+    fun pdfEditorAcroForm() = shootScaled("pdf-editor-acroform", 1.3f, height = 800) {
+        PdfEditorContent(
+            EditorUi("Inscription cantine 2026", pdfSizes, fields = pdfFields, support = dev.pfongkye.ideas.pdf.PdfApiGate.FormSupport.FIELDS, status = dev.pfongkye.ideas.R.string.pdf_saved),
+            EditorActions(render = pdfRender),
+        )
+    }
+
+    @Test
+    fun pdfEditorXfaMessage() = shootScaled("pdf-editor-xfa", 1.3f, height = 800) {
+        PdfEditorContent(
+            EditorUi("Formulaire XFA", pdfSizes, support = dev.pfongkye.ideas.pdf.PdfApiGate.FormSupport.XFA),
+            EditorActions(render = pdfRender),
+        )
+    }
+
+    @Test
+    fun pdfEditorOldAndroidMessage() = shootScaled("pdf-editor-old-android", 1.3f, height = 800) {
+        PdfEditorContent(
+            EditorUi("Inscription cantine 2026", pdfSizes, support = dev.pfongkye.ideas.pdf.PdfApiGate.FormSupport.DEVICE_TOO_OLD),
+            EditorActions(render = pdfRender),
+        )
+    }
+
+    /** A dialog is a separate window, so it is captured on its own. One language per test (see [cardRereadConfirmation]). */
+    private fun pdfDialogShot(name: String, lang: String, height: Int = 900, content: @Composable () -> Unit) {
+        assumeTrue(System.getProperty("screenshots") == "true")
+        val dir = File(System.getProperty("screenshotDir")!!).apply { mkdirs() }
+        RuntimeEnvironment.setQualifiers("+$lang-h${height}dp")
+        compose.setContent {
+            IdeasTheme {
+                val density = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(density.density, 1.3f)) {
+                    Box(Modifier.width(360.dp)) { content() }
+                }
+            }
+        }
+        compose.onNode(isDialog()).captureRoboImage(File(dir, "$name-$lang.png").path)
+    }
+
+    @Test fun pdfShareTargetEn() = pdfDialogShot("pdf-share-target", "en") { ShareTargetDialog({}, {}, {}) }
+    @Test fun pdfShareTargetFr() = pdfDialogShot("pdf-share-target", "fr") { ShareTargetDialog({}, {}, {}) }
+
+    /**
+     * The dialog of a choice field. The text field dialog is not captured: a text field inside a dialog window keeps
+     * Compose from ever getting idle under Robolectric, so the test would hang.
+     */
+    @Test fun pdfFieldDialogEn() = pdfFieldDialog("en")
+    @Test fun pdfFieldDialogFr() = pdfFieldDialog("fr")
+    private fun pdfFieldDialog(lang: String) = pdfDialogShot("pdf-editor-field-dialog", lang) {
+        val classes = listOf("CP", "CE1", "CE2", "CM1", "CM2").mapIndexed { i, label -> dev.pfongkye.ideas.pdf.FieldOption(label, i == 1) }
+        PdfEditorContent(
+            EditorUi("Inscription cantine 2026", pdfSizes, fields = pdfFields, support = dev.pfongkye.ideas.pdf.PdfApiGate.FormSupport.FIELDS),
+            EditorActions(render = pdfRender),
+            initialField = pdfField(9, dev.pfongkye.ideas.pdf.FieldKind.CHOICE, 1f, 1f, 5f, 5f, "Classe", options = classes),
+        )
+    }
+
+    @Test fun pdfDeleteAllEn() = pdfDeleteAll("en")
+    @Test fun pdfDeleteAllFr() = pdfDeleteAll("fr")
+    private fun pdfDeleteAll(lang: String) {
+        assumeTrue(System.getProperty("screenshots") == "true")
+        val dir = File(System.getProperty("screenshotDir")!!).apply { mkdirs() }
+        RuntimeEnvironment.setQualifiers("+$lang-h1100dp")
+        compose.setContent {
+            IdeasTheme {
+                val density = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(density.density, 1.3f)) {
+                    Box(Modifier.width(360.dp)) { ModulesScreen(setOf(AppModule.PDF_FORMS.id), { _, _ -> }, {}, pdfBytes = 18_400_000, onDeleteAllPdf = {}) }
+                }
+            }
+        }
+        // The settings screen with the button, then the confirmation.
+        compose.onRoot().captureRoboImage(File(dir, "pdf-settings-module-$lang.png").path)
+        compose.onNodeWithText(if (lang == "en") "Delete all PDF module data" else "Supprimer toutes les données du module PDF").performClick()
+        compose.onNode(isDialog()).captureRoboImage(File(dir, "pdf-delete-all-confirm-$lang.png").path)
+    }
+
+    @Test fun pdfDeleteOneEn() = pdfDeleteOne("en")
+    @Test fun pdfDeleteOneFr() = pdfDeleteOne("fr")
+    private fun pdfDeleteOne(lang: String) {
+        assumeTrue(System.getProperty("screenshots") == "true")
+        val dir = File(System.getProperty("screenshotDir")!!).apply { mkdirs() }
+        RuntimeEnvironment.setQualifiers("+$lang-h900dp")
+        compose.setContent {
+            IdeasTheme {
+                val density = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(density.density, 1.3f)) {
+                    Box(Modifier.width(360.dp)) { PdfHomeScreen(PdfHomeState(pdfDocs, 4_200_000), thumbnail = { File("") }) }
+                }
+            }
+        }
+        compose.onAllNodesWithText(if (lang == "en") "Delete" else "Supprimer")[0].performClick()
+        compose.onNode(isDialog()).captureRoboImage(File(dir, "pdf-delete-one-confirm-$lang.png").path)
+    }
 }
