@@ -119,6 +119,12 @@ Built, device test pending: only JVM tests and Robolectric screenshots ran. (R3.
 - [x] Step text and phone/cloud in the PROCESSING row, Stop button, Stopped error with Retry and Delete.
 - [ ] Device test: Stop during a long PDF and a long recording, engine memory freed, Retry resumes.
 
+## Polish (fix/polish-progress-stop)
+Built, device test pending: only JVM tests and Robolectric screenshots ran. (R3.15 to R3.17) Screenshots in `docs/pr-screenshots/polish/`.
+- [x] Card notes without Markdown emphasis, thumbnails not cropped (source files and composer).
+- [x] Settings image-reading readiness checks for a vision model, image reading saved in one transaction, diagram reply logged under `OnDeviceImageReader`, PDF pages kept when one page fails, retry failure logged, no "No diagram could be built" on a near-empty non-diagram photo.
+- [ ] Device test: a PDF with an unreadable page, a wide drawing thumbnail at large font scale.
+
 ## Open questions
 1. Is a Markdown spec enough for "prototype" in v1 (A1)? Assumed yes until told otherwise.
 2. Which Android version does the Pixel 8 run? Assumed 14 or newer.

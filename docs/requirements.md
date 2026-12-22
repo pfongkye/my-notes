@@ -49,6 +49,9 @@ M3 status: R3.1 (audio, images, PDFs and text), R3.2 and R3.3 are built. R3.4 is
 - R3.12 Settings > Image and PDF reading (on-device) has a "PDF pages to read" choice of 1, 3 or 6 pages (default 6).
 - R3.13 While a capture is PROCESSING, its Library row shows the current step in the app language (Transcription, Reading page 2/6, Diagram, Summarising chunk 2/4, Creating the card) and whether it runs on the phone or in the cloud.
 - R3.14 A PROCESSING row has a Stop button. Stop cancels the job and leaves the capture FAILED with the error "Stopped", with Retry (attempt count reset) and Delete. Nothing partial is saved as a card and media files are untouched.
+- R3.15 The notes that the app adds to a card body (a long document was condensed, the card may be incomplete, pages were not read, a page could not be read) are plain text with no Markdown emphasis characters, because card bodies are shown as plain text. They are in the capture language.
+- R3.16 Image thumbnails (the source files of a card, the attachments in the composer) show the whole image with its aspect ratio, inside a bounded box on a light background, never cropped to a square. Tapping a source image still opens it full screen.
+- R3.17 On-device image reading counts as ready in Settings only when an installed model can read images. A PDF read keeps the pages that were read and adds a line saying that page N could not be read, and fails only when no page could be read. "No diagram could be built" shows for drawings made in the app, and for other images only when the page looked like a diagram (two or more short label lines) and the diagram pass failed.
 
 ### R4 Idea card
 M2 status: R4.1 to R4.3 are built. R4.4 (merge and split) is not built. Cards have no `updated` display yet beyond storage.

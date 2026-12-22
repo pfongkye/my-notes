@@ -153,15 +153,10 @@ private fun AttachmentRow(attachment: Attachment, onRemove: () -> Unit, onEdit: 
         ) {
             if (attachment.kind == MediaKind.IMAGE) {
                 val bitmap = rememberBitmap(attachment.id, 160, attachment.open)
-                Box(modifier = Modifier.size(56.dp)) {
-                    if (bitmap != null) {
-                        Image(
-                            bitmap = bitmap.asImageBitmap(),
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    }
+                if (bitmap != null) {
+                    FitThumbnail(bitmap = bitmap, contentDescription = null, maxWidth = 96.dp, maxHeight = 56.dp)
+                } else {
+                    Box(modifier = Modifier.size(56.dp))
                 }
             }
             Column(modifier = Modifier.weight(1f)) {

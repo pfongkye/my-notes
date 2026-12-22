@@ -132,6 +132,22 @@ class ScreenshotTest {
         return file
     }
 
+    private fun widePicture(name: String): File {
+        val file = File(RuntimeEnvironment.getApplication().cacheDir, "$name.png")
+        if (file.exists()) return file
+        val bitmap = Bitmap.createBitmap(1200, 300, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(Color.rgb(250, 245, 225))
+        val paint = Paint().apply { color = Color.rgb(30, 30, 30); style = Paint.Style.STROKE; strokeWidth = 8f }
+        canvas.drawRect(20f, 90f, 340f, 210f, paint)
+        canvas.drawRect(440f, 90f, 760f, 210f, paint)
+        canvas.drawRect(860f, 90f, 1180f, 210f, paint)
+        canvas.drawLine(340f, 150f, 440f, 150f, paint)
+        canvas.drawLine(760f, 150f, 860f, 150f, paint)
+        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        return file
+    }
+
     private val mermaid = "flowchart TD\n    A[Capture] --> B{Network?}\n    B -- yes --> C[Send to provider]\n    B -- no --> D[Keep in queue]\n    D --> B"
 
     /** Same as [shoot], on a 360dp wide screen with the font scaled by [fontScale], to check that labels still fit. */
@@ -263,6 +279,24 @@ class ScreenshotTest {
             detail.copy(card = detail.card.copy(bodyMd = body)), "So I was thinking about the offline sync...", source, null,
             {}, {}, { _, _ -> }, {}, {},
         )
+    }
+
+    @Test
+    fun cardWideDrawingThumbnail() = shootScaled("card-wide-thumbnail", 1.3f, height = 1000) {
+        val images = listOf(widePicture("wide1"), picture("m1", Color.rgb(40, 90, 160)))
+        CardDetailScreen(
+            detail, "So I was thinking about the offline sync...", CardSource("c1", now, null, null, images),
+            null, {}, {}, { _, _ -> }, {}, {},
+        )
+    }
+
+    @Test
+    fun composerWideThumbnail() = shootScaled("composer-wide-thumbnail", 1.3f, height = 700) {
+        val files = listOf(
+            Attachment("a", "wide-sketch.png", MediaKind.IMAGE) { widePicture("wide2").inputStream() },
+            Attachment("b", "receipt.png", MediaKind.IMAGE) { picture("c2", Color.rgb(160, 80, 40)).inputStream() },
+        )
+        ComposerScreen(ComposerState(files), attach, {}, {}, {}, {}, {})
     }
 
     @Test
