@@ -505,4 +505,11 @@
     <string name="restore_done_title">Restauration terminée</string>
     <string name="restore_done_detail">%1$d captures, %2$d cartes et %3$d fichiers ont été restaurés. Les captures qui attendaient leur traitement reprennent après le redémarrage.</string>
     <string name="restore_restart">Redémarrer l\'application</string>
+    <string name="key_test_valid">La clé fonctionne.</string>
+    <string name="key_test_none">Aucune clé n\'est enregistrée pour ce fournisseur.</string>
+    <string name="key_test_blocked">« Confidentialité : sur l\'appareil uniquement » est activé, donc rien n\'a été envoyé. Désactivez-le pour tester la clé.</string>
+    <string name="key_test_rejected">Le fournisseur a refusé cette clé. Vérifiez qu\'elle est correcte et toujours active.</string>
+    <string name="key_test_offline">Impossible de joindre le fournisseur. Vérifiez votre connexion et réessayez.</string>
+    <string name="key_test_problem">Le fournisseur a répondu par une erreur (%1$d). La clé est peut-être bonne : réessayez plus tard.</string>
+    <string name="key_test_failed">Le test a échoué de façon inattendue.</string>
 </resources>

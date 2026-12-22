@@ -508,4 +508,11 @@
     <string name="restore_done_title">Restore complete</string>
     <string name="restore_done_detail">%1$d captures, %2$d cards and %3$d files were restored. Captures that were waiting for processing start again after the restart.</string>
     <string name="restore_restart">Restart the app</string>
+    <string name="key_test_valid">The key works.</string>
+    <string name="key_test_none">No key is saved for this provider.</string>
+    <string name="key_test_blocked">“Privacy: on-device only” is on, so nothing was sent. Turn it off to test the key.</string>
+    <string name="key_test_rejected">The provider refused this key. Check that it is correct and still active.</string>
+    <string name="key_test_offline">Could not reach the provider. Check your connection and try again.</string>
+    <string name="key_test_problem">The provider answered with an error (%1$d). The key may be fine, so try again later.</string>
+    <string name="key_test_failed">The test failed unexpectedly.</string>
 </resources>

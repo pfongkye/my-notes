@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.room.Room
 import dev.pfongkye.ideas.ai.AssetPromptLoader
 import dev.pfongkye.ideas.ai.CloudGateway
+import dev.pfongkye.ideas.ai.KeyTester
+import dev.pfongkye.ideas.ai.openrouter.OpenRouterModelList
 import dev.pfongkye.ideas.ai.KeystoreSecretStore
 import dev.pfongkye.ideas.ai.SettingsProviderRegistry
 import dev.pfongkye.ideas.ai.ondevice.AndroidDeviceProbe
@@ -131,6 +133,8 @@ class AppContainer(app: Application) {
         .writeTimeout(120, TimeUnit.SECONDS)
         .build()
     val gateway = CloudGateway(okHttpClient, settings, secrets)
+    val keyTester = KeyTester(gateway)
+    val openRouterModels = OpenRouterModelList(gateway, File(app.noBackupFilesDir, "openrouter"))
 
     // On-device models (M6). Downloading a model sends no user content, so it stays allowed while
     // "Privacy: on-device only" is on.
