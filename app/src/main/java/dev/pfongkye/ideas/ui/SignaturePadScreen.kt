@@ -23,6 +23,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -138,17 +140,24 @@ private fun BaselineHint() {
  */
 @Composable
 fun SignaturePadHost(suggestedName: String, onSave: (name: String, drawing: NormalizedSignature) -> Unit, onCancel: () -> Unit) {
-    var strokes by remember { mutableStateOf(emptyList<DrawnStroke>()) }
+    // Held by a ViewModel, so a rotation does not lose the drawing. Cleared when the pad is left.
+    val pad = viewModel<SignaturePadState>()
+    var strokes by pad::strokes
     SignaturePadScreen(
         strokeCount = strokes.size,
         suggestedName = suggestedName,
         onUndo = { strokes = strokes.dropLast(1) },
         onClear = { strokes = emptyList() },
-        onSave = { name -> InkSignature.normalize(strokes)?.let { onSave(name, it) } },
-        onCancel = onCancel,
+        onSave = { name -> InkSignature.normalize(strokes)?.let { strokes = emptyList(); onSave(name, it) } },
+        onCancel = { strokes = emptyList(); onCancel() },
     ) {
         InkPadCanvas(strokes, onFinished = { strokes = strokes + it })
     }
+}
+
+/** The strokes drawn on the pad. A ViewModel so they survive a rotation. */
+class SignaturePadState : ViewModel() {
+    var strokes by mutableStateOf(emptyList<DrawnStroke>())
 }
 
 @Composable
