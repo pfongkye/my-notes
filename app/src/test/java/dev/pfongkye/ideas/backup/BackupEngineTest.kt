@@ -179,4 +179,23 @@ class BackupEngineTest {
     }
 
     private fun ValidationResultOk(r: ValidationResult) = r is ValidationResult.Valid
+
+    @Test
+    fun signatureFolderNextToPdf_isNeverBackedUp() {
+        // Signatures live in noBackupFilesDir/pdf-signatures, a sibling of noBackupFilesDir/pdf.
+        val signatures = File(lib.pdfDir.parentFile, "pdf-signatures")
+        File(signatures, "sig-1.ink").apply { parentFile!!.mkdirs() }.writeText("SIGNATURE-INK")
+        File(signatures, "sig-1.json").writeText("{}")
+
+        val (result, zip) = backup()
+
+        val entries = zipEntries(zip).keys
+        assertTrue("noBackupFilesDir/pdf/doc-1/original.pdf" in entries)
+        assertTrue("noBackupFilesDir/pdf/doc-1/overlay.json" in entries)
+        assertTrue(entries.none { it.contains("pdf-signatures") || it.contains("sig-1") })
+        assertTrue(result.manifest.files.none { it.path.contains("pdf-signatures") })
+        assertFalse(BackupPaths.isAllowed("noBackupFilesDir/pdf-signatures/sig-1.ink"))
+        assertTrue(BackupPaths.isAllowed("noBackupFilesDir/pdf/doc-1/original.pdf"))
+        assertTrue(zipEntries(zip).values.none { String(it).contains("SIGNATURE-INK") })
+    }
 }

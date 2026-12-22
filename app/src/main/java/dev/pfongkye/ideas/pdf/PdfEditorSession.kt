@@ -22,7 +22,15 @@ class PdfEditorSession(
     val gate: PdfApiGate,
     private val scope: CoroutineScope,
     private val openEngine: (File) -> PdfEngine,
-    private val flatten: suspend (PdfEngine, List<OverlayItem>, File) -> Unit = { source, items, dest -> PdfFlattener.flatten(source, items, dest) },
+    /** Where signatures are read from, for the preview and the export. */
+    val signatures: SignatureSource = SignatureSource.None,
+    /** The real export. Replaceable so a test can see which signatures it is given. */
+    private val flattener: suspend (PdfEngine, List<OverlayItem>, File, SignatureSource) -> Unit = { source, items, dest, sigs ->
+        PdfFlattener.flatten(source, items, dest, signatures = sigs)
+    },
+    private val flatten: suspend (PdfEngine, List<OverlayItem>, File) -> Unit = { source, items, dest ->
+        flattener(source, items, dest, signatures)
+    },
     private val saveDelayMs: Long = 300,
 ) {
     val support: PdfApiGate.FormSupport = gate.support(engine.formType)
@@ -110,11 +118,16 @@ class PdfEditorSession(
     val plan: SavePlan get() = SavePlan.decide(formDirty, overlay.items.value.isNotEmpty())
 
     /**
-     * Writes `filled.pdf` next to the original, which is not changed. The new file replaces the previous copy only
+     * Writes `filled.pdf` next to the original, which is not changed. Throws [MissingSignatureException] before writing
+     * anything when a placed signature is no longer stored.
+     * The new file replaces the previous copy only
      * after it passed [PdfStructureCheck]. Throws when it cannot be written.
      */
     suspend fun saveCopy(): File {
         flush()
+        // A signature that was deleted after it was placed must not vanish from the copy without a word.
+        val missing = overlay.items.value.filterIsInstance<SignatureItem>().filter { signatures.get(it.signatureId) == null }
+        if (missing.isNotEmpty()) throw MissingSignatureException(missing.map { it.label }.distinct())
         val dest = store.filled(meta.id)
         val dir = dest.parentFile!!
         val tmp = File(dir, "filled.tmp")

@@ -112,10 +112,12 @@ Step 2: open, fill, save and share (branch feat/pdf-forms-fill; built, device te
 - [x] Save a copy (`filled.pdf`, original untouched), share, save as.
 - [x] Ask Notes or Forms when a single PDF is shared and the module is on.
 - [x] Delete all PDF module data from Settings > Modules with the size shown, and the privacy statement.
+- [x] PDF editor navigation (part 1 of pdf-editor-ux): one-finger scroll, pinch zoom and pan, double tap, page indicator, previous and next, slider, zoom and position kept through rotation and process death, tool returns to Move, 48 dp hit areas, nudge buttons, 9 pt default text. Device test pending: gestures, fling, pinch feel, rotation.
 - [ ] Device test: opening real PDFs (password, scans, rotated pages, large files), AcroForm editing and `FormEditRecord` arguments, checkbox state, saved file opens in other apps, flatten size and quality at 150 dpi, share sheet, Save as, shared PDF while the app is closed, TalkBack, rotation and process death in the editor.
 - [ ] Use page annotations (extension 18) so text stays selectable. Not done, see `docs/decisions.md`.
 Later steps (not in this PR):
-- [ ] Signature pad and signature placement.
+- [x] Freehand pen (part 4 of pdf-editor-ux): Stylo tool with widths, colours, eraser, undo, strokes in `overlay.json`, drawn in the saved copy; transforms, serialization, export wiring and the viewer gesture handler (one finger, two fingers, pen, quick second touch, cancellation) are tested with Robolectric touch input. Device test pending: real drawing feel, two-finger scroll and zoom while armed, rendering of the saved PDF.
+- [x] Signature pad and signature placement (pdf-editor-ux part 3; device test pending: real finger drawing, pinch and handle feel, and the look of the saved PDF).
 - [ ] Voice filling with the on-device Gemma model.
 - [ ] "My details" profile used to fill forms.
 
@@ -141,3 +143,5 @@ Built, device test pending: only JVM tests and Robolectric screenshots ran. (R3.
 1. Is a Markdown spec enough for "prototype" in v1 (A1)? Assumed yes until told otherwise.
 2. Which Android version does the Pixel 8 run? Assumed 14 or newer.
 3. Which earbuds will be used first? See `decisions.md`.
+
+- [x] PDF editor layout (part 2 of pdf-editor-ux): slim top bar with icons and overflow menu, tool strip and landscape rail, floating item bar, snackbars, full screen toggle, layout classes with tests. Screenshots in `docs/pr-screenshots/pdf-editor-ux/`. Device test pending: rotation with a field dialog open, landscape on a Galaxy S23, TalkBack, insets.

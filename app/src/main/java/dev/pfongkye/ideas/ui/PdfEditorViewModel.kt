@@ -6,11 +6,15 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.util.LruCache
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.CreationExtras
+import dev.pfongkye.ideas.pdf.ViewerMath
+import dev.pfongkye.ideas.pdf.ViewerMath.ViewPosition
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -24,9 +28,18 @@ import dev.pfongkye.ideas.pdf.MarkItem
 import dev.pfongkye.ideas.pdf.MarkKind
 import dev.pfongkye.ideas.pdf.OverlayItem
 import dev.pfongkye.ideas.pdf.PageSize
+import dev.pfongkye.ideas.pdf.PenGeometry
+import dev.pfongkye.ideas.pdf.PenSettings
+import dev.pfongkye.ideas.pdf.PenStrokeItem
 import dev.pfongkye.ideas.pdf.PdfApiGate
 import dev.pfongkye.ideas.pdf.PdfEditorSession
+import dev.pfongkye.ideas.pdf.MissingSignatureException
+import dev.pfongkye.ideas.pdf.NormalizedSignature
 import dev.pfongkye.ideas.pdf.PdfSharing
+import dev.pfongkye.ideas.pdf.Signature
+import dev.pfongkye.ideas.pdf.SignatureGeometry
+import dev.pfongkye.ideas.pdf.SignatureInk
+import dev.pfongkye.ideas.pdf.SignatureItem
 import dev.pfongkye.ideas.pdf.PlatformPdfEngine
 import dev.pfongkye.ideas.pdf.TextItem
 import dev.pfongkye.ideas.pdf.formatFrenchDate
@@ -36,11 +49,21 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
-/** What a tap on the page does. [SELECT] selects items and opens form fields; the others place something. */
-enum class PdfTool { SELECT, TEXT, DATE, TICK, CROSS }
+/** Which signature screen is open over the editor. */
+enum class SignatureScreen { NONE, CHOOSER, PAD, MANAGER }
+
+/**
+ * What a tap on the page does. [SELECT] selects items and opens form fields; the others place something.
+ * [SIGNATURE] places the chosen saved signature. [PEN] draws freehand: one finger draws or erases, two fingers scroll and zoom, see the pen functions below.
+ */
+enum class PdfTool { SELECT, TEXT, DATE, TICK, CROSS, SIGNATURE, PEN }
 
 /** State of the editor of one PDF. The session is created off the main thread. */
-class PdfEditorViewModel(application: Application, private val documentId: String) : AndroidViewModel(application) {
+class PdfEditorViewModel(
+    application: Application,
+    private val documentId: String,
+    private val saved: SavedStateHandle = SavedStateHandle(),
+) : AndroidViewModel(application) {
     private val container = (application as IdeasApp).container
     private val store = container.pdfStore
 
@@ -54,13 +77,52 @@ class PdfEditorViewModel(application: Application, private val documentId: Strin
         private set
 
     var tool by mutableStateOf(PdfTool.SELECT)
+    /** The tool was armed with a long press and stays armed after placing an item. */
+    var toolKept by mutableStateOf(false)
+        private set
     var selectedId by mutableStateOf<String?>(null)
     /** The text item whose text is being edited in a dialog. */
     var editingTextId by mutableStateOf<String?>(null)
-    var zoom by mutableFloatStateOf(1f)
+    /**
+     * Zoom, pan and page of the viewer. It lives in the view model (rotation) and in the saved state (process death),
+     * in units that do not depend on the screen size. Not Compose state: the viewer owns the live value.
+     */
+    var view: ViewPosition
+        get() = ViewPosition(
+            saved[KEY_ZOOM] ?: 1f, saved[KEY_PAN] ?: 0f, saved[KEY_PAGE] ?: 0, saved[KEY_PAGE_FRACTION] ?: 0f,
+        )
+        set(v) {
+            saved[KEY_ZOOM] = v.zoom
+            saved[KEY_PAN] = v.panFraction
+            saved[KEY_PAGE] = v.page
+            saved[KEY_PAGE_FRACTION] = v.pageFraction
+        }
+    /** Full screen: the top bar and the tool strip are hidden. Kept in the saved state like the view position. */
+    var immersive by mutableStateOf(saved[KEY_IMMERSIVE] ?: false)
+        private set
+    /** The saved signatures, for the chooser, the manager and the preview. The strokes stay in the private store. */
+    var signatures by mutableStateOf<List<Signature>>(emptyList())
+        private set
+    var signatureScreen by mutableStateOf(SignatureScreen.NONE)
+        private set
+    /** The signature the Signature tool places. */
+    var activeSignatureId by mutableStateOf<String?>(null)
+        private set
+    /** Width, color and eraser of the pen. */
+    var pen by mutableStateOf(PenSettings())
+        private set
+    /** The stroke being drawn, not yet in the overlay. Null when no finger is drawing. */
+    var draft by mutableStateOf<PenStrokeItem?>(null)
+        private set
+    /** The one-time pen hint is due: set when the pen is armed for the first time. */
+    var penHint by mutableStateOf(false)
+        private set
     var busy by mutableStateOf(false)
         private set
-    /** A short status line for the bottom of the screen: a string resource. */
+    /** Fills the placeholder of [status] when it has one, for example the name of a missing signature. */
+    var statusDetail by mutableStateOf<String?>(null)
+        private set
+    /** A short message for the snackbar: a string resource. Cleared once shown. */
     var status by mutableStateOf<Int?>(null)
         private set
     val fields = mutableStateMapOf<Int, List<FormField>>()
@@ -69,7 +131,10 @@ class PdfEditorViewModel(application: Application, private val documentId: Strin
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
 
+    private val signatureStore = container.signatureStore
+
     init {
+        viewModelScope.launch { signatures = withContext(Dispatchers.IO) { signatureStore.list() } }
         viewModelScope.launch {
             try {
                 val created = withContext(Dispatchers.IO) {
@@ -79,6 +144,7 @@ class PdfEditorViewModel(application: Application, private val documentId: Strin
                     PdfEditorSession(
                         meta, store, engine, gate, viewModelScope,
                         openEngine = { PlatformPdfEngine(it, gate) },
+                        signatures = signatureStore,
                     ).also { it.restore() }
                 }
                 title = created.meta.name
@@ -88,6 +154,119 @@ class PdfEditorViewModel(application: Application, private val documentId: Strin
                 openFailed = true
             }
         }
+    }
+
+    private val prefs = application.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /** The last text size the user chose, or null before the first time. */
+    private var lastTextSize: Float?
+        get() = if (prefs.contains(KEY_TEXT_SIZE)) prefs.getFloat(KEY_TEXT_SIZE, DEFAULT_TEXT_SIZE) else null
+        set(value) {
+            if (value != null) prefs.edit().putFloat(KEY_TEXT_SIZE, value).apply()
+        }
+
+    private fun armedPen() {
+        if (tool == PdfTool.PEN && !prefs.getBoolean(KEY_PEN_HINT_SHOWN, false)) penHint = true
+    }
+
+    /** The pen hint was shown: it is not shown again. */
+    fun penHintShown() {
+        penHint = false
+        prefs.edit().putBoolean(KEY_PEN_HINT_SHOWN, true).apply()
+    }
+
+    fun changePen(settings: PenSettings) {
+        pen = settings
+    }
+
+    // Pen
+
+    /** A finger went down with the pen armed: starts a stroke, or erases the stroke under it. */
+    fun penDown(page: Int, xPts: Float, yPts: Float, pxPerPt: Float, density: Float) {
+        selectedId = null
+        if (pen.eraser) {
+            penErase(page, xPts, yPts, pxPerPt, density)
+            return
+        }
+        val size = pageSizes.getOrNull(page) ?: return
+        draft = PenStrokeItem(
+            newOverlayId(), page, PenGeometry.withPoint(emptyList(), xPts, yPts, size), pen.color, pen.width.points,
+        )
+    }
+
+    fun penMove(xPts: Float, yPts: Float, pxPerPt: Float, density: Float) {
+        if (pen.eraser) {
+            val page = lastErasePage ?: return
+            penErase(page, xPts, yPts, pxPerPt, density)
+            return
+        }
+        val d = draft ?: return
+        val size = pageSizes.getOrNull(d.page) ?: return
+        val points = PenGeometry.withPoint(d.points, xPts, yPts, size)
+        if (points !== d.points) draft = d.copy(points = points)
+    }
+
+    private var lastErasePage: Int? = null
+
+    private fun penErase(page: Int, xPts: Float, yPts: Float, pxPerPt: Float, density: Float) {
+        lastErasePage = page
+        val s = session ?: return
+        val hit = PenGeometry.hitStroke(s.overlay.items.value, page, xPts, yPts, PenGeometry.eraserTolerance(pxPerPt, density)) ?: return
+        // One undo step per erased stroke.
+        delete(hit.id)
+    }
+
+    /** The only finger lifted: the stroke becomes one undo step. */
+    fun penEnd() {
+        lastErasePage = null
+        val d = draft ?: return
+        draft = null
+        val s = session ?: return
+        if (d.points.size < 2) return
+        s.overlay.add(d)
+        changed()
+    }
+
+    /** A second finger arrived: the stroke is dropped, nothing is added. */
+    fun penCancel() {
+        lastErasePage = null
+        draft = null
+    }
+
+    fun toggleImmersive() {
+        immersive = !immersive
+        saved[KEY_IMMERSIVE] = immersive
+    }
+
+    /** The snackbar showed the status. */
+    fun statusShown() {
+        status = null
+        statusDetail = null
+    }
+
+    /** A tap on a tool button: arms it for one placement, or disarms it. */
+    fun toggleTool(chosen: PdfTool) {
+        toolKept = false
+        if (chosen == PdfTool.SIGNATURE && tool != PdfTool.SIGNATURE) {
+            // Nothing saved yet: go straight to the pad. Otherwise choose which signature to place.
+            signatureScreen = if (signatures.isEmpty()) SignatureScreen.PAD else SignatureScreen.CHOOSER
+            return
+        }
+        tool = if (tool == chosen) PdfTool.SELECT else chosen
+        penCancel()
+        armedPen()
+    }
+
+    /** A long press on a tool button: arms it and keeps it armed after each placement. */
+    fun keepTool(chosen: PdfTool) {
+        if (chosen == PdfTool.SIGNATURE) {
+            toggleTool(chosen)
+            return
+        }
+        tool = chosen
+        toolKept = true
+        penCancel()
+        armedPen()
     }
 
     /** The picture of a page. Cached by page, width and the version that changes after a form edit. */
@@ -110,27 +289,45 @@ class PdfEditorViewModel(application: Application, private val documentId: Strin
 
     fun place(page: Int, xPts: Float, yPts: Float) {
         val s = session ?: return
-        when (tool) {
+        val placing = tool
+        when (placing) {
             PdfTool.SELECT -> selectedId = null
+            // Armed from the strip, nothing to place yet. The tool stays armed.
+            PdfTool.PEN -> return
+            PdfTool.SIGNATURE -> {
+                val signature = signatures.firstOrNull { it.id == activeSignatureId }
+                if (signature == null) {
+                    signatureScreen = if (signatures.isEmpty()) SignatureScreen.PAD else SignatureScreen.CHOOSER
+                    return
+                }
+                val width = SignatureGeometry.defaultWidth(signature.aspect)
+                val height = SignatureGeometry.heightFor(width, signature.aspect)
+                val at = SignatureGeometry.place(xPts, yPts, width, height, pageSizes.getOrElse(page) { PageSize(595f, 842f) })
+                val item = SignatureItem(newOverlayId(), page, at.x, at.y, width, signature.id, signature.name, signature.aspect)
+                s.overlay.add(item)
+                selectedId = item.id
+            }
             PdfTool.TEXT -> {
-                val item = TextItem(newOverlayId(), page, xPts, yPts, DEFAULT_TEXT_SIZE, "")
+                val item = TextItem(newOverlayId(), page, xPts, yPts, ViewerMath.newTextSize(lastTextSize), "")
                 s.overlay.add(item)
                 selectedId = item.id
                 editingTextId = item.id
             }
             PdfTool.DATE -> {
                 val text = formatFrenchDate(LocalDate.now())
-                val item = TextItem(newOverlayId(), page, xPts, yPts, DEFAULT_TEXT_SIZE, text)
+                val item = TextItem(newOverlayId(), page, xPts, yPts, ViewerMath.newTextSize(lastTextSize), text)
                 s.overlay.add(item)
                 selectedId = item.id
             }
             PdfTool.TICK, PdfTool.CROSS -> {
-                val kind = if (tool == PdfTool.TICK) MarkKind.TICK else MarkKind.CROSS
+                val kind = if (placing == PdfTool.TICK) MarkKind.TICK else MarkKind.CROSS
                 val item = MarkItem(newOverlayId(), page, xPts - DEFAULT_MARK_SIZE / 2, yPts - DEFAULT_MARK_SIZE / 2, DEFAULT_MARK_SIZE, kind)
                 s.overlay.add(item)
                 selectedId = item.id
             }
         }
+        // Back to moving and scrolling, unless the tool was kept armed with a long press.
+        if (placing != PdfTool.SELECT && !toolKept) tool = PdfTool.SELECT
         changed()
     }
 
@@ -150,8 +347,81 @@ class PdfEditorViewModel(application: Application, private val documentId: Strin
     fun resize(id: String, delta: Float) {
         val s = session ?: return
         val current = item(id) ?: return
-        s.overlay.replace(current.withSize(current.size + delta))
+        val resized = current.withSize(current.size + delta)
+        s.overlay.replace(resized)
+        if (resized is TextItem) lastTextSize = resized.size
         changed()
+    }
+
+    /** The resize handle at the bottom right corner moved by ([dx], [dy]) points. Call [beginMove] first. */
+    fun resizeByHandle(id: String, dx: Float, dy: Float) {
+        val s = session ?: return
+        val current = item(id) as? SignatureItem ?: return
+        val width = SignatureGeometry.widthAfterHandleDrag(current.size, current.aspect, dx, dy)
+        s.overlay.replace(SignatureGeometry.resizedFromCorner(current, width), record = false)
+        changed()
+    }
+
+    /** A pinch on the selected signature. Call [beginMove] first. */
+    fun pinchSignature(id: String, factor: Float) {
+        val s = session ?: return
+        val current = item(id) as? SignatureItem ?: return
+        s.overlay.replace(SignatureGeometry.scaledAboutCenter(current, factor), record = false)
+        changed()
+    }
+
+    fun setSignatureInk(id: String, ink: SignatureInk) {
+        val s = session ?: return
+        val current = item(id) as? SignatureItem ?: return
+        if (current.ink == ink) return
+        s.overlay.replace(current.copy(ink = ink))
+        changed()
+    }
+
+    // Signatures
+
+    fun showSignatureScreen(screen: SignatureScreen) {
+        signatureScreen = screen
+        // Leaving the chooser or the pad without a choice leaves the tool as it was.
+    }
+
+    /** Arms the Signature tool with the chosen signature. The next tap on the page places it. */
+    fun chooseSignature(id: String) {
+        if (signatures.none { it.id == id }) return
+        activeSignatureId = id
+        tool = PdfTool.SIGNATURE
+        toolKept = false
+        signatureScreen = SignatureScreen.NONE
+    }
+
+    fun saveSignature(name: String, drawing: NormalizedSignature) {
+        viewModelScope.launch {
+            try {
+                val saved = withContext(Dispatchers.IO) { signatureStore.add(name, drawing) }
+                signatures = signatures + saved
+                chooseSignature(saved.id)
+            } catch (e: Exception) {
+                status = R.string.pdf_signature_save_failed
+            }
+        }
+    }
+
+    fun renameSignature(id: String, name: String) {
+        viewModelScope.launch {
+            val renamed = withContext(Dispatchers.IO) { signatureStore.rename(id, name) } ?: return@launch
+            signatures = signatures.map { if (it.id == id) renamed else it }
+        }
+    }
+
+    fun deleteSignature(id: String) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { signatureStore.delete(id) }
+            signatures = signatures.filterNot { it.id == id }
+            if (activeSignatureId == id) {
+                activeSignatureId = null
+                if (tool == PdfTool.SIGNATURE) tool = PdfTool.SELECT
+            }
+        }
     }
 
     fun delete(id: String) {
@@ -212,6 +482,9 @@ class PdfEditorViewModel(application: Application, private val documentId: Strin
                 val file = withContext(Dispatchers.IO) { s.saveCopy() }
                 status = R.string.pdf_saved
                 onDone(file)
+            } catch (e: MissingSignatureException) {
+                statusDetail = e.names.joinToString()
+                status = R.string.pdf_save_signature_missing
             } catch (e: Exception) {
                 status = R.string.pdf_save_failed
             } finally {
@@ -248,11 +521,20 @@ class PdfEditorViewModel(application: Application, private val documentId: Strin
 
     class Factory(private val application: Application, private val documentId: String) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T = PdfEditorViewModel(application, documentId) as T
+        override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T =
+            PdfEditorViewModel(application, documentId, extras.createSavedStateHandle()) as T
     }
 
     private companion object {
         /** About 64 MB of page pictures, a few pages at screen width. */
         const val CACHE_BYTES = 64 * 1024 * 1024
+        const val PREFS = "pdf_editor"
+        const val KEY_TEXT_SIZE = "last_text_size"
+        const val KEY_ZOOM = "view_zoom"
+        const val KEY_PAN = "view_pan"
+        const val KEY_PAGE = "view_page"
+        const val KEY_PAGE_FRACTION = "view_page_fraction"
+        const val KEY_PEN_HINT_SHOWN = "pen_hint_shown"
+        const val KEY_IMMERSIVE = "immersive"
     }
 }

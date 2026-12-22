@@ -27,6 +27,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
@@ -77,6 +78,8 @@ import dev.pfongkye.ideas.draw.DrawnStroke
 import dev.pfongkye.ideas.draw.PendingDrawing
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import org.junit.Test
 import dev.pfongkye.ideas.ai.AiException
 import dev.pfongkye.ideas.ai.LowMemoryReason
@@ -178,11 +181,20 @@ class ScreenshotTest {
             }
         }
 
-    private fun shoot(name: String, height: Int = 891, openDetails: Boolean = false, content: @Composable () -> Unit) {
+    /** Same as [shoot], in landscape: [width] by [height] dp with the font scaled by [fontScale]. */
+    private fun shootLandscape(name: String, fontScale: Float, width: Int = 800, height: Int = 360, content: @Composable () -> Unit) =
+        shoot(name, height, width = width) {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+                Box(Modifier.size(width.dp, height.dp)) { content() }
+            }
+        }
+
+    private fun shoot(name: String, height: Int = 891, openDetails: Boolean = false, width: Int? = null, content: @Composable () -> Unit) {
         assumeTrue(System.getProperty("screenshots") == "true")
         val dir = File(System.getProperty("screenshotDir")!!).apply { mkdirs() }
         for (lang in listOf("en", "fr")) {
-            RuntimeEnvironment.setQualifiers("+$lang-h${height}dp")
+            RuntimeEnvironment.setQualifiers("+$lang-${if (width != null) "w${width}dp-" else ""}h${height}dp")
             compose.setContent { IdeasTheme { content() } }
             // The disclosure state is saved, so the second language can start already open.
             val copy = if (lang == "en") "Copy" else "Copier"
@@ -910,6 +922,144 @@ class ScreenshotTest {
     fun pdfEditorOldAndroidMessage() = shootScaled("pdf-editor-old-android", 1.3f, height = 800) {
         PdfEditorContent(
             EditorUi("Inscription cantine 2026", pdfSizes, support = dev.pfongkye.ideas.pdf.PdfApiGate.FormSupport.DEVICE_TOO_OLD),
+            EditorActions(render = pdfRender),
+        )
+    }
+
+    private val pdfUxTitle = "Inscription cantine 2026"
+    private val pdfUxFields = dev.pfongkye.ideas.pdf.PdfApiGate.FormSupport.FIELDS
+
+    @Test
+    fun pdfEditorUxPortrait() = shootScaled("pdf-editor-portrait-font1.3", 1.3f, height = 780) {
+        PdfEditorContent(
+            EditorUi(pdfUxTitle, pdfSizes, items = pdfFlatItems, fields = pdfFields, support = pdfUxFields, canUndo = true, showHint = false),
+            EditorActions(render = pdfRender),
+        )
+    }
+
+    @Test
+    fun pdfEditorUxHint() = shootScaled("pdf-editor-hint-snackbar-font1.3", 1.3f, height = 780) {
+        PdfEditorContent(
+            EditorUi(pdfUxTitle, pdfSizes, items = pdfFlatItems, fields = pdfFields, support = pdfUxFields),
+            EditorActions(render = pdfRender),
+        )
+    }
+
+    @Test
+    fun pdfEditorUxLandscape() = shootLandscape("pdf-editor-landscape-font1.3", 1.3f) {
+        PdfEditorContent(
+            EditorUi(pdfUxTitle, pdfSizes, items = pdfFlatItems, fields = pdfFields, support = pdfUxFields, canUndo = true, showHint = false),
+            EditorActions(render = pdfRender),
+        )
+    }
+
+    @Test
+    fun pdfEditorUxSelected() = shootScaled("pdf-editor-selected-font1.3", 1.3f, height = 780) {
+        PdfEditorContent(
+            EditorUi(pdfUxTitle, pdfSizes, items = pdfFlatItems, fields = pdfFields, support = pdfUxFields, selectedId = "t2", canUndo = true, showHint = false),
+            EditorActions(render = pdfRender),
+        )
+    }
+
+    @Test
+    fun pdfEditorUxSelectedLandscape() = shootLandscape("pdf-editor-selected-landscape-font1.3", 1.3f) {
+        PdfEditorContent(
+            EditorUi(pdfUxTitle, pdfSizes, items = pdfFlatItems, fields = pdfFields, support = pdfUxFields, selectedId = "t1", tool = PdfTool.SIGNATURE, showHint = false),
+            EditorActions(render = pdfRender),
+        )
+    }
+
+    /** A flowing scribble in the unit box, standing for a real signature. */
+    private fun sampleSignature(id: String, name: String, phase: Float = 0f): dev.pfongkye.ideas.pdf.Signature {
+        val points = (0..60).flatMap { i ->
+            val t = i / 60f
+            val x = 0.05f + 0.9f * t
+            val y = 0.55f + 0.3f * kotlin.math.sin(t * 14f + phase) * (1f - t * 0.6f) - 0.25f * t
+            listOf(x, y.coerceIn(0.05f, 0.95f))
+        }
+        val underline = listOf(0.2f, 0.9f, 0.9f, 0.82f)
+        return dev.pfongkye.ideas.pdf.Signature(id, name, 3f, listOf(points, underline), 0L)
+    }
+
+    private val sampleSignatures = listOf(sampleSignature("s1", "Signature"), sampleSignature("s2", "Paraphe", phase = 2f))
+
+    /** Stands for the Ink canvas, which cannot load its native library here: paints a sample drawing with the page painter. */
+    private val padPlaceholder: @Composable () -> Unit = {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            drawIntoCanvas { canvas ->
+                val width = size.width * 0.8f
+                dev.pfongkye.ideas.pdf.OverlayPainter.drawSignature(
+                    canvas.nativeCanvas, sampleSignatures[0], size.width * 0.1f, size.height * 0.68f - width / 3f * 0.85f, width,
+                    dev.pfongkye.ideas.pdf.SignatureInk.BLACK.argb, 1f,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun signaturePad() = shootScaled("signature-pad-font1.3", 1.3f, height = 780) {
+        SignaturePadScreen(1, "Signature", {}, {}, {}, {}, padPlaceholder)
+    }
+
+    @Test
+    fun signaturePadLandscape() = shootLandscape("signature-pad-landscape-font1.3", 1.3f) {
+        SignaturePadScreen(1, "Signature", {}, {}, {}, {}, padPlaceholder)
+    }
+
+    @Test
+    fun signatureManager() = shootScaled("signature-manager-font1.3", 1.3f, height = 780) {
+        SignatureManagerScreen(sampleSignatures, {}, {}, { _, _ -> }, {})
+    }
+
+    private val placedSignature = dev.pfongkye.ideas.pdf.SignatureItem(
+        "sig1", 0, 300f, 296f, 150f, "s1", "Signature", 3f, dev.pfongkye.ideas.pdf.SignatureInk.BLUE,
+    )
+
+    @Test
+    fun signaturePlacedOnThePage() = shootScaled("signature-placed-font1.3", 1.3f, height = 780) {
+        PdfEditorContent(
+            EditorUi(
+                pdfUxTitle, pdfSizes, items = pdfFlatItems + placedSignature, fields = pdfFields, support = pdfUxFields,
+                selectedId = "sig1", canUndo = true, showHint = false, signatures = sampleSignatures,
+            ),
+            EditorActions(render = pdfRender),
+        )
+    }
+
+    /** Pen strokes are plain data, so they are shown without Ink: a circled option, a crossed out line, a short note. */
+    private val penStrokes = run {
+        fun ellipse(cx: Float, cy: Float, rx: Float, ry: Float) =
+            (0..24).flatMap { i -> val a = i * 2 * Math.PI / 24; listOf((cx + rx * Math.cos(a)).toFloat(), (cy + ry * Math.sin(a)).toFloat()) }
+        listOf(
+            dev.pfongkye.ideas.pdf.PenStrokeItem("pen1", 0, ellipse(160f, 311f, 28f, 16f), dev.pfongkye.ideas.pdf.PenColor.RED, 1.2f),
+            dev.pfongkye.ideas.pdf.PenStrokeItem("pen2", 0, listOf(120f, 262f, 300f, 266f), dev.pfongkye.ideas.pdf.PenColor.BLUE, 3f),
+            dev.pfongkye.ideas.pdf.PenStrokeItem(
+                "pen3", 0, listOf(130f, 380f, 140f, 360f, 150f, 395f, 162f, 362f, 172f, 392f, 184f, 366f, 200f, 384f, 216f, 372f),
+                dev.pfongkye.ideas.pdf.PenColor.BLUE, 1.2f,
+            ),
+        )
+    }
+
+    @Test
+    fun penOnThePage() = shootScaled("pen-strokes-font1.3", 1.3f, height = 780) {
+        PdfEditorContent(
+            EditorUi(
+                pdfUxTitle, pdfSizes, items = pdfFlatItems + penStrokes, fields = pdfFields, support = pdfUxFields,
+                tool = PdfTool.PEN, canUndo = true, showHint = false,
+                pen = dev.pfongkye.ideas.pdf.PenSettings(dev.pfongkye.ideas.pdf.PenWidth.THIN, dev.pfongkye.ideas.pdf.PenColor.BLUE),
+            ),
+            EditorActions(render = pdfRender),
+        )
+    }
+
+    @Test
+    fun penOnThePageLandscape() = shootLandscape("pen-strokes-landscape-font1.3", 1.3f) {
+        PdfEditorContent(
+            EditorUi(
+                pdfUxTitle, pdfSizes, items = pdfFlatItems + penStrokes, fields = pdfFields, support = pdfUxFields,
+                tool = PdfTool.PEN, canUndo = true, showHint = false,
+                pen = dev.pfongkye.ideas.pdf.PenSettings(dev.pfongkye.ideas.pdf.PenWidth.THICK, dev.pfongkye.ideas.pdf.PenColor.RED),
+            ),
             EditorActions(render = pdfRender),
         )
     }

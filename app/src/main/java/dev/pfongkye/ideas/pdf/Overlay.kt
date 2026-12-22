@@ -55,9 +55,39 @@ data class MarkItem(
     override fun withSize(size: Float) = copy(size = size.coerceIn(MIN_SIZE, MAX_SIZE))
 }
 
+/** The colors a signature can have on the page. */
+enum class SignatureInk(val argb: Int) {
+    BLACK(0xFF101828.toInt()),
+    BLUE(0xFF1A3FA8.toInt()),
+}
+
+/**
+ * A saved signature placed on a page. [size] is its width in points and the height follows from [aspect], so the
+ * ratio is locked. Only the id of the signature is stored here, never its strokes: `overlay.json` sits in the PDF
+ * folder that a backup copies, and signatures stay out of the backup (see [SignatureStore]). [label] is the name at
+ * the time of placing, used in the message when the signature is no longer stored.
+ */
+@Serializable
+@SerialName("signature")
+data class SignatureItem(
+    override val id: String,
+    override val page: Int,
+    override val x: Float,
+    override val y: Float,
+    override val size: Float,
+    val signatureId: String,
+    val label: String,
+    val aspect: Float,
+    val ink: SignatureInk = SignatureInk.BLACK,
+) : OverlayItem {
+    override fun movedTo(x: Float, y: Float) = copy(x = x, y = y)
+    override fun withSize(size: Float) = copy(size = size.coerceIn(SignatureGeometry.MIN_WIDTH, SignatureGeometry.MAX_WIDTH))
+}
+
 const val MIN_SIZE = 6f
 const val MAX_SIZE = 72f
-const val DEFAULT_TEXT_SIZE = 12f
+/** Printed labels of school forms are 7 to 8 pt, so 9 pt text fits on the lines next to them. */
+const val DEFAULT_TEXT_SIZE = 9f
 const val DEFAULT_MARK_SIZE = 14f
 
 /** A form edit remembered so that it can be replayed when the document is opened again (process death, rotation). */
