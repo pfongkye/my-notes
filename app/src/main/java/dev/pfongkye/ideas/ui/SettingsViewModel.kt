@@ -29,6 +29,8 @@ data class SettingsUiState(
     val onDeviceSpeechReady: Boolean = false,
     /** True when a model that can structure text and read images is installed. */
     val onDeviceModelReady: Boolean = false,
+    /** True when an installed model can read images. Checked apart from [onDeviceModelReady]. */
+    val onDeviceImageReady: Boolean = onDeviceModelReady,
     /** Installed models the user can pick for on-device image reading. */
     val imageModels: List<ImageModelOption> = emptyList(),
     /** The chosen model id, or null for automatic. Already null when the chosen model is no longer installed. */
@@ -45,7 +47,11 @@ data class SettingsUiState(
 
     /** Whether the on-device option of [capability] has an installed model to run. */
     fun onDeviceReady(capability: Capability) =
-        if (capability == Capability.SPEECH_TO_TEXT) onDeviceSpeechReady else onDeviceModelReady
+        when (capability) {
+            Capability.SPEECH_TO_TEXT -> onDeviceSpeechReady
+            Capability.STRUCTURING -> onDeviceModelReady
+            Capability.IMAGE_READING -> onDeviceImageReady
+        }
 }
 
 private val PRINTABLE_ASCII = 0x21..0x7E
@@ -131,6 +137,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             keySaved = Provider.entries.associateWith { secrets.has(it) },
             onDeviceSpeechReady = container.onDeviceSpeechReady(),
             onDeviceModelReady = container.onDeviceModelReady(),
+            onDeviceImageReady = imageModels.isNotEmpty(),
             imageModels = imageModels.map { ImageModelOption(it.id, it.displayName) },
             imageModelChoice = settings.onDeviceImageModelId?.takeIf { id -> imageModels.any { it.id == id } },
             pdfPages = settings.pdfPagesOnDevice,

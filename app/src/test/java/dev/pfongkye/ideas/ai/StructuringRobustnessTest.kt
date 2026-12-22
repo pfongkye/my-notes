@@ -278,8 +278,8 @@ class StructuringRobustnessTest {
 
     @Test
     fun truncationNoteFollowsTheCaptureLanguage() {
-        assertTrue(TruncationNote.forLanguage("fr-FR").startsWith("_Note : "))
-        assertTrue(TruncationNote.forLanguage(null).startsWith("_Note: "))
+        assertTrue(TruncationNote.forLanguage("fr-FR").startsWith("Note : "))
+        assertTrue(TruncationNote.forLanguage(null).startsWith("Note: "))
         assertNotEquals(TruncationNote.forLanguage("fr"), TruncationNote.forLanguage("en"))
         assertNotNull(File("src/main/assets/prompts/structure-ondevice-retry.v1.txt").takeIf { it.exists() })
     }

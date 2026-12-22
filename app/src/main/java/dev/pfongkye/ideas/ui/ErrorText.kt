@@ -64,4 +64,5 @@ private val simpleErrors = mapOf(
     "missing_audio" to R.string.error_missing_audio,
     "unexpected" to R.string.error_unexpected,
     "invalid_output" to R.string.error_invalid_output,
+    StoredError.STOPPED to R.string.error_stopped,
 )

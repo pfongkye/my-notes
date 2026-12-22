@@ -69,6 +69,7 @@ class CaptureRepositoryTest {
             object : ProcessingQueue {
                 override suspend fun enqueue(captureId: String) { queued += captureId }
                 override suspend fun retry(captureId: String) { retried += captureId }
+                override suspend fun stop(captureId: String) {}
             },
         )
     }
@@ -343,5 +344,60 @@ class CaptureRepositoryTest {
         assertEquals("Fresh S", after.card.summary)
         assertEquals(listOf(true, false), after.questions.sortedBy { it.position }.map { it.resolved })
         assertEquals(CaptureStatus.QUEUED, db.captureDao().getCapture(id)!!.status)
+    }
+
+    @Test
+    fun stop_failsAProcessingCaptureWithTheStoppedError() = runBlocking {
+        val id = repo.importCapture(emptyList(), drawings = listOf(drawing()))
+        db.captureDao().updateCaptureStatus(id, CaptureStatus.PROCESSING, null, 5)
+
+        repo.stop(id)
+
+        val capture = db.captureDao().getCapture(id)!!
+        assertEquals(CaptureStatus.FAILED, capture.status)
+        assertEquals(dev.pfongkye.ideas.ai.StoredError.encode(dev.pfongkye.ideas.ai.StoredError.STOPPED), capture.error)
+    }
+
+    @Test
+    fun stop_leavesAFinishedCaptureAlone() = runBlocking {
+        val id = repo.importCapture(emptyList(), drawings = listOf(drawing()))
+        db.captureDao().updateCaptureStatus(id, CaptureStatus.DONE, null, 5)
+
+        repo.stop(id)
+
+        val capture = db.captureDao().getCapture(id)!!
+        assertEquals(CaptureStatus.DONE, capture.status)
+        assertNull(capture.error)
+    }
+
+    @Test
+    fun aStoppedRunThatUnwindsLateWritesNeitherDoneNorACard() = runBlocking {
+        val id = repo.importCapture(emptyList(), drawings = listOf(drawing()))
+        val store = dev.pfongkye.ideas.ai.pipeline.RoomPipelineStore(context.filesDir, db.captureDao(), db.cardDao())
+        store.setStatus(id, CaptureStatus.PROCESSING, null)
+        repo.stop(id)
+
+        val draft = dev.pfongkye.ideas.ai.IdeaDraft("T", "S", "B", emptyList(), emptyList(), "structure.v1")
+        assertFalse(store.createCard(id, draft))
+        store.setStatus(id, CaptureStatus.DONE, null)
+
+        assertFalse(store.hasCard(id))
+        assertEquals(CaptureStatus.FAILED, db.captureDao().getCapture(id)!!.status)
+    }
+
+    @Test
+    fun aRetryAfterStopCanFinishNormally() = runBlocking {
+        val id = repo.importCapture(emptyList(), drawings = listOf(drawing()))
+        val store = dev.pfongkye.ideas.ai.pipeline.RoomPipelineStore(context.filesDir, db.captureDao(), db.cardDao())
+        store.setStatus(id, CaptureStatus.PROCESSING, null)
+        repo.stop(id)
+        // The next run sets PROCESSING first, as the pipeline does.
+        store.setStatus(id, CaptureStatus.PROCESSING, null)
+
+        val draft = dev.pfongkye.ideas.ai.IdeaDraft("T", "S", "B", emptyList(), emptyList(), "structure.v1")
+        assertTrue(store.createCard(id, draft))
+        store.setStatus(id, CaptureStatus.DONE, null)
+
+        assertEquals(CaptureStatus.DONE, db.captureDao().getCapture(id)!!.status)
     }
 }

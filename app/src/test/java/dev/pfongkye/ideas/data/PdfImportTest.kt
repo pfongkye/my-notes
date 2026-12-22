@@ -70,6 +70,7 @@ class PdfImportTest {
             object : ProcessingQueue {
                 override suspend fun enqueue(captureId: String) {}
                 override suspend fun retry(captureId: String) {}
+                override suspend fun stop(captureId: String) {}
             },
         )
     }

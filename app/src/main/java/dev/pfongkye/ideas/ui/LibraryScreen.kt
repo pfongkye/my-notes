@@ -6,6 +6,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -43,6 +44,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.pfongkye.ideas.R
+import dev.pfongkye.ideas.ai.pipeline.Progress
 import dev.pfongkye.ideas.data.CaptureStatus
 import dev.pfongkye.ideas.data.CaptureType
 import dev.pfongkye.ideas.data.CardStatus
@@ -66,6 +68,8 @@ fun LibraryScreen(
     onPlay: (CaptureItem) -> Unit,
     onRetry: (CaptureItem) -> Unit,
     onDelete: (CaptureItem) -> Unit,
+    progress: Map<String, Progress> = emptyMap(),
+    onStop: (CaptureItem) -> Unit = {},
 ) {
     Scaffold(
         topBar = {
@@ -100,9 +104,11 @@ fun LibraryScreen(
                     CaptureRow(
                         item = item,
                         queuedReason = queuedReason(item),
+                        progress = progress[item.id],
                         playing = playingId == item.id,
                         onPlay = { onPlay(item) },
                         onRetry = { onRetry(item) },
+                        onStop = { onStop(item) },
                         onDelete = { onDelete(item) },
                     )
                 }
@@ -181,9 +187,11 @@ private fun CardRow(card: CardListItem, onClick: () -> Unit) {
 private fun CaptureRow(
     item: CaptureItem,
     queuedReason: QueuedReason,
+    progress: Progress?,
     playing: Boolean,
     onPlay: () -> Unit,
     onRetry: () -> Unit,
+    onStop: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -207,11 +215,21 @@ private fun CaptureRow(
                 }
             }
             Text(captureStatusText(item, queuedReason, context), style = MaterialTheme.typography.bodySmall)
+            if (item.status == CaptureStatus.PROCESSING && progress != null) {
+                Text(progressText(context, progress), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+            }
             item.error?.let {
                 Text(storedErrorText(context, it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 storedErrorDetails(context, it)?.let { details -> TechnicalDetails(details) }
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Buttons wrap to a second line at large font sizes and on narrow screens.
+            FlowRow(
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (item.status == CaptureStatus.PROCESSING) {
+                    OutlinedButton(onClick = onStop) { Text(stringResource(R.string.action_stop_processing)) }
+                }
                 if (item.status == CaptureStatus.FAILED) {
                     Button(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
                 }

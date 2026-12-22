@@ -1,6 +1,7 @@
 package dev.pfongkye.ideas.ai.pipeline
 
 import dev.pfongkye.ideas.ai.AiException
+import dev.pfongkye.ideas.ai.Capability
 import dev.pfongkye.ideas.ai.CaptureContent
 import dev.pfongkye.ideas.ai.IdeaDraft
 import dev.pfongkye.ideas.ai.ImageContent
@@ -9,6 +10,9 @@ import dev.pfongkye.ideas.ai.Transcript
 import dev.pfongkye.ideas.data.CaptureStatus
 import dev.pfongkye.ideas.data.ExtractionKind
 import dev.pfongkye.ideas.data.MediaKind
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -72,29 +76,49 @@ class ProcessingPipeline(
     private val store: PipelineStore,
     private val providers: ProviderRegistry,
     private val speechLanguageTag: () -> String?,
+    private val progress: ProcessingProgress = ProcessingProgress(),
+    /** True when the step runs on the phone. Only labels the progress shown to the user. */
+    private val runsOnDevice: (Capability) -> Boolean = { false },
 ) {
+    private fun where(capability: Capability) = if (runsOnDevice(capability)) Where.DEVICE else Where.CLOUD
+
     /**
      * Runs the steps for [captureId]. [isLastAttempt] turns a retryable failure into a final one.
      */
     suspend fun run(captureId: String, isLastAttempt: Boolean = false): PipelineOutcome {
         store.setStatus(captureId, CaptureStatus.PROCESSING, null)
+        val reporter = ProgressReporter(captureId, progress)
         return try {
-            process(captureId)
+            withContext(reporter) { process(captureId) }
+            // A stop that arrived while the last step ran must not be followed by DONE.
+            currentCoroutineContext().ensureActive()
             store.setStatus(captureId, CaptureStatus.DONE, null)
             PipelineOutcome.Done
         } catch (e: CancellationException) {
             throw e
-        } catch (e: AiException.CloudBlocked) {
+        } catch (e: Exception) {
+            // A stopped run can fail with a plain exception while it unwinds from native code. It must not
+            // write FAILED or QUEUED over the status of a retry, nor ask for another attempt.
+            currentCoroutineContext().ensureActive()
+            handleError(captureId, e, isLastAttempt)
+        } finally {
+            // Done, failed, waiting, retrying or stopped: the step text is only for a job that is running.
+            // Only this run's own entry: after Stop and Retry the new run may already have written its step.
+            progress.clear(captureId, reporter.run)
+        }
+    }
+
+    private suspend fun handleError(captureId: String, e: Exception, isLastAttempt: Boolean): PipelineOutcome = when (e) {
+        is AiException.CloudBlocked -> {
             store.setStatus(captureId, CaptureStatus.QUEUED, null)
             PipelineOutcome.Waiting
-        } catch (e: AiException.ModelNotInstalled) {
+        }
+        is AiException.ModelNotInstalled -> {
             // A missing on-device model waits like a blocked cloud step: the capture stays queued until the model is installed.
             store.setStatus(captureId, CaptureStatus.QUEUED, null)
             PipelineOutcome.Waiting
-        } catch (e: Exception) {
-            val ai = e as? AiException ?: AiException.Unexpected(e)
-            handle(captureId, ai, isLastAttempt)
         }
+        else -> handle(captureId, e as? AiException ?: AiException.Unexpected(e), isLastAttempt)
     }
 
     private suspend fun handle(captureId: String, e: AiException, isLastAttempt: Boolean): PipelineOutcome {
@@ -157,6 +181,7 @@ class ProcessingPipeline(
             saved.none { it.kind == ExtractionKind.OCR && it.mediaId == id }
 
     private suspend fun transcribe(captureId: String, audio: StoredMedia, lang: String?, hasOtherContent: Boolean): String {
+        reportProgress(ProgressStep.Transcribing(), where(Capability.SPEECH_TO_TEXT))
         val transcript = providers.speechToText().transcribe(audio.file, lang)
         if (transcript.text.length < MIN_TRANSCRIPT_CHARS) {
             // A silent recording next to images is fine. A voice-only capture has nothing to work with.
@@ -172,6 +197,7 @@ class ProcessingPipeline(
     /** Invalid model output is retried once, like structuring. */
     private suspend fun readImage(item: StoredMedia, lang: String?): ImageContent {
         val reader = providers.imageReader()
+        reportProgress(ProgressStep.ReadingPage(), where(Capability.IMAGE_READING))
         return try {
             reader.read(item.file, item.mimeType, lang)
         } catch (e: AiException.InvalidOutput) {
@@ -182,6 +208,7 @@ class ProcessingPipeline(
     /** Invalid model output is retried once, with a different request for on-device models, then the capture fails (docs/design.md). */
     private suspend fun structure(content: CaptureContent): IdeaDraft {
         val structurer = providers.structurer()
+        reportProgress(ProgressStep.CreatingCard, where(Capability.STRUCTURING))
         val draft = try {
             structurer.structure(content)
         } catch (e: AiException.InvalidOutput) {
@@ -198,16 +225,16 @@ class ProcessingPipeline(
     }
 }
 
-/** Added to the body of a card whose structuring was cut short. Like the skipped-pages note, it is text in the card, in the capture language. */
+/** Added to the body of a card whose structuring was cut short. Like the skipped-pages note, it is text in the card, in the capture language. Card bodies are plain text, so the notes carry no Markdown emphasis. */
 object TruncationNote {
     fun forLanguage(lang: String?): String =
-        if (lang?.lowercase()?.startsWith("fr") == true) "_Note : la fiche peut être incomplète, le modèle a été interrompu ou le texte raccourci._"
-        else "_Note: this card may be incomplete, the model was cut off or the text was shortened._"
+        if (lang?.lowercase()?.startsWith("fr") == true) "Note : la fiche peut être incomplète, le modèle a été interrompu ou le texte raccourci."
+        else "Note: this card may be incomplete, the model was cut off or the text was shortened."
 }
 
 /** Added to the body of a card made from notes of a long document. The raw view keeps the full text. */
 object CondensedNote {
     fun forLanguage(lang: String?): String =
-        if (lang?.lowercase()?.startsWith("fr") == true) "_Note : un long document a été résumé. Le texte complet est dans la vue Brute._"
-        else "_Note: a long document was condensed. The full text is in the Raw view._"
+        if (lang?.lowercase()?.startsWith("fr") == true) "Note : un long document a été résumé. Le texte complet est dans la vue Brute."
+        else "Note: a long document was condensed. The full text is in the Raw view."
 }

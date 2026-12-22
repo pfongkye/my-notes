@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.pfongkye.ideas.IdeasApp
+import dev.pfongkye.ideas.ai.pipeline.Progress
 import dev.pfongkye.ideas.ai.Capability
 import dev.pfongkye.ideas.ai.Provider
 import dev.pfongkye.ideas.capture.CameraFiles
@@ -65,10 +66,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         .map { list -> list.filter { it.capture.status != CaptureStatus.DONE }.map { it.toItem() } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** What each running job is doing now. Lives in the container, so it survives a rotation. */
+    val progress: StateFlow<Map<String, Progress>> = container.progress.steps
+
+    fun stop(item: CaptureItem) {
+        viewModelScope.launch { container.captures.stop(item.id) }
+    }
+
     /** Only the AI steps this capture needs are checked, so an image-reading setting does not hold up a voice note. */
     fun queuedReason(item: CaptureItem): QueuedReason =
         queuedReason(container.settings, requiredCapabilities(item.mediaKinds), onDeviceReady = { capability ->
-            if (capability == Capability.SPEECH_TO_TEXT) container.onDeviceSpeechReady() else container.onDeviceModelReady()
+            when (capability) {
+                Capability.SPEECH_TO_TEXT -> container.onDeviceSpeechReady()
+                Capability.STRUCTURING -> container.onDeviceModelReady()
+                Capability.IMAGE_READING -> container.onDeviceImageModels().isNotEmpty()
+            }
         }) { provider: Provider ->
             container.secrets.has(provider)
         }

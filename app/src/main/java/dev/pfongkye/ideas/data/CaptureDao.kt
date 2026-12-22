@@ -88,6 +88,29 @@ abstract class CaptureDao {
     @Query("UPDATE capture SET status = :status, error = :error, updatedAt = :now WHERE id = :id")
     abstract suspend fun updateCaptureStatus(id: String, status: CaptureStatus, error: String?, now: Long)
 
+    /** Marks a capture FAILED only while it is QUEUED or PROCESSING, so a finished capture keeps its status. Returns the rows changed. */
+    @Query(
+        "UPDATE capture SET status = :failed, error = :error, updatedAt = :now " +
+            "WHERE id = :id AND status IN (:queued, :processing)",
+    )
+    abstract suspend fun failIfActive(
+        id: String,
+        error: String?,
+        now: Long,
+        failed: CaptureStatus = CaptureStatus.FAILED,
+        queued: CaptureStatus = CaptureStatus.QUEUED,
+        processing: CaptureStatus = CaptureStatus.PROCESSING,
+    ): Int
+
+    /** Sets DONE only while the capture is PROCESSING, so a stopped capture is not flipped back. Returns the rows changed. */
+    @Query("UPDATE capture SET status = :done, error = NULL, updatedAt = :now WHERE id = :id AND status = :processing")
+    abstract suspend fun doneIfProcessing(
+        id: String,
+        now: Long,
+        done: CaptureStatus = CaptureStatus.DONE,
+        processing: CaptureStatus = CaptureStatus.PROCESSING,
+    ): Int
+
     @Transaction
     open suspend fun finishVoice(
         captureId: String,

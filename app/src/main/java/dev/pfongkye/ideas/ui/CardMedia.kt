@@ -6,6 +6,9 @@ import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -146,15 +149,16 @@ internal fun SourceImages(source: CardSource?, onEditDrawing: (mediaId: String) 
             source.images.forEach { file ->
                 val bitmap = rememberBitmap(file.path, 320) { file.inputStream() }
                 Column {
-                    Box(modifier = Modifier.size(96.dp).clickable { enlarged = file.path }) {
-                        if (bitmap != null) {
-                            Image(
-                                bitmap = bitmap.asImageBitmap(),
-                                contentDescription = stringResource(R.string.card_image_description),
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        }
+                    if (bitmap != null) {
+                        FitThumbnail(
+                            bitmap = bitmap,
+                            contentDescription = stringResource(R.string.card_image_description),
+                            maxWidth = 192.dp,
+                            maxHeight = 96.dp,
+                            modifier = Modifier.clickable { enlarged = file.path },
+                        )
+                    } else {
+                        Box(modifier = Modifier.size(96.dp).clickable { enlarged = file.path })
                     }
                     source.drawings[file.path]?.let { mediaId ->
                         TextButton(onClick = { onEditDrawing(mediaId) }) { Text(stringResource(R.string.card_edit_drawing)) }
@@ -193,5 +197,31 @@ internal fun SourceImages(source: CardSource?, onEditDrawing: (mediaId: String) 
                 }
             }
         }
+    }
+}
+
+/** The whole image, never cropped: it keeps its aspect ratio inside a box of at most [maxWidth] by [maxHeight], on a light background. */
+@Composable
+internal fun FitThumbnail(
+    bitmap: android.graphics.Bitmap,
+    contentDescription: String?,
+    maxWidth: androidx.compose.ui.unit.Dp,
+    maxHeight: androidx.compose.ui.unit.Dp,
+    modifier: Modifier = Modifier,
+) {
+    val ratio = (bitmap.width.toFloat() / bitmap.height.coerceAtLeast(1)).coerceIn(0.2f, 5f)
+    Box(
+        modifier = modifier
+            .widthIn(max = maxWidth)
+            .heightIn(max = maxHeight)
+            .aspectRatio(ratio)
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        Image(
+            bitmap = bitmap.asImageBitmap(),
+            contentDescription = contentDescription,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxSize(),
+        )
     }
 }

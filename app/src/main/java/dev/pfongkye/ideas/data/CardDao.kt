@@ -55,6 +55,9 @@ abstract class CardDao {
     @Query("DELETE FROM question WHERE cardId = :cardId")
     abstract suspend fun clearQuestions(cardId: String)
 
+    @Query("SELECT status FROM capture WHERE id = :id")
+    abstract suspend fun captureStatus(id: String): CaptureStatus?
+
     /**
      * Creates the card for a capture in one transaction. Returns false, and writes nothing, when
      * the capture already has a card, so an existing card is never overwritten (R4.3).
@@ -65,8 +68,11 @@ abstract class CardDao {
         captureId: String,
         tags: List<String>,
         questions: List<String>,
+        onlyWhileProcessing: Boolean = false,
     ): Boolean {
         if (cardCountForCapture(captureId) > 0) return false
+        // A run that was stopped may still reach this point while it unwinds. No card for a stopped capture.
+        if (onlyWhileProcessing && captureStatus(captureId) != CaptureStatus.PROCESSING) return false
         insertCard(card)
         insertCardCapture(CardCaptureEntity(card.id, captureId))
         replaceTags(card.id, tags)
@@ -160,4 +166,15 @@ abstract class CardDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun upsertExtraction(extraction: ExtractionEntity)
+
+    /** Stores a reading of an image in one transaction: a crash cannot leave the text without its diagram, or the old reading beside the new one. */
+    @Transaction
+    open suspend fun replaceImageReading(
+        mediaId: String,
+        extractions: List<ExtractionEntity>,
+        dropped: List<ExtractionKind>,
+    ) {
+        extractions.forEach { upsertExtraction(it) }
+        deleteExtractionsOfKinds(mediaId, dropped)
+    }
 }

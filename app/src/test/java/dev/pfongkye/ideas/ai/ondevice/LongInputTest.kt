@@ -7,6 +7,7 @@ import dev.pfongkye.ideas.ai.Prompt
 import dev.pfongkye.ideas.ai.PromptLoader
 import dev.pfongkye.ideas.ai.PromptNames
 import dev.pfongkye.ideas.ai.pipeline.CondensedNote
+import dev.pfongkye.ideas.ai.pipeline.TruncationNote
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -25,7 +26,7 @@ class LongInputTest {
 
     private val sent = mutableListOf<String>()
 
-    private fun structurer(reply: () -> String = { DRAFT_JSON }, condenseReply: (Int) -> String = { "- note $it" }): OnDeviceStructurer {
+    private fun structurer(reply: () -> String = { DRAFT_JSON }, condenseReply: (Int) -> String = { "- note $it" }, diagnostics: (String) -> Unit = {}): OnDeviceStructurer {
         val store = ModelStore(tempDir())
         store.modelDir(model).mkdirs()
         store.installedFile(model).writeBytes(ByteArray(10))
@@ -40,7 +41,7 @@ class LongInputTest {
                 override fun close() = Unit
             }
         }
-        return OnDeviceStructurer(ModelCatalogue(listOf(model)), store, runtime, FilePrompts())
+        return OnDeviceStructurer(ModelCatalogue(listOf(model)), store, runtime, FilePrompts(), diagnostics)
     }
 
     private fun page(n: Int, chars: Int) = "Page $n: " + "word ".repeat(chars / 5)
@@ -188,12 +189,15 @@ class LongInputTest {
     }
 
     @Test
-    fun aRetryThatCannotFitKeepsTheFirstCard() = runTest {
+    fun aRetryThatFailsKeepsTheFirstCardAndLogsWhy() = runTest {
         var calls = 0
+        val lines = mutableListOf<String>()
         val input = CaptureContent("hello", "en")
-        val draft = structurer(reply = { if (calls++ == 0) "{\"title\":\"T\",\"summary\":\"cut" else error("engine failed") }).structure(input)
+        val draft = structurer(reply = { if (calls++ == 0) "{\"title\":\"T\",\"summary\":\"cut" else error("engine failed") }, diagnostics = { lines += it }).structure(input)
         assertTrue(draft.truncated)
         assertEquals("T", draft.title)
+        assertTrue(lines.toString(), lines.any { it.contains("retry failed") && it.contains("Unexpected") })
+        assertTrue(lines.none { it.contains("engine failed") })
     }
 
     @Test
@@ -206,6 +210,9 @@ class LongInputTest {
     fun condensedNoteIsLocalised() {
         assertTrue(CondensedNote.forLanguage("fr-FR").contains("Brute"))
         assertTrue(CondensedNote.forLanguage(null).contains("Raw view"))
+        for (note in listOf(CondensedNote.forLanguage("fr"), CondensedNote.forLanguage("en"), TruncationNote.forLanguage("fr"), TruncationNote.forLanguage("en"))) {
+            assertTrue(note, note.none { it == '_' || it == '*' })
+        }
     }
 
     @Test

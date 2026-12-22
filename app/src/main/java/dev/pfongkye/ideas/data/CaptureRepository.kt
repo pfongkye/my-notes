@@ -2,6 +2,7 @@ package dev.pfongkye.ideas.data
 
 import android.content.Context
 import android.net.Uri
+import dev.pfongkye.ideas.ai.StoredError
 import dev.pfongkye.ideas.ai.pipeline.ProcessingQueue
 import dev.pfongkye.ideas.draw.DrawingFiles
 import dev.pfongkye.ideas.draw.PendingDrawing
@@ -280,6 +281,17 @@ class CaptureRepository(
     suspend fun retry(captureId: String) {
         dao.updateCaptureStatus(captureId, CaptureStatus.QUEUED, null, System.currentTimeMillis())
         queue.retry(captureId)
+    }
+
+    /**
+     * Stops processing of a capture. The job is cancelled, then the capture is marked FAILED with the "stopped"
+     * error, but only while it is QUEUED or PROCESSING: a capture that just finished keeps its status. The
+     * cancelled worker may still be unwinding, so the pipeline store writes DONE and the card only while the
+     * capture is PROCESSING. What it saved before stays, so Retry resumes there. Files are untouched.
+     */
+    suspend fun stop(captureId: String) {
+        queue.stop(captureId)
+        dao.failIfActive(captureId, StoredError.encode(StoredError.STOPPED), System.currentTimeMillis())
     }
 
     /** Queues captures left unprocessed when the app last stopped. Safe to call repeatedly. */
