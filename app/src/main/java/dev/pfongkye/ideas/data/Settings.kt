@@ -56,6 +56,11 @@ class Settings(context: Context) : AiConfig, ModelPrefs, LoadMarker {
         get() = prefs.getBoolean(KEY_ON_DEVICE_ONLY, false)
         set(value) = prefs.edit { putBoolean(KEY_ON_DEVICE_ONLY, value) }
 
+    /** OpenRouter only: route to endpoints that do not collect data. On by default. */
+    override var openRouterDenyDataCollection: Boolean
+        get() = prefs.getBoolean(KEY_OPENROUTER_DENY_DATA, true)
+        set(value) = prefs.edit { putBoolean(KEY_OPENROUTER_DENY_DATA, value) }
+
     override fun mode(capability: Capability): ProcessingMode =
         ProcessingMode.entries.firstOrNull { it.name == prefs.getString(modeKey(capability), null) }
             ?: ProcessingMode.CLOUD
@@ -64,11 +69,14 @@ class Settings(context: Context) : AiConfig, ModelPrefs, LoadMarker {
         prefs.edit { putString(modeKey(capability), mode.name) }
 
     override fun provider(capability: Capability): Provider =
-        Provider.entries.firstOrNull { it.name == prefs.getString(providerKey(capability), null) }
-            ?: Provider.GEMINI
+        Provider.fromName(prefs.getString(providerKey(capability), null))
 
     fun setProvider(capability: Capability, provider: Provider) =
         prefs.edit { putString(providerKey(capability), provider.name) }
+
+    /** The built-in model of [capability] for [provider], from the `ai_defaults` resources. */
+    fun defaultModel(capability: Capability, provider: Provider): String =
+        appContext.getString(defaultModelRes(capability, provider))
 
     override fun model(capability: Capability, provider: Provider): String =
         prefs.getString(modelKey(capability, provider), null)?.takeIf { it.isNotBlank() }
@@ -128,9 +136,15 @@ class Settings(context: Context) : AiConfig, ModelPrefs, LoadMarker {
             Capability.STRUCTURING -> R.string.ai_default_model_openai_structuring
             Capability.IMAGE_READING -> R.string.ai_default_model_openai_image_reading
         }
+        Provider.OPENROUTER -> when (capability) {
+            Capability.SPEECH_TO_TEXT -> R.string.ai_default_model_openrouter_speech_to_text
+            Capability.STRUCTURING -> R.string.ai_default_model_openrouter_structuring
+            Capability.IMAGE_READING -> R.string.ai_default_model_openrouter_image_reading
+        }
     }
 
     private companion object {
+        const val KEY_OPENROUTER_DENY_DATA = "openrouter_deny_data_collection"
         const val KEY_ON_DEVICE_ONLY = "on_device_only"
         const val KEY_SPEECH_LANGUAGE = "speech_language"
         const val KEY_IMAGE_MODEL = "ondevice_image_model"

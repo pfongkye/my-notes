@@ -135,7 +135,7 @@ class ScreenshotTest {
         structuring = CapabilityState(ProcessingMode.CLOUD, Provider.OPENAI, "gpt-5.4-mini"),
         keySaved = mapOf(Provider.GEMINI to true, Provider.OPENAI to false),
     )
-    private val noActions = SettingsActions({}, {}, {}, {}, { _, _ -> }, { _, _ -> }, { _, _ -> }, {}, { _, _ -> }, {}, {}, {}, {})
+    private val noActions = SettingsActions({}, {}, {}, {}, { _, _ -> }, {}, {}, {})
 
     /** A synthetic picture, so the thumbnails have something to show without bundling a photo. */
     private fun picture(name: String, color: Int): File {
@@ -1194,6 +1194,41 @@ class ScreenshotTest {
             BackupUiState(folder = keptFolder, backups = sampleBackups, lastBackupAt = 1_776_000_000_000, remind = true),
             backupActions,
         )
+    }
+
+    @Test
+    fun providersKeys() = shootScaled("keys", 1.3f, height = 1450) {
+        ProvidersScreen(ProvidersFixtures.keysOnly, ProvidersActions())
+    }
+
+    @Test
+    fun providersSteps() = shootScaled("steps", 1.3f, height = 3000) {
+        ProvidersScreen(ProvidersFixtures.base, ProvidersActions())
+    }
+
+    @Test
+    fun providersPicker() = shootScaled("model-picker", 1.3f, height = 2350) {
+        ProvidersScreen(ProvidersFixtures.base.copy(steps = ProvidersFixtures.base.steps.drop(1).take(1)), ProvidersActions(), pickersOpen = true)
+    }
+
+    @Test
+    fun providersBrowser() = shootScaled("openrouter-browser", 1.3f, height = 1000) {
+        ProvidersScreen(ProvidersFixtures.base.copy(browser = ProvidersFixtures.browser), ProvidersActions())
+    }
+
+    @Test
+    fun providersUnavailable() = shootScaled("not-available", 1.3f, height = 1600) {
+        ProvidersScreen(ProvidersFixtures.unavailable, ProvidersActions())
+    }
+
+    @Test
+    fun providersKeyTestSuccess() = shootScaled("key-test-success", 1.3f, height = 1500) {
+        ProvidersScreen(ProvidersFixtures.keyOk, ProvidersActions())
+    }
+
+    @Test
+    fun providersKeyTestFailure() = shootScaled("key-test-failure", 1.3f, height = 1600) {
+        ProvidersScreen(ProvidersFixtures.keyFailed, ProvidersActions())
     }
 
     @Test

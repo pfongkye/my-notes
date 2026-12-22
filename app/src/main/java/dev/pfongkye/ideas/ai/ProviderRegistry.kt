@@ -6,6 +6,10 @@ import dev.pfongkye.ideas.ai.gemini.GeminiStructurer
 import dev.pfongkye.ideas.ai.openai.OpenAiImageReader
 import dev.pfongkye.ideas.ai.openai.OpenAiSpeechToText
 import dev.pfongkye.ideas.ai.openai.OpenAiStructurer
+import dev.pfongkye.ideas.ai.ondevice.AudioDecoder
+import dev.pfongkye.ideas.ai.openrouter.OpenRouterImageReader
+import dev.pfongkye.ideas.ai.openrouter.OpenRouterSpeechToText
+import dev.pfongkye.ideas.ai.openrouter.OpenRouterStructurer
 
 interface ProviderRegistry {
     /**
@@ -27,12 +31,14 @@ class SettingsProviderRegistry(
     private val onDeviceSpeechToText: SpeechToText,
     private val onDeviceStructurer: Structurer,
     private val onDeviceImageReader: ImageReader,
+    private val audioDecoder: AudioDecoder,
 ) : ProviderRegistry {
     override fun speechToText(): SpeechToText {
         if (config.mode(Capability.SPEECH_TO_TEXT) == ProcessingMode.ON_DEVICE) return onDeviceSpeechToText
         return when (config.provider(Capability.SPEECH_TO_TEXT)) {
             Provider.GEMINI -> GeminiSpeechToText(gateway, config, prompts)
             Provider.OPENAI -> OpenAiSpeechToText(gateway, config)
+            Provider.OPENROUTER -> OpenRouterSpeechToText(gateway, config, audioDecoder)
         }
     }
 
@@ -41,6 +47,7 @@ class SettingsProviderRegistry(
         return when (config.provider(Capability.STRUCTURING)) {
             Provider.GEMINI -> GeminiStructurer(gateway, config, prompts)
             Provider.OPENAI -> OpenAiStructurer(gateway, config, prompts)
+            Provider.OPENROUTER -> OpenRouterStructurer(gateway, config, prompts)
         }
     }
 
@@ -49,6 +56,7 @@ class SettingsProviderRegistry(
         return when (config.provider(Capability.IMAGE_READING)) {
             Provider.GEMINI -> GeminiImageReader(gateway, config, prompts)
             Provider.OPENAI -> OpenAiImageReader(gateway, config, prompts)
+            Provider.OPENROUTER -> OpenRouterImageReader(gateway, config, prompts)
         }
     }
 }

@@ -34,12 +34,41 @@ class CloudGateway(
             throw AiException.CloudBlocked("This step is set to run on the device, not in the cloud")
         }
         val key = secrets.get(provider)?.takeIf { it.isNotBlank() } ?: throw AiException.MissingApiKey(provider)
-        val request = try {
-            build(key)
-        } catch (e: Exception) {
-            // Deliberately drops the exception: OkHttp can put a rejected header value (the key) in its message.
-            throw AiException.Unexpected(IllegalStateException("Could not build the request"))
+        return run(buildRequest(build, key))
+    }
+
+    /**
+     * A request that carries no capture content and needs no key: the public model list. It is refused while
+     * "Privacy: on-device only" is on, because that switch means no request leaves the phone. The capability modes do
+     * not apply, so the list can be read while a step is set to the device. Callers serve the cache instead.
+     */
+    suspend fun sendPublic(request: Request): CloudResponse {
+        if (config.onDeviceOnly) {
+            throw AiException.CloudBlocked("On-device only is on, so nothing is sent to the cloud")
         }
+        return run(request)
+    }
+
+    /**
+     * A key check: one authenticated request to a metadata endpoint, with no capture content. Refused while
+     * "Privacy: on-device only" is on. Not tied to a capability mode, because the key belongs to the provider.
+     */
+    suspend fun sendKeyTest(provider: Provider, build: (apiKey: String) -> Request): CloudResponse {
+        if (config.onDeviceOnly) {
+            throw AiException.CloudBlocked("On-device only is on, so nothing is sent to the cloud")
+        }
+        val key = secrets.get(provider)?.takeIf { it.isNotBlank() } ?: throw AiException.MissingApiKey(provider)
+        return run(buildRequest(build, key))
+    }
+
+    private fun buildRequest(build: (apiKey: String) -> Request, key: String): Request = try {
+        build(key)
+    } catch (e: Exception) {
+        // Deliberately drops the exception: OkHttp can put a rejected header value (the key) in its message.
+        throw AiException.Unexpected(IllegalStateException("Could not build the request"))
+    }
+
+    private suspend fun run(request: Request): CloudResponse {
         val response = execute(request)
         response.use {
             if (it.isSuccessful) return CloudResponse(it.code, it.body.string())

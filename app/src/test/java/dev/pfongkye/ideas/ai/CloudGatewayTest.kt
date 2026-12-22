@@ -135,6 +135,7 @@ class CloudGatewayTest {
         val reader: ImageReader = when (provider) {
             Provider.GEMINI -> dev.pfongkye.ideas.ai.gemini.GeminiImageReader(gatewayFor(config), config, FakePromptLoader(), base)
             Provider.OPENAI -> dev.pfongkye.ideas.ai.openai.OpenAiImageReader(gatewayFor(config), config, FakePromptLoader(), base)
+            Provider.OPENROUTER -> dev.pfongkye.ideas.ai.openrouter.OpenRouterImageReader(gatewayFor(config), config, FakePromptLoader(), base)
         }
         val e = expectFailure { reader.read(imageFile(), "image/jpeg", null) }
         val count = server.requestCount
@@ -176,7 +177,7 @@ class CloudGatewayTest {
     @Test
     fun registry_speechOnDeviceUsesTheDeviceImplementation_evenWithThePrivacySwitch() {
         val config = FakeConfig(onDeviceOnly = true, modes = mutableMapOf(Capability.SPEECH_TO_TEXT to ProcessingMode.ON_DEVICE))
-        val registry = SettingsProviderRegistry(config, gatewayFor(config), FakePromptLoader(), NoSpeech, NoStructurer, NoReader)
+        val registry = SettingsProviderRegistry(config, gatewayFor(config), FakePromptLoader(), NoSpeech, NoStructurer, NoReader, NoDecoder)
         assertTrue(registry.speechToText() === NoSpeech)
         config.modes[Capability.SPEECH_TO_TEXT] = ProcessingMode.CLOUD
         assertTrue(registry.speechToText() is dev.pfongkye.ideas.ai.gemini.GeminiSpeechToText)
@@ -194,7 +195,7 @@ class CloudGatewayTest {
         val reader = object : ImageReader {
             override suspend fun read(file: java.io.File, mimeType: String, lang: String?) = throw AiException.ModelNotInstalled(Capability.IMAGE_READING)
         }
-        val registry = SettingsProviderRegistry(config, gatewayFor(config), FakePromptLoader(), NoSpeech, structurer, reader)
+        val registry = SettingsProviderRegistry(config, gatewayFor(config), FakePromptLoader(), NoSpeech, structurer, reader, NoDecoder)
         assertTrue(registry.structurer() === structurer)
         assertTrue(registry.imageReader() === reader)
         config.modes[Capability.STRUCTURING] = ProcessingMode.CLOUD
@@ -216,4 +217,8 @@ private object NoStructurer : Structurer {
 
 private object NoReader : ImageReader {
     override suspend fun read(file: java.io.File, mimeType: String, lang: String?): ImageContent = error("not used")
+}
+
+private object NoDecoder : dev.pfongkye.ideas.ai.ondevice.AudioDecoder {
+    override fun decode(file: java.io.File): dev.pfongkye.ideas.ai.ondevice.PcmAudio = error("not used")
 }

@@ -40,6 +40,16 @@ Room schema v2 adds `card`, `card_capture`, `tag`, `card_tag`, `question` and `e
 
 Deviations from the model below: `capture.card_id` does not exist, the link is the `card_capture` table; `media.sha256` is not stored; `extraction` is keyed by capture and kind and holds the model name and language.
 
+### Providers and models screen
+`ui/ProvidersScreen.kt` (opened from Settings, `Route.Providers`), `ProvidersViewModel` and `ProvidersPresentation` (plain state classes, so the composable has no view model). Parts:
+- **Keys.** One card per provider: save, remove and "Test key". `KeyTester` makes one request through `CloudGateway.sendKeyTest`: OpenRouter `GET /api/v1/key`, OpenAI `GET /v1/models`, Gemini `GET /v1beta/models?pageSize=1`. 401 and 403 (and 400 for Gemini) mean rejected. The result holds no key and no body.
+- **Steps.** One card per cloud step with the provider choice, the current model, a picker and the disclosure of what leaves the phone. The picker lists the recommended models, the custom id field and Reset. A step set to on-device only shows a note.
+- **Support matrix.** `ProviderSupport` maps each provider to the steps it can do. Today every provider does every step, because OpenRouter speech goes through `/api/v1/audio/transcriptions` (`OpenRouterSpeechToText`: `AudioDecoder`, `AudioChunker` clips of 120 s, `Wav.encode`, `TranscriptMerge`). A step with an unsupported provider would show "not available" in the UI.
+- **Warnings.** `ModelKnowledge` checks the model against the step. For OpenRouter it uses the catalogue modalities, for Gemini and OpenAI it guesses from the id. A warning never blocks saving.
+- **Recommended models.** `assets/models/cloud-recommended.json` (id, name, step, provider, reason, date checked), read by `CloudRecommended`. Unknown entries are dropped, so an older app reads a newer file. Ids are data, not constants.
+- **Catalogue and cache.** `OpenRouterModelList` reads the public `GET /api/v1/models` (and `?output_modalities=transcription` for speech) through `CloudGateway.sendPublic`, and stores it in the app cache directory as `models-text.json` and `models-transcription.json` with the fetch time. It is served from the file when younger than 24 hours or when a refresh fails (the UI then says it may be out of date). While "Privacy: on-device only" is on, only the file is served.
+- **Registry.** `SettingsProviderRegistry` picks Gemini, OpenAI or OpenRouter classes per step from `AiConfig.provider` and `AiConfig.model`. OpenRouter requests carry `provider.data_collection: deny` when the setting is on.
+
 ### UI (M2)
 Single activity with a small sealed `Route` (Library, Settings, CardDetail) saved with `rememberSaveable`, no navigation library. The library shows cards newest first plus captures without a card (queued, processing, failed with Retry). Card detail has a Structured and Raw toggle and an edit mode. Saving writes only the changed fields and records their names in `userEditedFields`. The headset and language cards moved from the home screen into Settings. Deleting a card also deletes its source recording (R9.3).
 

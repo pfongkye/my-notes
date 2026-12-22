@@ -142,6 +142,20 @@ M3 status: R8.2 and R8.4 are built, and R8.1 for speech-to-text, image reading a
 - R11.16 Signatures stay on the phone: they live in `noBackupFilesDir/pdf-signatures/`, outside the PDF module folder, are not in the backup, and are never sent to the cloud or an AI call. `overlay.json` only holds a signature id, colour, position and width. The manager says so: "Les signatures restent sur ce téléphone et ne sont pas incluses dans la sauvegarde".
 - R11.17 Freehand pen (pdf-editor-ux part 4): the Stylo (Pen) tool draws on the page with the finger: circle an option, cross out, write a short note, sign without a saved signature. A toolbar shows while it is armed: two widths, three colours (black, blue, red) and an eraser. While it is armed one finger draws and two fingers scroll or zoom (a one-time hint says so). A stroke is one undo step, and the eraser removes a whole stroke (one undo step) touched within about 24 dp of its line. Strokes are stored in page points in `overlay.json` (unlike signatures, which are kept outside it), so they stay on the same spot of the page when zooming or turning the phone, and a saved copy draws them with the other items. An `overlay.json` written before strokes existed loads unchanged.
 
+### R12 Providers and models
+Built, device test pending: only JVM tests and Robolectric screenshots ran, and nothing was run against the real OpenRouter, Gemini or OpenAI.
+
+- R12.1 Settings > "Providers and models" is one screen for the cloud keys and for the provider and model of each cloud step (speech-to-text, structuring, image reading). A step set to On-device in Settings shows a note and no provider choice.
+- R12.2 Each step can use Gemini, OpenAI or OpenRouter. No step is unsupported by a provider today. The screen reads the support matrix (`ProviderSupport`) and says so when a future provider cannot do a step.
+- R12.3 The model of each step and provider is a setting. The screen lists a few recommended models first (balanced, cheap, best, with the date they were checked), a field for any other model id, and Reset to the default. The old defaults still apply when nothing is chosen.
+- R12.4 A model that does not fit its step (no image input, not a text model, not a speech model, a speech-only model used for text) gets a warning. The choice is still saved and never blocked.
+- R12.5 OpenRouter is a provider with its own key. Structuring and image reading use chat completions. Speech-to-text uses `/api/v1/audio/transcriptions`, with the recording cut into WAV clips of 120 seconds.
+- R12.6 Each saved key has a "Test key" button. It sends one metadata request that carries no capture content and shows valid, rejected, offline or provider problem. It is refused while "Privacy: on-device only" is on.
+- R12.7 For OpenRouter, "Browse models" lists the live catalogue for the step, with search, price per million tokens, context size and the time it was read. It is kept in a file, works offline from that file, and is refreshed on demand or after a day. While "Privacy: on-device only" is on, the saved list is shown and no request is made.
+- R12.8 A setting, on by default, asks OpenRouter to use only endpoints that do not store or train on prompts (`data_collection: deny`). Some models then have no endpoint and fail with an error. The user can turn it off.
+- R12.9 Provider and model choices, the data setting and keys are not in backups.
+- R12.10 AWS Bedrock is not offered (see `decisions.md`).
+
 ## Non-functional requirements
 - N1 Time from trigger to recording: under 2 seconds on a mid-range phone.
 - N2 Search results appear in under 500 ms for 5,000 cards.
