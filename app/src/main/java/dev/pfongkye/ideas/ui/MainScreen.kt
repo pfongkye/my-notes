@@ -39,6 +39,7 @@ import dev.pfongkye.ideas.R
 import dev.pfongkye.ideas.capture.RecorderState
 import dev.pfongkye.ideas.capture.RecordingService
 import dev.pfongkye.ideas.data.LanguageChoice
+import dev.pfongkye.ideas.backupspike.BackupSpikeRoute
 import dev.pfongkye.ideas.modules.AppModule
 import dev.pfongkye.ideas.modules.ModuleTabs
 import kotlinx.coroutines.delay
@@ -64,6 +65,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
         route = when (route) {
             Route.Models -> Route.Settings
             Route.Modules -> Route.Settings
+            Route.BackupSpike -> Route.Settings
             else -> Route.Library
         }
     }
@@ -188,6 +190,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                     onBack = { route = Route.Library },
                     onOpenModels = { route = Route.Models },
                     onOpenModules = { route = Route.Modules },
+                    onOpenBackupSpike = { route = Route.BackupSpike },
                     onOnDeviceOnly = settingsViewModel::setOnDeviceOnly,
                     onMode = settingsViewModel::setMode,
                     onProvider = settingsViewModel::setProvider,
@@ -235,6 +238,8 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
             onBack = { route = Route.Settings },
         )
         }
+
+        Route.BackupSpike -> BackupSpikeRoute(onBack = { route = Route.Settings })
 
         Route.Models -> {
             val modelsViewModel: ModelsViewModel = viewModel()

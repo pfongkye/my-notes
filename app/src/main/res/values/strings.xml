@@ -382,4 +382,27 @@
     <string name="error_details_attempt_first">first attempt</string>
     <string name="error_details_attempt_retry">second attempt (shorter)</string>
     <string name="error_details_invalid_output">Reply: %1$d characters, ends with a closing brace: %2$s\nEstimated tokens: %3$d in, %4$d out\nInput: %5$d characters\nAttempt: %6$s\nStart: %7$s\nEnd: %8$s</string>
+
+    <!-- Backup spike (experimental, see docs/backup-design.md). Remove with the backupspike package. -->
+    <string name="settings_open_backup_spike">Backup (experimental)</string>
+    <string name="backup_spike_title">Backup (experimental)</string>
+    <string name="backup_spike_intro">A test of saving files to a folder you choose, for example in Google Drive. It writes two test files and reads them back. It does not touch your notes and sends nothing anywhere else.</string>
+    <string name="backup_spike_choose">Choose a folder</string>
+    <string name="backup_spike_no_folder">No folder chosen yet.</string>
+    <string name="backup_spike_provider">Folder provided by</string>
+    <string name="backup_spike_permission_kept">Access kept: the app may still write here.</string>
+    <string name="backup_spike_permission_lost">Access lost: choose the folder again.</string>
+    <string name="backup_spike_listing_ok">The folder can be listed.</string>
+    <string name="backup_spike_listing_failed">The folder could not be listed.</string>
+    <string name="backup_spike_write">Write test files</string>
+    <string name="backup_spike_verify">Read back and check</string>
+    <string name="backup_spike_writing">Writing: %1$s of %2$s MB</string>
+    <string name="backup_spike_verifying">Reading: %1$s of %2$s MB</string>
+    <string name="backup_spike_write_result">Written: %1$s MB at %2$s MB/s.</string>
+    <string name="backup_spike_verify_result">Read back at %1$s MB/s.</string>
+    <string name="backup_spike_hash_ok">Both files match (SHA-256).</string>
+    <string name="backup_spike_hash_bad">A file differs from what was written (SHA-256).</string>
+    <string name="backup_spike_error_folder">Could not use the folder.</string>
+    <string name="backup_spike_error_write">Writing failed.</string>
+    <string name="backup_spike_error_verify">Reading back failed.</string>
 </resources>

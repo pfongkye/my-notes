@@ -28,6 +28,8 @@ Status: M0 (project setup), M1 (voice capture), M2 (cloud processing and idea ca
 - Modules (M8 step 1): Settings > Modules has a switch for optional modules, starting with "PDF forms". With none on, the app is unchanged. With one on, a bottom bar shows Notes and the module on top-level screens only. Recording, widget, tile, headset and share target stay with Notes. Screenshots in `docs/pr-screenshots/modules/`. Device test pending.
 - PDF forms (M8 step 2): with the module on, the Forms tab lists your PDFs. Open one from the picker, or share a single PDF to the app and choose Forms (the app asks Notes or Forms each time). Add text, today's date (dd/MM/yyyy), ticks and crosses anywhere with undo and redo, and fill real form fields on Android 15 (or Android 14 with a recent system update). "Save a copy" never changes the original; the copy can be shared or saved elsewhere. Text added on top is drawn into the copy as a 150 dpi picture of each page, so that copy is larger and its text is not selectable; a copy with only form fields filled keeps the PDF as it is. Everything stays on the phone: no network, nothing sent to the AI. Settings > Modules deletes all PDF data. Not in this version: signature, voice filling, "My details". Screenshots in `docs/pr-screenshots/pdf-forms/`. Never run on a phone or emulator: device test pending.
 
+- Backup (design and spike): `docs/backup-design.md` compares ways to save the library to Google Drive and other clouds. Settings > "Sauvegarde (expérimental)" tests writing to a folder you pick; it does not touch your notes. Device test pending, nothing is backed up yet. Screenshots in `docs/pr-screenshots/backup-spike/`.
+
 ## Build
 Requirements: JDK 21 and the Android SDK with platform `android-37.1` and build-tools 37.
 
