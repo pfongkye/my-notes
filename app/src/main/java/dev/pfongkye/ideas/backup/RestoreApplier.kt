@@ -209,6 +209,64 @@ enum class RecoveryStatus { OK, NOTHING_TO_DO, ROLLED_BACK, FAILED_KEPT_SAFETY_C
 data class RecoveryOutcome(val status: RecoveryStatus, val safetyPath: String? = null, val safetySizeBytes: Long = 0)
 
 /**
+ * File access of startup recovery. Unlike [File.exists], [exists] tells "absent" (false) from "cannot tell"
+ * (throws, for example [java.nio.file.AccessDeniedException]), because an unreadable folder must never be taken
+ * for a missing safety copy. Tests inject a fake that throws.
+ */
+interface RecoveryFs {
+    /** False only when the path is known to be absent. Throws when that cannot be told. */
+    fun exists(f: File): Boolean
+    fun readLines(f: File): List<String>
+    fun move(from: File, to: File)
+    fun deleteRecursively(f: File)
+    fun delete(f: File)
+    /** Names in [dir]; empty when [dir] is absent. Throws when it cannot be listed. */
+    fun listNames(dir: File): List<String>
+    /** Total size of the files under [dir]. Throws when a part cannot be read. */
+    fun sizeOf(dir: File): Long
+}
+
+object NioRecoveryFs : RecoveryFs {
+    override fun exists(f: File): Boolean = try {
+        java.nio.file.Files.readAttributes(
+            f.toPath(), java.nio.file.attribute.BasicFileAttributes::class.java, java.nio.file.LinkOption.NOFOLLOW_LINKS,
+        )
+        true
+    } catch (e: java.nio.file.NoSuchFileException) {
+        false
+    }
+
+    override fun readLines(f: File): List<String> = java.nio.file.Files.readAllLines(f.toPath())
+
+    override fun move(from: File, to: File) = dev.pfongkye.ideas.backup.move(from, to)
+
+    override fun deleteRecursively(f: File) {
+        if (!f.deleteRecursively() && exists(f)) throw java.io.IOException("could not delete ${f.name}")
+    }
+
+    override fun delete(f: File) {
+        java.nio.file.Files.deleteIfExists(f.toPath())
+    }
+
+    override fun listNames(dir: File): List<String> = try {
+        java.nio.file.Files.newDirectoryStream(dir.toPath()).use { s -> s.map { it.fileName.toString() } }
+    } catch (e: java.nio.file.NoSuchFileException) {
+        emptyList()
+    }
+
+    override fun sizeOf(dir: File): Long {
+        var total = 0L
+        java.nio.file.Files.walkFileTree(dir.toPath(), object : java.nio.file.SimpleFileVisitor<java.nio.file.Path>() {
+            override fun visitFile(file: java.nio.file.Path, attrs: java.nio.file.attribute.BasicFileAttributes): java.nio.file.FileVisitResult {
+                total += attrs.size()
+                return java.nio.file.FileVisitResult.CONTINUE
+            }
+        })
+        return total
+    }
+}
+
+/**
  * Repairs a swap that was cut short by a killed process. [RestoreApplier] writes a marker listing every
  * `live -> safety` move before the first one and removes it when the swap ended (done, or rolled back
  * completely). If a marker is found at start, each live item is replaced by its safety item again.
@@ -231,18 +289,18 @@ object RestoreRecovery {
     }
 
     /** Returns true when a swap was found and every item is back in place. Throws on an unreadable or corrupt marker. */
-    fun recover(workDir: File): Boolean {
+    fun recover(workDir: File, fs: RecoveryFs = NioRecoveryFs): Boolean {
         val marker = File(workDir, MARKER)
-        if (!marker.exists()) return false
-        return repair(workDir, marker) >= 0
+        if (!fs.exists(marker)) return false
+        return repair(workDir, marker, fs) >= 0
     }
 
     private class CorruptMarkerException(message: String) : Exception(message)
 
     /** Moves of a marker. A line that is not `live<TAB>safety` with the safety path under `safety/` makes it corrupt. */
-    private fun parse(workDir: File, marker: File): List<Pair<File, File>> {
+    private fun parse(workDir: File, marker: File, fs: RecoveryFs): List<Pair<File, File>> {
         val safetyRoot = File(workDir, "safety").path + File.separator
-        return marker.readLines().map { line ->
+        return fs.readLines(marker).map { line ->
             val parts = line.split('\t')
             if (parts.size != 2 || parts.any { it.isBlank() } || !parts[1].startsWith(safetyRoot) || ".." in parts[1].split(File.separatorChar)) {
                 throw CorruptMarkerException("bad marker line")
@@ -251,79 +309,107 @@ object RestoreRecovery {
         }
     }
 
-    /** Puts items back. Returns the number of items moved, or -1 when one failed (the marker is kept). */
-    private fun repair(workDir: File, marker: File): Int {
-        val moves = parse(workDir, marker)
+    /**
+     * Puts items back. Returns the number of items moved, or -1 when one failed (the marker is kept). An item
+     * whose safety copy cannot be checked counts as failed, never as absent.
+     */
+    private fun repair(workDir: File, marker: File, fs: RecoveryFs): Int {
+        val moves = parse(workDir, marker, fs)
         var ok = true
         var restored = 0
         for ((live, safety) in moves.asReversed()) {
-            if (!safety.exists()) continue
             try {
-                if (live.exists()) live.deleteRecursively()
-                move(safety, live)
+                if (!fs.exists(safety)) continue
+                if (fs.exists(live)) fs.deleteRecursively(live)
+                fs.move(safety, live)
                 restored++
             } catch (e: Exception) {
                 ok = false
             }
         }
         if (!ok) return -1
-        File(workDir, "staging").deleteRecursively()
-        marker.delete()
+        try {
+            fs.deleteRecursively(File(workDir, "staging"))
+        } catch (e: Exception) {
+            // Leftover staging files are harmless; the next restore clears them.
+        }
+        fs.delete(marker)
         return restored
     }
 
+    /** An access error says nothing about the marker's content, so the marker must stay as it is. */
+    private fun isAccessError(e: Throwable) = e is java.nio.file.AccessDeniedException || e is SecurityException
+
     /**
-     * Startup entry point: never throws. A marker that cannot be read or parsed is renamed to
-     * `restore.marker.broken-<time>` so it cannot fail every launch; nothing else is deleted, so the safety
-     * copy of the old library stays. [log] gets the failure class only, never content.
+     * Startup entry point: never throws. A marker that is corrupt (bad lines, a directory) is renamed to
+     * `restore.marker.broken-<time>` so it cannot fail every launch. A marker or safety copy that cannot be
+     * accessed ("cannot tell", for example a permission error) is not taken for absent: the marker stays and the
+     * result is [RecoveryStatus.FAILED_KEPT_SAFETY_COPY]. Nothing else is deleted, so the safety copy of the old
+     * library stays. [log] gets the failure class only, never content.
      */
     fun recoverSafely(
         workDir: File,
         now: Long = System.currentTimeMillis(),
+        fs: RecoveryFs = NioRecoveryFs,
         log: (String) -> Unit = { android.util.Log.w(LOG_TAG, it) },
     ): RecoveryOutcome {
         return try {
             val marker = File(workDir, MARKER)
-            if (!marker.exists()) return RecoveryOutcome(RecoveryStatus.NOTHING_TO_DO)
+            val present = try {
+                fs.exists(marker)
+            } catch (e: Throwable) {
+                log("restore marker not accessible: ${e.javaClass.simpleName}")
+                return failed(workDir, fs)
+            }
+            if (!present) return RecoveryOutcome(RecoveryStatus.NOTHING_TO_DO)
             try {
-                when (val restored = repair(workDir, marker)) {
-                    -1 -> failed(workDir)
+                when (val restored = repair(workDir, marker, fs)) {
+                    -1 -> failed(workDir, fs)
                     0 -> RecoveryOutcome(RecoveryStatus.OK)
                     else -> RecoveryOutcome(RecoveryStatus.ROLLED_BACK).also { log("restore swap repaired, items=$restored") }
                 }
             } catch (e: Throwable) {
                 log("restore marker unusable: ${e.javaClass.simpleName}")
-                try {
-                    val aside = File(workDir, "$MARKER_BROKEN$now")
-                    marker.renameTo(aside) || throw java.io.IOException("rename failed")
-                } catch (e2: Throwable) {
-                    log("restore marker not moved aside: ${e2.javaClass.simpleName}")
+                if (!isAccessError(e)) {
+                    try {
+                        fs.move(marker, File(workDir, "$MARKER_BROKEN$now"))
+                    } catch (e2: Throwable) {
+                        log("restore marker not moved aside: ${e2.javaClass.simpleName}")
+                    }
                 }
-                failed(workDir)
+                failed(workDir, fs)
             }
         } catch (e: Throwable) {
             log("restore recovery failed: ${e.javaClass.simpleName}")
-            failed(workDir)
+            failed(workDir, fs)
         }
     }
 
-    private fun failed(workDir: File): RecoveryOutcome {
+    private fun failed(workDir: File, fs: RecoveryFs): RecoveryOutcome {
         val safety = File(workDir, "safety")
+        // Cannot tell counts as present: the path is reported so the user can find the old library.
+        val present = try {
+            fs.exists(safety)
+        } catch (e: Throwable) {
+            true
+        }
         val size = try {
-            if (safety.exists()) safety.walkTopDown().filter { it.isFile }.sumOf { it.length() } else 0L
+            if (present) fs.sizeOf(safety) else 0L
         } catch (e: Throwable) {
             0L
         }
-        return RecoveryOutcome(RecoveryStatus.FAILED_KEPT_SAFETY_COPY, safety.takeIf { it.exists() }?.path, size)
+        return RecoveryOutcome(RecoveryStatus.FAILED_KEPT_SAFETY_COPY, safety.takeIf { present }?.path, size)
     }
 
-    private fun hasBrokenMarker(workDir: File): Boolean =
-        workDir.listFiles()?.any { it.name.startsWith(MARKER_BROKEN) } ?: false
-
     /** Deletes the safety copies. Call after [recover], when the library is in a known good state. */
-    fun deleteSafetyCopies(workDir: File) {
+    fun deleteSafetyCopies(workDir: File, fs: RecoveryFs = NioRecoveryFs) {
         // A marker, or one moved aside after a failed start, means the safety copy may be the only old library.
-        if (File(workDir, MARKER).exists() || hasBrokenMarker(workDir)) return
-        File(workDir, "safety").deleteRecursively()
+        // If that cannot be told, the copy is kept.
+        try {
+            if (fs.exists(File(workDir, MARKER)) || fs.listNames(workDir).any { it.startsWith(MARKER_BROKEN) }) return
+        } catch (e: Exception) {
+            return
+        }
+        fs.deleteRecursively(File(workDir, "safety"))
     }
 }
