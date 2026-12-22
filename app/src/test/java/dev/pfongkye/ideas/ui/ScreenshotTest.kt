@@ -135,7 +135,7 @@ class ScreenshotTest {
         structuring = CapabilityState(ProcessingMode.CLOUD, Provider.OPENAI, "gpt-5.4-mini"),
         keySaved = mapOf(Provider.GEMINI to true, Provider.OPENAI to false),
     )
-    private val noActions = SettingsActions({}, {}, {}, {}, { _, _ -> }, { _, _ -> }, { _, _ -> }, {}, { _, _ -> }, {}, {}, {}, {})
+    private val noActions = SettingsActions({}, {}, {}, {}, { _, _ -> }, {}, {}, {})
 
     /** A synthetic picture, so the thumbnails have something to show without bundling a photo. */
     private fun picture(name: String, color: Int): File {

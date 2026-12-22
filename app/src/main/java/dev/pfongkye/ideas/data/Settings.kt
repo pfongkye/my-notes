@@ -74,6 +74,10 @@ class Settings(context: Context) : AiConfig, ModelPrefs, LoadMarker {
     fun setProvider(capability: Capability, provider: Provider) =
         prefs.edit { putString(providerKey(capability), provider.name) }
 
+    /** The built-in model of [capability] for [provider], from the `ai_defaults` resources. */
+    fun defaultModel(capability: Capability, provider: Provider): String =
+        appContext.getString(defaultModelRes(capability, provider))
+
     override fun model(capability: Capability, provider: Provider): String =
         prefs.getString(modelKey(capability, provider), null)?.takeIf { it.isNotBlank() }
             ?: appContext.getString(defaultModelRes(capability, provider))

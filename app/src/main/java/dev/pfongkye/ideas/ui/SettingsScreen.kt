@@ -14,14 +14,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
@@ -29,10 +26,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -54,17 +47,13 @@ class SettingsActions(
     val onOpenModules: () -> Unit,
     val onOnDeviceOnly: (Boolean) -> Unit,
     val onMode: (Capability, ProcessingMode) -> Unit,
-    val onProvider: (Capability, Provider) -> Unit,
-    val onModel: (Capability, String) -> Unit,
-    val onResetModel: (Capability) -> Unit,
-    val onSaveKey: (Provider, String) -> Unit,
-    val onRemoveKey: (Provider) -> Unit,
     val onHeadsetChange: (Boolean) -> Unit,
     val onAppLanguage: (LanguageChoice) -> Unit,
     val onSpeechLanguage: (LanguageChoice) -> Unit,
     val onImageModel: (String?) -> Unit = {},
     val onPdfPages: (Int) -> Unit = {},
     val onOpenBackup: () -> Unit = {},
+    val onOpenProviders: () -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -102,10 +91,8 @@ fun SettingsScreen(
             OutlinedButton(onClick = actions.onOpenModels, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.settings_open_models))
             }
-            Text(stringResource(R.string.settings_keys_title), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.settings_keys_description), style = MaterialTheme.typography.bodySmall)
-            Provider.entries.forEach { provider ->
-                KeyCard(provider, state.keySaved[provider] == true, actions.onSaveKey, actions.onRemoveKey)
+            OutlinedButton(onClick = actions.onOpenProviders, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.settings_open_providers))
             }
             OutlinedButton(onClick = actions.onOpenModules, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.settings_open_modules))
@@ -142,7 +129,6 @@ private fun CapabilityCard(
     ui: SettingsUiState,
     actions: SettingsActions,
 ) {
-    val resetCount = ui.resetCount
     val onDeviceReady = ui.onDeviceReady(capability)
     val onDevice = state.mode == ProcessingMode.ON_DEVICE
     val title = when (capability) {
@@ -178,30 +164,11 @@ private fun CapabilityCard(
                 }
                 return@Column
             }
-            Text(stringResource(R.string.settings_provider_label), style = MaterialTheme.typography.labelMedium)
-            FlowRow(modifier = Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Provider.entries.forEach { provider ->
-                    ChoiceRow(
-                        selected = state.provider == provider,
-                        enabled = true,
-                        label = stringResource(providerLabel(provider)),
-                        onSelect = { actions.onProvider(capability, provider) },
-                    )
-                }
-            }
-            var model by remember(capability, state.provider, state.model, resetCount) { mutableStateOf(state.model) }
-            OutlinedTextField(
-                value = model,
-                onValueChange = {
-                    model = it
-                    actions.onModel(capability, it)
-                },
-                label = { Text(stringResource(R.string.settings_model_label)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
-                modifier = Modifier.fillMaxWidth(),
+            Text(
+                stringResource(R.string.settings_provider_summary, stringResource(providerLabel(state.provider)), state.model),
+                style = MaterialTheme.typography.bodyMedium,
             )
-            TextButton(onClick = { actions.onResetModel(capability) }) { Text(stringResource(R.string.action_reset)) }
+            TextButton(onClick = actions.onOpenProviders) { Text(stringResource(R.string.settings_change_provider)) }
             Text(stringResource(disclosure), style = MaterialTheme.typography.bodySmall)
         }
     }
@@ -262,7 +229,7 @@ private fun PdfPagesChoice(selected: Int, onChange: (Int) -> Unit) {
 }
 
 @Composable
-private fun ChoiceRow(selected: Boolean, enabled: Boolean, label: String, onSelect: () -> Unit) {
+internal fun ChoiceRow(selected: Boolean, enabled: Boolean, label: String, onSelect: () -> Unit) {
     Row(
         modifier = Modifier.selectable(selected = selected, enabled = enabled, onClick = onSelect, role = Role.RadioButton),
         verticalAlignment = Alignment.CenterVertically,
@@ -277,55 +244,10 @@ private fun ChoiceRow(selected: Boolean, enabled: Boolean, label: String, onSele
     }
 }
 
-private fun providerLabel(provider: Provider): Int = when (provider) {
+internal fun providerLabel(provider: Provider): Int = when (provider) {
     Provider.GEMINI -> R.string.provider_gemini
     Provider.OPENAI -> R.string.provider_openai
     Provider.OPENROUTER -> R.string.provider_openrouter
-}
-
-@Composable
-private fun KeyCard(
-    provider: Provider,
-    saved: Boolean,
-    onSave: (Provider, String) -> Unit,
-    onRemove: (Provider) -> Unit,
-) {
-    // Never persisted by rememberSaveable and cleared after save, so a key is not kept in UI state.
-    var input by remember(provider) { mutableStateOf("") }
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(providerLabel(provider)),
-                    style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    stringResource(if (saved) R.string.settings_key_saved else R.string.settings_key_none),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (saved) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            OutlinedTextField(
-                value = input,
-                onValueChange = { input = it },
-                label = { Text(stringResource(R.string.settings_key_field_label)) },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(enabled = input.isNotBlank(), onClick = {
-                    onSave(provider, input)
-                    input = ""
-                }) { Text(stringResource(R.string.action_save)) }
-                OutlinedButton(enabled = saved, onClick = { onRemove(provider) }) {
-                    Text(stringResource(R.string.action_remove))
-                }
-            }
-        }
-    }
 }
 
 @Composable

@@ -8,6 +8,9 @@ sealed interface Route {
 
     data object Settings : Route
 
+    /** Keys, provider and model of each cloud step, and the OpenRouter model browser. Reached from Settings. */
+    data object Providers : Route
+
     /** Download, benchmark and remove on-device AI models. */
     data object Models : Route
 
@@ -44,6 +47,7 @@ val RouteSaver: Saver<Route, String> = Saver(
         when (route) {
             Route.Library -> "library"
             Route.Settings -> "settings"
+            Route.Providers -> "providers"
             Route.Models -> "models"
             Route.Modules -> "modules"
             Route.Backup -> "backup"
@@ -59,6 +63,7 @@ val RouteSaver: Saver<Route, String> = Saver(
     restore = { saved ->
         when {
             saved == "settings" -> Route.Settings
+            saved == "providers" -> Route.Providers
             saved == "models" -> Route.Models
             saved == "modules" -> Route.Modules
             saved == "backup" -> Route.Backup

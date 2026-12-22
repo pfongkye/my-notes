@@ -54,8 +54,6 @@ data class SettingsUiState(
         }
 }
 
-private val PRINTABLE_ASCII = 0x21..0x7E
-
 class SettingsViewModel(application: Application) : AndroidViewModel(application) {
     private val container = (application as IdeasApp).container
     private val settings = container.settings
@@ -94,34 +92,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     /** Re-reads the state, for example after a model was installed on the AI models screen. */
     fun refresh() = refresh(bumpReset = false)
-
-    fun setProvider(capability: Capability, provider: Provider) {
-        settings.setProvider(capability, provider)
-        refresh()
-    }
-
-    /** Does not refresh, so the text field keeps what the user is typing. Blank is ignored here. */
-    fun setModel(capability: Capability, model: String) {
-        if (model.isBlank()) return
-        settings.setModel(capability, settings.provider(capability), model)
-    }
-
-    fun resetModel(capability: Capability) {
-        settings.setModel(capability, settings.provider(capability), "")
-        refresh(bumpReset = true)
-    }
-
-    fun saveKey(provider: Provider, key: String) {
-        val trimmed = key.trim()
-        if (trimmed.isEmpty() || !trimmed.all { it.code in PRINTABLE_ASCII }) return
-        secrets.set(provider, trimmed)
-        refresh()
-    }
-
-    fun removeKey(provider: Provider) {
-        secrets.clear(provider)
-        refresh()
-    }
 
     private fun refresh(bumpReset: Boolean) {
         _state.value = read(_state.value.resetCount + if (bumpReset) 1 else 0)

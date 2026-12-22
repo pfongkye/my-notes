@@ -70,6 +70,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
     var route by rememberSaveable(stateSaver = RouteSaver) { mutableStateOf<Route>(Route.Library) }
     BackHandler(enabled = route != Route.Library) {
         route = when (route) {
+            Route.Providers -> Route.Settings
             Route.Models -> Route.Settings
             Route.Modules -> Route.Settings
             Route.Backup -> Route.Settings
@@ -198,17 +199,13 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                 actions = SettingsActions(
                     onBack = { route = Route.Library },
                     onOpenModels = { route = Route.Models },
+                    onOpenProviders = { route = Route.Providers },
                     onOpenModules = { route = Route.Modules },
                     onOpenBackup = { route = Route.Backup },
                     onOnDeviceOnly = settingsViewModel::setOnDeviceOnly,
                     onMode = settingsViewModel::setMode,
-                    onProvider = settingsViewModel::setProvider,
-                    onModel = settingsViewModel::setModel,
-                    onResetModel = settingsViewModel::resetModel,
                     onImageModel = settingsViewModel::setImageModel,
                     onPdfPages = settingsViewModel::setPdfPages,
-                    onSaveKey = settingsViewModel::saveKey,
-                    onRemoveKey = settingsViewModel::removeKey,
                     onHeadsetChange = { enable ->
                         if (enable) {
                             withMicPermission { RecordingService.send(context, RecordingService.ACTION_ARM) }
@@ -227,6 +224,12 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                     },
                 ),
             )
+        }
+
+        Route.Providers -> {
+            val providersViewModel: ProvidersViewModel = viewModel()
+            val state by providersViewModel.state.collectAsStateWithLifecycle()
+            ProvidersScreen(state, providersViewModel.actions { route = Route.Settings })
         }
 
         Route.Modules -> {
