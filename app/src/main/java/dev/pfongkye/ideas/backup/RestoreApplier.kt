@@ -203,6 +203,11 @@ object LibraryStamp {
     }
 }
 
+enum class RecoveryStatus { OK, NOTHING_TO_DO, ROLLED_BACK, FAILED_KEPT_SAFETY_COPY }
+
+/** What startup recovery found. [safetyPath] and [safetySizeBytes] are set when a safety copy is kept. */
+data class RecoveryOutcome(val status: RecoveryStatus, val safetyPath: String? = null, val safetySizeBytes: Long = 0)
+
 /**
  * Repairs a swap that was cut short by a killed process. [RestoreApplier] writes a marker listing every
  * `live -> safety` move before the first one and removes it when the swap ended (done, or rolled back
@@ -211,6 +216,8 @@ object LibraryStamp {
  */
 object RestoreRecovery {
     private const val MARKER = "swap-in-progress"
+    private const val MARKER_BROKEN = "restore.marker.broken-"
+    const val LOG_TAG = "IdeasRestore"
 
     fun writeMarker(workDir: File, moves: List<Pair<File, File>>) {
         workDir.mkdirs()
@@ -223,33 +230,100 @@ object RestoreRecovery {
         File(workDir, MARKER).delete()
     }
 
-    /** Returns true when a swap was found and every item is back in place. */
+    /** Returns true when a swap was found and every item is back in place. Throws on an unreadable or corrupt marker. */
     fun recover(workDir: File): Boolean {
         val marker = File(workDir, MARKER)
         if (!marker.exists()) return false
-        val moves = marker.readLines().mapNotNull { line ->
-            line.split('\t').takeIf { it.size == 2 }?.let { File(it[0]) to File(it[1]) }
+        return repair(workDir, marker) >= 0
+    }
+
+    private class CorruptMarkerException(message: String) : Exception(message)
+
+    /** Moves of a marker. A line that is not `live<TAB>safety` with the safety path under `safety/` makes it corrupt. */
+    private fun parse(workDir: File, marker: File): List<Pair<File, File>> {
+        val safetyRoot = File(workDir, "safety").path + File.separator
+        return marker.readLines().map { line ->
+            val parts = line.split('\t')
+            if (parts.size != 2 || parts.any { it.isBlank() } || !parts[1].startsWith(safetyRoot) || ".." in parts[1].split(File.separatorChar)) {
+                throw CorruptMarkerException("bad marker line")
+            }
+            File(parts[0]) to File(parts[1])
         }
+    }
+
+    /** Puts items back. Returns the number of items moved, or -1 when one failed (the marker is kept). */
+    private fun repair(workDir: File, marker: File): Int {
+        val moves = parse(workDir, marker)
         var ok = true
+        var restored = 0
         for ((live, safety) in moves.asReversed()) {
             if (!safety.exists()) continue
             try {
                 if (live.exists()) live.deleteRecursively()
                 move(safety, live)
+                restored++
             } catch (e: Exception) {
                 ok = false
             }
         }
-        if (ok) {
-            File(workDir, "staging").deleteRecursively()
-            marker.delete()
-        }
-        return ok
+        if (!ok) return -1
+        File(workDir, "staging").deleteRecursively()
+        marker.delete()
+        return restored
     }
+
+    /**
+     * Startup entry point: never throws. A marker that cannot be read or parsed is renamed to
+     * `restore.marker.broken-<time>` so it cannot fail every launch; nothing else is deleted, so the safety
+     * copy of the old library stays. [log] gets the failure class only, never content.
+     */
+    fun recoverSafely(
+        workDir: File,
+        now: Long = System.currentTimeMillis(),
+        log: (String) -> Unit = { android.util.Log.w(LOG_TAG, it) },
+    ): RecoveryOutcome {
+        return try {
+            val marker = File(workDir, MARKER)
+            if (!marker.exists()) return RecoveryOutcome(RecoveryStatus.NOTHING_TO_DO)
+            try {
+                when (val restored = repair(workDir, marker)) {
+                    -1 -> failed(workDir)
+                    0 -> RecoveryOutcome(RecoveryStatus.OK)
+                    else -> RecoveryOutcome(RecoveryStatus.ROLLED_BACK).also { log("restore swap repaired, items=$restored") }
+                }
+            } catch (e: Throwable) {
+                log("restore marker unusable: ${e.javaClass.simpleName}")
+                try {
+                    val aside = File(workDir, "$MARKER_BROKEN$now")
+                    marker.renameTo(aside) || throw java.io.IOException("rename failed")
+                } catch (e2: Throwable) {
+                    log("restore marker not moved aside: ${e2.javaClass.simpleName}")
+                }
+                failed(workDir)
+            }
+        } catch (e: Throwable) {
+            log("restore recovery failed: ${e.javaClass.simpleName}")
+            failed(workDir)
+        }
+    }
+
+    private fun failed(workDir: File): RecoveryOutcome {
+        val safety = File(workDir, "safety")
+        val size = try {
+            if (safety.exists()) safety.walkTopDown().filter { it.isFile }.sumOf { it.length() } else 0L
+        } catch (e: Throwable) {
+            0L
+        }
+        return RecoveryOutcome(RecoveryStatus.FAILED_KEPT_SAFETY_COPY, safety.takeIf { it.exists() }?.path, size)
+    }
+
+    private fun hasBrokenMarker(workDir: File): Boolean =
+        workDir.listFiles()?.any { it.name.startsWith(MARKER_BROKEN) } ?: false
 
     /** Deletes the safety copies. Call after [recover], when the library is in a known good state. */
     fun deleteSafetyCopies(workDir: File) {
-        if (File(workDir, MARKER).exists()) return
+        // A marker, or one moved aside after a failed start, means the safety copy may be the only old library.
+        if (File(workDir, MARKER).exists() || hasBrokenMarker(workDir)) return
         File(workDir, "safety").deleteRecursively()
     }
 }

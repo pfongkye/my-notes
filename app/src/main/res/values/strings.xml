@@ -385,6 +385,9 @@
 
     <!-- Backup and restore (see docs/backup-design.md). -->
     <string name="settings_open_backup">Backup and restore</string>
+    <string name="recovery_failed">The last restore could not be completed. A copy of your previous library (%1$s) is kept on this phone.</string>
+    <string name="recovery_rolled_back">The last restore was interrupted. Your previous library was put back.</string>
+    <string name="recovery_dismiss">Dismiss</string>
     <string name="backup_title">Backup and restore</string>
     <string name="backup_intro">Save your captures, recordings and files to a folder you choose, for example in Google Drive, and restore them on this or another phone.</string>
     <string name="backup_help_drive">In Google Drive, create a folder in My Drive, then choose it here: the Drive root cannot be chosen</string>

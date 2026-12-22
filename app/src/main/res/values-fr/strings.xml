@@ -383,6 +383,9 @@
 
     <!-- Sauvegarde et restauration (voir docs/backup-design.md). -->
     <string name="settings_open_backup">Sauvegarde et restauration</string>
+    <string name="recovery_failed">La dernière restauration n\'a pas pu être terminée. Une copie de votre ancienne bibliothèque (%1$s) est conservée sur le téléphone.</string>
+    <string name="recovery_rolled_back">La dernière restauration a été interrompue. Votre ancienne bibliothèque a été remise en place.</string>
+    <string name="recovery_dismiss">Fermer</string>
     <string name="backup_title">Sauvegarde et restauration</string>
     <string name="backup_intro">Enregistrez vos captures, enregistrements et fichiers dans un dossier de votre choix, par exemple dans Google Drive, et restaurez-les sur ce téléphone ou un autre.</string>
     <string name="backup_help_drive">Dans Google Drive, créez un dossier dans Mon Drive puis choisissez-le : la racine de Drive ne peut pas être choisie</string>

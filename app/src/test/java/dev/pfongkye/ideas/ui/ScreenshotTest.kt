@@ -11,6 +11,8 @@ import dev.pfongkye.ideas.backup.JobPhase
 import dev.pfongkye.ideas.backup.JobStatus
 import dev.pfongkye.ideas.backup.ManifestCounts
 import dev.pfongkye.ideas.backup.ManifestFile
+import dev.pfongkye.ideas.backup.RecoveryOutcome
+import dev.pfongkye.ideas.backup.RecoveryStatus
 import dev.pfongkye.ideas.backup.RejectReason
 import dev.pfongkye.ideas.backup.RestorePlan
 import dev.pfongkye.ideas.backup.RestoreSource
@@ -215,6 +217,14 @@ class ScreenshotTest {
     @Test
     fun pdfEmptyWithBar() = shootScaled("pdf-empty-with-bar", 1.3f, height = 800) {
         ModuleHost(tabs(), AppModule.PDF_FORMS, showBar = true, onSelect = {}, notes = {}, pdf = { PdfHomeScreen() })
+    }
+
+    @Test
+    fun recoveryNotice() = shootScaled("recovery-notice", 1.3f, height = 800) {
+        LibraryScreen(
+            false, 0, null, emptyList(), emptyList(), null, { QueuedReason.WAITING }, attach, {}, {}, {}, {}, {}, {}, {},
+            recoveryNotice = RecoveryOutcome(RecoveryStatus.FAILED_KEPT_SAFETY_COPY, "/safety", 48_300_000L),
+        )
     }
 
     @Test

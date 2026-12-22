@@ -60,6 +60,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
         RestoreFinishedScreen(finished) { RestartApp.restart(context) }
         return
     }
+    val recoveryNotice by (context.applicationContext as IdeasApp).container.recoveryNotice.collectAsStateWithLifecycle()
     val recorder by RecorderState.state.collectAsStateWithLifecycle()
     val cards by viewModel.cards.collectAsStateWithLifecycle()
     val pending by viewModel.pendingCaptures.collectAsStateWithLifecycle()
@@ -180,6 +181,8 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
             onRetry = viewModel::retry,
             onStop = viewModel::stop,
             onDelete = { captureToDelete = it },
+            recoveryNotice = recoveryNotice,
+            onDismissRecoveryNotice = { (context.applicationContext as IdeasApp).container.recoveryNotice.value = null },
         )
 
         Route.Settings -> {
