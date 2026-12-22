@@ -100,7 +100,7 @@ fun ProvidersScreen(state: ProvidersUiState, actions: ProvidersActions, pickersO
                 )
             }
             OpenRouterPrivacyCard(state.denyDataCollection, actions.onDenyDataCollection)
-            Text(stringResource(R.string.settings_ai_title), style = MaterialTheme.typography.titleMedium)
+            if (state.steps.isNotEmpty()) Text(stringResource(R.string.settings_ai_title), style = MaterialTheme.typography.titleMedium)
             state.steps.forEach { step -> StepCard(step, state.onDeviceOnly, actions, pickersOpen) }
             Spacer(Modifier.height(12.dp))
         }

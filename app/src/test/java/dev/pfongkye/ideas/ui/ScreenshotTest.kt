@@ -1197,6 +1197,41 @@ class ScreenshotTest {
     }
 
     @Test
+    fun providersKeys() = shootScaled("keys", 1.3f, height = 1450) {
+        ProvidersScreen(ProvidersFixtures.keysOnly, ProvidersActions())
+    }
+
+    @Test
+    fun providersSteps() = shootScaled("steps", 1.3f, height = 3000) {
+        ProvidersScreen(ProvidersFixtures.base, ProvidersActions())
+    }
+
+    @Test
+    fun providersPicker() = shootScaled("model-picker", 1.3f, height = 2350) {
+        ProvidersScreen(ProvidersFixtures.base.copy(steps = ProvidersFixtures.base.steps.drop(1).take(1)), ProvidersActions(), pickersOpen = true)
+    }
+
+    @Test
+    fun providersBrowser() = shootScaled("openrouter-browser", 1.3f, height = 1000) {
+        ProvidersScreen(ProvidersFixtures.base.copy(browser = ProvidersFixtures.browser), ProvidersActions())
+    }
+
+    @Test
+    fun providersUnavailable() = shootScaled("not-available", 1.3f, height = 1600) {
+        ProvidersScreen(ProvidersFixtures.unavailable, ProvidersActions())
+    }
+
+    @Test
+    fun providersKeyTestSuccess() = shootScaled("key-test-success", 1.3f, height = 1500) {
+        ProvidersScreen(ProvidersFixtures.keyOk, ProvidersActions())
+    }
+
+    @Test
+    fun providersKeyTestFailure() = shootScaled("key-test-failure", 1.3f, height = 1600) {
+        ProvidersScreen(ProvidersFixtures.keyFailed, ProvidersActions())
+    }
+
+    @Test
     fun backupRestoreConfirm() {
         assumeTrue(System.getProperty("screenshots") == "true")
         val dir = File(System.getProperty("screenshotDir")!!).apply { mkdirs() }
