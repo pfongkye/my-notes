@@ -25,7 +25,7 @@ object PdfFlattener {
     fun outputPageSize(size: PageSize): Pair<Int, Int> =
         size.width.roundToInt().coerceAtLeast(1) to size.height.roundToInt().coerceAtLeast(1)
 
-    suspend fun flatten(source: PdfEngine, items: List<OverlayItem>, dest: File, dpi: Int = DPI) {
+    suspend fun flatten(source: PdfEngine, items: List<OverlayItem>, dest: File, dpi: Int = DPI, signatures: SignatureSource = SignatureSource.None) {
         val document = PdfDocument()
         try {
             val paint = Paint(Paint.FILTER_BITMAP_FLAG)
@@ -36,7 +36,7 @@ object PdfFlattener {
                 val bitmap = source.render(index, renderWidthPx(size.width, dpi))
                 page.canvas.drawBitmap(bitmap, null, RectF(0f, 0f, w.toFloat(), h.toFloat()), paint)
                 bitmap.recycle()
-                OverlayPainter.draw(page.canvas, items.filter { it.page == index }, scale = w / size.width)
+                OverlayPainter.draw(page.canvas, items.filter { it.page == index }, scale = w / size.width, signatures = signatures)
                 document.finishPage(page)
             }
             dest.parentFile?.mkdirs()

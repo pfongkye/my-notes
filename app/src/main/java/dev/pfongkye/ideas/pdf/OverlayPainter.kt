@@ -29,6 +29,7 @@ object OverlayPainter {
             PageRect(item.x, item.y, item.x + width, item.y + lineHeight * lines(item.text).size)
         }
         is MarkItem -> PageRect(item.x, item.y, item.x + item.size, item.y + item.size)
+        is SignatureItem -> PageRect(item.x, item.y, item.x + item.size, item.y + SignatureGeometry.heightFor(item.size, item.aspect))
     }
 
     /** The topmost item of [page] within [slop] points of ([x], [y]), or null. Later items are on top. */
@@ -37,13 +38,78 @@ object OverlayPainter {
             it.page == page && bounds(it).let { b -> x in (b.left - slop)..(b.right + slop) && y in (b.top - slop)..(b.bottom + slop) }
         }
 
-    fun draw(canvas: Canvas, items: List<OverlayItem>, scale: Float) {
+    /**
+     * Draws [items]. Signatures are looked up in [signatures]; one that is missing is drawn as a dashed placeholder,
+     * so the preview shows the problem (the export refuses to save, see `MissingSignatureException`).
+     */
+    fun draw(canvas: Canvas, items: List<OverlayItem>, scale: Float, signatures: SignatureSource = SignatureSource.None) {
         for (item in items) {
             when (item) {
                 is TextItem -> drawText(canvas, item, scale)
                 is MarkItem -> drawMark(canvas, item, scale)
+                is SignatureItem -> {
+                    val signature = signatures.get(item.signatureId)
+                    if (signature != null) {
+                        drawSignature(canvas, signature, item.x, item.y, item.size, item.ink.argb, scale)
+                    } else {
+                        drawMissingSignature(canvas, item, scale)
+                    }
+                }
             }
         }
+    }
+
+    /**
+     * Draws the strokes of [signature] with their top left corner at ([x], [y]) and a width of [width], both in page
+     * points, on a transparent background: only the ink is painted, so printed text under it stays visible. The
+     * preview, the saved PDF and the thumbnails all come through here.
+     */
+    fun drawSignature(canvas: Canvas, signature: Signature, x: Float, y: Float, width: Float, argb: Int, scale: Float) {
+        val w = width * scale
+        val h = SignatureGeometry.heightFor(width, signature.aspect) * scale
+        val left = x * scale
+        val top = y * scale
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = argb
+            style = Paint.Style.STROKE
+            strokeWidth = (width * SignatureGeometry.STROKE_SHARE).coerceAtLeast(SignatureGeometry.MIN_STROKE_PTS) * scale
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        for (stroke in signature.strokes) {
+            val count = stroke.size / 2
+            if (count == 0) continue
+            fun px(i: Int) = left + stroke[2 * i] * w
+            fun py(i: Int) = top + stroke[2 * i + 1] * h
+            if (count == 1) {
+                canvas.drawPoint(px(0), py(0), paint)
+                continue
+            }
+            val path = Path()
+            path.moveTo(px(0), py(0))
+            // Curves through the midpoints of the samples give a smooth line from a polyline.
+            for (i in 1 until count - 1) {
+                path.quadTo(px(i), py(i), (px(i) + px(i + 1)) / 2, (py(i) + py(i + 1)) / 2)
+            }
+            path.lineTo(px(count - 1), py(count - 1))
+            canvas.drawPath(path, paint)
+        }
+    }
+
+    private fun drawMissingSignature(canvas: Canvas, item: SignatureItem, scale: Float) {
+        val b = bounds(item)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFB3261E.toInt()
+            style = Paint.Style.STROKE
+            strokeWidth = 1.2f * scale
+            pathEffect = android.graphics.DashPathEffect(floatArrayOf(4f * scale, 3f * scale), 0f)
+        }
+        canvas.drawRect(b.left * scale, b.top * scale, b.right * scale, b.bottom * scale, paint)
+        paint.style = Paint.Style.FILL
+        paint.pathEffect = null
+        paint.textSize = (b.height * 0.4f).coerceIn(6f, 24f) * scale
+        paint.textAlign = Paint.Align.CENTER
+        canvas.drawText("?", (b.left + b.right) / 2 * scale, (b.top + b.bottom) / 2 * scale + paint.textSize / 3, paint)
     }
 
     private fun drawText(canvas: Canvas, item: TextItem, scale: Float) {

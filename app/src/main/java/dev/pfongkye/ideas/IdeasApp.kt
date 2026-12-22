@@ -116,6 +116,12 @@ class AppContainer(app: Application) {
     /** PDFs of the forms module. In the no-backup folder like the models: they are never uploaded. */
     val pdfStore = PdfStore(File(app.noBackupFilesDir, "pdf"))
 
+    /**
+     * Saved signatures. A sibling of the PDF folder, not inside it: the backup copies `noBackupFilesDir/pdf/` only,
+     * and signatures must stay on this phone (docs/decisions.md).
+     */
+    val signatureStore = dev.pfongkye.ideas.pdf.SignatureStore(File(app.noBackupFilesDir, dev.pfongkye.ideas.pdf.SignatureStore.FOLDER))
+
     /** Id of a PDF the share receiver just stored. The main screen opens it and clears this. */
     val pdfToOpen = MutableStateFlow<String?>(null)
 

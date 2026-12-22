@@ -42,7 +42,7 @@ class PdfEditorSessionTest {
         gate: PdfApiGate = modern,
         flatten: suspend (PdfEngine, List<OverlayItem>, File) -> Unit = { _, _, dest -> dest.writeText(FakePdfEngine.MINIMAL_PDF + "flat") },
         openEngine: (File) -> PdfEngine = { FakePdfEngine() },
-    ) = PdfEditorSession(meta, store, engine, gate, this, openEngine, flatten, saveDelayMs = 300)
+    ) = PdfEditorSession(meta, store, engine, gate, this, openEngine, flatten = flatten, saveDelayMs = 300)
 
     @Test
     fun overlayIsWrittenAfterTheDelayAndReadBackByANewSession() = runTest(StandardTestDispatcher()) {
