@@ -26,7 +26,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.pointerInput
@@ -41,6 +43,7 @@ import dev.pfongkye.ideas.R
 import dev.pfongkye.ideas.pdf.PageSize
 import dev.pfongkye.ideas.pdf.ViewerMath
 import dev.pfongkye.ideas.pdf.ViewerMath.ViewPosition
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -222,95 +225,118 @@ class ViewerCallbacks(
  */
 suspend fun PointerInputScope.viewerGestures(controller: ViewerController, callbacks: () -> ViewerCallbacks, slop: Float, doubleTapMs: Long) {
     awaitEachGesture {
-        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-        val cb = callbacks()
-        val start = controller.touchAt(down.position.x, down.position.y)
-        // With the pen armed a touch on a page draws: it is consumed so the list does not scroll under it.
-        val penning = start != null && cb.penArmed()
-        val onHandle = !penning && start != null && cb.onHandle(start)
-        val onSelected = !penning && (onHandle || (start != null && cb.onSelectedItem(start)))
-        var pinchBegun = false
-        var total = androidx.compose.ui.geometry.Offset.Zero
-        var outcome = ViewerMath.Gesture.PENDING
-        var pinched = false
-        var last = down.position
-        if (penning && start != null) {
-            down.consume()
-            cb.onPenDown(start)
-        }
-        do {
-            val event = awaitPointerEvent(PointerEventPass.Initial)
-            val pressed = event.changes.count { it.pressed }
-            val navigate = if (penning) ViewerMath.penRole(pressed, pinched) == ViewerMath.PenRole.NAVIGATE && pressed >= 1
-            else pressed >= 2 || pinched && pressed >= 1
-            if (navigate) {
-                if (penning && !pinched) cb.onPenCancel()
-                pinched = true
-                if (pressed >= 2) {
-                    val zoomChange = event.calculateZoom()
-                    val centroid = event.calculateCentroid()
-                    if (onSelected && cb.canPinchItem()) {
-                        // A pinch that started on the selected signature scales it, with the aspect ratio locked.
-                        if (!pinchBegun) { pinchBegun = true; cb.onBeginMove() }
-                        if (zoomChange != 1f && zoomChange.isFinite()) cb.onPinchItem(zoomChange)
-                    } else {
-                        if (zoomChange != 1f && centroid.isSpecified()) controller.zoomAbout(controller.zoom * zoomChange, centroid.x, centroid.y)
-                        val pan = event.changes.fold(androidx.compose.ui.geometry.Offset.Zero) { acc, c -> acc + c.positionChange() } / pressed.toFloat()
-                        controller.panBy(pan.x)
-                        // With the pen armed the list cannot scroll by itself (the fingers are consumed here), so two fingers move it.
-                        if (penning) controller.scrollBy(-pan.y)
-                    }
-                }
-                event.changes.forEach { it.consume() }
-                continue
-            }
-            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-            if (penning && start != null) {
-                if (pinched) continue
-                change.consume()
-                controller.pagePointAt(start.page, change.position.x, change.position.y)?.let(cb.onPenMove)
-                continue
-            }
-            val delta = change.positionChange()
-            total += delta
-            last = change.position
-            if (outcome == ViewerMath.Gesture.PENDING) {
-                outcome = ViewerMath.classify(total.x, total.y, slop, onSelected, released = false)
-                if (outcome == ViewerMath.Gesture.DRAG_ITEM && start != null) {
-                    cb.onBeginMove()
-                    if (onHandle) cb.onResizeDrag(total.x / start.pxPerPt, total.y / start.pxPerPt)
-                    else cb.onMove(total.x / start.pxPerPt, total.y / start.pxPerPt)
-                    change.consume()
-                } else if (outcome == ViewerMath.Gesture.SCROLL) {
-                    controller.panBy(total.x)
-                }
-            } else if (outcome == ViewerMath.Gesture.DRAG_ITEM && start != null) {
-                if (onHandle) cb.onResizeDrag(delta.x / start.pxPerPt, delta.y / start.pxPerPt)
-                else cb.onMove(delta.x / start.pxPerPt, delta.y / start.pxPerPt)
-                change.consume()
-            } else if (outcome == ViewerMath.Gesture.SCROLL) {
-                controller.panBy(delta.x)
-            }
-        } while (event.changes.any { it.pressed })
-
-        if (penning) {
-            if (!pinched) cb.onPenEnd()
-            return@awaitEachGesture
-        }
-        if (pinched || outcome != ViewerMath.Gesture.PENDING || start == null) return@awaitEachGesture
-        if (cb.tapIsImmediate(start)) {
-            cb.onTap(start)
-            return@awaitEachGesture
-        }
-        val second = withTimeoutOrNull(doubleTapMs) { awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial) }
-        if (second != null && hypot(second.position.x - last.x, second.position.y - last.y) <= slop * 8) {
-            second.consume()
-            waitForUpOrCancellation(PointerEventPass.Initial)?.consume()
-            controller.doubleTap(second.position.x, second.position.y)
-        } else {
-            cb.onTap(start)
+        // A touch that arrives while waiting for a double tap, and is not one, starts the next gesture at once.
+        var carried: PointerInputChange? = null
+        try {
+            do {
+                carried = oneGesture(carried, controller, callbacks, slop, doubleTapMs)
+            } while (carried != null)
+        } catch (e: CancellationException) {
+            // Rotation or leaving the screen in the middle of a stroke: the half-drawn stroke must not stay on screen.
+            callbacks().onPenCancel()
+            throw e
         }
     }
+}
+
+/** One gesture, from [firstDown] (or the next touch when null). Returns a touch that was read ahead and is still to handle. */
+private suspend fun AwaitPointerEventScope.oneGesture(
+    firstDown: PointerInputChange?,
+    controller: ViewerController,
+    callbacks: () -> ViewerCallbacks,
+    slop: Float,
+    doubleTapMs: Long,
+): PointerInputChange? {
+    val down = firstDown ?: awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+    val cb = callbacks()
+    val start = controller.touchAt(down.position.x, down.position.y)
+    // With the pen armed a touch on a page draws: it is consumed so the list does not scroll under it.
+    val penning = start != null && cb.penArmed()
+    val onHandle = !penning && start != null && cb.onHandle(start)
+    val onSelected = !penning && (onHandle || (start != null && cb.onSelectedItem(start)))
+    var pinchBegun = false
+    var total = androidx.compose.ui.geometry.Offset.Zero
+    var outcome = ViewerMath.Gesture.PENDING
+    var pinched = false
+    var last = down.position
+    if (penning && start != null) {
+        down.consume()
+        cb.onPenDown(start)
+    }
+    do {
+        val event = awaitPointerEvent(PointerEventPass.Initial)
+        val pressed = event.changes.count { it.pressed }
+        val navigate = if (penning) ViewerMath.penRole(pressed, pinched) == ViewerMath.PenRole.NAVIGATE && pressed >= 1
+        else pressed >= 2 || pinched && pressed >= 1
+        if (navigate) {
+            if (penning && !pinched) cb.onPenCancel()
+            pinched = true
+            if (pressed >= 2) {
+                val zoomChange = event.calculateZoom()
+                val centroid = event.calculateCentroid()
+                if (onSelected && cb.canPinchItem()) {
+                    // A pinch that started on the selected signature scales it, with the aspect ratio locked.
+                    if (!pinchBegun) { pinchBegun = true; cb.onBeginMove() }
+                    if (zoomChange != 1f && zoomChange.isFinite()) cb.onPinchItem(zoomChange)
+                } else {
+                    if (zoomChange != 1f && centroid.isSpecified()) controller.zoomAbout(controller.zoom * zoomChange, centroid.x, centroid.y)
+                    val pan = event.changes.fold(androidx.compose.ui.geometry.Offset.Zero) { acc, c -> acc + c.positionChange() } / pressed.toFloat()
+                    controller.panBy(pan.x)
+                    // The two fingers are consumed here, so the list cannot scroll by itself: this handler moves it.
+                    controller.scrollBy(-pan.y)
+                }
+            }
+            event.changes.forEach { it.consume() }
+            continue
+        }
+        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+        if (penning && start != null) {
+            if (pinched) continue
+            change.consume()
+            controller.pagePointAt(start.page, change.position.x, change.position.y)?.let(cb.onPenMove)
+            continue
+        }
+        val delta = change.positionChange()
+        total += delta
+        last = change.position
+        if (outcome == ViewerMath.Gesture.PENDING) {
+            outcome = ViewerMath.classify(total.x, total.y, slop, onSelected, released = false)
+            if (outcome == ViewerMath.Gesture.DRAG_ITEM && start != null) {
+                cb.onBeginMove()
+                if (onHandle) cb.onResizeDrag(total.x / start.pxPerPt, total.y / start.pxPerPt)
+                else cb.onMove(total.x / start.pxPerPt, total.y / start.pxPerPt)
+                change.consume()
+            } else if (outcome == ViewerMath.Gesture.SCROLL) {
+                controller.panBy(total.x)
+            }
+        } else if (outcome == ViewerMath.Gesture.DRAG_ITEM && start != null) {
+            if (onHandle) cb.onResizeDrag(delta.x / start.pxPerPt, delta.y / start.pxPerPt)
+            else cb.onMove(delta.x / start.pxPerPt, delta.y / start.pxPerPt)
+            change.consume()
+        } else if (outcome == ViewerMath.Gesture.SCROLL) {
+            controller.panBy(delta.x)
+        }
+    } while (event.changes.any { it.pressed })
+
+    if (penning) {
+        if (!pinched) cb.onPenEnd()
+        return null
+    }
+    if (pinched || outcome != ViewerMath.Gesture.PENDING || start == null) return null
+    if (cb.tapIsImmediate(start)) {
+        cb.onTap(start)
+        return null
+    }
+    val second = withTimeoutOrNull(doubleTapMs) { awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial) }
+    if (second != null && hypot(second.position.x - last.x, second.position.y - last.y) <= slop * 8) {
+        second.consume()
+        waitForUpOrCancellation(PointerEventPass.Initial)?.consume()
+        controller.doubleTap(second.position.x, second.position.y)
+    } else {
+        cb.onTap(start)
+        return second
+    }
+    return null
 }
 
 private fun androidx.compose.ui.geometry.Offset.isSpecified() = x.isFinite() && y.isFinite()
