@@ -78,6 +78,8 @@ import dev.pfongkye.ideas.draw.DrawnStroke
 import dev.pfongkye.ideas.draw.PendingDrawing
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import org.junit.Test
 import dev.pfongkye.ideas.ai.AiException
 import dev.pfongkye.ideas.ai.LowMemoryReason
@@ -963,6 +965,63 @@ class ScreenshotTest {
     fun pdfEditorUxSelectedLandscape() = shootLandscape("pdf-editor-selected-landscape-font1.3", 1.3f) {
         PdfEditorContent(
             EditorUi(pdfUxTitle, pdfSizes, items = pdfFlatItems, fields = pdfFields, support = pdfUxFields, selectedId = "t1", tool = PdfTool.SIGNATURE, showHint = false),
+            EditorActions(render = pdfRender),
+        )
+    }
+
+    /** A flowing scribble in the unit box, standing for a real signature. */
+    private fun sampleSignature(id: String, name: String, phase: Float = 0f): dev.pfongkye.ideas.pdf.Signature {
+        val points = (0..60).flatMap { i ->
+            val t = i / 60f
+            val x = 0.05f + 0.9f * t
+            val y = 0.55f + 0.3f * kotlin.math.sin(t * 14f + phase) * (1f - t * 0.6f) - 0.25f * t
+            listOf(x, y.coerceIn(0.05f, 0.95f))
+        }
+        val underline = listOf(0.2f, 0.9f, 0.9f, 0.82f)
+        return dev.pfongkye.ideas.pdf.Signature(id, name, 3f, listOf(points, underline), 0L)
+    }
+
+    private val sampleSignatures = listOf(sampleSignature("s1", "Signature"), sampleSignature("s2", "Paraphe", phase = 2f))
+
+    /** Stands for the Ink canvas, which cannot load its native library here: paints a sample drawing with the page painter. */
+    private val padPlaceholder: @Composable () -> Unit = {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            drawIntoCanvas { canvas ->
+                val width = size.width * 0.8f
+                dev.pfongkye.ideas.pdf.OverlayPainter.drawSignature(
+                    canvas.nativeCanvas, sampleSignatures[0], size.width * 0.1f, size.height * 0.68f - width / 3f * 0.85f, width,
+                    dev.pfongkye.ideas.pdf.SignatureInk.BLACK.argb, 1f,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun signaturePad() = shootScaled("signature-pad-font1.3", 1.3f, height = 780) {
+        SignaturePadScreen(1, "Signature", {}, {}, {}, {}, padPlaceholder)
+    }
+
+    @Test
+    fun signaturePadLandscape() = shootLandscape("signature-pad-landscape-font1.3", 1.3f) {
+        SignaturePadScreen(1, "Signature", {}, {}, {}, {}, padPlaceholder)
+    }
+
+    @Test
+    fun signatureManager() = shootScaled("signature-manager-font1.3", 1.3f, height = 780) {
+        SignatureManagerScreen(sampleSignatures, {}, {}, { _, _ -> }, {})
+    }
+
+    private val placedSignature = dev.pfongkye.ideas.pdf.SignatureItem(
+        "sig1", 0, 300f, 296f, 150f, "s1", "Signature", 3f, dev.pfongkye.ideas.pdf.SignatureInk.BLUE,
+    )
+
+    @Test
+    fun signaturePlacedOnThePage() = shootScaled("signature-placed-font1.3", 1.3f, height = 780) {
+        PdfEditorContent(
+            EditorUi(
+                pdfUxTitle, pdfSizes, items = pdfFlatItems + placedSignature, fields = pdfFields, support = pdfUxFields,
+                selectedId = "sig1", canUndo = true, showHint = false, signatures = sampleSignatures,
+            ),
             EditorActions(render = pdfRender),
         )
     }

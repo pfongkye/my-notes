@@ -115,7 +115,14 @@ import dev.pfongkye.ideas.pdf.OverlayItem
 import dev.pfongkye.ideas.pdf.OverlayPainter
 import dev.pfongkye.ideas.pdf.PageSize
 import dev.pfongkye.ideas.pdf.PdfApiGate.FormSupport
+import dev.pfongkye.ideas.pdf.NormalizedSignature
+import dev.pfongkye.ideas.pdf.Signature
+import dev.pfongkye.ideas.pdf.SignatureGeometry
+import dev.pfongkye.ideas.pdf.SignatureInk
+import dev.pfongkye.ideas.pdf.SignatureItem
 import dev.pfongkye.ideas.pdf.TextItem
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
 
 /** Everything the editor draws, gathered so the content can be shown with fixed data in tests and screenshots. */
 class EditorUi(
@@ -135,11 +142,16 @@ class EditorUi(
     val canRedo: Boolean = false,
     val busy: Boolean = false,
     val status: Int? = null,
+    /** Fills the placeholder of [status], for example the name of a missing signature. */
+    val statusDetail: String? = null,
     val editingTextId: String? = null,
     /** Full screen: no top bar and no tool strip. */
     val immersive: Boolean = false,
     /** Show the usage hint once when the editor opens. */
     val showHint: Boolean = true,
+    /** Saved signatures: the preview paints placed signatures from them. */
+    val signatures: List<Signature> = emptyList(),
+    val signatureScreen: SignatureScreen = SignatureScreen.NONE,
 )
 
 class EditorActions(
@@ -165,6 +177,14 @@ class EditorActions(
     val onSaveAs: () -> Unit = {},
     val onImmersive: () -> Unit = {},
     val onStatusShown: () -> Unit = {},
+    val onSignatureScreen: (SignatureScreen) -> Unit = {},
+    val onSignatureChoose: (String) -> Unit = {},
+    val onSignatureSave: (String, NormalizedSignature) -> Unit = { _, _ -> },
+    val onSignatureRename: (String, String) -> Unit = { _, _ -> },
+    val onSignatureDelete: (String) -> Unit = {},
+    val onSignatureInk: (String, SignatureInk) -> Unit = { _, _ -> },
+    val onResizeHandle: (id: String, dx: Float, dy: Float) -> Unit = { _, _, _ -> },
+    val onPinchItem: (id: String, factor: Float) -> Unit = { _, _ -> },
 )
 
 /** The screen of one open PDF. Creates the view model that owns the session. */
@@ -191,7 +211,8 @@ fun PdfEditorScreen(documentId: String, onClose: () -> Unit) {
     val ui = EditorUi(
         title = vm.title, pageSizes = vm.pageSizes, items = items, fields = vm.fields, pageVersions = versions,
         support = session.support, tool = vm.tool, toolKept = vm.toolKept, selectedId = vm.selectedId, view = vm.view, canUndo = canUndo,
-        canRedo = canRedo, busy = vm.busy, status = vm.status, editingTextId = vm.editingTextId, immersive = vm.immersive,
+        canRedo = canRedo, busy = vm.busy, status = vm.status, statusDetail = vm.statusDetail, editingTextId = vm.editingTextId, immersive = vm.immersive,
+        signatures = vm.signatures, signatureScreen = vm.signatureScreen,
     )
     val actions = EditorActions(
         render = vm::render,
@@ -216,6 +237,14 @@ fun PdfEditorScreen(documentId: String, onClose: () -> Unit) {
         onSaveAs = { saveAs.launch("${vm.title}.pdf") },
         onImmersive = vm::toggleImmersive,
         onStatusShown = vm::statusShown,
+        onSignatureScreen = vm::showSignatureScreen,
+        onSignatureChoose = vm::chooseSignature,
+        onSignatureSave = vm::saveSignature,
+        onSignatureRename = vm::renameSignature,
+        onSignatureDelete = vm::deleteSignature,
+        onSignatureInk = vm::setSignatureInk,
+        onResizeHandle = vm::resizeByHandle,
+        onPinchItem = vm::pinchSignature,
     )
     PdfEditorContent(ui, actions)
 }
@@ -232,7 +261,14 @@ private fun PdfOpenFailed(onClose: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PdfEditorContent(ui: EditorUi, actions: EditorActions, initialField: FormField? = null) {
+fun PdfEditorContent(
+    ui: EditorUi,
+    actions: EditorActions,
+    initialField: FormField? = null,
+    /** The signature pad. Replaceable, because Ink's native library does not load in JVM tests. */
+    signaturePad: @Composable (suggestedName: String, onSave: (String, NormalizedSignature) -> Unit, onCancel: () -> Unit) -> Unit =
+        { name, onSave, onCancel -> SignaturePadHost(name, onSave, onCancel) },
+) {
     var editingKey by rememberSaveable { mutableStateOf(initialField?.let { "${it.page}:${it.index}" }) }
     val editingField = editingKey?.let { key ->
         ui.fields.values.flatten().firstOrNull { "${it.page}:${it.index}" == key } ?: initialField?.takeIf { "${it.page}:${it.index}" == key }
@@ -253,7 +289,7 @@ fun PdfEditorContent(ui: EditorUi, actions: EditorActions, initialField: FormFie
     )
     val keepHint = stringResource(R.string.pdf_tool_keep_hint)
     val keptHint = stringResource(R.string.pdf_tool_kept_hint)
-    val statusText = ui.status?.let { stringResource(it) }
+    val statusText = ui.status?.let { if (ui.statusDetail != null) stringResource(it, ui.statusDetail) else stringResource(it) }
     var hintShown by rememberSaveable { mutableStateOf(false) }
     // The usage hint is shown once per editor, as a snackbar that does not take page space. The menu shows it again.
     LaunchedEffect(Unit) {
@@ -310,6 +346,7 @@ fun PdfEditorContent(ui: EditorUi, actions: EditorActions, initialField: FormFie
                 }
             }
         }
+        SignatureScreens(ui, actions, signaturePad)
     }
 
     val textId = ui.editingTextId
@@ -331,6 +368,46 @@ fun PdfEditorContent(ui: EditorUi, actions: EditorActions, initialField: FormFie
             editingKey = null
             actions.onField(field, change)
         })
+    }
+}
+
+/** The chooser, the pad and the manager, over the editor. */
+@Composable
+private fun SignatureScreens(
+    ui: EditorUi,
+    actions: EditorActions,
+    pad: @Composable (String, (String, NormalizedSignature) -> Unit, () -> Unit) -> Unit,
+) {
+    // Back goes to the list when there is one, else to the page.
+    val back = { actions.onSignatureScreen(if (ui.signatures.isEmpty()) SignatureScreen.NONE else SignatureScreen.CHOOSER) }
+    when (ui.signatureScreen) {
+        SignatureScreen.NONE -> Unit
+        SignatureScreen.CHOOSER -> SignatureChooserDialog(
+            ui.signatures,
+            onChoose = actions.onSignatureChoose,
+            onNew = { actions.onSignatureScreen(SignatureScreen.PAD) },
+            onManage = { actions.onSignatureScreen(SignatureScreen.MANAGER) },
+            onDismiss = { actions.onSignatureScreen(SignatureScreen.NONE) },
+        )
+        SignatureScreen.PAD -> Surface(Modifier.fillMaxSize()) {
+            val suggested = SignatureGeometry.suggestName(
+                ui.signatures.map { it.name },
+                listOf(stringResource(R.string.pdf_signature_default_name), stringResource(R.string.pdf_signature_initials_name)),
+            )
+            pad(suggested, actions.onSignatureSave, back)
+        }
+        SignatureScreen.MANAGER -> {
+            BackHandler(onBack = back)
+            Surface(Modifier.fillMaxSize()) {
+                SignatureManagerScreen(
+                    ui.signatures,
+                    onBack = back,
+                    onNew = { actions.onSignatureScreen(SignatureScreen.PAD) },
+                    onRename = actions.onSignatureRename,
+                    onDelete = actions.onSignatureDelete,
+                )
+            }
+        }
     }
 }
 
@@ -533,7 +610,8 @@ private fun FloatingItemBar(anchor: Rect, item: OverlayItem, actions: EditorActi
         content = {
             Surface(shape = RoundedCornerShape(24.dp), tonalElevation = 6.dp, shadowElevation = 4.dp) {
                 Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { actions.onResize(item.id, -2f) }) { Icon(PdfIcons.Remove, stringResource(R.string.pdf_size_smaller)) }
+                    val step = if (item is SignatureItem) 10f else 2f
+                    IconButton(onClick = { actions.onResize(item.id, -step) }) { Icon(PdfIcons.Remove, stringResource(R.string.pdf_size_smaller)) }
                     if (item is TextItem) {
                         val size = item.size.roundToInt()
                         val sizeLabel = stringResource(R.string.pdf_size_value, size)
@@ -542,7 +620,12 @@ private fun FloatingItemBar(anchor: Rect, item: OverlayItem, actions: EditorActi
                             modifier = Modifier.semantics { contentDescription = sizeLabel },
                         )
                     }
-                    IconButton(onClick = { actions.onResize(item.id, 2f) }) { Icon(PdfIcons.Add, stringResource(R.string.pdf_size_larger)) }
+                    IconButton(onClick = { actions.onResize(item.id, step) }) { Icon(PdfIcons.Add, stringResource(R.string.pdf_size_larger)) }
+                    if (item is SignatureItem) {
+                        SignatureInk.entries.forEach { ink ->
+                            InkDot(ink, selected = item.ink == ink, onClick = { actions.onSignatureInk(item.id, ink) })
+                        }
+                    }
                     if (item is TextItem) {
                         IconButton(onClick = { actions.onEditText(item.id) }) { Icon(PdfIcons.Edit, stringResource(R.string.action_edit)) }
                     }
@@ -558,6 +641,23 @@ private fun FloatingItemBar(anchor: Rect, item: OverlayItem, actions: EditorActi
             bar.width.toFloat(), bar.height.toFloat(), constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat(), gap, margin,
         )
         layout(constraints.maxWidth, constraints.maxHeight) { bar.place(at.x.roundToInt(), at.y.roundToInt()) }
+    }
+}
+
+/** A round color button for the ink of a signature. */
+@Composable
+private fun InkDot(ink: SignatureInk, selected: Boolean, onClick: () -> Unit) {
+    val label = stringResource(if (ink == SignatureInk.BLUE) R.string.pdf_signature_color_blue else R.string.pdf_signature_color_black)
+    val primary = MaterialTheme.colorScheme.primary
+    Box(
+        Modifier.size(48.dp).clickable(role = Role.RadioButton, onClick = onClick)
+            .semantics { contentDescription = label; this.selected = selected },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier.size(26.dp).background(Color(ink.argb), CircleShape)
+                .border(if (selected) 3.dp else 1.dp, if (selected) primary else Color.Gray, CircleShape),
+        )
     }
 }
 
@@ -582,6 +682,13 @@ private fun Pages(ui: EditorUi, actions: EditorActions, controller: ViewerContro
             val selected = items.firstOrNull { it.id == selectedId }
             selected != null && ViewerMath.hitTest(listOf(selected), t.page, t.x, t.y, t.pxPerPt, density) != null
         },
+        onHandle = { t ->
+            val selected = items.firstOrNull { it.id == selectedId } as? SignatureItem
+            selected != null && selected.page == t.page && SignatureGeometry.hitsHandle(selected, t.x, t.y, t.pxPerPt, density)
+        },
+        onResizeDrag = { dx, dy -> selectedId?.let { actions.onResizeHandle(it, dx, dy) } },
+        canPinchItem = { items.firstOrNull { it.id == selectedId } is SignatureItem },
+        onPinchItem = { factor -> selectedId?.let { actions.onPinchItem(it, factor) } },
         onTap = { t ->
             val hit = ViewerMath.hitTest(items, t.page, t.x, t.y, t.pxPerPt, density)
             when {
@@ -637,6 +744,7 @@ private fun PdfPage(index: Int, size: PageSize, width: androidx.compose.ui.unit.
 
     val items by rememberUpdatedState(ui.items)
     val fields by rememberUpdatedState(ui.fields[index].orEmpty())
+    val signatures by rememberUpdatedState(ui.signatures)
     val scale = widthPx / size.width
     val primary = MaterialTheme.colorScheme.primary
 
@@ -652,7 +760,7 @@ private fun PdfPage(index: Int, size: PageSize, width: androidx.compose.ui.unit.
                     drawRect(color.copy(alpha = 0.7f), topLeft, fieldSize, style = Stroke(width = 1.5f * density.density))
                 }
                 val pageItems = items.filter { it.page == index }
-                OverlayPainter.draw(drawContext.canvas.nativeCanvas, pageItems, scale)
+                OverlayPainter.draw(drawContext.canvas.nativeCanvas, pageItems, scale) { id -> signatures.firstOrNull { it.id == id } }
                 pageItems.firstOrNull { it.id == ui.selectedId }?.let { selected ->
                     val b = OverlayPainter.bounds(selected)
                     val pad = 3f * density.density
@@ -662,6 +770,12 @@ private fun PdfPage(index: Int, size: PageSize, width: androidx.compose.ui.unit.
                         Size(b.width * scale + 2 * pad, b.height * scale + 2 * pad),
                         style = Stroke(width = 1.5f * density.density),
                     )
+                    if (selected is SignatureItem) {
+                        // The resize handle at the bottom right corner.
+                        val center = Offset(b.right * scale, b.bottom * scale)
+                        drawCircle(Color.White, 9f * density.density, center)
+                        drawCircle(primary, 7f * density.density, center)
+                    }
                 }
             },
     ) {

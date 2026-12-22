@@ -30,7 +30,13 @@ import dev.pfongkye.ideas.pdf.OverlayItem
 import dev.pfongkye.ideas.pdf.PageSize
 import dev.pfongkye.ideas.pdf.PdfApiGate
 import dev.pfongkye.ideas.pdf.PdfEditorSession
+import dev.pfongkye.ideas.pdf.MissingSignatureException
+import dev.pfongkye.ideas.pdf.NormalizedSignature
 import dev.pfongkye.ideas.pdf.PdfSharing
+import dev.pfongkye.ideas.pdf.Signature
+import dev.pfongkye.ideas.pdf.SignatureGeometry
+import dev.pfongkye.ideas.pdf.SignatureInk
+import dev.pfongkye.ideas.pdf.SignatureItem
 import dev.pfongkye.ideas.pdf.PlatformPdfEngine
 import dev.pfongkye.ideas.pdf.TextItem
 import dev.pfongkye.ideas.pdf.formatFrenchDate
@@ -40,9 +46,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
+/** Which signature screen is open over the editor. */
+enum class SignatureScreen { NONE, CHOOSER, PAD, MANAGER }
+
 /**
  * What a tap on the page does. [SELECT] selects items and opens form fields; the others place something.
- * [SIGNATURE] and [PEN] can be armed from the tool strip, they place nothing yet.
+ * [SIGNATURE] places the chosen saved signature. [PEN] can be armed from the tool strip, it places nothing yet.
  */
 enum class PdfTool { SELECT, TEXT, DATE, TICK, CROSS, SIGNATURE, PEN }
 
@@ -88,7 +97,18 @@ class PdfEditorViewModel(
     /** Full screen: the top bar and the tool strip are hidden. Kept in the saved state like the view position. */
     var immersive by mutableStateOf(saved[KEY_IMMERSIVE] ?: false)
         private set
+    /** The saved signatures, for the chooser, the manager and the preview. The strokes stay in the private store. */
+    var signatures by mutableStateOf<List<Signature>>(emptyList())
+        private set
+    var signatureScreen by mutableStateOf(SignatureScreen.NONE)
+        private set
+    /** The signature the Signature tool places. */
+    var activeSignatureId by mutableStateOf<String?>(null)
+        private set
     var busy by mutableStateOf(false)
+        private set
+    /** Fills the placeholder of [status] when it has one, for example the name of a missing signature. */
+    var statusDetail by mutableStateOf<String?>(null)
         private set
     /** A short message for the snackbar: a string resource. Cleared once shown. */
     var status by mutableStateOf<Int?>(null)
@@ -99,7 +119,10 @@ class PdfEditorViewModel(
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
 
+    private val signatureStore = container.signatureStore
+
     init {
+        viewModelScope.launch { signatures = withContext(Dispatchers.IO) { signatureStore.list() } }
         viewModelScope.launch {
             try {
                 val created = withContext(Dispatchers.IO) {
@@ -109,6 +132,7 @@ class PdfEditorViewModel(
                     PdfEditorSession(
                         meta, store, engine, gate, viewModelScope,
                         openEngine = { PlatformPdfEngine(it, gate) },
+                        signatures = signatureStore,
                     ).also { it.restore() }
                 }
                 title = created.meta.name
@@ -137,16 +161,26 @@ class PdfEditorViewModel(
     /** The snackbar showed the status. */
     fun statusShown() {
         status = null
+        statusDetail = null
     }
 
     /** A tap on a tool button: arms it for one placement, or disarms it. */
     fun toggleTool(chosen: PdfTool) {
         toolKept = false
+        if (chosen == PdfTool.SIGNATURE && tool != PdfTool.SIGNATURE) {
+            // Nothing saved yet: go straight to the pad. Otherwise choose which signature to place.
+            signatureScreen = if (signatures.isEmpty()) SignatureScreen.PAD else SignatureScreen.CHOOSER
+            return
+        }
         tool = if (tool == chosen) PdfTool.SELECT else chosen
     }
 
     /** A long press on a tool button: arms it and keeps it armed after each placement. */
     fun keepTool(chosen: PdfTool) {
+        if (chosen == PdfTool.SIGNATURE) {
+            toggleTool(chosen)
+            return
+        }
         tool = chosen
         toolKept = true
     }
@@ -175,7 +209,20 @@ class PdfEditorViewModel(
         when (placing) {
             PdfTool.SELECT -> selectedId = null
             // Armed from the strip, nothing to place yet. The tool stays armed.
-            PdfTool.SIGNATURE, PdfTool.PEN -> return
+            PdfTool.PEN -> return
+            PdfTool.SIGNATURE -> {
+                val signature = signatures.firstOrNull { it.id == activeSignatureId }
+                if (signature == null) {
+                    signatureScreen = if (signatures.isEmpty()) SignatureScreen.PAD else SignatureScreen.CHOOSER
+                    return
+                }
+                val width = SignatureGeometry.defaultWidth(signature.aspect)
+                val height = SignatureGeometry.heightFor(width, signature.aspect)
+                val at = SignatureGeometry.place(xPts, yPts, width, height, pageSizes.getOrElse(page) { PageSize(595f, 842f) })
+                val item = SignatureItem(newOverlayId(), page, at.x, at.y, width, signature.id, signature.name, signature.aspect)
+                s.overlay.add(item)
+                selectedId = item.id
+            }
             PdfTool.TEXT -> {
                 val item = TextItem(newOverlayId(), page, xPts, yPts, ViewerMath.newTextSize(lastTextSize), "")
                 s.overlay.add(item)
@@ -220,6 +267,77 @@ class PdfEditorViewModel(
         s.overlay.replace(resized)
         if (resized is TextItem) lastTextSize = resized.size
         changed()
+    }
+
+    /** The resize handle at the bottom right corner moved by ([dx], [dy]) points. Call [beginMove] first. */
+    fun resizeByHandle(id: String, dx: Float, dy: Float) {
+        val s = session ?: return
+        val current = item(id) as? SignatureItem ?: return
+        val width = SignatureGeometry.widthAfterHandleDrag(current.size, current.aspect, dx, dy)
+        s.overlay.replace(SignatureGeometry.resizedFromCorner(current, width), record = false)
+        changed()
+    }
+
+    /** A pinch on the selected signature. Call [beginMove] first. */
+    fun pinchSignature(id: String, factor: Float) {
+        val s = session ?: return
+        val current = item(id) as? SignatureItem ?: return
+        s.overlay.replace(SignatureGeometry.scaledAboutCenter(current, factor), record = false)
+        changed()
+    }
+
+    fun setSignatureInk(id: String, ink: SignatureInk) {
+        val s = session ?: return
+        val current = item(id) as? SignatureItem ?: return
+        if (current.ink == ink) return
+        s.overlay.replace(current.copy(ink = ink))
+        changed()
+    }
+
+    // Signatures
+
+    fun showSignatureScreen(screen: SignatureScreen) {
+        signatureScreen = screen
+        // Leaving the chooser or the pad without a choice leaves the tool as it was.
+    }
+
+    /** Arms the Signature tool with the chosen signature. The next tap on the page places it. */
+    fun chooseSignature(id: String) {
+        if (signatures.none { it.id == id }) return
+        activeSignatureId = id
+        tool = PdfTool.SIGNATURE
+        toolKept = false
+        signatureScreen = SignatureScreen.NONE
+    }
+
+    fun saveSignature(name: String, drawing: NormalizedSignature) {
+        viewModelScope.launch {
+            try {
+                val saved = withContext(Dispatchers.IO) { signatureStore.add(name, drawing) }
+                signatures = signatures + saved
+                chooseSignature(saved.id)
+            } catch (e: Exception) {
+                status = R.string.pdf_signature_save_failed
+            }
+        }
+    }
+
+    fun renameSignature(id: String, name: String) {
+        viewModelScope.launch {
+            val renamed = withContext(Dispatchers.IO) { signatureStore.rename(id, name) } ?: return@launch
+            signatures = signatures.map { if (it.id == id) renamed else it }
+        }
+    }
+
+    fun deleteSignature(id: String) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { signatureStore.delete(id) }
+            signatures = signatures.filterNot { it.id == id }
+            if (activeSignatureId == id) {
+                activeSignatureId = null
+                if (tool == PdfTool.SIGNATURE) tool = PdfTool.SELECT
+            }
+        }
     }
 
     fun delete(id: String) {
@@ -280,6 +398,9 @@ class PdfEditorViewModel(
                 val file = withContext(Dispatchers.IO) { s.saveCopy() }
                 status = R.string.pdf_saved
                 onDone(file)
+            } catch (e: MissingSignatureException) {
+                statusDetail = e.names.joinToString()
+                status = R.string.pdf_save_signature_missing
             } catch (e: Exception) {
                 status = R.string.pdf_save_failed
             } finally {

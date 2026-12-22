@@ -116,7 +116,7 @@ Step 2: open, fill, save and share (branch feat/pdf-forms-fill; built, device te
 - [ ] Device test: opening real PDFs (password, scans, rotated pages, large files), AcroForm editing and `FormEditRecord` arguments, checkbox state, saved file opens in other apps, flatten size and quality at 150 dpi, share sheet, Save as, shared PDF while the app is closed, TalkBack, rotation and process death in the editor.
 - [ ] Use page annotations (extension 18) so text stays selectable. Not done, see `docs/decisions.md`.
 Later steps (not in this PR):
-- [ ] Signature pad and signature placement.
+- [x] Signature pad and signature placement (pdf-editor-ux part 3; device test pending: real finger drawing, pinch and handle feel, and the look of the saved PDF).
 - [ ] Voice filling with the on-device Gemma model.
 - [ ] "My details" profile used to fill forms.
 

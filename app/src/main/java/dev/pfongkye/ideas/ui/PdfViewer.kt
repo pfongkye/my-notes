@@ -196,6 +196,12 @@ class ViewerCallbacks(
     val tapIsImmediate: (PageTouch) -> Boolean,
     val onBeginMove: () -> Unit,
     val onMove: (dxPts: Float, dyPts: Float) -> Unit,
+    /** A touch lands on the resize handle of the selected item (a signature). Dragging it resizes instead of moving. */
+    val onHandle: (PageTouch) -> Boolean = { false },
+    val onResizeDrag: (dxPts: Float, dyPts: Float) -> Unit = { _, _ -> },
+    /** True when a pinch that starts on the selected item scales it instead of zooming the page. */
+    val canPinchItem: () -> Boolean = { false },
+    val onPinchItem: (factor: Float) -> Unit = {},
 )
 
 /**
@@ -209,7 +215,9 @@ suspend fun PointerInputScope.viewerGestures(controller: ViewerController, callb
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
         val cb = callbacks()
         val start = controller.touchAt(down.position.x, down.position.y)
-        val onSelected = start != null && cb.onSelectedItem(start)
+        val onHandle = start != null && cb.onHandle(start)
+        val onSelected = onHandle || (start != null && cb.onSelectedItem(start))
+        var pinchBegun = false
         var total = androidx.compose.ui.geometry.Offset.Zero
         var outcome = ViewerMath.Gesture.PENDING
         var pinched = false
@@ -222,9 +230,15 @@ suspend fun PointerInputScope.viewerGestures(controller: ViewerController, callb
                 if (pressed >= 2) {
                     val zoomChange = event.calculateZoom()
                     val centroid = event.calculateCentroid()
-                    if (zoomChange != 1f && centroid.isSpecified()) controller.zoomAbout(controller.zoom * zoomChange, centroid.x, centroid.y)
-                    val pan = event.changes.fold(androidx.compose.ui.geometry.Offset.Zero) { acc, c -> acc + c.positionChange() } / pressed.toFloat()
-                    controller.panBy(pan.x)
+                    if (onSelected && cb.canPinchItem()) {
+                        // A pinch that started on the selected signature scales it, with the aspect ratio locked.
+                        if (!pinchBegun) { pinchBegun = true; cb.onBeginMove() }
+                        if (zoomChange != 1f && zoomChange.isFinite()) cb.onPinchItem(zoomChange)
+                    } else {
+                        if (zoomChange != 1f && centroid.isSpecified()) controller.zoomAbout(controller.zoom * zoomChange, centroid.x, centroid.y)
+                        val pan = event.changes.fold(androidx.compose.ui.geometry.Offset.Zero) { acc, c -> acc + c.positionChange() } / pressed.toFloat()
+                        controller.panBy(pan.x)
+                    }
                 }
                 event.changes.forEach { it.consume() }
                 continue
@@ -237,13 +251,15 @@ suspend fun PointerInputScope.viewerGestures(controller: ViewerController, callb
                 outcome = ViewerMath.classify(total.x, total.y, slop, onSelected, released = false)
                 if (outcome == ViewerMath.Gesture.DRAG_ITEM && start != null) {
                     cb.onBeginMove()
-                    cb.onMove(total.x / start.pxPerPt, total.y / start.pxPerPt)
+                    if (onHandle) cb.onResizeDrag(total.x / start.pxPerPt, total.y / start.pxPerPt)
+                    else cb.onMove(total.x / start.pxPerPt, total.y / start.pxPerPt)
                     change.consume()
                 } else if (outcome == ViewerMath.Gesture.SCROLL) {
                     controller.panBy(total.x)
                 }
             } else if (outcome == ViewerMath.Gesture.DRAG_ITEM && start != null) {
-                cb.onMove(delta.x / start.pxPerPt, delta.y / start.pxPerPt)
+                if (onHandle) cb.onResizeDrag(delta.x / start.pxPerPt, delta.y / start.pxPerPt)
+                else cb.onMove(delta.x / start.pxPerPt, delta.y / start.pxPerPt)
                 change.consume()
             } else if (outcome == ViewerMath.Gesture.SCROLL) {
                 controller.panBy(delta.x)
