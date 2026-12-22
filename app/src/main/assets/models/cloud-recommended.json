@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "checked": "2026-12-22",
+  "models": [
+    {
+      "id": "google/gemini-3.8-flash",
+      "name": "Gemini 3.8 Flash",
+      "step": "STRUCTURING",
+      "provider": "OPENROUTER",
+      "reason": "balanced",
+      "checked": "2026-12-22"
+    },
+    {
+      "id": "google/gemini-3.1-flash-lite",
+      "name": "Gemini 3.1 Flash Lite",
+      "step": "STRUCTURING",
+      "provider": "OPENROUTER",
+      "reason": "cheap",
+      "checked": "2026-12-22"
+    },
+    {
+      "id": "anthropic/claude-sonnet-5.5",
+      "name": "Claude Sonnet 5.5",
+      "step": "STRUCTURING",
+      "provider": "OPENROUTER",
+      "reason": "best",
+      "checked": "2026-12-22"
+    },
+    {
+      "id": "google/gemini-3.8-flash",
+      "name": "Gemini 3.8 Flash",
+      "step": "IMAGE_READING",
+      "provider": "OPENROUTER",
+      "reason": "balanced",
+      "checked": "2026-12-22"
+    },
+    {
+      "id": "google/gemini-3.1-flash-lite",
+      "name": "Gemini 3.1 Flash Lite",
+      "step": "IMAGE_READING",
+      "provider": "OPENROUTER",
+      "reason": "cheap",
+      "checked": "2026-12-22"
+    },
+    {
+      "id": "anthropic/claude-sonnet-5.5",
+      "name": "Claude Sonnet 5.5",
+      "step": "IMAGE_READING",
+      "provider": "OPENROUTER",
+      "reason": "best",
+      "checked": "2026-12-22"
+    },
+    {
+      "id": "openai/whisper-large-v3",
+      "name": "Whisper Large v3",
+      "step": "SPEECH_TO_TEXT",
+      "provider": "OPENROUTER",
+      "reason": "balanced",
+      "checked": "2026-12-22"
+    },
+    {
+      "id": "openai/whisper-1",
+      "name": "Whisper 1",
+      "step": "SPEECH_TO_TEXT",
+      "provider": "OPENROUTER",
+      "reason": "cheap",
+      "checked": "2026-12-22"
+    },
+    {
+      "id": "openai/gpt-4o-transcribe",
+      "name": "GPT-4o Transcribe",
+      "step": "SPEECH_TO_TEXT",
+      "provider": "OPENROUTER",
+      "reason": "best",
+      "checked": "2026-12-22"
+    },
+    {
+      "id": "gemini-3.8-flash",
+      "name": "Gemini 3.8 Flash",
+      "step": "SPEECH_TO_TEXT",
+      "provider": "GEMINI",
+      "reason": "balanced",
+      "checked": "2026-12-22"
+    },
+    {
+      "id": "gemini-3.8-flash",
+      "name": "Gemini 3.8 Flash",
+      "step": "STRUCTURING",
+      "provider": "GEMINI",
+      "reason": "balanced",
+      "checked": "2026-12-22"
+    },
+    {
+      "id": "gemini-3.8-flash",
+      "name": "Gemini 3.8 Flash",
+      "step": "IMAGE_READING",
+      "provider": "GEMINI",
+      "reason": "balanced",
+      "checked": "2026-12-22"
+    },
+    {
+      "id": "gpt-transcribe",
+      "name": "GPT Transcribe",
+      "step": "SPEECH_TO_TEXT",
+      "provider": "OPENAI",
+      "reason": "balanced",
+      "checked": "2026-12-22"
+    },
+    {
+      "id": "gpt-5.4-mini",
+      "name": "GPT-5.4 mini",
+      "step": "STRUCTURING",
+      "provider": "OPENAI",
+      "reason": "balanced",
+      "checked": "2026-12-22"
+    },
+    {
+      "id": "gpt-5.4-mini",
+      "name": "GPT-5.4 mini",
+      "step": "IMAGE_READING",
+      "provider": "OPENAI",
+      "reason": "balanced",
+      "checked": "2026-12-22"
+    }
+  ]
+}
