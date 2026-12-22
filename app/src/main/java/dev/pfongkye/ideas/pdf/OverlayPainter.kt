@@ -41,9 +41,10 @@ object OverlayPainter {
 
     /**
      * Draws [items]. Signatures are looked up in [signatures]; one that is missing is drawn as a dashed placeholder,
-     * so the preview shows the problem (the export refuses to save, see `MissingSignatureException`).
+     * so the preview shows the problem. With [strict] (the export) it throws [MissingSignatureException] instead, so the
+     * placeholder can never be written into a saved PDF.
      */
-    fun draw(canvas: Canvas, items: List<OverlayItem>, scale: Float, signatures: SignatureSource = SignatureSource.None) {
+    fun draw(canvas: Canvas, items: List<OverlayItem>, scale: Float, signatures: SignatureSource = SignatureSource.None, strict: Boolean = false) {
         for (item in items) {
             when (item) {
                 is TextItem -> drawText(canvas, item, scale)
@@ -53,6 +54,8 @@ object OverlayPainter {
                     val signature = signatures.get(item.signatureId)
                     if (signature != null) {
                         drawSignature(canvas, signature, item.x, item.y, item.size, item.ink.argb, scale)
+                    } else if (strict) {
+                        throw MissingSignatureException(listOf(item.label))
                     } else {
                         drawMissingSignature(canvas, item, scale)
                     }

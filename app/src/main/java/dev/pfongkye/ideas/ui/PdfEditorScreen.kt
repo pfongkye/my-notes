@@ -798,7 +798,7 @@ private fun PdfPage(index: Int, size: PageSize, width: androidx.compose.ui.unit.
                     drawRect(color.copy(alpha = 0.7f), topLeft, fieldSize, style = Stroke(width = 1.5f * density.density))
                 }
                 val pageItems = items.filter { it.page == index }
-                OverlayPainter.draw(drawContext.canvas.nativeCanvas, pageItems, scale) { id -> signatures.firstOrNull { it.id == id } }
+                OverlayPainter.draw(drawContext.canvas.nativeCanvas, pageItems, scale, signatures = { id -> signatures.firstOrNull { it.id == id } })
                 draft?.takeIf { it.page == index }?.let { OverlayPainter.draw(drawContext.canvas.nativeCanvas, listOf(it), scale) }
                 pageItems.firstOrNull { it.id == ui.selectedId }?.let { selected ->
                     val b = OverlayPainter.bounds(selected)

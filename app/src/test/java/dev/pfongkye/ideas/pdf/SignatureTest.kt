@@ -217,8 +217,8 @@ class SignatureTest {
         val small = Bitmap.createBitmap(100, 50, Bitmap.Config.ARGB_8888)
         val big = Bitmap.createBitmap(200, 100, Bitmap.Config.ARGB_8888)
         val placed = item.copy(x = 0f, y = 0f, size = 100f)
-        OverlayPainter.draw(Canvas(small), listOf(placed), 1f) { signature }
-        OverlayPainter.draw(Canvas(big), listOf(placed), 2f) { signature }
+        OverlayPainter.draw(Canvas(small), listOf(placed), 1f, signatures = { signature })
+        OverlayPainter.draw(Canvas(big), listOf(placed), 2f, signatures = { signature })
         // The line is centered on a pixel edge at scale 1, so the two rows around it share the coverage.
         assertTrue(maxOf(small.getPixel(50, 24), small.getPixel(50, 25)) ushr 24 > 100)
         assertTrue(maxOf(big.getPixel(100, 49), big.getPixel(100, 50)) ushr 24 > 100)
@@ -261,5 +261,58 @@ class SignatureTest {
         s.overlay.add(item.copy(signatureId = saved.id))
         assertNotNull(s.saveCopy())
         assertTrue(store.filled(meta.id).exists())
+    }
+
+    // Export wiring: the real flattener and the real default flatten of the session
+
+    @Test
+    fun theFlattenerRefusesAMissingSignatureInsteadOfDrawingThePlaceholder() = runTest(StandardTestDispatcher()) {
+        val canvas = Canvas(Bitmap.createBitmap(595, 842, Bitmap.Config.ARGB_8888))
+        try {
+            PdfFlattener.drawPage(FakePdfEngine(pageCount = 1), 0, listOf(item.copy(page = 0, label = "Paraphe")), canvas, 20, SignatureSource.None)
+            fail("expected an error")
+        } catch (e: MissingSignatureException) {
+            assertEquals(listOf("Paraphe"), e.names)
+        }
+    }
+
+    @Test
+    fun theFlattenerDrawsAStoredSignatureOnThePage() = runTest(StandardTestDispatcher()) {
+        val sigs = SignatureStore(File(tmp.root, "sigs"))
+        val saved = sigs.add("Signature", drawing)
+        val page = Bitmap.createBitmap(595, 842, Bitmap.Config.ARGB_8888)
+        PdfFlattener.drawPage(FakePdfEngine(pageCount = 1), 0, listOf(item.copy(page = 0, signatureId = saved.id)), Canvas(page), 20, sigs)
+        var inked = 0
+        for (x in 100 until 200) for (y in 100 until 160) if (page.getPixel(x, y) ushr 24 != 0) inked++
+        assertTrue("ink drawn in the signature box", inked > 0)
+    }
+
+    @Test
+    fun strictDrawingThrowsForAMissingSignatureAndPreviewDoesNot() {
+        val canvas = Canvas(Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888))
+        OverlayPainter.draw(canvas, listOf(item), 1f)
+        try {
+            OverlayPainter.draw(canvas, listOf(item), 1f, strict = true)
+            fail("expected an error")
+        } catch (e: MissingSignatureException) {
+            assertEquals(listOf(item.label), e.names)
+        }
+    }
+
+    @Test
+    fun theSessionExportPassesItsSignaturesToTheFlattener() = runTest(StandardTestDispatcher()) {
+        val sigs = SignatureStore(File(tmp.root, "sigs"))
+        val saved = sigs.add("Signature", drawing)
+        val store = PdfStore(tmp.newFolder("pdf"))
+        val meta = store.import(ByteArrayInputStream(FakePdfEngine.MINIMAL_PDF.toByteArray()), "Fiche.pdf") { PdfProbe(1, PdfFormType.NONE) }
+        var given: SignatureSource? = null
+        // No flatten override: the default one is under test.
+        val s = PdfEditorSession(
+            meta, store, FakePdfEngine(pageCount = 1), PdfApiGate(36, { 18 }), this, { FakePdfEngine(pageCount = 1) }, signatures = sigs,
+            flattener = { _, _, dest, source -> given = source; dest.writeText(FakePdfEngine.MINIMAL_PDF + "flat") },
+        )
+        s.overlay.add(item.copy(page = 0, signatureId = saved.id))
+        s.saveCopy()
+        assertTrue("the export got the stored signatures", given === sigs)
     }
 }

@@ -1,5 +1,6 @@
 package dev.pfongkye.ideas.pdf
 
+import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.pdf.PdfDocument
@@ -25,18 +26,27 @@ object PdfFlattener {
     fun outputPageSize(size: PageSize): Pair<Int, Int> =
         size.width.roundToInt().coerceAtLeast(1) to size.height.roundToInt().coerceAtLeast(1)
 
+    /**
+     * Draws page [index] of [source] on [canvas] (the size of [outputPageSize]) with its [items] on top. Strict about
+     * signatures: a missing one throws [MissingSignatureException] and is never drawn as the preview placeholder.
+     */
+    suspend fun drawPage(source: PdfEngine, index: Int, items: List<OverlayItem>, canvas: Canvas, dpi: Int, signatures: SignatureSource) {
+        val size = source.pageSize(index)
+        val (w, h) = outputPageSize(size)
+        val bitmap = source.render(index, renderWidthPx(size.width, dpi))
+        canvas.drawBitmap(bitmap, null, RectF(0f, 0f, w.toFloat(), h.toFloat()), Paint(Paint.FILTER_BITMAP_FLAG))
+        bitmap.recycle()
+        OverlayPainter.draw(canvas, items.filter { it.page == index }, scale = w / size.width, signatures = signatures, strict = true)
+    }
+
     suspend fun flatten(source: PdfEngine, items: List<OverlayItem>, dest: File, dpi: Int = DPI, signatures: SignatureSource = SignatureSource.None) {
         val document = PdfDocument()
         try {
-            val paint = Paint(Paint.FILTER_BITMAP_FLAG)
             for (index in 0 until source.pageCount) {
                 val size = source.pageSize(index)
                 val (w, h) = outputPageSize(size)
                 val page = document.startPage(PdfDocument.PageInfo.Builder(w, h, index + 1).create())
-                val bitmap = source.render(index, renderWidthPx(size.width, dpi))
-                page.canvas.drawBitmap(bitmap, null, RectF(0f, 0f, w.toFloat(), h.toFloat()), paint)
-                bitmap.recycle()
-                OverlayPainter.draw(page.canvas, items.filter { it.page == index }, scale = w / size.width, signatures = signatures)
+                drawPage(source, index, items, page.canvas, dpi, signatures)
                 document.finishPage(page)
             }
             dest.parentFile?.mkdirs()

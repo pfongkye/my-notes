@@ -24,8 +24,12 @@ class PdfEditorSession(
     private val openEngine: (File) -> PdfEngine,
     /** Where signatures are read from, for the preview and the export. */
     val signatures: SignatureSource = SignatureSource.None,
+    /** The real export. Replaceable so a test can see which signatures it is given. */
+    private val flattener: suspend (PdfEngine, List<OverlayItem>, File, SignatureSource) -> Unit = { source, items, dest, sigs ->
+        PdfFlattener.flatten(source, items, dest, signatures = sigs)
+    },
     private val flatten: suspend (PdfEngine, List<OverlayItem>, File) -> Unit = { source, items, dest ->
-        PdfFlattener.flatten(source, items, dest, signatures = signatures)
+        flattener(source, items, dest, signatures)
     },
     private val saveDelayMs: Long = 300,
 ) {
