@@ -54,7 +54,8 @@ class BackupManifestTest {
             "model_license_gemma-3n")) {
             assertTrue(ok, SettingsAllowList.isAllowed(ok))
         }
-        for (bad in listOf("key_gemini", "key_openai", "named_huggingface", "ondevice_loading_model", "model_benchmark_gemma",
+        for (bad in listOf("key_gemini", "key_openai", "key_openrouter", "ai_provider_structuring", "ai_model_structuring_openrouter",
+            "openrouter_deny_data_collection", "named_huggingface", "ondevice_loading_model", "model_benchmark_gemma",
             "ai_model_api_key", "ai_provider_token", "ai_provider_speech_to_text", "ai_model_image_reading_openai", "unknown_new_key", "ai_mode_")) {
             assertFalse(bad, SettingsAllowList.isAllowed(bad))
         }

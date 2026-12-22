@@ -103,6 +103,7 @@
     <string name="settings_device_title">This device</string>
     <string name="provider_gemini" translatable="false">Gemini</string>
     <string name="provider_openai" translatable="false">OpenAI</string>
+    <string name="provider_openrouter" translatable="false">OpenRouter</string>
 
     <!-- M3 images -->
     <string name="import_title">Import</string>

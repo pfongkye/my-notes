@@ -7,4 +7,9 @@
     <string name="ai_default_model_openai_structuring" translatable="false">gpt-5.4-mini</string>
     <string name="ai_default_model_gemini_image_reading" translatable="false">gemini-3.8-flash</string>
     <string name="ai_default_model_openai_image_reading" translatable="false">gpt-5.4-mini</string>
+
+    <!-- OpenRouter ids are vendor/model. Checked against the OpenRouter docs on 2026-12-22 (see assets/models/cloud-recommended.json). -->
+    <string name="ai_default_model_openrouter_speech_to_text" translatable="false">openai/whisper-large-v3</string>
+    <string name="ai_default_model_openrouter_structuring" translatable="false">google/gemini-3.8-flash</string>
+    <string name="ai_default_model_openrouter_image_reading" translatable="false">google/gemini-3.8-flash</string>
 </resources>

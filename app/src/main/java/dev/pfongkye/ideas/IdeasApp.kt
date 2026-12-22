@@ -205,6 +205,7 @@ class AppContainer(app: Application) {
         onDeviceSpeechToText = onDeviceSpeech,
         onDeviceStructurer = onDeviceStructurer,
         onDeviceImageReader = onDeviceImageReader,
+        audioDecoder = MediaCodecAudioDecoder(),
     )
     val progress = ProcessingProgress()
     val pipeline = ProcessingPipeline(

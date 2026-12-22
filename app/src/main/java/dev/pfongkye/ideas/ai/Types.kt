@@ -2,7 +2,19 @@ package dev.pfongkye.ideas.ai
 
 import java.io.File
 
-enum class Provider { GEMINI, OPENAI }
+enum class Provider {
+    GEMINI,
+    OPENAI,
+
+    /** A gateway to many models. Reached with an OpenAI-style chat completions request. */
+    OPENROUTER,
+    ;
+
+    companion object {
+        /** The provider stored under [name], or [fallback] for a value this version does not know. */
+        fun fromName(name: String?, fallback: Provider = GEMINI): Provider = entries.firstOrNull { it.name == name } ?: fallback
+    }
+}
 
 enum class Capability { SPEECH_TO_TEXT, STRUCTURING, IMAGE_READING }
 

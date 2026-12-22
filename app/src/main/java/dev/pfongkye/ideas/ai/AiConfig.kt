@@ -10,6 +10,12 @@ interface AiConfig {
     /** BCP-47 tag of the speech language, or null to let the provider detect it. */
     val speechLanguageTag: String?
 
+    /**
+     * Sends `provider.data_collection = deny` with OpenRouter requests, so only endpoints that do not store or train on
+     * prompts are used. On by default.
+     */
+    val openRouterDenyDataCollection: Boolean get() = true
+
     fun mode(capability: Capability): ProcessingMode
 
     fun provider(capability: Capability): Provider

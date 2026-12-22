@@ -280,6 +280,7 @@ private fun ChoiceRow(selected: Boolean, enabled: Boolean, label: String, onSele
 private fun providerLabel(provider: Provider): Int = when (provider) {
     Provider.GEMINI -> R.string.provider_gemini
     Provider.OPENAI -> R.string.provider_openai
+    Provider.OPENROUTER -> R.string.provider_openrouter
 }
 
 @Composable

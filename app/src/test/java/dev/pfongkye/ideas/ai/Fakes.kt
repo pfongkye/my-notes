@@ -12,6 +12,7 @@ class FakeConfig(
     var modes: MutableMap<Capability, ProcessingMode> = mutableMapOf(),
     var providers: MutableMap<Capability, Provider> = mutableMapOf(),
     var models: MutableMap<Pair<Capability, Provider>, String> = mutableMapOf(),
+    override var openRouterDenyDataCollection: Boolean = true,
 ) : AiConfig {
     override fun mode(capability: Capability) = modes[capability] ?: ProcessingMode.CLOUD
 
@@ -35,7 +36,7 @@ fun json(body: String, code: Int = 200): MockResponse =
 
 fun gatewayFor(
     config: AiConfig,
-    secrets: SecretStore = InMemorySecretStore(mapOf(Provider.GEMINI to TEST_KEY, Provider.OPENAI to TEST_KEY)),
+    secrets: SecretStore = InMemorySecretStore(Provider.entries.associateWith { TEST_KEY }),
 ) = CloudGateway(OkHttpClient(), config, secrets)
 
 const val DRAFT_JSON =
