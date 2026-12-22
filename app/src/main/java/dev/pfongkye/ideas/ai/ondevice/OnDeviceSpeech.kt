@@ -7,6 +7,8 @@ import dev.pfongkye.ideas.ai.PromptLoader
 import dev.pfongkye.ideas.ai.PromptNames
 import dev.pfongkye.ideas.ai.SpeechToText
 import dev.pfongkye.ideas.ai.Transcript
+import dev.pfongkye.ideas.ai.pipeline.ProgressStep
+import dev.pfongkye.ideas.ai.pipeline.reportProgress
 import dev.pfongkye.ideas.data.LanguageChoice
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -108,6 +110,7 @@ class OnDeviceSpeechToText(
         val run: suspend (OnDeviceEngine) -> List<String> = { engine ->
             chunks.mapIndexed { index, chunk ->
                 currentCoroutineContext().ensureActive()
+                reportProgress(ProgressStep.Transcribing(index + 1, chunks.size))
                 val wav = Wav.encode(pcm.samples, chunk.start, chunk.end, pcm.sampleRate)
                 val text = try {
                     OnDeviceSpeechPolicy.cleanReply(engine.transcribe(wav, prompt))

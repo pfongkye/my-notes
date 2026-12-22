@@ -41,6 +41,9 @@ interface ProcessingQueue {
 
     /** Runs a FAILED capture again from the step that failed. */
     suspend fun retry(captureId: String)
+
+    /** Cancels the running or waiting job of the capture. The worker releases the on-device model as it ends. */
+    suspend fun stop(captureId: String)
 }
 
 /** Which constraints a processing job gets, as pure functions of the settings and the media of the capture. */
@@ -81,6 +84,10 @@ class ProcessingScheduler(
     override suspend fun enqueue(captureId: String) = schedule(captureId, ExistingWorkPolicy.KEEP)
 
     override suspend fun retry(captureId: String) = schedule(captureId, ExistingWorkPolicy.REPLACE)
+
+    override suspend fun stop(captureId: String) {
+        withContext(Dispatchers.IO) { WorkManager.getInstance(appContext).cancelUniqueWork(workName(captureId)).result.get() }
+    }
 
     /** Replaces work that is waiting (its constraints may be stale) and leaves running work alone. */
     override suspend fun refresh(captureId: String) {

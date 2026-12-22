@@ -33,6 +33,8 @@ import dev.pfongkye.ideas.ai.ondevice.TestTranscriptionRunner
 import dev.pfongkye.ideas.ai.ON_DEVICE_PROVIDER
 import dev.pfongkye.ideas.data.MediaKind
 import dev.pfongkye.ideas.ai.pipeline.ProcessingPipeline
+import dev.pfongkye.ideas.ai.ProcessingMode
+import dev.pfongkye.ideas.ai.pipeline.ProcessingProgress
 import dev.pfongkye.ideas.ai.pipeline.ProcessingScheduler
 import dev.pfongkye.ideas.ai.pipeline.RoomPipelineStore
 import dev.pfongkye.ideas.data.CardRepository
@@ -139,10 +141,13 @@ class AppContainer(app: Application) {
         onDeviceStructurer = onDeviceStructurer,
         onDeviceImageReader = onDeviceImageReader,
     )
+    val progress = ProcessingProgress()
     val pipeline = ProcessingPipeline(
         store = RoomPipelineStore(app.filesDir, database.captureDao(), database.cardDao()),
         providers = registry,
         speechLanguageTag = { settings.speechLanguageTag },
+        progress = progress,
+        runsOnDevice = { settings.mode(it) == ProcessingMode.ON_DEVICE },
     )
 
     /** True when a model that can transcribe is installed, so on-device speech-to-text can run. */

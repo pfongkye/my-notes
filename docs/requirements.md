@@ -47,6 +47,8 @@ M3 status: R3.1 (audio, images, PDFs and text), R3.2 and R3.3 are built. R3.4 is
 - R3.10 Unreadable on-device structuring output is repaired when possible: JSON cut off by the token limit or bent by the model gives a card with the fields that were recovered, and the body says the card was cut short. When nothing can be recovered the capture is retried once with a briefer prompt, less input and, when the engine allows it, constrained JSON output, before it fails.
 - R3.11 A capture that failed on unreadable output shows a message in the user's language and a "Technical details" (Détails techniques) disclosure with the reply size, the estimated tokens in and out, the input size, the attempt, the start and end of the reply, and a Copy button. Logcat gets one line of sizes only, never the content.
 - R3.12 Settings > Image and PDF reading (on-device) has a "PDF pages to read" choice of 1, 3 or 6 pages (default 6).
+- R3.13 While a capture is PROCESSING, its Library row shows the current step in the app language (Transcription, Reading page 2/6, Diagram, Summarising chunk 2/4, Creating the card) and whether it runs on the phone or in the cloud.
+- R3.14 A PROCESSING row has a Stop button. Stop cancels the job and leaves the capture FAILED with the error "Stopped", with Retry (attempt count reset) and Delete. Nothing partial is saved as a card and media files are untouched.
 
 ### R4 Idea card
 M2 status: R4.1 to R4.3 are built. R4.4 (merge and split) is not built. Cards have no `updated` display yet beyond storage.

@@ -55,6 +55,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
     val cards by viewModel.cards.collectAsStateWithLifecycle()
     val pending by viewModel.pendingCaptures.collectAsStateWithLifecycle()
     val playingId by viewModel.playingId.collectAsStateWithLifecycle()
+    val progress by viewModel.progress.collectAsStateWithLifecycle()
 
     var route by rememberSaveable(stateSaver = RouteSaver) { mutableStateOf<Route>(Route.Library) }
     BackHandler(enabled = route != Route.Library) {
@@ -143,6 +144,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
             cards = cards,
             pending = pending,
             playingId = playingId,
+            progress = progress,
             queuedReason = viewModel::queuedReason,
             attach = attach,
             onCompose = { route = Route.Composer },
@@ -153,6 +155,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
             onOpenSettings = { route = Route.Settings },
             onPlay = viewModel::togglePlayback,
             onRetry = viewModel::retry,
+            onStop = viewModel::stop,
             onDelete = { captureToDelete = it },
         )
 

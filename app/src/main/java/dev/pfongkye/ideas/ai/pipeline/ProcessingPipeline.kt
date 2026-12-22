@@ -1,6 +1,7 @@
 package dev.pfongkye.ideas.ai.pipeline
 
 import dev.pfongkye.ideas.ai.AiException
+import dev.pfongkye.ideas.ai.Capability
 import dev.pfongkye.ideas.ai.CaptureContent
 import dev.pfongkye.ideas.ai.IdeaDraft
 import dev.pfongkye.ideas.ai.ImageContent
@@ -9,6 +10,7 @@ import dev.pfongkye.ideas.ai.Transcript
 import dev.pfongkye.ideas.data.CaptureStatus
 import dev.pfongkye.ideas.data.ExtractionKind
 import dev.pfongkye.ideas.data.MediaKind
+import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -72,14 +74,19 @@ class ProcessingPipeline(
     private val store: PipelineStore,
     private val providers: ProviderRegistry,
     private val speechLanguageTag: () -> String?,
+    private val progress: ProcessingProgress = ProcessingProgress(),
+    /** True when the step runs on the phone. Only labels the progress shown to the user. */
+    private val runsOnDevice: (Capability) -> Boolean = { false },
 ) {
+    private fun where(capability: Capability) = if (runsOnDevice(capability)) Where.DEVICE else Where.CLOUD
+
     /**
      * Runs the steps for [captureId]. [isLastAttempt] turns a retryable failure into a final one.
      */
     suspend fun run(captureId: String, isLastAttempt: Boolean = false): PipelineOutcome {
         store.setStatus(captureId, CaptureStatus.PROCESSING, null)
         return try {
-            process(captureId)
+            withContext(ProgressReporter(captureId, progress)) { process(captureId) }
             store.setStatus(captureId, CaptureStatus.DONE, null)
             PipelineOutcome.Done
         } catch (e: CancellationException) {
@@ -94,6 +101,9 @@ class ProcessingPipeline(
         } catch (e: Exception) {
             val ai = e as? AiException ?: AiException.Unexpected(e)
             handle(captureId, ai, isLastAttempt)
+        } finally {
+            // Done, failed, waiting, retrying or stopped: the step text is only for a job that is running.
+            progress.clear(captureId)
         }
     }
 
@@ -157,6 +167,7 @@ class ProcessingPipeline(
             saved.none { it.kind == ExtractionKind.OCR && it.mediaId == id }
 
     private suspend fun transcribe(captureId: String, audio: StoredMedia, lang: String?, hasOtherContent: Boolean): String {
+        reportProgress(ProgressStep.Transcribing(), where(Capability.SPEECH_TO_TEXT))
         val transcript = providers.speechToText().transcribe(audio.file, lang)
         if (transcript.text.length < MIN_TRANSCRIPT_CHARS) {
             // A silent recording next to images is fine. A voice-only capture has nothing to work with.
@@ -172,6 +183,7 @@ class ProcessingPipeline(
     /** Invalid model output is retried once, like structuring. */
     private suspend fun readImage(item: StoredMedia, lang: String?): ImageContent {
         val reader = providers.imageReader()
+        reportProgress(ProgressStep.ReadingPage(), where(Capability.IMAGE_READING))
         return try {
             reader.read(item.file, item.mimeType, lang)
         } catch (e: AiException.InvalidOutput) {
@@ -182,6 +194,7 @@ class ProcessingPipeline(
     /** Invalid model output is retried once, with a different request for on-device models, then the capture fails (docs/design.md). */
     private suspend fun structure(content: CaptureContent): IdeaDraft {
         val structurer = providers.structurer()
+        reportProgress(ProgressStep.CreatingCard, where(Capability.STRUCTURING))
         val draft = try {
             structurer.structure(content)
         } catch (e: AiException.InvalidOutput) {

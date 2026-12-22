@@ -2,6 +2,7 @@ package dev.pfongkye.ideas.data
 
 import android.content.Context
 import android.net.Uri
+import dev.pfongkye.ideas.ai.StoredError
 import dev.pfongkye.ideas.ai.pipeline.ProcessingQueue
 import dev.pfongkye.ideas.draw.DrawingFiles
 import dev.pfongkye.ideas.draw.PendingDrawing
@@ -280,6 +281,15 @@ class CaptureRepository(
     suspend fun retry(captureId: String) {
         dao.updateCaptureStatus(captureId, CaptureStatus.QUEUED, null, System.currentTimeMillis())
         queue.retry(captureId)
+    }
+
+    /**
+     * Stops processing of a capture. The job is cancelled first, so it cannot write after the capture is marked
+     * FAILED with the "stopped" error. What it saved before stays, so Retry resumes there. Files are untouched.
+     */
+    suspend fun stop(captureId: String) {
+        queue.stop(captureId)
+        dao.updateCaptureStatus(captureId, CaptureStatus.FAILED, StoredError.encode(StoredError.STOPPED), System.currentTimeMillis())
     }
 
     /** Queues captures left unprocessed when the app last stopped. Safe to call repeatedly. */

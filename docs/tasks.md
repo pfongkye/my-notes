@@ -114,6 +114,11 @@ Built, device test pending: only JVM tests and Robolectric screenshots ran. (R3.
 - [x] Token budget, condensing of long documents, hard maximum, PDF page limit setting. Screenshots in `docs/pr-screenshots/ondevice-long-input/`.
 - [ ] Device test: a long PDF end to end, token estimate against real counts, constrained decoding on the retry (crash or hang), speed of condensing.
 
+## Progress and Stop (fix/polish-progress-stop)
+Built, device test pending: only JVM tests and Robolectric screenshots ran. (R3.13, R3.14) Screenshots in `docs/pr-screenshots/polish/`.
+- [x] Step text and phone/cloud in the PROCESSING row, Stop button, Stopped error with Retry and Delete.
+- [ ] Device test: Stop during a long PDF and a long recording, engine memory freed, Retry resumes.
+
 ## Open questions
 1. Is a Markdown spec enough for "prototype" in v1 (A1)? Assumed yes until told otherwise.
 2. Which Android version does the Pixel 8 run? Assumed 14 or newer.

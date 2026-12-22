@@ -228,6 +228,10 @@ Raw files live in app-private storage under `files/media/<capture_id>/`. Derived
 - Not verified on a device: engine load, vision on the GPU, output quality of the 2B/4B models for structuring and diagrams, and memory with image plus text in one session.
 - Creating a card from a capture never overwrites a card the user has edited (R4.3). Reprocessing creates a new draft that the user can accept per field.
 
+### Progress and stop
+`ProcessingProgress` (in `AppContainer`, no Room change) holds the current step per capture id as a StateFlow. The pipeline puts a `ProgressReporter` in the coroutine context, so `OnDeviceSpeechToText` (clips), `OnDeviceImageReader` (pages, diagram) and `OnDeviceStructurer` (condensing chunks, card) call `reportProgress` without new parameters. Cloud steps report text only. The pipeline clears the entry in a `finally`. `progressLabel` in `ui/ProgressText.kt` is the pure mapping to string resources.
+Stop calls `ProcessingQueue.stop`, which cancels the unique work `process-<id>`, then marks the capture FAILED with `StoredError.STOPPED`. The cancelled pipeline writes no status or card, and the worker's `finally` releases the on-device engine under `NonCancellable`. Retry replaces the work with a new request, so the attempt count starts at 0.
+
 ## Privacy and security
 - Every outbound call goes through one `CloudGateway` class. It checks the per-capability setting and the "on-device only" switch before sending anything (N4).
 - Model downloads are the one network use outside `CloudGateway`. They send no user content (only the model URL and an optional Hugging Face token), so the "on-device only" switch does not block them.

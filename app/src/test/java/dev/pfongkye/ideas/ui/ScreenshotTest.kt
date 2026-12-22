@@ -1,5 +1,9 @@
 package dev.pfongkye.ideas.ui
 
+import dev.pfongkye.ideas.ai.StoredError
+import dev.pfongkye.ideas.ai.pipeline.Progress
+import dev.pfongkye.ideas.ai.pipeline.ProgressStep
+import dev.pfongkye.ideas.ai.pipeline.Where
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -199,6 +203,19 @@ class ScreenshotTest {
         )
         LibraryScreen(
             false, 0, null, emptyList(), items, null, { QueuedReason.WAITING }, attach, {}, {}, {}, {}, {}, {}, {},
+        )
+    }
+
+    @Test
+    fun libraryProcessingProgress() = shootScaled("library-processing-progress", 1.3f, height = 1100) {
+        val items = listOf(
+            CaptureItem("r1", now + 2000, CaptureStatus.PROCESSING, null, null, null, CaptureType.PDF, setOf(MediaKind.PDF)),
+            CaptureItem("r2", now + 1000, CaptureStatus.FAILED, StoredError.encode(StoredError.STOPPED), null, null, CaptureType.PDF, setOf(MediaKind.PDF)),
+        )
+        val progress = mapOf("r1" to Progress(ProgressStep.ReadingPage(2, 6), Where.DEVICE))
+        LibraryScreen(
+            false, 0, null, emptyList(), items, null, { QueuedReason.WAITING }, attach, {}, {}, {}, {}, {}, {}, {},
+            progress = progress,
         )
     }
 

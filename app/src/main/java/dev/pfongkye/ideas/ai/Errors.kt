@@ -153,6 +153,9 @@ enum class LowMemoryReason {
 object StoredError {
     private const val PREFIX = "ERR:"
 
+    /** Key of the error left by the Stop button. */
+    const val STOPPED = "stopped"
+
     data class Parsed(val key: String, val args: List<String>)
 
     fun encode(key: String, args: List<String> = emptyList()): String =

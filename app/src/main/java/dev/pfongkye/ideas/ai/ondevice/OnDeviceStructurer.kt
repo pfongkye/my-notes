@@ -9,6 +9,8 @@ import dev.pfongkye.ideas.ai.PromptLoader
 import dev.pfongkye.ideas.ai.PromptNames
 import dev.pfongkye.ideas.ai.Structurer
 import dev.pfongkye.ideas.ai.StructuringDiagnostics
+import dev.pfongkye.ideas.ai.pipeline.ProgressStep
+import dev.pfongkye.ideas.ai.pipeline.reportProgress
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -116,6 +118,7 @@ class OnDeviceStructurer(
         }
         // The input goes in last, so text that looks like a placeholder is not replaced.
         val message = prompt.render(mapOf("language" to language)).replace("{{input}}", text)
+        reportProgress(ProgressStep.CreatingCard)
         val reply = runtime.withEngine(store.installedFile(model)) { engine -> guarded { if (retry) constrained(engine, message) else engine.generate(message) } }
         val draft = try {
             IdeaDraftParser.parse(reply, allowTruncated = true)
@@ -141,8 +144,9 @@ class OnDeviceStructurer(
         val perNote = minOf(NOTE_MAX_CHARS, notesRoom / maxOf(1, chunks.size))
         if (perNote < MIN_NOTE_CHARS) throw AiException.OnDeviceInputTooLong()
         val notes = runtime.withEngine(store.installedFile(model)) { engine ->
-            chunks.map { chunk ->
+            chunks.mapIndexed { index, chunk ->
                 currentCoroutineContext().ensureActive()
+                reportProgress(ProgressStep.Condensing(index + 1, chunks.size))
                 val message = template.render(mapOf("language" to language)).replace("{{input}}", chunk)
                 cutAtLine(guarded { engine.generate(message) }.trim(), perNote)
             }

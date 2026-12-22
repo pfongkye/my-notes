@@ -69,6 +69,7 @@ class CaptureRepositoryTest {
             object : ProcessingQueue {
                 override suspend fun enqueue(captureId: String) { queued += captureId }
                 override suspend fun retry(captureId: String) { retried += captureId }
+                override suspend fun stop(captureId: String) {}
             },
         )
     }

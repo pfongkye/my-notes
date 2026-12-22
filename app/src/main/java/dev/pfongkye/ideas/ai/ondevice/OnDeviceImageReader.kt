@@ -8,6 +8,8 @@ import dev.pfongkye.ideas.ai.ImageReader
 import dev.pfongkye.ideas.ai.ON_DEVICE_PROVIDER
 import dev.pfongkye.ideas.ai.PromptLoader
 import dev.pfongkye.ideas.ai.PromptNames
+import dev.pfongkye.ideas.ai.pipeline.ProgressStep
+import dev.pfongkye.ideas.ai.pipeline.reportProgress
 import dev.pfongkye.ideas.draw.DrawingFiles
 import dev.pfongkye.ideas.draw.StrokeRecordCodec
 import kotlinx.coroutines.Dispatchers
@@ -47,8 +49,9 @@ class OnDeviceImageReader(
         val prepared = withContext(Dispatchers.IO) { guarded { preparer.prepare(file, mimeType, maxPdfPages()) } }
         val drawingLabels = withContext(Dispatchers.IO) { drawingLabels(file) }
         val result = runtime.withEngine(store.installedFile(model)) { engine ->
-            val texts = prepared.pages.map { page ->
+            val texts = prepared.pages.mapIndexed { index, page ->
                 currentCoroutineContext().ensureActive()
+                reportProgress(ProgressStep.ReadingPage(index + 1, prepared.pages.size))
                 ImageContentParser.parsePlainText(guarded { engine.readImage(page, textPrompt) })
             }
             val labels = (drawingLabels.orEmpty() + labelLines(texts.firstOrNull().orEmpty())).distinct().take(MAX_LABELS)
@@ -80,6 +83,7 @@ class OnDeviceImageReader(
     private class DiagramResult(val mermaid: String?, val failed: Boolean)
 
     private suspend fun buildDiagram(engine: OnDeviceEngine, page: ByteArray, labels: List<String>, isDrawing: Boolean): DiagramResult {
+        reportProgress(ProgressStep.Diagram)
         val labelBlock = if (labels.isEmpty()) "(none)" else labels.joinToString("\n") { "- $it" }
         val template = prompts.load(PromptNames.READ_DIAGRAM_ON_DEVICE)
         val first = ask(engine, page, template.render(mapOf("labels" to labelBlock, "feedback" to "")))
