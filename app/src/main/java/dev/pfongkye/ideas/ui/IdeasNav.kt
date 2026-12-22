@@ -14,6 +14,9 @@ sealed interface Route {
     /** Switches for the optional modules. Reached from Settings. */
     data object Modules : Route
 
+    /** Experimental SAF backup test. Reached from Settings. Remove with the backupspike package. */
+    data object BackupSpike : Route
+
     /** Mixed capture composer: images or PDFs plus an optional voice note. */
     data object Composer : Route
 
@@ -43,6 +46,7 @@ val RouteSaver: Saver<Route, String> = Saver(
             Route.Settings -> "settings"
             Route.Models -> "models"
             Route.Modules -> "modules"
+            Route.BackupSpike -> "backup-spike"
             Route.Composer -> "composer"
             is Route.CardDetail -> "card:${route.cardId}"
             is Route.Draw -> when (val target = route.target) {
@@ -57,6 +61,7 @@ val RouteSaver: Saver<Route, String> = Saver(
             saved == "settings" -> Route.Settings
             saved == "models" -> Route.Models
             saved == "modules" -> Route.Modules
+            saved == "backup-spike" -> Route.BackupSpike
             saved == "composer" -> Route.Composer
             saved == "draw:new" -> Route.Draw(DrawTarget.NewCapture)
             saved.startsWith("draw:composer:") ->

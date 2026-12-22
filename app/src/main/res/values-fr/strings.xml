@@ -380,4 +380,27 @@
     <string name="error_details_attempt_first">première tentative</string>
     <string name="error_details_attempt_retry">seconde tentative (plus courte)</string>
     <string name="error_details_invalid_output">Réponse : %1$d caractères, finit par une accolade fermante : %2$s\nJetons estimés : %3$d en entrée, %4$d en sortie\nEntrée : %5$d caractères\nTentative : %6$s\nDébut : %7$s\nFin : %8$s</string>
+
+    <!-- Test de sauvegarde (expérimental, voir docs/backup-design.md). À supprimer avec le paquet backupspike. -->
+    <string name="settings_open_backup_spike">Sauvegarde (expérimental)</string>
+    <string name="backup_spike_title">Sauvegarde (expérimental)</string>
+    <string name="backup_spike_intro">Un test d\'enregistrement de fichiers dans un dossier de votre choix, par exemple dans Google Drive. Il écrit deux fichiers de test et les relit. Il ne touche pas à vos notes et n\'envoie rien ailleurs.</string>
+    <string name="backup_spike_choose">Choisir un dossier</string>
+    <string name="backup_spike_no_folder">Aucun dossier choisi pour l\'instant.</string>
+    <string name="backup_spike_provider">Dossier fourni par</string>
+    <string name="backup_spike_permission_kept">Accès conservé : l\'app peut encore écrire ici.</string>
+    <string name="backup_spike_permission_lost">Accès perdu : choisissez à nouveau le dossier.</string>
+    <string name="backup_spike_listing_ok">Le dossier peut être listé.</string>
+    <string name="backup_spike_listing_failed">Le dossier n\'a pas pu être listé.</string>
+    <string name="backup_spike_write">Écrire un fichier de test</string>
+    <string name="backup_spike_verify">Relire et vérifier</string>
+    <string name="backup_spike_writing">Écriture : %1$s sur %2$s Mo</string>
+    <string name="backup_spike_verifying">Lecture : %1$s sur %2$s Mo</string>
+    <string name="backup_spike_write_result">Écrit : %1$s Mo à %2$s Mo/s.</string>
+    <string name="backup_spike_verify_result">Relu à %1$s Mo/s.</string>
+    <string name="backup_spike_hash_ok">Les deux fichiers sont identiques (SHA-256).</string>
+    <string name="backup_spike_hash_bad">Un fichier diffère de ce qui a été écrit (SHA-256).</string>
+    <string name="backup_spike_error_folder">Impossible d\'utiliser le dossier.</string>
+    <string name="backup_spike_error_write">L\'écriture a échoué.</string>
+    <string name="backup_spike_error_verify">La relecture a échoué.</string>
 </resources>
