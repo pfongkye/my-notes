@@ -270,3 +270,45 @@ Wire format, as documented:
 **Recommended models** are in `assets/models/cloud-recommended.json` (id, name, step, provider, reason, date checked). The existing defaults stay the balanced picks: Gemini `gemini-3.8-flash`, OpenAI `gpt-transcribe` and `gpt-5.4-mini`, because nothing in the research contradicts them. For OpenRouter: structuring and image reading use `google/gemini-3.8-flash` (balanced), `google/gemini-3.1-flash-lite` (cheap) and `anthropic/claude-sonnet-5.5` (best). Speech uses `openai/whisper-large-v3` (balanced), `openai/whisper-1` (cheap) and `openai/gpt-4o-transcribe` (best). The reasons are the docs' own examples and the ordering of the model families, not a measurement on our captures. Re-check them against the live catalogue before relying on them.
 
 Provider and model choices, the data collection setting and keys stay out of backups: `SettingsAllowList` is an allow-list and names none of them.
+
+## Providers and models screen (R12)
+
+**Provider matrix** (as built, 2026-12-22):
+
+| Step | Gemini | OpenAI | OpenRouter |
+|---|---|---|---|
+| Speech-to-text | `generateContent` with inline audio | `/v1/audio/transcriptions` | `/api/v1/audio/transcriptions`, WAV clips of 120 s |
+| Structuring | `generateContent`, JSON schema | chat completions, strict JSON schema | chat completions, `json_schema` (may be ignored by a model) |
+| Image reading | `generateContent` | chat completions | chat completions |
+
+No step is unsupported by any provider. `ProviderSupport` still holds the matrix, so a future provider that cannot do a step is greyed out in the UI without code changes there.
+
+**AWS Bedrock: considered and dropped at the user's request.** Reason in one line: it has a different sign-in (request signing and a region instead of one key) and a different request format per model. OpenRouter reaches many of the same models with one key.
+
+**Model list fetch versus on-device-only switch.** The OpenRouter catalogue is public and keyless, so fetching it sends no user data. It still counts as network use, so "Privacy: on-device only" blocks it, and the saved list is served instead. The key test is blocked the same way. Letting the model list through the switch would have been simpler for users, and was rejected because the switch is documented as "nothing leaves the phone".
+
+**Models are settings.** The model id of each provider and step is stored per provider, with the old defaults when nothing is set. A model that does not fit the step warns and is still saved: the catalogue can be wrong or out of date, and blocking would trap a user whose model works.
+
+**Recommendations** (source: `assets/models/cloud-recommended.json`; date checked 2026-12-22). `openrouter.ai` returned 403 through the proxy, so none of these ids was read from the live catalogue. They come from the OpenRouter docs repository and the earlier defaults. Re-check them in the in-app browser.
+
+| Step | Provider | Balanced (default) | Cheap | Best |
+|---|---|---|---|---|
+| Structuring | OpenRouter | `google/gemini-3.8-flash` | `google/gemini-3.1-flash-lite` | `anthropic/claude-sonnet-5.5` |
+| Image reading | OpenRouter | `google/gemini-3.8-flash` | `google/gemini-3.1-flash-lite` | `anthropic/claude-sonnet-5.5` |
+| Speech-to-text | OpenRouter | `openai/whisper-large-v3` | `openai/whisper-1` | `openai/gpt-4o-transcribe` |
+| All three | Gemini | `gemini-3.8-flash` | | |
+| Speech-to-text | OpenAI | `gpt-transcribe` | | |
+| Structuring, image reading | OpenAI | `gpt-5.4-mini` | | |
+
+**Rough cost.** I could not read a live price list (Google and OpenAI pricing pages and `openrouter.ai` all refused the sandbox), so these are estimates from stated assumptions, not list prices of the ids above. Check the price shown in the model browser before relying on them.
+
+- Speech, per hour of audio. The survey already cited above gives $0.15 to $0.36. OpenAI's whisper-1 and gpt-4o-transcribe were listed at $0.006 per minute, which is $0.36 per hour. Gemini counts audio as 32 tokens per second, which is 115,200 tokens per hour, so at an assumed $1.00 per million input tokens it is about $0.12 per hour. I have no price for `whisper-large-v3` on OpenRouter and expect it inside the survey range.
+- Structuring, per typical card. Assumed 2,500 input tokens (prompt, schema and a transcript of about 700 words) and 500 output tokens. Image reading, per photo: 3,000 input tokens (an image of about 1,500 tokens plus the prompt) and 600 output tokens. Assumed prices per million tokens (input / output): cheap tier $0.10 / $0.40, balanced tier $0.30 / $2.50, best tier $3 / $15.
+
+| Tier | Structuring per card | Image reading per photo |
+|---|---|---|
+| Cheap | $0.0005 | $0.0005 |
+| Balanced | $0.002 | $0.002 |
+| Best | $0.015 | $0.018 |
+
+A two-minute voice note adds one thirtieth of the hourly speech cost, about $0.004 to $0.012. At 30 cards a month even the best tier costs under $1 for structuring, so the choice is about quality and privacy, not price.

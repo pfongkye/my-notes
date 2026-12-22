@@ -139,6 +139,14 @@ Built, device test pending: only JVM tests and Robolectric screenshots ran. (R3.
 - [x] Settings image-reading readiness checks for a vision model, image reading saved in one transaction, diagram reply logged under `OnDeviceImageReader`, PDF pages kept when one page fails, retry failure logged, no "No diagram could be built" on a near-empty non-diagram photo.
 - [ ] Device test: a PDF with an unreadable page, a wide drawing thumbnail at large font scale.
 
+## Providers and models (feat/providers-screen)
+Built, device test pending: only JVM tests and Robolectric screenshots ran. (R12) Screenshots in `docs/pr-screenshots/providers/`.
+- [x] OpenRouter provider: structuring, image reading and chunked WAV speech, key, `data_collection` setting.
+- [x] Providers and models screen: keys with a test, provider and model per step, recommended models, custom id, warnings.
+- [x] OpenRouter model browser with search, prices and an offline cache.
+- [x] Docs: requirements R12, design, decisions (provider matrix, Bedrock dropped, recommendations and costs).
+- [ ] Device test: a real key per provider, the key test with a bad key and offline, one capture per provider, OpenRouter speech on a recording over 5 minutes, the browser offline and with "on-device only" on, a model with no endpoint under `deny`.
+
 ## Open questions
 1. Is a Markdown spec enough for "prototype" in v1 (A1)? Assumed yes until told otherwise.
 2. Which Android version does the Pixel 8 run? Assumed 14 or newer.
