@@ -238,3 +238,13 @@ Decision: pen strokes are plain lists of points in page points inside `overlay.j
 Eraser reach: 24 dp radius (a 48 dp wide touch target) rather than 48 dp radius, because a radius of 48 dp would erase neighbouring strokes when crossing out text. Whole-stroke erase only; each erase is one undo step.
 
 Two fingers scroll or zoom while the pen is armed (one finger draws), with a one-time hint kept in preferences (`pen_hint_shown`).
+
+## PDF editor review follow-up (pdf-editor-ux)
+
+- **The signature name stays in `overlay.json`.** `SignatureItem.label` is there to name a deleted signature in the error when saving a copy, since the store no longer has it. The name is chosen by the user (default "Signature" or "Initiales", 40 characters at most), not read from the ink. The risk is a user typing their own name into it, and then it travels in the backup. Not changed: looking the name up in the store would lose it exactly when it is needed.
+- **The export never draws the placeholder.** `OverlayPainter.draw(..., strict = true)`, used by `PdfFlattener`, throws `MissingSignatureException` for a missing signature. The check in `saveCopy` stays as the early gate. The preview keeps the dashed placeholder.
+- **A touch after a tap elsewhere starts its own gesture.** After a tap that waits for a double tap, a second touch that is not a double tap is handled as a new gesture instead of being dropped. Cost: a tap on a blank area still waits up to the double tap timeout before it acts.
+- **Two fingers scroll vertically in every mode.** The pinch consumes the fingers, so the handler moves the list itself, as it already did for the pen.
+- **Eraser pass before a second finger.** Not undone when a second finger lands: each erased stroke is a normal undo step, and erasing is a deliberate one-finger act. Undoing it automatically would also restore strokes the user meant to remove.
+- **The signature pad keeps its strokes in a ViewModel** (`SignaturePadState`), cleared on save or cancel, so rotation does not lose the drawing. Not kept across process death (Ink strokes are not serializable here).
+- **Gesture tests.** `ViewerGesturesTest` drives the real handler with touch input under Robolectric. Real finger feel, slop and fling still need a device.
