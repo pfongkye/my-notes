@@ -10,6 +10,8 @@ import dev.pfongkye.ideas.ai.Transcript
 import dev.pfongkye.ideas.data.CaptureStatus
 import dev.pfongkye.ideas.data.ExtractionKind
 import dev.pfongkye.ideas.data.MediaKind
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.coroutines.cancellation.CancellationException
@@ -85,8 +87,11 @@ class ProcessingPipeline(
      */
     suspend fun run(captureId: String, isLastAttempt: Boolean = false): PipelineOutcome {
         store.setStatus(captureId, CaptureStatus.PROCESSING, null)
+        val reporter = ProgressReporter(captureId, progress)
         return try {
-            withContext(ProgressReporter(captureId, progress)) { process(captureId) }
+            withContext(reporter) { process(captureId) }
+            // A stop that arrived while the last step ran must not be followed by DONE.
+            currentCoroutineContext().ensureActive()
             store.setStatus(captureId, CaptureStatus.DONE, null)
             PipelineOutcome.Done
         } catch (e: CancellationException) {
@@ -103,7 +108,8 @@ class ProcessingPipeline(
             handle(captureId, ai, isLastAttempt)
         } finally {
             // Done, failed, waiting, retrying or stopped: the step text is only for a job that is running.
-            progress.clear(captureId)
+            // Only this run's own entry: after Stop and Retry the new run may already have written its step.
+            progress.clear(captureId, reporter.run)
         }
     }
 

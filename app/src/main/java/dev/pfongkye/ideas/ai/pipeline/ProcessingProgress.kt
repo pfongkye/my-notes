@@ -35,9 +35,30 @@ class ProcessingProgress {
     private val state = MutableStateFlow<Map<String, Progress>>(emptyMap())
     val steps: StateFlow<Map<String, Progress>> = state.asStateFlow()
 
-    fun set(captureId: String, progress: Progress) = state.update { it + (captureId to progress) }
+    /** The run that wrote the entry of each capture, so a finished run clears only its own entry. */
+    private val owners = HashMap<String, Any>()
 
-    fun clear(captureId: String) = state.update { it - captureId }
+    /** [run] identifies the pipeline run. A newer run replaces the entry and becomes its owner. */
+    @Synchronized
+    fun set(captureId: String, progress: Progress, run: Any = NO_RUN) {
+        owners[captureId] = run
+        state.update { it + (captureId to progress) }
+    }
+
+    /**
+     * Removes the entry of [captureId]. With a [run], the entry goes only when that run wrote it last, so a
+     * cancelled run that unwinds after a Retry started cannot erase the step text of the new run.
+     */
+    @Synchronized
+    fun clear(captureId: String, run: Any = NO_RUN) {
+        if (run !== NO_RUN && owners[captureId] !== run) return
+        owners.remove(captureId)
+        state.update { it - captureId }
+    }
+
+    private companion object {
+        val NO_RUN = Any()
+    }
 }
 
 /**
@@ -47,8 +68,10 @@ class ProcessingProgress {
 class ProgressReporter(
     private val captureId: String,
     private val progress: ProcessingProgress,
+    /** Identifies this pipeline run. See [ProcessingProgress.clear]. */
+    val run: Any = Any(),
 ) : AbstractCoroutineContextElement(Key) {
-    fun report(step: ProgressStep, where: Where) = progress.set(captureId, Progress(step, where))
+    fun report(step: ProgressStep, where: Where) = progress.set(captureId, Progress(step, where), run)
 
     companion object Key : CoroutineContext.Key<ProgressReporter>
 }

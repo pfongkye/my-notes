@@ -97,6 +97,7 @@ class RoomPipelineStore(
             captureId = captureId,
             tags = draft.tags,
             questions = draft.openQuestions,
+            onlyWhileProcessing = true,
         )
     }
 
@@ -104,6 +105,11 @@ class RoomPipelineStore(
         cardDao.refreshFromDraft(captureId, draft, System.currentTimeMillis())
 
     override suspend fun setStatus(captureId: String, status: CaptureStatus, error: String?) {
+        // A stopped capture is FAILED already. A cancelled run that is still unwinding must not turn it back into DONE.
+        if (status == CaptureStatus.DONE) {
+            captureDao.doneIfProcessing(captureId, System.currentTimeMillis())
+            return
+        }
         captureDao.updateCaptureStatus(captureId, status, error, System.currentTimeMillis())
     }
 }

@@ -59,14 +59,20 @@ abstract class CardDao {
      * Creates the card for a capture in one transaction. Returns false, and writes nothing, when
      * the capture already has a card, so an existing card is never overwritten (R4.3).
      */
+    @Query("SELECT status FROM capture WHERE id = :id")
+    abstract suspend fun captureStatus(id: String): CaptureStatus?
+
     @Transaction
     open suspend fun insertDraftAsCard(
         card: CardEntity,
         captureId: String,
         tags: List<String>,
         questions: List<String>,
+        onlyWhileProcessing: Boolean = false,
     ): Boolean {
         if (cardCountForCapture(captureId) > 0) return false
+        // A run that was stopped may still reach this point while it unwinds. No card for a stopped capture.
+        if (onlyWhileProcessing && captureStatus(captureId) != CaptureStatus.PROCESSING) return false
         insertCard(card)
         insertCardCapture(CardCaptureEntity(card.id, captureId))
         replaceTags(card.id, tags)

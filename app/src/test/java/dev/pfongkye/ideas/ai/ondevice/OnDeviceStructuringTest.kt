@@ -69,6 +69,7 @@ class OnDeviceStructuringTest {
         private fun take(call: String): String {
             log.calls += call
             val reply = replies.removeFirstOrNull() ?: error("no reply left for $call")
+            if (reply == "BUSY") throw AiException.OnDeviceBusy()
             if (reply.startsWith("THROW:")) throw IllegalStateException(reply)
             return reply
         }
@@ -309,6 +310,17 @@ class OnDeviceStructuringTest {
     }
 
     @Test
+    fun aRetryableFailureOnOnePageFailsTheReadSoRetryReadsAgain() = runTest {
+        val e = env(listOf("first page", "BUSY", "third page"), pages = 3)
+        try {
+            e.reader.read(File("a.pdf"), "application/pdf", "en")
+            fail("expected the retryable failure")
+        } catch (ex: AiException.OnDeviceBusy) {
+            assertTrue(ex.retryable)
+        }
+    }
+
+    @Test
     fun aPdfFailsWhenNoPageCouldBeRead() = runTest {
         val e = env(listOf("THROW: a", "THROW: b"), pages = 2)
         try {
@@ -319,7 +331,7 @@ class OnDeviceStructuringTest {
     }
 
     @Test
-    fun aPagesThatCouldNotBeRenderedIsNamedToo() = runTest {
+    fun aPageThatCouldNotBeRenderedIsNamedToo() = runTest {
         val store = ModelStore(tempDir())
         store.modelDir(model).mkdirs()
         store.installedFile(model).writeBytes(ByteArray(10))

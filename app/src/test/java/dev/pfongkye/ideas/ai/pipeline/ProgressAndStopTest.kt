@@ -16,6 +16,8 @@ import dev.pfongkye.ideas.data.CaptureStatus
 import dev.pfongkye.ideas.data.ExtractionKind
 import dev.pfongkye.ideas.data.MediaKind
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -85,6 +87,20 @@ class ProcessingProgressTest {
         assertEquals(Where.CLOUD, progress.steps.value["b"]?.where)
         progress.clear("missing")
         assertEquals(setOf("b"), progress.steps.value.keys)
+    }
+
+    @Test
+    fun aRunClearsOnlyItsOwnEntry() {
+        val progress = ProcessingProgress()
+        val a = Any()
+        val b = Any()
+        progress.set("c", Progress(ProgressStep.Diagram, Where.DEVICE), a)
+        // Retry started run b and it reported before run a unwound.
+        progress.set("c", Progress(ProgressStep.CreatingCard, Where.DEVICE), b)
+        progress.clear("c", a)
+        assertEquals(ProgressStep.CreatingCard, progress.steps.value["c"]?.step)
+        progress.clear("c", b)
+        assertNull(progress.steps.value["c"])
     }
 
     @Test
@@ -171,7 +187,7 @@ class ProgressAndStopTest {
     }
 
     @Test
-    fun cancellingAJobHoldingTheEngineLetsTheWorkerReleaseIt() = runTest {
+    fun theRuntimeKeepsTheEngineWhileAJobHoldsItAndReleasesItAfterACancel() = runTest {
         var closed = 0
         val runtime = onDeviceRuntime { _, _ ->
             object : OnDeviceEngine {
@@ -191,9 +207,46 @@ class ProgressAndStopTest {
         assertEquals(0, closed)
         job.cancel()
         job.join()
-        // This is what the finally block of the worker does after a cancel.
+        // The runtime only. That the worker calls release() in its finally block is not tested here.
         runtime.release()
         assertEquals(1, closed)
         assertFalse(job.isActive)
+    }
+}
+
+class StopThenRetryProgressTest {
+    @get:Rule
+    val tmp = TemporaryFolder()
+
+    @Test
+    fun aStoppedRunThatUnwindsLateDoesNotEraseTheStepOfTheRetry() = runTest {
+        val progress = ProcessingProgress()
+        val file = tmp.newFile("audio.m4a").apply { writeBytes(byteArrayOf(9)) }
+        val media = listOf(StoredMedia("a1", MediaKind.AUDIO, file, "audio/mp4"))
+        val release = CompletableDeferred<Unit>()
+        val retryInside = CompletableDeferred<Unit>()
+        val stuck = ScriptedProviders(structure = {
+            try {
+                CompletableDeferred<IdeaDraft>().await()
+            } finally {
+                // The first run unwinds slowly, after the retry has started.
+                withContext(NonCancellable) { release.await() }
+            }
+        })
+        val first = launch { ProcessingPipeline(MemoryStore(media), stuck, { null }, progress).run("c1") }
+        runCurrent()
+        first.cancel()
+        runCurrent()
+        val second = launch {
+            ProcessingPipeline(MemoryStore(media), ScriptedProviders(structure = { retryInside.await(); DRAFT }), { null }, progress).run("c1")
+        }
+        runCurrent()
+        release.complete(Unit)
+        runCurrent()
+        assertEquals(ProgressStep.CreatingCard, progress.steps.value["c1"]?.step)
+        retryInside.complete(Unit)
+        runCurrent()
+        assertTrue(second.isCompleted)
+        assertTrue(progress.steps.value.isEmpty())
     }
 }

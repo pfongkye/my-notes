@@ -63,7 +63,8 @@ class OnDeviceImageReader(
                     texts += ImageContentParser.parsePlainText(guarded { engine.readImage(page, textPrompt) })
                     if (firstRead == null) firstRead = page
                 } catch (e: AiException) {
-                    if (prepared.plan.read == 1) throw e
+                    // A retryable failure (low memory, engine busy) is not a property of the page. Fail the run so Retry reads again.
+                    if (prepared.plan.read == 1 || e.retryable) throw e
                     firstFailure = firstFailure ?: e
                     failedPages += prepared.pageNumbers[index]
                     diagnostics("Page ${prepared.pageNumbers[index]} could not be read (${e.javaClass.simpleName})")
