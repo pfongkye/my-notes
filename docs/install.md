@@ -80,4 +80,14 @@ Since 30 September 2026, certified Android phones in Brazil, Indonesia, Singapor
 - Otherwise Android offers an "advanced flow" for unregistered apps. It is turned on once in developer settings and has a 24-hour waiting period ([Android Authority](https://www.androidauthority.com/google-android-advanced-flow-sideloading-rollout-begins-3700073/)).
 
 ## Updating
-Install the new APK the same way. With the stable key, it replaces the old version and keeps your recordings. If Android says "App not installed" or reports a signature conflict, the new build used a different key. Do not uninstall until you have exported anything you need, because uninstalling deletes recordings (export arrives in M7).
+Install the new APK the same way. With the stable key, it replaces the old version and keeps your recordings. If Android says "App not installed" or reports a signature conflict, the new build used a different key. Do not uninstall until you have backed up (see below), because uninstalling deletes recordings.
+
+## Back up before uninstalling, restore after installing
+Uninstalling the app deletes all its data. If a build is signed with a different key, Android forces an uninstall first, so back up before.
+1. In Google Drive, create a folder in My Drive (the root of Drive cannot be chosen).
+2. In the app, open Settings > Sauvegarde et restauration, tap "Choisir un dossier" and pick that folder.
+3. Tap "Sauvegarder maintenant" and wait for "Sauvegarde terminée". The backup is a plain ZIP and is not encrypted. API keys and downloaded models are not included, so enter the keys again and download the models again after a restore.
+4. "Written to the folder" is not the same as "uploaded". Drive may still be syncing in the background. Open drive.google.com in a browser and check that the ZIP is there with the right size before you uninstall.
+5. Uninstall, install the new APK, open Sauvegarde et restauration, pick the same Drive folder (or "Restaurer depuis un fichier" and choose the ZIP), tap Restaurer on the backup, confirm, then tap Restart when asked.
+The restore replaces the whole library on the phone. A safety copy of the old library stays on the phone until the next restore, but it is deleted if you uninstall.
+Not yet tested on a phone with Drive: the final rename of the backup file and the restore.
