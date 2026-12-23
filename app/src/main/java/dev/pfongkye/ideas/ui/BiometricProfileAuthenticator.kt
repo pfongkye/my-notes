@@ -8,7 +8,10 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import dev.pfongkye.ideas.profile.AuthResult
 import dev.pfongkye.ideas.profile.ProfileAuthenticator
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
 
 /**
@@ -24,7 +27,20 @@ class BiometricProfileAuthenticator(
 
     override fun available(): Boolean = BiometricManager.from(activity).canAuthenticate(allowed) == BiometricManager.BIOMETRIC_SUCCESS
 
-    override suspend fun authenticate(): AuthResult = suspendCancellableCoroutine { cont ->
+    /**
+     * BiometricPrompt registers lifecycle observers, which must happen on the main thread. The profile is opened from
+     * Dispatchers.IO, so the prompt is built on the main thread here. Any failure to show it counts as unavailable
+     * instead of crashing the app.
+     */
+    override suspend fun authenticate(): AuthResult = try {
+        withContext(Dispatchers.Main.immediate) { prompt() }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        AuthResult.UNAVAILABLE
+    }
+
+    private suspend fun prompt(): AuthResult = suspendCancellableCoroutine { cont ->
         val prompt = BiometricPrompt(
             activity,
             ContextCompat.getMainExecutor(activity),

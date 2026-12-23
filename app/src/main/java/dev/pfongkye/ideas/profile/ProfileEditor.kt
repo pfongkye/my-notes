@@ -62,7 +62,15 @@ class ProfileEditor(
     /** Opens the profile: asks for the lock when it is on, then reads the file. */
     suspend fun open(auth: ProfileAuthenticator) {
         update { it.copy(phase = ProfilePhase.LOADING, lockEnabled = gate.enabled, lockUnavailable = false) }
-        when (gate.ensureOpen(auth)) {
+        val opened = try {
+            gate.ensureOpen(auth)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // A failing prompt must not close the app: the details stay closed.
+            AuthResult.UNAVAILABLE
+        }
+        when (opened) {
             AuthResult.OK -> load()
             AuthResult.CANCELLED -> update { it.copy(phase = ProfilePhase.LOCKED, profile = Profile.EMPTY, openPersonId = null) }
             AuthResult.UNAVAILABLE -> update { it.copy(phase = ProfilePhase.LOCK_UNAVAILABLE, profile = Profile.EMPTY, openPersonId = null) }

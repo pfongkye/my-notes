@@ -167,6 +167,18 @@ class ProfileEditorTest {
     }
 
     @Test
+    fun aPromptThatThrowsKeepsTheDetailsClosedInsteadOfCrashing() = runTest {
+        setting.enabled = true
+        val failing = object : ProfileAuthenticator {
+            override fun available() = true
+            override suspend fun authenticate(): AuthResult = throw IllegalStateException("not on the main thread")
+        }
+        val e = editor()
+        e.open(failing)
+        assertEquals(ProfilePhase.LOCK_UNAVAILABLE, e.ui().phase)
+    }
+
+    @Test
     fun withTheLockOnACancelledPromptShowsNothingOfTheProfile() = runTest {
         store.save(Profile(listOf(Person("p", PersonType.ME, "Camille", mapOf("city" to "Lyon")))))
         setting.enabled = true
