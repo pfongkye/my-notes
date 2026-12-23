@@ -193,4 +193,52 @@ class MigrationTest {
             db.close()
         }
     }
+
+    @Test
+    fun migrate4To5_keepsEveryRow_andAddsTheEmptyVectorAndLinkTables() = runBlocking {
+        val file = context.getDatabasePath("migration-test-v4.db").apply { parentFile!!.mkdirs() }
+        createDatabase(file, 4) {
+            it.execSQL("INSERT INTO capture (id, type, createdAt, updatedAt, status, error) VALUES ('c1', 'VOICE', 1, 2, 'DONE', NULL)")
+            it.execSQL("INSERT INTO media (id, captureId, kind, relativePath, durationMs, sizeBytes, createdAt, updatedAt) VALUES ('m1', 'c1', 'AUDIO', 'a.m4a', 1000, 10, 1, 2)")
+            it.execSQL("INSERT INTO extraction (id, captureId, mediaId, kind, text, provider, model, language, createdAt) VALUES ('e1', 'c1', 'm1', 'TRANSCRIPT', 'la synchronisation', 'GEMINI', 'm', 'en', 3)")
+            it.execSQL("INSERT INTO card (id, title, summary, bodyMd, status, createdAt, updatedAt, userEditedFields, promptVersion) VALUES ('card1', 'Réunion', 'S', 'B', 'INBOX', 4, 5, 'title', 'v')")
+            it.execSQL("INSERT INTO card (id, title, summary, bodyMd, status, createdAt, updatedAt, userEditedFields, promptVersion) VALUES ('card2', 'Autre', 'S', 'B', 'KEPT', 6, 6, '', 'v')")
+            it.execSQL("INSERT INTO card_capture (cardId, captureId) VALUES ('card1', 'c1')")
+            it.execSQL("INSERT INTO tag (id, name) VALUES (1, 'solaire')")
+            it.execSQL("INSERT INTO card_tag (cardId, tagId) VALUES ('card1', 1)")
+            it.execSQL("INSERT INTO question (id, cardId, text, resolved, position) VALUES ('q1', 'card1', 'Quel coût ?', 0, 0)")
+            it.execSQL("INSERT INTO search_index (cardId, title, tags, summary, body, questions, transcript, imageText, diagram) VALUES ('card1', 'reunion', 'solaire', 's', 'b', 'quel cout', 'la synchronisation', '', '')")
+            it.execSQL("INSERT INTO search_index (cardId, title, tags, summary, body, questions, transcript, imageText, diagram) VALUES ('card2', 'autre', '', 's', 'b', '', '', '', '')")
+        }
+        val db = Room.databaseBuilder(context, IdeasDatabase::class.java, file.path)
+            .addMigrations(*IdeasDatabase.MIGRATIONS).allowMainThreadQueries().build()
+        try {
+            // Opening runs the migration and Room checks the tables against the version 5 schema.
+            val sqlite = db.openHelper.writableDatabase
+            // Nothing that was there is lost or changed.
+            assertEquals("Réunion", db.cardDao().getCard("card1")?.title)
+            assertEquals("title", db.cardDao().getCard("card1")?.userEditedFields)
+            assertEquals("la synchronisation", db.cardDao().getExtraction("c1", ExtractionKind.TRANSCRIPT)?.text)
+            assertEquals(listOf("Quel coût ?"), db.cardDao().questionsOf("card1").map { it.text })
+            assertEquals(listOf("card1"), SearchRepository(db, db.searchDao()).search("solaire").map { it.cardId })
+            assertTrue(SearchIndexSql.isConsistent(sqlite))
+            // The new tables start empty and every card is waiting for a vector.
+            assertEquals(0, db.embeddingDao().countDone("m"))
+            assertEquals(2, db.embeddingDao().countMissing("m"))
+            assertTrue(db.linkDao().withState(LinkState.SUGGESTED).isEmpty())
+
+            // They work: a vector, a link, the unique pair, and the cascade when a card is deleted.
+            db.embeddingDao().putAll(listOf(EmbeddingEntity("card1", "m", 2, ByteArray(8), "h", 9)))
+            assertEquals(1, db.embeddingDao().countDone("m"))
+            assertTrue(db.linkDao().insert(LinkEntity(fromCardId = "card1", toCardId = "card2", kind = LinkKind.RELATED, state = LinkState.SUGGESTED)) > 0)
+            assertEquals(-1L, db.linkDao().insert(LinkEntity(fromCardId = "card1", toCardId = "card2", kind = LinkKind.RELATED, state = LinkState.ACCEPTED)))
+            assertEquals(1, db.linkDao().linksOf("card2").size)
+            db.cardDao().deleteCard("card1")
+            assertEquals(0, db.embeddingDao().countDone("m"))
+            assertTrue(db.linkDao().linksOf("card2").isEmpty())
+            assertEquals(1, db.embeddingDao().countCards())
+        } finally {
+            db.close()
+        }
+    }
 }

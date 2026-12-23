@@ -222,7 +222,7 @@ On-device quality will be lower than cloud, especially for handwriting, diagrams
 - `tag(id, name)`, `card_tag(card_id, tag_id)`
 - `question(id, card_id, text, resolved)`
 - `link(id, from_card_id, to_card_id, kind[RELATED|MERGED_FROM], state[SUGGESTED|ACCEPTED|DISMISSED])`
-- `embedding(card_id, model, dim, vector BLOB)`
+- `embedding(card_id, model_id, dim, vector BLOB, text_hash, updated_at)` (built, schema 5, see decisions.md "Vector store and background embedding"); `link(...)` is built as an entity and DAO, with no screen yet
 - `spec(id, card_id, version, markdown, created_at)`
 - `search_index` (Room FTS4 virtual table, one row per card, see Search)
 
@@ -237,7 +237,7 @@ Raw files live in app-private storage under `files/media/<capture_id>/`. Derived
 - Semantic: embeddings stored as BLOBs. Brute-force cosine similarity in Kotlin is enough for thousands of cards (N2). Revisit with a vector index only if measured to be too slow.
 - Hybrid ranking: reciprocal rank fusion of the keyword and semantic result lists.
 - "Ask my ideas": retrieve top-k cards by hybrid search, send them with the question to the Answerer, return the answer with card links.
-- If the embedding model changes, re-embed in the background. Store the model name per vector.
+- If the embedding model changes, re-embed in the background. The model id is stored per vector (`embedding.model_id`); vectors of another model are ignored until their card is embedded again, so search falls back to keywords meanwhile. `EmbeddingWorker` (WorkManager, unique work `embed-library`) embeds new, edited, merged and re-read cards by the hash of the Markdown-stripped text, and backfills the rest.
 
 ## Capture service
 (The M3 composer does not use this service. See "Composer (mixed capture)".)

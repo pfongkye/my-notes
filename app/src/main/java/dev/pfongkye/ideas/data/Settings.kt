@@ -105,6 +105,11 @@ class Settings(context: Context) : AiConfig, ModelPrefs, LoadMarker {
         get() = prefs.getString(KEY_EMBEDDING_CONSENT, null)
         set(value) = prefs.edit { if (value == null) remove(KEY_EMBEDDING_CONSENT) else putString(KEY_EMBEDDING_CONSENT, value) }
 
+    /** True while the user has paused the background embedding. Not backed up: a restore starts running again. */
+    var embeddingPaused: Boolean
+        get() = prefs.getBoolean(KEY_EMBEDDING_PAUSED, false)
+        set(value) = prefs.edit { putBoolean(KEY_EMBEDDING_PAUSED, value) }
+
     /** Id of the model chosen for on-device image reading, or null for "Automatique". */
     var onDeviceImageModelId: String?
         get() = prefs.getString(KEY_IMAGE_MODEL, null)?.takeIf { it.isNotBlank() }
@@ -175,6 +180,7 @@ class Settings(context: Context) : AiConfig, ModelPrefs, LoadMarker {
         const val KEY_LOADING_MODEL = "ondevice_loading_model"
         const val KEY_ALLOW_MOBILE_DATA = "models_allow_mobile_data"
         const val KEY_EMBEDDING_CONSENT = "embeddings_consent"
+        const val KEY_EMBEDDING_PAUSED = "embeddings_paused"
         const val KEY_MODULES = "enabled_modules"
         const val KEY_HEADSET_TRIGGER = "headset_trigger_enabled"
     }

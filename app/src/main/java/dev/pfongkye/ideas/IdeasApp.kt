@@ -63,6 +63,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import java.io.File
@@ -222,7 +224,11 @@ class AppContainer(app: Application) {
     )
     private val onDeviceEmbeddingClient = OnDeviceEmbeddingClient(
         modelCatalogue, modelStore, LiteRtLmEmbedderFactory(), File(app.cacheDir, "embedding"),
-    )
+        // The same lock as the other on-device steps, and the embedding model is freed before a language model loads.
+        modelLock = object : dev.pfongkye.ideas.ai.ondevice.ModelLock {
+            override suspend fun <T> run(block: suspend () -> T): T = onDeviceRuntime.withExclusive(block)
+        },
+    ).also { client -> onDeviceRuntime.addBeforeLoadHook(client::release) }
     private val registry = SettingsProviderRegistry(
         config = settings,
         gateway = gateway,
@@ -286,6 +292,63 @@ class AppContainer(app: Application) {
         hasKey = { secrets.has(it) },
     )
 
+    /**
+     * Names the model that makes the vectors now: `device|<catalogue id>` or `provider|<model>`. Vectors carry it, and
+     * vectors of another name are ignored by search until the card is embedded again. Null when the device has no model.
+     */
+    fun embeddingModelId(): String? {
+        if (settings.mode(dev.pfongkye.ideas.ai.Capability.EMBEDDINGS) == dev.pfongkye.ideas.ai.ProcessingMode.ON_DEVICE) {
+            return OnDeviceEmbeddingPolicy.pickModel(modelCatalogue, modelStore::isInstalled)?.let { "device|${it.id}" }
+        }
+        val provider = settings.provider(dev.pfongkye.ideas.ai.Capability.EMBEDDINGS)
+        return "${provider.name.lowercase()}|${settings.model(dev.pfongkye.ideas.ai.Capability.EMBEDDINGS, provider)}"
+    }
+
+    private val embeddingScheduler = dev.pfongkye.ideas.embedding.EmbeddingScheduler(app)
+
+    /** The background embedding of the library. Starts nothing before [embeddingReadiness] is READY. */
+    val embeddingJob = dev.pfongkye.ideas.embedding.EmbeddingJob(
+        runner = dev.pfongkye.ideas.embedding.EmbeddingRunner(database),
+        readiness = ::embeddingReadiness,
+        modelId = ::embeddingModelId,
+        client = ::embeddingClient,
+        isPaused = { settings.embeddingPaused },
+        memoryOk = {
+            settings.mode(dev.pfongkye.ideas.ai.Capability.EMBEDDINGS) != dev.pfongkye.ideas.ai.ProcessingMode.ON_DEVICE || !deviceProbe.lowMemory
+        },
+    )
+
+    /** Frees the on-device embedding model. */
+    fun releaseEmbeddingModel() = onDeviceEmbeddingClient.release()
+
+    /**
+     * Queues the embedding run when the user confirmed the step, did not pause it, and [onlyIfMissing] is false or some
+     * card has no vector of the current model (the start check: one count, nothing is read or sent). Returns without
+     * waiting for the run.
+     */
+    suspend fun requestEmbeddings(onlyIfMissing: Boolean) {
+        if (settings.embeddingPaused || embeddingReadiness() != dev.pfongkye.ideas.ai.EmbeddingReadiness.READY) return
+        val model = embeddingModelId() ?: return
+        if (onlyIfMissing && database.embeddingDao().countMissing(model) == 0) return
+        embeddingScheduler.enqueue(needsNetwork = settings.mode(dev.pfongkye.ideas.ai.Capability.EMBEDDINGS) != dev.pfongkye.ideas.ai.ProcessingMode.ON_DEVICE)
+    }
+
+    /** Pauses the embedding: the run stops and nothing is queued until [resumeEmbeddings]. Vectors made so far stay. */
+    suspend fun pauseEmbeddings() {
+        settings.embeddingPaused = true
+        embeddingScheduler.cancel()
+    }
+
+    suspend fun resumeEmbeddings() {
+        settings.embeddingPaused = false
+        requestEmbeddings(onlyIfMissing = false)
+    }
+
+    /** Stops the current run without pausing: the next start check or edit queues a run again. */
+    suspend fun cancelEmbeddings() = embeddingScheduler.cancel()
+
+    fun embeddingProgress() = embeddingScheduler.progress()
+
     /** True when an embedding model is installed, so on-device embeddings can run. */
     fun onDeviceEmbeddingReady(): Boolean = OnDeviceEmbeddingPolicy.pickModel(modelCatalogue, modelStore::isInstalled) != null
 
@@ -310,6 +373,10 @@ class IdeasApp : Application() {
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    private companion object {
+        const val EMBEDDING_DEBOUNCE_MS = 5_000L
+    }
+
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
@@ -325,6 +392,25 @@ class IdeasApp : Application() {
                 container.search.ensureConsistentIndex()
             } catch (e: Exception) {
                 android.util.Log.w("SearchIndex", "index check failed: ${e.javaClass.simpleName}")
+            }
+        }
+        // Vectors: queue the missing ones at start (no wait, no model call here), and again a few seconds after the
+        // cards change (an edit, a merge, a "Relire"). Nothing runs before the user confirmed the step.
+        appScope.launch {
+            try {
+                container.requestEmbeddings(onlyIfMissing = true)
+            } catch (e: Exception) {
+                android.util.Log.w("Embeddings", "start check failed: ${e.javaClass.simpleName}")
+            }
+        }
+        appScope.launch {
+            @OptIn(kotlinx.coroutines.FlowPreview::class)
+            container.search.observeChanges().drop(1).debounce(EMBEDDING_DEBOUNCE_MS).collect {
+                try {
+                    container.requestEmbeddings(onlyIfMissing = false)
+                } catch (e: Exception) {
+                    android.util.Log.w("Embeddings", "queue failed: ${e.javaClass.simpleName}")
+                }
             }
         }
     }

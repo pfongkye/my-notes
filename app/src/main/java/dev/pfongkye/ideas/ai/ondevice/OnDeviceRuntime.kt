@@ -88,12 +88,39 @@ class OnDeviceRuntime(
     private val loadMarker: LoadMarker = LoadMarker.None,
 ) {
     private val mutex = Mutex()
+    private val beforeLoad = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
     private var engine: OnDeviceEngine? = null
     private var loadedPath: String? = null
 
     /** Runs [block] with the engine for [modelFile], loading it first when needed. Waits for other users of the lock. */
     suspend fun <T> withEngine(modelFile: File, block: suspend (OnDeviceEngine) -> T): T = mutex.withLock {
         block(loaded(modelFile))
+    }
+
+    /**
+     * Runs [block] holding the lock without loading an engine, and frees the loaded engine first so a model of
+     * another kind (the embedding model) does not sit in memory next to it. Used by the embedding step.
+     */
+    suspend fun <T> withExclusive(block: suspend () -> T): T = mutex.withLock {
+        closeEngine()
+        block()
+    }
+
+    /**
+     * Registers [hook] to run, under the lock, before this runtime loads an engine or a benchmark starts. The embedding
+     * client uses it to free its own model, so two models are never loaded together.
+     */
+    fun addBeforeLoadHook(hook: () -> Unit) {
+        beforeLoad += hook
+    }
+
+    private fun runBeforeLoadHooks() {
+        for (hook in beforeLoad) {
+            try {
+                hook()
+            } catch (_: Exception) {
+            }
+        }
     }
 
     /** Like [withEngine] but returns null at once when a benchmark or another transcription holds the lock. */
@@ -112,6 +139,7 @@ class OnDeviceRuntime(
      */
     fun tryLockForBenchmark(): Boolean {
         if (!mutex.tryLock()) return false
+        runBeforeLoadHooks()
         closeEngine()
         return true
     }
@@ -130,6 +158,7 @@ class OnDeviceRuntime(
 
     private suspend fun loaded(modelFile: File): OnDeviceEngine {
         engine?.let { if (loadedPath == modelFile.path) return it }
+        runBeforeLoadHooks()
         closeEngine()
         checkMemory(modelFile)
         loadMarker.loadingPath = modelFile.path

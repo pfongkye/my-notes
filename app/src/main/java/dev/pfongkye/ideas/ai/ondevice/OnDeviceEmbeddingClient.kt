@@ -22,6 +22,19 @@ fun interface OnDeviceEmbedderFactory {
     fun load(modelPath: String, cacheDir: String): OnDeviceEmbedder
 }
 
+/**
+ * The lock the on-device models share (see [OnDeviceRuntime]). The embedding model and the language model must not be
+ * loaded together, so an embedding batch runs inside it.
+ */
+interface ModelLock {
+    suspend fun <T> run(block: suspend () -> T): T
+
+    /** No shared lock: the client's own lock only. */
+    object None : ModelLock {
+        override suspend fun <T> run(block: suspend () -> T): T = block()
+    }
+}
+
 /** Pure choice of the on-device embedding model. */
 object OnDeviceEmbeddingPolicy {
     fun pickModel(catalogue: ModelCatalogue, isInstalled: (CatalogueModel) -> Boolean): CatalogueModel? =
@@ -38,6 +51,7 @@ class OnDeviceEmbeddingClient(
     private val store: ModelStore,
     private val factory: OnDeviceEmbedderFactory,
     private val cacheDir: File,
+    private val modelLock: ModelLock = ModelLock.None,
 ) : EmbeddingClient {
     private val lock = Mutex()
     private var loaded: Pair<String, OnDeviceEmbedder>? = null
@@ -47,10 +61,12 @@ class OnDeviceEmbeddingClient(
         val model = OnDeviceEmbeddingPolicy.pickModel(catalogue, store::isInstalled)
             ?: throw AiException.ModelNotInstalled(Capability.EMBEDDINGS)
         val clipped = texts.map { EmbeddingLimits.clip(it) }
-        return lock.withLock {
-            withContext(Dispatchers.Default) {
-                val embedder = embedderFor(model)
-                EmbeddingResult(EmbeddingLimits.check(embedder.embed(clipped), texts.size, "The on-device model"), tokens = null)
+        return modelLock.run {
+            lock.withLock {
+                withContext(Dispatchers.Default) {
+                    val embedder = embedderFor(model)
+                    EmbeddingResult(EmbeddingLimits.check(embedder.embed(clipped), texts.size, "The on-device model"), tokens = null)
+                }
             }
         }
     }
