@@ -219,7 +219,7 @@ On-device quality will be lower than cloud, especially for handwriting, diagrams
 Raw files live in app-private storage under `files/media/<capture_id>/`. Derived rows can be regenerated from raw files.
 
 ## Search
-- Keyword: FTS4 query (Room supports FTS4 natively; FTS5 would need a bundled SQLite).
+- Keyword: FTS4 query (Room supports FTS4 natively; FTS5 would need a bundled SQLite). Table `search_index`, one row per card, columns `title, tags, summary, body, questions, transcript, imageText, diagram` (`cardId` not indexed). Tokenizer `unicode61 remove_diacritics=2`. Text is Markdown-stripped and folded in Kotlin (`SearchText`) at index and query time, so ligatures (œ, æ, ß) match too. `SearchQuery` turns the input into a safe MATCH string: AND of prefix terms, quoted phrases kept, operators and special characters dropped. `SearchRepository` ranks hits in Kotlin (title and tags, then summary, then body and questions, then source text, then newest) and builds snippets from the original text. Filters: status, tags (all chosen), capture type, date range.
 - Semantic: embeddings stored as BLOBs. Brute-force cosine similarity in Kotlin is enough for thousands of cards (N2). Revisit with a vector index only if measured to be too slow.
 - Hybrid ranking: reciprocal rank fusion of the keyword and semantic result lists.
 - "Ask my ideas": retrieve top-k cards by hybrid search, send them with the question to the Answerer, return the answer with card links.

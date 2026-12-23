@@ -312,3 +312,13 @@ No step is unsupported by any provider. `ProviderSupport` still holds the matrix
 | Best | $0.015 | $0.018 |
 
 A two-minute voice note adds one thirtieth of the hourly speech cost, about $0.004 to $0.012. At 30 cards a month even the best tier costs under $1 for structuring, so the choice is about quality and privacy, not price.
+
+## Keyword search index maintenance (R5.1)
+
+**Decision.** The FTS4 table `search_index` is kept in step by Kotlin, not by SQL triggers: `SearchIndexDao.reindexCard(cardId)` rebuilds the whole row of a card from the tables, and every writer of card text, tags, questions or readings (extractions) calls it inside its own transaction. In `CardDao`: `insertDraftAsCard`, `replaceTags`, `replaceQuestions`, `updateCardFields` (covers `refreshFromDraft` and the user's text edit), `deleteCard`, `upsertExtraction`, `deleteExtractionsOfKinds` (covers `replaceImageReading`). In `CaptureDao`: `markMediaReplaced`, `markVisualMediaForReread` and `deleteCapture`. The raw statements behind these (`writeCardFields`, `writeExtraction`, `deleteCardRow`, ...) are `protected`, so no caller can skip the reindex.
+
+**Why not triggers.** The indexed text is Markdown-stripped and folded (œ to oe, accents, case) in Kotlin. SQLite triggers cannot do that, and a trigger on `extraction` would have to repeat the kind filter (OCR_PREVIOUS and DIAGRAM_PREVIOUS are not indexed) and the join to cards. One Kotlin function that rebuilds a row from the tables cannot drift from itself, and is idempotent, so calling it twice is harmless.
+
+**Safety net.** At app start, `SearchRepository.ensureConsistentIndex()` compares the index with the cards (same count, no card missing, no row of a deleted card) and rebuilds on a difference. This is what repairs the index after a restore of a schema 4 backup. A restore of an older backup goes through the hand-written Room migration 3 to 4, which creates the table and fills it. The check is a check of ids, not of text: stale text can only come from a writer that skips `reindexCard`, which the tests rule out writer by writer.
+
+**Other choices.** Migration 3 to 4 is written by hand, because an auto-migration cannot fill a table. All migrations are in `IdeasDatabase.MIGRATIONS` and every `Room.databaseBuilder` registers them, there is no destructive fallback. PDF module data and pending captures are not indexed. Match locations are found in Kotlin on the folded column texts, not with `matchinfo`, which keeps ranking readable. A drawing is stored as an IMAGE capture, so the source filter cannot tell a drawing from a photo. Measured on Robolectric (SQLite 3.44.3) with 5,000 cards of about 60 words: rebuilding the index 0.7 s, a two-term search about 60 ms.

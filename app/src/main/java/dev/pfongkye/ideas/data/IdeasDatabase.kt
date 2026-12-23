@@ -5,6 +5,8 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [
@@ -16,6 +18,7 @@ import androidx.room.TypeConverters
         TagEntity::class,
         CardTagEntity::class,
         QuestionEntity::class,
+        SearchIndexEntity::class,
     ],
     version = IdeasDatabase.VERSION,
     exportSchema = true,
@@ -27,9 +30,25 @@ abstract class IdeasDatabase : RoomDatabase() {
 
     abstract fun cardDao(): CardDao
 
+    abstract fun searchDao(): SearchDao
+
     companion object {
         /** Schema version. A backup made by a newer version is refused, an older one is migrated. */
-        const val VERSION = 3
+        const val VERSION = 4
+
+        /**
+         * Adds the search index and fills it for the cards already stored. Written by hand: an
+         * auto-migration cannot fill a table, and the indexed text is made in Kotlin.
+         */
+        val MIGRATION_3_4: Migration = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(SearchIndexSql.CREATE_TABLE)
+                SearchIndexSql.rebuild(db)
+            }
+        }
+
+        /** Every migration that is not automatic. Register all of them wherever Room builds the database. */
+        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_3_4)
     }
 }
 

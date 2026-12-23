@@ -8,7 +8,7 @@ import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 @Dao
-abstract class CardDao {
+abstract class CardDao : SearchIndexDao() {
 
     @Transaction
     @Query("SELECT * FROM card ORDER BY createdAt DESC")
@@ -77,6 +77,7 @@ abstract class CardDao {
         insertCardCapture(CardCaptureEntity(card.id, captureId))
         replaceTags(card.id, tags)
         replaceQuestions(card.id, questions)
+        reindexCard(card.id)
         return true
     }
 
@@ -87,6 +88,7 @@ abstract class CardDao {
             insertTagIgnore(TagEntity(name = name))
             insertCardTag(CardTagEntity(cardId, tagId(name)))
         }
+        reindexCard(cardId)
     }
 
     @Transaction
@@ -97,6 +99,7 @@ abstract class CardDao {
                 QuestionEntity(java.util.UUID.randomUUID().toString(), cardId, text, text in resolvedTexts, position = index)
             },
         )
+        reindexCard(cardId)
     }
 
     @Query("SELECT * FROM card WHERE id = :id")
@@ -127,11 +130,24 @@ abstract class CardDao {
     @Query("SELECT cardId FROM card_capture WHERE captureId = :captureId LIMIT 1")
     abstract suspend fun cardIdForCapture(captureId: String): String?
 
+    @Transaction
+    open suspend fun updateCardFields(
+        id: String,
+        title: String,
+        summary: String,
+        bodyMd: String,
+        userEditedFields: String,
+        now: Long,
+    ) {
+        writeCardFields(id, title, summary, bodyMd, userEditedFields, now)
+        reindexCard(id)
+    }
+
     @Query(
         "UPDATE card SET title = :title, summary = :summary, bodyMd = :bodyMd, " +
             "userEditedFields = :userEditedFields, updatedAt = :now WHERE id = :id",
     )
-    abstract suspend fun updateCardFields(
+    protected abstract suspend fun writeCardFields(
         id: String,
         title: String,
         summary: String,
@@ -152,8 +168,14 @@ abstract class CardDao {
     @Query("UPDATE card SET status = :status, updatedAt = :now WHERE id = :id")
     abstract suspend fun setStatus(id: String, status: CardStatus, now: Long)
 
+    @Transaction
+    open suspend fun deleteCard(id: String) {
+        deleteCardRow(id)
+        removeFromIndex(id)
+    }
+
     @Query("DELETE FROM card WHERE id = :id")
-    abstract suspend fun deleteCard(id: String)
+    protected abstract suspend fun deleteCardRow(id: String)
 
     @Query("SELECT * FROM extraction WHERE captureId = :captureId AND kind = :kind LIMIT 1")
     abstract suspend fun getExtraction(captureId: String, kind: ExtractionKind): ExtractionEntity?
@@ -161,11 +183,23 @@ abstract class CardDao {
     @Query("SELECT * FROM extraction WHERE captureId = :captureId ORDER BY createdAt, id")
     abstract suspend fun getExtractions(captureId: String): List<ExtractionEntity>
 
+    @Transaction
+    open suspend fun deleteExtractionsOfKinds(mediaId: String, kinds: List<ExtractionKind>) {
+        deleteExtractionRows(mediaId, kinds)
+        reindexCardsOfMedia(mediaId)
+    }
+
     @Query("DELETE FROM extraction WHERE mediaId = :mediaId AND kind IN (:kinds)")
-    abstract suspend fun deleteExtractionsOfKinds(mediaId: String, kinds: List<ExtractionKind>)
+    protected abstract suspend fun deleteExtractionRows(mediaId: String, kinds: List<ExtractionKind>)
+
+    @Transaction
+    open suspend fun upsertExtraction(extraction: ExtractionEntity) {
+        writeExtraction(extraction)
+        reindexCardsOfCapture(extraction.captureId)
+    }
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    abstract suspend fun upsertExtraction(extraction: ExtractionEntity)
+    protected abstract suspend fun writeExtraction(extraction: ExtractionEntity)
 
     /** Stores a reading of an image in one transaction: a crash cannot leave the text without its diagram, or the old reading beside the new one. */
     @Transaction
