@@ -64,6 +64,9 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
     val recorder by RecorderState.state.collectAsStateWithLifecycle()
     val cards by viewModel.cards.collectAsStateWithLifecycle()
     val pending by viewModel.pendingCaptures.collectAsStateWithLifecycle()
+    val searchViewModel: SearchViewModel = viewModel()
+    val searchState by searchViewModel.state.collectAsStateWithLifecycle()
+    val tagCounts by searchViewModel.tagCounts.collectAsStateWithLifecycle()
     val playingId by viewModel.playingId.collectAsStateWithLifecycle()
     val progress by viewModel.progress.collectAsStateWithLifecycle()
 
@@ -182,6 +185,15 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
             onRetry = viewModel::retry,
             onStop = viewModel::stop,
             onDelete = { captureToDelete = it },
+            search = SearchUi(
+                state = searchState,
+                tagCounts = tagCounts,
+                onQuery = searchViewModel.controller::setQuery,
+                onFilters = searchViewModel.controller::update,
+                onClearAll = searchViewModel.controller::clearAll,
+                scroll = searchViewModel.controller.scroll,
+                onScroll = searchViewModel.controller::setScroll,
+            ),
             recoveryNotice = recoveryNotice,
             onDismissRecoveryNotice = { (context.applicationContext as IdeasApp).container.recoveryNotice.value = null },
         )
