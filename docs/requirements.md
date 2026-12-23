@@ -68,11 +68,13 @@ M2 status: R4.1 to R4.3 are built. R4.4 (merge and split) is built, see docs/dec
 - R5.1c Search works offline and needs no provider key.
 - R5.2 Semantic search: a query matches by meaning. Built, device test pending: the query is embedded and compared with the stored vectors (cosine, brute force), added to the keyword results after a pause, with a similarity threshold. Cards found only by meaning say "Found by meaning". Without usable embeddings search stays on keywords with a one-line hint.
 - R5.3 Results combine both, and can be filtered by tag, status, date and source type. Built for the keyword part, device test pending: filter chips for status, tags (a card must have all chosen tags), source (voice, photo, PDF, drawing, text, mixed; a drawing is told from a photo), and date (today, 7 days, 30 days, this year, custom range). Filters work with or without a query and "Clear all" resets them. Semantic results are fused with the keyword ranking (reciprocal rank fusion) and the same filters apply to both.
+- R5.5 Embeddings. Each card has at most one vector, made from its text (title, tags, summary, body, questions, transcript, image text, diagram) by the model of the EMBEDDINGS step, on the device or in the cloud. Vectors are stored in the database with the id of the model that made them, are rebuilt in the background when a card changes or the model changes, and are included in the backup. A vector of another model is never compared with a query. Built, device test pending.
+- R5.6 Privacy of meaning and answers. Indexing the library in the cloud sends the text of every card, so it needs an explicit choice first: the dialog shows the number of cards, the approximate tokens, who receives the text and the estimated cost, and a change of mode, provider or model asks again. Nothing is sent while "Privacy: on-device only" is on or the key is missing. A search query is sent only to the embeddings provider, a question and its few cards only to the answering provider. The progress of the background indexing shows on the embeddings row of Settings > Providers and models.
 - R5.4 "Ask my ideas": a natural-language question is answered from the user's cards, with links to the cards used. Built, device test pending (answer quality is untested: no model can run in the build environment). One question, one answer, no chat history. Only the question and the text of the few retrieved cards reach a model, never the whole library, and in the cloud the user sees that text before the first use.
 
 ### R6 Related ideas
-- R6.1 When a card is created, the app suggests up to 5 related cards.
-- R6.2 The user can accept a link, merge, or dismiss the suggestion.
+- R6.1 A card shows up to 5 related cards (cosine similarity of at least 0.6 from the stored vectors, computed on the phone, no network). Built, device test pending. A badge "N idées liées" says how many.
+- R6.2 The user can link (the link shows on both cards), merge, or ignore a suggestion. An ignored suggestion is never offered again. Merge shows what it will do before it is applied and can be undone for about 10 seconds; split detaches one source capture into a card of its own (R4.4).
 
 ### R7 Prototype
 - R7.1 From a card, "Generate spec" produces a Markdown spec document, saved and attached to the card.
@@ -80,9 +82,9 @@ M2 status: R4.1 to R4.3 are built. R4.4 (merge and split) is built, see docs/dec
 - R7.3 Specs can be exported or shared as Markdown.
 
 ### R8 Processing mode (hybrid)
-M3 status: R8.2 and R8.4 are built, and R8.1 for speech-to-text, image reading and structuring. The embeddings step (mode, provider, model and the explicit choice before the first run) is built, device test pending; vector storage and the background embedding are built (schema 5, unit tested with a fake client, never run with a real model); search by meaning is not. M6 step 1 builds the model manager (R8.5 to R8.10). M6 step 2 builds on-device speech-to-text with Gemma (R8.3 for speech-to-text, R8.11 to R8.14), device test pending. M6 step 3 builds on-device structuring and image reading (R8.15 to R8.19) and drops Whisper from the catalogue (R8.5), device test pending. Nothing in steps 2 and 3 has been run on a phone with a real model by the code in this repository, except the speech measurements recorded in decisions.md. Comparing cloud and on-device output (step 4) is not done.
+M3 status: R8.2 and R8.4 are built, and R8.1 for speech-to-text, image reading, structuring, embeddings (R5.5) and answering (R5.4). Search by meaning, related ideas, merge and split and Ask my ideas are built and unit tested with fake clients and servers, device test pending: no embedding or answering model has run in the build environment. M6 step 1 builds the model manager (R8.5 to R8.10). M6 step 2 builds on-device speech-to-text with Gemma (R8.3 for speech-to-text, R8.11 to R8.14), device test pending. M6 step 3 builds on-device structuring and image reading (R8.15 to R8.19) and drops Whisper from the catalogue (R8.5), device test pending. Nothing in steps 2 and 3 has been run on a phone with a real model by the code in this repository, except the speech measurements recorded in decisions.md. Comparing cloud and on-device output (step 4) is not done.
 
-- R8.1 Settings let the user choose, per capability, between On-device and Cloud: speech-to-text, image reading, structuring and embeddings.
+- R8.1 Settings let the user choose, per capability, between On-device and Cloud: speech-to-text, image reading, structuring, embeddings and answering (Ask my ideas).
 - R8.2 A "Privacy: on-device only" switch disables all cloud calls.
 - R8.3 If a chosen on-device model is not installed, the app says so and offers to download it or switch to cloud. It never falls back to cloud silently.
 - R8.4 The settings screen shows which data leaves the device for each choice.
@@ -178,7 +180,7 @@ Built, device test pending: only JVM tests and Robolectric screenshots ran. Noth
 - N1 Time from trigger to recording: under 2 seconds on a mid-range phone.
 - N2 Search results appear in under 500 ms for 5,000 cards.
 - N3 Cloud processing of a 2-minute voice note completes in under 60 seconds on a normal connection.
-- N4 No audio, image or text is sent to a cloud service unless the matching capability is set to Cloud.
+- N4 No audio, image or text is sent to a cloud service unless the matching capability (speech-to-text, image reading, structuring, embeddings, answering) is set to Cloud, the privacy switch is off and a key exists. Embeddings also need the explicit choice (R5.6).
 - N5 API keys are stored in the Android Keystore, never in code or logs.
 - N6 Battery: a 30-minute recording must not use more than 5% battery on a reference phone (to be measured).
 - N7 Models are stored in app-private storage excluded from backup, and are never uploaded.

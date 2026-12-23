@@ -508,3 +508,18 @@ The ids were read in those files, not recalled, but **none could be called**: no
 
 **Tests.** `AnswerPromptTest` (budget truncation including the token budget of the whole prompt, top 5 and cloud limits, fair sharing, citation validation, refusal forms, `AskPlan`), `AnsweringClientsTest` (request shapes, N4 for the three clients with no key, privacy switch, on-device mode and another step in the cloud, with zero requests counted; the device answerer with a fake engine; the registry), `AskControllerTest` (flow, refusal with no model call, preview before any send, cancel, stop, saved state restore, no history), `AnswerRetrieverTest`, `AskScreenTest` (states, font scale 1.3, landscape) and a chip test in `SearchScreenTest`.
 
+
+## What cannot be tested without a device and real models (semantic search)
+
+Everything below is built and covered by JVM tests with fake clients and a mock server, but never run for real. The list is also in `docs/tasks.md` under M4.
+
+- French and English embedding quality, for the on-device model and for each cloud model.
+- Loading the on-device embedding model: its file, size, hash and licence are unverified (Hugging Face was unreachable), and so are its memory use and speed.
+- The similarity thresholds (search 0.35, related 0.6): chosen from typical score ranges, not tuned on real cards.
+- Answer quality of Ask my ideas (grounding, citations, refusals, speed).
+- Real provider calls and prices (no key was available).
+- Search latency and background job behaviour on a phone.
+
+## Semantic search: privacy rules in one place
+
+1. Embedding the library in the cloud needs an explicit choice (cards, tokens, recipient, cost), void when the mode, provider or model changes. 2. Nothing is sent while the privacy switch is on or the key is missing. 3. A query goes only to the embeddings provider and a question with at most 12 cards only to the answering provider, after a preview on first use. 4. Vectors are stored in the database and so in the backup; the backup is plain and unencrypted, as stated in the backup docs. 5. On-device steps send nothing. 6. Nothing is logged or kept as history.
