@@ -70,6 +70,7 @@ private class ScriptedProviders(
     }
 
     override fun formFiller(): dev.pfongkye.ideas.ai.FormFiller = error("not used")
+    override fun embeddingClient(): dev.pfongkye.ideas.ai.EmbeddingClient = error("not used")
 
     override fun imageReader() = object : ImageReader {
         override suspend fun read(file: File, mimeType: String, lang: String?) = ImageContent("text", null, "p", "m")

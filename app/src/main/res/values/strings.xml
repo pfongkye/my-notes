@@ -693,4 +693,29 @@
     <string name="vf_err_read">The form could not be read.</string>
     <string name="vf_err_apply">The values could not be applied. Nothing was changed.</string>
     <string name="vf_err_failed">Voice filling failed. Nothing was kept.</string>
+    <string name="settings_capability_embeddings">Search by meaning (embeddings)</string>
+    <string name="settings_disclosure_embeddings">Cloud embeddings send the title, summary and body of every card to the selected provider: the whole library once, then each card you add or edit. Nothing is sent before you confirm.</string>
+    <string name="settings_on_device_embeddings_ready">Cards are turned into vectors on this phone by an installed model. Nothing is sent in this step.</string>
+    <string name="settings_on_device_embeddings_missing">No embedding model is installed, so search by meaning cannot run. Install one in AI models, or choose a cloud provider. Nothing is sent to the cloud meanwhile.</string>
+    <string name="providers_embeddings_choice">Choose before first use: review what will be indexed and confirm. Nothing is sent or computed until you do.</string>
+    <string name="providers_embeddings_confirmed">Your choice is confirmed. Changing the mode, provider or model asks again.</string>
+    <string name="providers_embeddings_review">Review before indexing</string>
+    <string name="providers_warning_not_embedding">This does not look like an embedding model, so it may return no vectors.</string>
+    <string name="embedding_dialog_title">Index your cards for search by meaning?</string>
+    <string name="embedding_dialog_counting">Counting your cards…</string>
+    <plurals name="embedding_dialog_cards">
+        <item quantity="one">%1$d card, about %2$s tokens of text (title, summary and body).</item>
+        <item quantity="other">%1$d cards, about %2$s tokens of text (title, summary and body).</item>
+    </plurals>
+    <string name="embedding_dialog_empty">You have no cards yet. Your choice applies to the cards you add later.</string>
+    <string name="embedding_dialog_cloud">This text will be sent to %1$s (model %2$s): the whole library now, then each card you add or edit.</string>
+    <string name="embedding_dialog_device">The text stays on this phone. An embedding model installed here computes the vectors.</string>
+    <string name="embedding_dialog_device_missing">No embedding model is installed yet. Install one in AI models. Its size and checksum could not be verified, so the download may fail.</string>
+    <string name="embedding_dialog_cost">Estimated cost: about %1$s. Check your provider\'s price list.</string>
+    <string name="embedding_dialog_cost_small">Estimated cost: less than %1$s. Check your provider\'s price list.</string>
+    <string name="embedding_dialog_cost_unknown">Estimated cost: unknown for this model. Check your provider\'s price list.</string>
+    <string name="embedding_dialog_cost_device">No cost: nothing leaves the phone.</string>
+    <string name="embedding_dialog_blocked_privacy">\"Privacy: on-device only\" is on, so nothing can be sent. Switch this step to the device or turn that switch off.</string>
+    <string name="embedding_dialog_blocked_key">No API key is saved for %1$s. Add one in the API keys section first.</string>
+    <string name="embedding_dialog_confirm">Allow indexing</string>
 </resources>

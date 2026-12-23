@@ -693,4 +693,30 @@
     <string name="vf_err_read">Le formulaire n\'a pas pu être lu.</string>
     <string name="vf_err_apply">Les valeurs n\'ont pas pu être appliquées. Rien n\'a été modifié.</string>
     <string name="vf_err_failed">Le remplissage a échoué. Rien n\'a été conservé.</string>
+    <string name="settings_capability_embeddings">Recherche par le sens (embeddings)</string>
+    <string name="settings_disclosure_embeddings">Les embeddings dans le cloud envoient le titre, le résumé et le corps de chaque fiche au fournisseur choisi : toute la bibliothèque une fois, puis chaque fiche que vous ajoutez ou modifiez. Rien n\'est envoyé avant votre confirmation.</string>
+    <string name="settings_on_device_embeddings_ready">Les fiches sont transformées en vecteurs sur ce téléphone par un modèle installé. Rien n\'est envoyé dans cette étape.</string>
+    <string name="settings_on_device_embeddings_missing">Aucun modèle d\'embeddings n\'est installé, donc la recherche par le sens ne peut pas fonctionner. Installez-en un dans Modèles d\'IA, ou choisissez un fournisseur cloud. Rien n\'est envoyé au cloud entre-temps.</string>
+    <string name="providers_embeddings_choice">À choisir avant la première utilisation : vérifiez ce qui sera indexé et confirmez. Rien n\'est envoyé ni calculé tant que vous n\'avez pas confirmé.</string>
+    <string name="providers_embeddings_confirmed">Votre choix est confirmé. Changer le mode, le fournisseur ou le modèle le redemande.</string>
+    <string name="providers_embeddings_review">Vérifier avant d\'indexer</string>
+    <string name="providers_warning_not_embedding">Ce modèle ne ressemble pas à un modèle d\'embeddings : il risque de ne renvoyer aucun vecteur.</string>
+    <string name="embedding_dialog_title">Indexer vos fiches pour la recherche par le sens ?</string>
+    <string name="embedding_dialog_counting">Comptage de vos fiches…</string>
+    <plurals name="embedding_dialog_cards">
+        <item quantity="one">%1$d fiche, environ %2$s jetons de texte (titre, résumé et corps).</item>
+        <item quantity="many">%1$d fiches, environ %2$s jetons de texte (titre, résumé et corps).</item>
+        <item quantity="other">%1$d fiches, environ %2$s jetons de texte (titre, résumé et corps).</item>
+    </plurals>
+    <string name="embedding_dialog_empty">Vous n\'avez pas encore de fiche. Votre choix s\'appliquera aux fiches que vous ajouterez.</string>
+    <string name="embedding_dialog_cloud">Ce texte sera envoyé à %1$s (modèle %2$s) : toute la bibliothèque maintenant, puis chaque fiche que vous ajoutez ou modifiez.</string>
+    <string name="embedding_dialog_device">Le texte reste sur ce téléphone. Un modèle d\'embeddings installé ici calcule les vecteurs.</string>
+    <string name="embedding_dialog_device_missing">Aucun modèle d\'embeddings n\'est encore installé. Installez-en un dans Modèles d\'IA. Sa taille et son empreinte n\'ont pas pu être vérifiées : le téléchargement peut échouer.</string>
+    <string name="embedding_dialog_cost">Coût estimé : environ %1$s. Vérifiez la grille tarifaire de votre fournisseur.</string>
+    <string name="embedding_dialog_cost_small">Coût estimé : moins de %1$s. Vérifiez la grille tarifaire de votre fournisseur.</string>
+    <string name="embedding_dialog_cost_unknown">Coût estimé : inconnu pour ce modèle. Vérifiez la grille tarifaire de votre fournisseur.</string>
+    <string name="embedding_dialog_cost_device">Aucun coût : rien ne quitte le téléphone.</string>
+    <string name="embedding_dialog_blocked_privacy">« Confidentialité : sur l\'appareil uniquement » est activé, donc rien ne peut être envoyé. Passez cette étape sur l\'appareil ou désactivez ce réglage.</string>
+    <string name="embedding_dialog_blocked_key">Aucune clé d\'API n\'est enregistrée pour %1$s. Ajoutez-en une dans la section Clés d\'API d\'abord.</string>
+    <string name="embedding_dialog_confirm">Autoriser l\'indexation</string>
 </resources>

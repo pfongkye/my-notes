@@ -1,14 +1,17 @@
 package dev.pfongkye.ideas.ai
 
+import dev.pfongkye.ideas.ai.gemini.GeminiEmbeddingClient
 import dev.pfongkye.ideas.ai.gemini.GeminiFormFiller
 import dev.pfongkye.ideas.ai.gemini.GeminiImageReader
 import dev.pfongkye.ideas.ai.gemini.GeminiSpeechToText
 import dev.pfongkye.ideas.ai.gemini.GeminiStructurer
+import dev.pfongkye.ideas.ai.openai.OpenAiEmbeddingClient
 import dev.pfongkye.ideas.ai.openai.OpenAiFormFiller
 import dev.pfongkye.ideas.ai.openai.OpenAiImageReader
 import dev.pfongkye.ideas.ai.openai.OpenAiSpeechToText
 import dev.pfongkye.ideas.ai.openai.OpenAiStructurer
 import dev.pfongkye.ideas.ai.ondevice.AudioDecoder
+import dev.pfongkye.ideas.ai.openrouter.OpenRouterEmbeddingClient
 import dev.pfongkye.ideas.ai.openrouter.OpenRouterFormFiller
 import dev.pfongkye.ideas.ai.openrouter.OpenRouterImageReader
 import dev.pfongkye.ideas.ai.openrouter.OpenRouterSpeechToText
@@ -27,6 +30,9 @@ interface ProviderRegistry {
 
     /** Voice filling of PDF forms. Used by the PDF editor, not by the capture pipeline. */
     fun formFiller(): FormFiller
+
+    /** Embeddings for search by meaning. Used by the search index, not by the capture pipeline. */
+    fun embeddingClient(): EmbeddingClient
 }
 
 /** Picks the implementation from the settings at call time. Never falls back to the cloud silently. */
@@ -39,6 +45,7 @@ class SettingsProviderRegistry(
     private val onDeviceImageReader: ImageReader,
     private val audioDecoder: AudioDecoder,
     private val onDeviceFormFiller: FormFiller = UnavailableFormFiller,
+    private val onDeviceEmbeddingClient: EmbeddingClient = UnavailableEmbeddingClient,
 ) : ProviderRegistry {
     override fun speechToText(): SpeechToText {
         if (config.mode(Capability.SPEECH_TO_TEXT) == ProcessingMode.ON_DEVICE) return onDeviceSpeechToText
@@ -75,10 +82,24 @@ class SettingsProviderRegistry(
             Provider.OPENROUTER -> OpenRouterFormFiller(gateway, config, prompts)
         }
     }
+
+    override fun embeddingClient(): EmbeddingClient {
+        if (config.mode(Capability.EMBEDDINGS) == ProcessingMode.ON_DEVICE) return onDeviceEmbeddingClient
+        return when (config.provider(Capability.EMBEDDINGS)) {
+            Provider.GEMINI -> GeminiEmbeddingClient(gateway, config)
+            Provider.OPENAI -> OpenAiEmbeddingClient(gateway, config)
+            Provider.OPENROUTER -> OpenRouterEmbeddingClient(gateway, config)
+        }
+    }
 }
 
 /** The device filler of a registry built without one: as if no model were installed, never the cloud. */
 private object UnavailableFormFiller : FormFiller {
     override suspend fun fill(transcript: String, targets: List<dev.pfongkye.ideas.pdf.voice.FillTarget>, language: String?): List<RawFill> =
         throw AiException.ModelNotInstalled(Capability.FORM_FILLING)
+}
+
+/** The device client of a registry built without one: as if no model were installed, never the cloud. */
+private object UnavailableEmbeddingClient : EmbeddingClient {
+    override suspend fun embed(texts: List<String>): EmbeddingResult = throw AiException.ModelNotInstalled(Capability.EMBEDDINGS)
 }

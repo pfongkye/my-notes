@@ -23,6 +23,13 @@ enum class Capability {
 
     /** Maps what was said to the fields of a PDF form (PDF editor, voice filling). Not a step of a capture. */
     FORM_FILLING,
+
+    /**
+     * Turns the text of a card into a vector for search by meaning. Not a step of a capture. It sends the text of
+     * every card to the provider when it runs in the cloud, so nothing runs before the user confirmed
+     * (see [EmbeddingConsent]).
+     */
+    EMBEDDINGS,
     ;
 
     companion object {

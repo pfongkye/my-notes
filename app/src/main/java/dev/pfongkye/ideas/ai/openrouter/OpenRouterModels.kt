@@ -78,6 +78,7 @@ object ModelFilter {
         Capability.STRUCTURING, Capability.FORM_FILLING -> forStructuring(models)
         Capability.IMAGE_READING -> forImageReading(models)
         Capability.SPEECH_TO_TEXT -> forSpeech(models)
+        Capability.EMBEDDINGS -> models.filter { "embeddings" in it.outputModalities }
     }
 
     /** Case-insensitive match on the name or the id. A blank query keeps everything. */

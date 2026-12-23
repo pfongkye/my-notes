@@ -13,6 +13,7 @@ import dev.pfongkye.ideas.ai.ondevice.AndroidDeviceProbe
 import dev.pfongkye.ideas.ai.ondevice.AndroidImagePreparer
 import dev.pfongkye.ideas.ai.ondevice.BenchmarkResult
 import dev.pfongkye.ideas.ai.ondevice.CatalogueModel
+import dev.pfongkye.ideas.ai.ondevice.LiteRtLmEmbedderFactory
 import dev.pfongkye.ideas.ai.ondevice.LiteRtLmEngineFactory
 import dev.pfongkye.ideas.ai.ondevice.LiteRtLmOnDeviceEngineFactory
 import dev.pfongkye.ideas.ai.ondevice.MediaCodecAudioDecoder
@@ -25,6 +26,8 @@ import dev.pfongkye.ideas.ai.ondevice.ModelMemoryProfile
 import dev.pfongkye.ideas.ai.ondevice.ModelRuntime
 import dev.pfongkye.ideas.ai.ondevice.ModelTask
 import dev.pfongkye.ideas.ai.ondevice.ModelStore
+import dev.pfongkye.ideas.ai.ondevice.OnDeviceEmbeddingClient
+import dev.pfongkye.ideas.ai.ondevice.OnDeviceEmbeddingPolicy
 import dev.pfongkye.ideas.ai.ondevice.OnDeviceSpeechPolicy
 import dev.pfongkye.ideas.ai.ondevice.OnDeviceFormFiller
 import dev.pfongkye.ideas.ai.ondevice.OnDeviceImageReader
@@ -217,6 +220,9 @@ class AppContainer(app: Application) {
         maxPdfPages = { settings.pdfPagesOnDevice },
         diagnostics = { android.util.Log.i("OnDeviceImageReader", it) },
     )
+    private val onDeviceEmbeddingClient = OnDeviceEmbeddingClient(
+        modelCatalogue, modelStore, LiteRtLmEmbedderFactory(), File(app.cacheDir, "embedding"),
+    )
     private val registry = SettingsProviderRegistry(
         config = settings,
         gateway = gateway,
@@ -226,6 +232,7 @@ class AppContainer(app: Application) {
         onDeviceImageReader = onDeviceImageReader,
         audioDecoder = MediaCodecAudioDecoder(),
         onDeviceFormFiller = onDeviceFormFiller,
+        onDeviceEmbeddingClient = onDeviceEmbeddingClient,
     )
     private val cacheRoot = app.cacheDir
 
@@ -264,6 +271,23 @@ class AppContainer(app: Application) {
         onDeviceInstalled = onDeviceModelReady(),
         hasKey = { secrets.has(it) },
     )
+
+    /**
+     * Embeddings as the settings say, through the same registry as the other steps (so N4 holds). A caller asks
+     * [embeddingReadiness] first and starts only on READY: nothing runs before the user confirmed.
+     */
+    fun embeddingClient() = registry.embeddingClient()
+
+    /** Why embedding cannot start now, or READY. Nothing is sent to find out. */
+    fun embeddingReadiness(): dev.pfongkye.ideas.ai.EmbeddingReadiness = dev.pfongkye.ideas.ai.EmbeddingConsent.readiness(
+        config = settings,
+        confirmedSignature = settings.embeddingConsent,
+        onDeviceInstalled = onDeviceEmbeddingReady(),
+        hasKey = { secrets.has(it) },
+    )
+
+    /** True when an embedding model is installed, so on-device embeddings can run. */
+    fun onDeviceEmbeddingReady(): Boolean = OnDeviceEmbeddingPolicy.pickModel(modelCatalogue, modelStore::isInstalled) != null
 
     /** True when a model that can transcribe is installed, so on-device speech-to-text can run. */
     fun onDeviceSpeechReady(): Boolean = OnDeviceSpeechPolicy.pickModel(modelCatalogue, modelStore::isInstalled) != null

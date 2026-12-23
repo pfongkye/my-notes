@@ -1,6 +1,7 @@
 package dev.pfongkye.ideas.ui
 
 import dev.pfongkye.ideas.ai.Capability
+import dev.pfongkye.ideas.ai.EmbeddingEstimate
 import dev.pfongkye.ideas.ai.KeyTestResult
 import dev.pfongkye.ideas.ai.ModelKnowledge
 import dev.pfongkye.ideas.ai.ModelWarning
@@ -25,6 +26,24 @@ data class StepProviderState(
     val warning: ModelWarning?,
     /** Voice filling only: no mode was chosen and no on-device model is installed, so the user must install one or pick a provider. */
     val needsChoice: Boolean = false,
+)
+
+/** Why the confirmation of the embedding choice cannot be given now. */
+enum class EmbeddingBlock { PRIVACY_SWITCH, MISSING_KEY }
+
+/**
+ * The explicit choice before the first embedding run. [estimate] is null while the cards are counted. For the cloud
+ * the text of every card is sent to [provider], so the dialog shows the numbers first and never starts anything: the
+ * confirmation only records the choice (see `EmbeddingConsent`).
+ */
+data class EmbeddingChoiceState(
+    val onDevice: Boolean,
+    val provider: Provider,
+    val model: String,
+    val estimate: EmbeddingEstimate? = null,
+    val block: EmbeddingBlock? = null,
+    /** On-device only: whether an embedding model is installed. */
+    val modelInstalled: Boolean = true,
 )
 
 enum class BrowserError { BLOCKED, FAILED }
@@ -52,6 +71,8 @@ data class ProvidersUiState(
     val denyDataCollection: Boolean = true,
     val steps: List<StepProviderState> = emptyList(),
     val browser: BrowserState? = null,
+    /** Set while the embedding choice dialog is open. */
+    val embeddingChoice: EmbeddingChoiceState? = null,
 )
 
 /** Everything the providers screen can change, so the composable stays free of view models. */
@@ -68,6 +89,9 @@ class ProvidersActions(
     val onBrowserQuery: (String) -> Unit = {},
     val onBrowserRefresh: () -> Unit = {},
     val onBrowserClose: () -> Unit = {},
+    val onEmbeddingReview: () -> Unit = {},
+    val onEmbeddingConfirm: () -> Unit = {},
+    val onEmbeddingDismiss: () -> Unit = {},
 )
 
 object ProvidersPresentation {

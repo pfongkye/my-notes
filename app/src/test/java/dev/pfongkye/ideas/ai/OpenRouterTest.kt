@@ -2,6 +2,7 @@ package dev.pfongkye.ideas.ai
 
 import dev.pfongkye.ideas.ai.ondevice.AudioDecoder
 import dev.pfongkye.ideas.ai.ondevice.PcmAudio
+import dev.pfongkye.ideas.ai.openrouter.OpenRouterEmbeddingClient
 import dev.pfongkye.ideas.ai.openrouter.OpenRouterFormFiller
 import dev.pfongkye.ideas.ai.openrouter.OpenRouterImageReader
 import dev.pfongkye.ideas.ai.openrouter.OpenRouterSpeechToText
@@ -240,6 +241,7 @@ class OpenRouterTest {
                     Capability.SPEECH_TO_TEXT -> OpenRouterSpeechToText(gateway, config, ToneDecoder(2), base(server)).transcribe(File("a"), null)
                     Capability.FORM_FILLING -> OpenRouterFormFiller(gateway, config, FakePromptLoader(), base(server))
                         .fill("x", listOf(dev.pfongkye.ideas.pdf.voice.FillTarget("p1t1", 0, dev.pfongkye.ideas.pdf.voice.TargetKind.TEXT, "NOM")), null)
+                    Capability.EMBEDDINGS -> OpenRouterEmbeddingClient(gateway, config, base(server)).embed(listOf("x"))
                 }
                 fail("expected a refusal")
             } catch (e: AiException) {

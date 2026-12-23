@@ -48,7 +48,7 @@ Legend: [x] built and checked by build and lint. "Device test pending" means it 
 ## M4 Search
 - [x] FTS keyword search. (R5.1) Device test pending.
 - [x] Search screen with filters by status, tags, source and date. (R5.1) Device test pending.
-- [ ] Embeddings and semantic search, hybrid ranking. (R5.2, R5.3)
+- [ ] Embeddings and semantic search, hybrid ranking. (R5.2, R5.3) Step 1 built, device test pending: the EMBEDDINGS step (mode, provider, model, explicit choice dialog), no vector storage or search yet. See decisions.md.
 - [ ] Related-idea suggestions, merge and split. (R6, R4.4)
 - [ ] Ask my ideas. (R5.4)
 

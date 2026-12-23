@@ -48,6 +48,18 @@
       "minRamGb": 8,
       "benchmarkSupported": true,
       "supportsAudio": true
+    },
+    {
+      "id": "embeddinggemma-2-740m",
+      "displayName": "EmbeddingGemma 2 (740M)",
+      "task": "embeddings",
+      "runtime": "litert-lm",
+      "url": "https://huggingface.co/litert-community/embeddinggemma-2-740m-litert-lm/resolve/main/embeddinggemma-2-740m.litertlm",
+      "fileName": "embeddinggemma-2-740m.litertlm",
+      "licenseName": "Gemma Terms of Use",
+      "licenseUrl": "https://ai.google.dev/gemma/terms",
+      "licenseGated": true,
+      "hfTokenRequired": true
     }
   ]
 }

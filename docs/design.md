@@ -209,7 +209,7 @@ Each interface has a cloud and an on-device implementation. A `ProviderRegistry`
 | Speech-to-text | Cloud speech API or Whisper-class API | Gemma 4 audio through LiteRT-LM (Whisper was dropped, see decisions.md) |
 | Image reading | Vision-capable LLM | Gemma 4 vision through LiteRT-LM (GPU vision backend). Quality on handwriting and diagrams is not measured |
 | Structuring, spec, answers | LLM API | Gemma 4 text through LiteRT-LM (`OnDeviceStructurer`, prompt `structure-ondevice.v1.txt`) |
-| Embeddings | Embedding API | MediaPipe text embedder or a small ONNX model |
+| Embeddings | Gemini `batchEmbedContents`, OpenAI and OpenRouter `/embeddings` (`EmbeddingClient`) | LiteRT-LM `EmbeddingEngine` with an EmbeddingGemma `.litertlm` (model file unverified), no extra library |
 
 On-device quality will be lower than cloud, especially for handwriting, diagrams and long specs. The spec treats this as a user choice, not a hidden fallback.
 

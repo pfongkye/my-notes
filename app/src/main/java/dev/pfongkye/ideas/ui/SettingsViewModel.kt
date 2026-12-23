@@ -24,6 +24,7 @@ data class SettingsUiState(
     val structuring: CapabilityState,
     val imageReading: CapabilityState,
     val formFilling: CapabilityState = imageReading,
+    val embeddings: CapabilityState = imageReading,
     /** Only whether a key exists. A saved key is never exposed to the UI. */
     val keySaved: Map<Provider, Boolean>,
     /** True when a model that can transcribe is installed, so the on-device option can run. */
@@ -32,6 +33,8 @@ data class SettingsUiState(
     val onDeviceModelReady: Boolean = false,
     /** True when an installed model can read images. Checked apart from [onDeviceModelReady]. */
     val onDeviceImageReady: Boolean = onDeviceModelReady,
+    /** True when an embedding model is installed. */
+    val onDeviceEmbeddingReady: Boolean = false,
     /** Installed models the user can pick for on-device image reading. */
     val imageModels: List<ImageModelOption> = emptyList(),
     /** The chosen model id, or null for automatic. Already null when the chosen model is no longer installed. */
@@ -45,6 +48,7 @@ data class SettingsUiState(
         Capability.STRUCTURING -> structuring
         Capability.IMAGE_READING -> imageReading
         Capability.FORM_FILLING -> formFilling
+        Capability.EMBEDDINGS -> embeddings
     }
 
     /** Whether the on-device option of [capability] has an installed model to run. */
@@ -53,6 +57,7 @@ data class SettingsUiState(
             Capability.SPEECH_TO_TEXT -> onDeviceSpeechReady
             Capability.STRUCTURING, Capability.FORM_FILLING -> onDeviceModelReady
             Capability.IMAGE_READING -> onDeviceImageReady
+            Capability.EMBEDDINGS -> onDeviceEmbeddingReady
         }
 }
 
@@ -107,10 +112,12 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             structuring = capabilityState(Capability.STRUCTURING),
             imageReading = capabilityState(Capability.IMAGE_READING),
             formFilling = capabilityState(Capability.FORM_FILLING),
+            embeddings = capabilityState(Capability.EMBEDDINGS),
             keySaved = Provider.entries.associateWith { secrets.has(it) },
             onDeviceSpeechReady = container.onDeviceSpeechReady(),
             onDeviceModelReady = container.onDeviceModelReady(),
             onDeviceImageReady = imageModels.isNotEmpty(),
+            onDeviceEmbeddingReady = container.onDeviceEmbeddingReady(),
             imageModels = imageModels.map { ImageModelOption(it.id, it.displayName) },
             imageModelChoice = settings.onDeviceImageModelId?.takeIf { id -> imageModels.any { it.id == id } },
             pdfPages = settings.pdfPagesOnDevice,

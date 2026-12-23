@@ -6,7 +6,10 @@ import androidx.lifecycle.viewModelScope
 import dev.pfongkye.ideas.IdeasApp
 import dev.pfongkye.ideas.ai.AiException
 import dev.pfongkye.ideas.ai.Capability
+import dev.pfongkye.ideas.ai.EmbeddingConsent
+import dev.pfongkye.ideas.ai.EmbeddingEstimate
 import dev.pfongkye.ideas.ai.KeyTestResult
+import dev.pfongkye.ideas.ai.ProcessingMode
 import dev.pfongkye.ideas.ai.ProviderSupport
 import dev.pfongkye.ideas.ai.Provider
 import dev.pfongkye.ideas.ai.openrouter.CloudModel
@@ -17,6 +20,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private val PRINTABLE_ASCII = 0x21..0x7E
@@ -32,6 +36,7 @@ class ProvidersViewModel(application: Application) : AndroidViewModel(applicatio
     private var keyTesting = setOf<Provider>()
     private var browser: BrowserState? = null
     private var browserList: List<CloudModel> = emptyList()
+    private var embeddingChoice: EmbeddingChoiceState? = null
 
     private val _state = MutableStateFlow(read())
     val state: StateFlow<ProvidersUiState> = _state.asStateFlow()
@@ -57,6 +62,9 @@ class ProvidersViewModel(application: Application) : AndroidViewModel(applicatio
         onBrowserQuery = ::setQuery,
         onBrowserRefresh = { loadBrowser(refresh = true) },
         onBrowserClose = ::closeBrowser,
+        onEmbeddingReview = ::reviewEmbeddings,
+        onEmbeddingConfirm = ::confirmEmbeddings,
+        onEmbeddingDismiss = ::dismissEmbeddings,
     )
 
     fun saveKey(provider: Provider, key: String) {
@@ -114,6 +122,56 @@ class ProvidersViewModel(application: Application) : AndroidViewModel(applicatio
     fun resetModel(capability: Capability) {
         settings.setModel(capability, settings.provider(capability), "")
         publish()
+    }
+
+    /**
+     * Opens the choice dialog with the number of cards and the tokens they hold. Reads the local database only: no
+     * request is made and nothing is embedded.
+     */
+    fun reviewEmbeddings() {
+        val onDevice = settings.mode(Capability.EMBEDDINGS) == ProcessingMode.ON_DEVICE
+        val provider = settings.provider(Capability.EMBEDDINGS)
+        val model = settings.model(Capability.EMBEDDINGS, provider)
+        embeddingChoice = EmbeddingChoiceState(
+            onDevice = onDevice,
+            provider = provider,
+            model = model,
+            block = if (onDevice) null else embeddingBlock(provider),
+            modelInstalled = !onDevice || container.onDeviceEmbeddingReady(),
+        )
+        publish()
+        viewModelScope.launch {
+            val lengths = try {
+                container.cards.observeCards().first().map { it.card.title.length + it.card.summary.length + it.card.bodyMd.length }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                emptyList()
+            }
+            val price = if (onDevice) null else container.cloudRecommended.usdPerMillionTokens(provider, Capability.EMBEDDINGS, model)
+            embeddingChoice = embeddingChoice?.copy(estimate = EmbeddingEstimate.of(lengths, price))
+            publish()
+        }
+    }
+
+    /** Records the choice. Starts nothing: a later step reads [IdeasApp] readiness before it embeds. */
+    fun confirmEmbeddings() {
+        val choice = embeddingChoice ?: return
+        if (choice.block != null || choice.estimate == null) return
+        settings.embeddingConsent = EmbeddingConsent.signature(settings)
+        embeddingChoice = null
+        publish()
+    }
+
+    fun dismissEmbeddings() {
+        embeddingChoice = null
+        publish()
+    }
+
+    private fun embeddingBlock(provider: Provider): EmbeddingBlock? = when {
+        settings.onDeviceOnly -> EmbeddingBlock.PRIVACY_SWITCH
+        !secrets.has(provider) -> EmbeddingBlock.MISSING_KEY
+        else -> null
     }
 
     fun openBrowser(capability: Capability) {
@@ -189,7 +247,11 @@ class ProvidersViewModel(application: Application) : AndroidViewModel(applicatio
                 supported = ProviderSupport.supports(provider, capability),
                 options = ProvidersPresentation.pickerOptions(recommended, listOf(settings.defaultModel(capability, provider))),
                 warning = ProvidersPresentation.warning(capability, model, catalogue),
-                needsChoice = capability == Capability.FORM_FILLING && !settings.hasChosenMode(capability) && !container.onDeviceModelReady(),
+                needsChoice = when (capability) {
+                    Capability.FORM_FILLING -> !settings.hasChosenMode(capability) && !container.onDeviceModelReady()
+                    Capability.EMBEDDINGS -> !EmbeddingConsent.isConfirmed(settings, settings.embeddingConsent)
+                    else -> false
+                },
             )
         }
         val shown = browser?.let { it.copy(models = ModelFilter.search(browserList, it.query), total = browserList.size) }
@@ -201,6 +263,7 @@ class ProvidersViewModel(application: Application) : AndroidViewModel(applicatio
             denyDataCollection = settings.openRouterDenyDataCollection,
             steps = steps,
             browser = shown,
+            embeddingChoice = embeddingChoice,
         )
     }
 }
