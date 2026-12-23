@@ -106,6 +106,8 @@ class AppContainer(app: Application) {
 
     val expenses = dev.pfongkye.ideas.expenses.ExpenseRepository(database.expenseDao(), receipts) { settings.expenseCurrency ?: dev.pfongkye.ideas.expenses.ExpenseRepository.defaultCurrency() }
 
+    val receiptAnalysis = dev.pfongkye.ideas.expenses.ReceiptAnalysisScheduler(app, expenses)
+
     /** Closes Room for a restore. The process restarts afterwards, so the container is never used again. */
     fun closeDatabase() = database.close()
 
@@ -438,6 +440,14 @@ class IdeasApp : Application() {
             container.modelStore.removeLegacyModels()
             container.captures.failInterruptedRecordings()
             container.captures.enqueuePending()
+        }
+        // A receipt reading that was running when the process died (or came back with a restore) is queued again.
+        appScope.launch {
+            try {
+                container.receiptAnalysis.resumeRunning()
+            } catch (e: Exception) {
+                android.util.Log.w("ReceiptAnalysis", "resume failed: ${e.javaClass.simpleName}")
+            }
         }
         // After a restore, or any other way the index and the cards could differ, rebuild the search index.
         appScope.launch {

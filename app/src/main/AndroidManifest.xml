@@ -108,7 +108,7 @@
             tools:node="merge">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="On-device speech-to-text on a recording, started by the user's capture" />
+                android:value="On-device speech-to-text on a recording, or reading of a receipt photo, started by the user" />
         </service>
 
         <!-- Keeps the process alive during an on-device model benchmark. -->

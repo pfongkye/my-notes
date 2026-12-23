@@ -108,6 +108,28 @@ interface ExpenseDao {
     @Query("DELETE FROM purchased_item WHERE `key` = :key")
     suspend fun deletePurchasedItem(key: String)
 
+    // Receipts read in the background
+    @Query("SELECT * FROM pending_receipt ORDER BY created_at DESC, id")
+    fun observePendingReceipts(): Flow<List<PendingReceiptEntity>>
+
+    @Query("SELECT * FROM pending_receipt WHERE id = :id")
+    suspend fun pendingReceipt(id: String): PendingReceiptEntity?
+
+    @Query("SELECT * FROM pending_receipt WHERE state = 'RUNNING'")
+    suspend fun runningPendingReceipts(): List<PendingReceiptEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putPendingReceipt(pending: PendingReceiptEntity)
+
+    @Query("DELETE FROM pending_receipt WHERE id = :id")
+    suspend fun deletePendingReceipt(id: String)
+
+    @Query("SELECT receipt_path FROM pending_receipt")
+    suspend fun pendingReceiptPaths(): List<String>
+
+    @Query("DELETE FROM pending_receipt")
+    suspend fun clearPendingReceipts()
+
     // Reset
     @Query("DELETE FROM expense")
     suspend fun clearExpenses()
@@ -131,5 +153,6 @@ interface ExpenseDao {
         clearPurchasedItems()
         clearBudgets()
         clearCategories()
+        clearPendingReceipts()
     }
 }
