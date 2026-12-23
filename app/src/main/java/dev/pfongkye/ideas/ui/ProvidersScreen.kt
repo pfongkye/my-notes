@@ -22,6 +22,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -103,7 +104,7 @@ fun ProvidersScreen(state: ProvidersUiState, actions: ProvidersActions, pickersO
             }
             OpenRouterPrivacyCard(state.denyDataCollection, actions.onDenyDataCollection)
             if (state.steps.isNotEmpty()) Text(stringResource(R.string.settings_ai_title), style = MaterialTheme.typography.titleMedium)
-            state.steps.forEach { step -> StepCard(step, state.onDeviceOnly, actions, pickersOpen) }
+            state.steps.forEach { step -> StepCard(step, state.onDeviceOnly, actions, pickersOpen, state.embeddingProgress) }
             state.embeddingChoice?.let { EmbeddingChoiceDialog(it, actions) }
             Spacer(Modifier.height(12.dp))
         }
@@ -213,7 +214,10 @@ private fun reasonText(reason: RecommendReason): Int = when (reason) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun StepCard(step: StepProviderState, onDeviceOnly: Boolean, actions: ProvidersActions, startExpanded: Boolean = false) {
+private fun StepCard(step: StepProviderState, onDeviceOnly: Boolean, actions: ProvidersActions,
+    startExpanded: Boolean = false,
+    progress: dev.pfongkye.ideas.embedding.EmbeddingProgress = dev.pfongkye.ideas.embedding.EmbeddingProgress.Idle,
+) {
     val capability = step.capability
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -221,7 +225,7 @@ private fun StepCard(step: StepProviderState, onDeviceOnly: Boolean, actions: Pr
             if (step.mode == ProcessingMode.ON_DEVICE) {
                 Text(stringResource(R.string.providers_step_on_device), style = MaterialTheme.typography.bodySmall)
                 if (step.needsChoice) Text(stringResource(choiceText(capability)), style = MaterialTheme.typography.bodySmall)
-                if (capability == Capability.EMBEDDINGS) EmbeddingReview(step, actions)
+                if (capability == Capability.EMBEDDINGS) EmbeddingReview(step, actions, progress)
                 return@Column
             }
             Text(stringResource(R.string.settings_provider_label), style = MaterialTheme.typography.labelMedium)
@@ -247,7 +251,7 @@ private fun StepCard(step: StepProviderState, onDeviceOnly: Boolean, actions: Pr
             if (step.needsChoice && capability == Capability.EMBEDDINGS) {
                 Text(stringResource(R.string.providers_embeddings_choice), style = MaterialTheme.typography.bodySmall)
             }
-            if (capability == Capability.EMBEDDINGS) EmbeddingReview(step, actions)
+            if (capability == Capability.EMBEDDINGS) EmbeddingReview(step, actions, progress)
             if (step.provider == Provider.OPENROUTER && capability != Capability.EMBEDDINGS) {
                 OutlinedButton(onClick = { actions.onBrowse(capability) }, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.providers_browse))
@@ -269,7 +273,27 @@ private fun choiceText(capability: Capability): Int =
 
 /** The way into the explicit choice dialog. Embedding never starts from here. */
 @Composable
-private fun EmbeddingReview(step: StepProviderState, actions: ProvidersActions) {
+private fun EmbeddingReview(
+    step: StepProviderState,
+    actions: ProvidersActions,
+    progress: dev.pfongkye.ideas.embedding.EmbeddingProgress,
+) {
+    when (progress) {
+        is dev.pfongkye.ideas.embedding.EmbeddingProgress.Running -> {
+            Text(
+                stringResource(R.string.providers_embeddings_progress, progress.done, progress.total),
+                style = MaterialTheme.typography.bodySmall,
+            )
+            if (progress.total > 0) {
+                LinearProgressIndicator(progress = { progress.done.toFloat() / progress.total }, modifier = Modifier.fillMaxWidth())
+            } else {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+        }
+        dev.pfongkye.ideas.embedding.EmbeddingProgress.Waiting ->
+            Text(stringResource(R.string.providers_embeddings_waiting), style = MaterialTheme.typography.bodySmall)
+        dev.pfongkye.ideas.embedding.EmbeddingProgress.Idle -> {}
+    }
     if (!step.needsChoice) Text(stringResource(R.string.providers_embeddings_confirmed), style = MaterialTheme.typography.bodySmall)
     OutlinedButton(onClick = actions.onEmbeddingReview, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.providers_embeddings_review))

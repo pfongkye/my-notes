@@ -73,6 +73,8 @@ data class ProvidersUiState(
     val browser: BrowserState? = null,
     /** Set while the embedding choice dialog is open. */
     val embeddingChoice: EmbeddingChoiceState? = null,
+    /** The background embedding of the library, shown under the embeddings step. */
+    val embeddingProgress: dev.pfongkye.ideas.embedding.EmbeddingProgress = dev.pfongkye.ideas.embedding.EmbeddingProgress.Idle,
 )
 
 /** Everything the providers screen can change, so the composable stays free of view models. */

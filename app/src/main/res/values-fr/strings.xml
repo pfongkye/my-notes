@@ -702,6 +702,8 @@
     <string name="settings_on_device_embeddings_missing">Aucun modèle d\'embeddings n\'est installé, donc la recherche par le sens ne peut pas fonctionner. Installez-en un dans Modèles d\'IA, ou choisissez un fournisseur cloud. Rien n\'est envoyé au cloud entre-temps.</string>
     <string name="providers_embeddings_choice">À choisir avant la première utilisation : vérifiez ce qui sera indexé et confirmez. Rien n\'est envoyé ni calculé tant que vous n\'avez pas confirmé.</string>
     <string name="providers_embeddings_confirmed">Votre choix est confirmé. Changer le mode, le fournisseur ou le modèle le redemande.</string>
+    <string name="providers_embeddings_progress">Indexation de vos fiches : %1$d sur %2$d</string>
+    <string name="providers_embeddings_waiting">L\'indexation attend le réseau, la batterie ou l\'espace de stockage. Elle démarre seule.</string>
     <string name="providers_embeddings_review">Vérifier avant d\'indexer</string>
     <string name="providers_warning_not_embedding">Ce modèle ne ressemble pas à un modèle d\'embeddings : il risque de ne renvoyer aucun vecteur.</string>
     <string name="embedding_dialog_title">Indexer vos fiches pour la recherche par le sens ?</string>

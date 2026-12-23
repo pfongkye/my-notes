@@ -37,11 +37,18 @@ class ProvidersViewModel(application: Application) : AndroidViewModel(applicatio
     private var browser: BrowserState? = null
     private var browserList: List<CloudModel> = emptyList()
     private var embeddingChoice: EmbeddingChoiceState? = null
+    private var embeddingProgress: dev.pfongkye.ideas.embedding.EmbeddingProgress = dev.pfongkye.ideas.embedding.EmbeddingProgress.Idle
 
     private val _state = MutableStateFlow(read())
     val state: StateFlow<ProvidersUiState> = _state.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            container.embeddingProgress().collect {
+                embeddingProgress = it
+                publish()
+            }
+        }
         viewModelScope.launch {
             ModelKind.entries.forEach { kind -> container.openRouterModels.cached(kind)?.let { catalogues[kind] = it.models } }
             publish()
@@ -264,6 +271,7 @@ class ProvidersViewModel(application: Application) : AndroidViewModel(applicatio
             steps = steps,
             browser = shown,
             embeddingChoice = embeddingChoice,
+            embeddingProgress = embeddingProgress,
         )
     }
 }

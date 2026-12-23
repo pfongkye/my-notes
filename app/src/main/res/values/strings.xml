@@ -702,6 +702,8 @@
     <string name="settings_on_device_embeddings_missing">No embedding model is installed, so search by meaning cannot run. Install one in AI models, or choose a cloud provider. Nothing is sent to the cloud meanwhile.</string>
     <string name="providers_embeddings_choice">Choose before first use: review what will be indexed and confirm. Nothing is sent or computed until you do.</string>
     <string name="providers_embeddings_confirmed">Your choice is confirmed. Changing the mode, provider or model asks again.</string>
+    <string name="providers_embeddings_progress">Indexing your cards: %1$d of %2$d</string>
+    <string name="providers_embeddings_waiting">Indexing is waiting for a network, battery or storage. It starts by itself.</string>
     <string name="providers_embeddings_review">Review before indexing</string>
     <string name="providers_warning_not_embedding">This does not look like an embedding model, so it may return no vectors.</string>
     <string name="embedding_dialog_title">Index your cards for search by meaning?</string>
