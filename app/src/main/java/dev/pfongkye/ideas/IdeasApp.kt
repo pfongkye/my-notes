@@ -304,6 +304,18 @@ class AppContainer(app: Application) {
         return "${provider.name.lowercase()}|${settings.model(dev.pfongkye.ideas.ai.Capability.EMBEDDINGS, provider)}"
     }
 
+    /** True when the query is embedded by a provider (a longer pause before it is sent). */
+    fun embeddingIsCloud(): Boolean = settings.mode(dev.pfongkye.ideas.ai.Capability.EMBEDDINGS) == dev.pfongkye.ideas.ai.ProcessingMode.CLOUD
+
+    /** Search by meaning on top of [search]. Does nothing unless [embeddingReadiness] is READY. */
+    val semanticSearch = dev.pfongkye.ideas.data.SemanticSearch(
+        search = search,
+        embeddings = database.embeddingDao(),
+        readiness = ::embeddingReadiness,
+        modelId = ::embeddingModelId,
+        client = ::embeddingClient,
+    )
+
     private val embeddingScheduler = dev.pfongkye.ideas.embedding.EmbeddingScheduler(app)
 
     /** The background embedding of the library. Starts nothing before [embeddingReadiness] is READY. */

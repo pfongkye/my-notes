@@ -601,6 +601,9 @@
     <string name="search_match_transcript">transcript</string>
     <string name="search_match_image_text">image text</string>
     <string name="search_match_diagram">diagram</string>
+    <string name="search_found_by_meaning">Found by meaning</string>
+    <string name="search_semantic_working">Adding results by meaning…</string>
+    <string name="search_semantic_hint">Search by meaning is off. Turn it on in Settings, Providers and models, \"Search by meaning\".</string>
     <string name="search_pending_hint">Captures still being processed are not searched.</string>
 
     <!-- Dictation into text items of a PDF -->

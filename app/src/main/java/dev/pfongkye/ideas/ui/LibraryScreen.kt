@@ -222,6 +222,9 @@ private fun SearchContent(search: SearchUi, cards: List<CardListItem>, hasPendin
     val list = rememberResultsScroll(search)
     LazyColumn(modifier = modifier, state = list, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item(key = "filters") { FilterChips(search) }
+        if (state.active && state.semantic != SemanticPhase.IDLE && state.semantic != SemanticPhase.DONE) {
+            item(key = "semantic") { SemanticStatus(state.semantic) }
+        }
         if (state.active) {
             item(key = "clear") {
                 TextButton(onClick = search.onClearAll) { Text(stringResource(R.string.search_clear_all)) }

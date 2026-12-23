@@ -11,11 +11,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
@@ -330,6 +332,7 @@ internal fun highlighted(snippet: SearchSnippet): AnnotatedString {
 
 @Composable
 internal fun matchedInText(result: SearchResult): String? {
+    if (result.hit.bySense) return stringResource(R.string.search_found_by_meaning)
     val fields = result.hit.matchedIn
     if (fields.isEmpty()) return null
     val names = fields.map { stringResource(matchLabel(it)) }
@@ -357,4 +360,21 @@ internal fun rememberResultsScroll(search: SearchUi): androidx.compose.foundatio
         if (first) first = false else list.scrollToItem(0)
     }
     return list
+}
+
+/** One line under the filters: a small progress indicator while meaning is added, or where to turn it on. */
+@Composable
+internal fun SemanticStatus(phase: SemanticPhase) {
+    when (phase) {
+        SemanticPhase.WORKING -> Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+            Text(stringResource(R.string.search_semantic_working), style = MaterialTheme.typography.bodySmall)
+        }
+        SemanticPhase.UNAVAILABLE -> Text(stringResource(R.string.search_semantic_hint), style = MaterialTheme.typography.bodySmall)
+        else -> Unit
+    }
 }

@@ -598,6 +598,9 @@
     <string name="search_match_transcript">transcription</string>
     <string name="search_match_image_text">texte de l\'image</string>
     <string name="search_match_diagram">diagramme</string>
+    <string name="search_found_by_meaning">Trouvé par le sens</string>
+    <string name="search_semantic_working">Ajout des résultats par le sens…</string>
+    <string name="search_semantic_hint">La recherche par le sens est désactivée. Activez-la dans Réglages, Fournisseurs et modèles, « Recherche par le sens ».</string>
     <string name="search_pending_hint">Les captures en cours de traitement ne sont pas cherchées.</string>
 
     <!-- Dictée dans les textes d'un PDF -->

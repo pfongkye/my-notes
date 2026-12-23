@@ -84,6 +84,27 @@ class SearchScreenTest {
     }
 
     @Test
+    fun cardFoundOnlyByMeaningCarriesTheLabel() {
+        state = SearchUiState(
+            query = "bicyclette", loaded = true, semantic = SemanticPhase.DONE,
+            results = listOf(SearchResult(SearchHit("c1", 1, 0, emptyList(), bySense = true), null)),
+        )
+        show()
+        compose.onNodeWithText("Found by meaning").assertIsDisplayed()
+    }
+
+    @Test
+    fun hintTellsWhereToTurnOnMeaningAndProgressShowsWhileItWorks() {
+        state = SearchUiState(query = "velo", loaded = true, semantic = SemanticPhase.UNAVAILABLE)
+        show()
+        compose.onNodeWithText("Search by meaning is off.", substring = true).assertIsDisplayed()
+        state = state.copy(semantic = SemanticPhase.WORKING)
+        compose.onNodeWithText("Adding results by meaning\u2026").assertIsDisplayed()
+        state = state.copy(semantic = SemanticPhase.DONE)
+        compose.onNodeWithText("Adding results by meaning\u2026").assertDoesNotExist()
+    }
+
+    @Test
     fun noResultsShowsAdviceAndClearAllResetsEverything() {
         state = SearchUiState(query = "zzz", filters = FilterState(sources = setOf(SearchSource.DRAWING)), loaded = true)
         show()
