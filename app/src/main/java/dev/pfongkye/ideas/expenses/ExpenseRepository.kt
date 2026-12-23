@@ -71,7 +71,8 @@ class ExpenseRepository(
     suspend fun itemByBarcode(code: String): PurchasedItemEntity? = dao.purchasedItem(code)
 
     /** Deletes the receipt files no expense refers to. */
-    suspend fun sweepReceipts() = receipts?.sweep(dao.receiptPaths().toSet())
+    /** Deletes receipt files no expense refers to. Files younger than [minAgeMs] stay, they may belong to an open sheet. */
+    suspend fun sweepReceipts(minAgeMs: Long = RECEIPT_SWEEP_MIN_AGE_MS) = receipts?.sweep(dao.receiptPaths().toSet(), minAgeMs)
 
     /** Puts back a deleted expense with its id (undo). Does not alert. */
     suspend fun restore(expense: ExpenseEntity) {
@@ -128,6 +129,8 @@ class ExpenseRepository(
     }
 
     companion object {
+        const val RECEIPT_SWEEP_MIN_AGE_MS = 24L * 60 * 60 * 1000
+
         /** The currency of the phone's region, or EUR when there is none. */
         fun defaultCurrency(locale: Locale = Locale.getDefault()): String =
             runCatching { Currency.getInstance(locale).currencyCode }.getOrDefault("EUR")
