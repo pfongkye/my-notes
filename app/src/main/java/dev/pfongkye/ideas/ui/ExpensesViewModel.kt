@@ -228,6 +228,7 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
 
     /** Saves the checked draft as an expense and removes it from the receipts to check. */
     fun completePending(id: String, expense: ExpenseEntity) {
+        scheduler.cancel(id)
         notifier.cancelReceipt(id)
         viewModelScope.launch {
             val events = repository.completePending(id, expense)

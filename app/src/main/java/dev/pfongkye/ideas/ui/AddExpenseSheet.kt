@@ -101,6 +101,8 @@ fun AddExpenseSheet(
     var receiptPath by rememberSaveable { mutableStateOf(editing?.receiptPath ?: state.pending.firstOrNull { it.id == fromPendingId }?.receiptPath) }
     var appliedId by rememberSaveable { mutableStateOf<String?>(null) }
     val live = state.pending.firstOrNull { it.id == pendingId }
+    // The sheet can open before the pending list has the row: take its file once it arrives.
+    LaunchedEffect(live?.receiptPath) { if (receiptPath == null) receiptPath = live?.receiptPath }
     var viewingReceipt by rememberSaveable { mutableStateOf(false) }
     var discarding by rememberSaveable { mutableStateOf(false) }
     // Not saved: after the activity was recreated the analysis is gone, and the button offers it again.

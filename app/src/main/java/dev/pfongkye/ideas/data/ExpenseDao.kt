@@ -121,6 +121,10 @@ interface ExpenseDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putPendingReceipt(pending: PendingReceiptEntity)
 
+    /** Updates an existing row only. Unlike [putPendingReceipt] it never brings back a row deleted meanwhile. Returns the rows changed. */
+    @Update
+    suspend fun updatePendingReceipt(pending: PendingReceiptEntity): Int
+
     @Query("DELETE FROM pending_receipt WHERE id = :id")
     suspend fun deletePendingReceipt(id: String)
 

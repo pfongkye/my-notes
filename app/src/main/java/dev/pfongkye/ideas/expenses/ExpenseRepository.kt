@@ -114,27 +114,23 @@ class ExpenseRepository(
             quantity = draft.quantity,
             updatedAt = now,
         )
-        dao.putPendingReceipt(done)
-        return PendingReceipt.of(done)
+        return if (dao.updatePendingReceipt(done) > 0) PendingReceipt.of(done) else null
     }
 
     suspend fun markFailed(id: String, problem: ReceiptProblem, now: Long = System.currentTimeMillis()): PendingReceipt? {
         val row = dao.pendingReceipt(id) ?: return null
         val failed = row.copy(state = PendingReceiptState.FAILED, problem = problem.name, updatedAt = now)
-        dao.putPendingReceipt(failed)
-        return PendingReceipt.of(failed)
+        return if (dao.updatePendingReceipt(failed) > 0) PendingReceipt.of(failed) else null
     }
 
     /** Puts a failed draft back to RUNNING. Returns false when it does not exist. */
     suspend fun markRunning(id: String, now: Long = System.currentTimeMillis()): Boolean {
         val row = dao.pendingReceipt(id) ?: return false
-        dao.putPendingReceipt(
-            row.copy(
-                state = PendingReceiptState.RUNNING, problem = null, amountMinor = null, title = null, categoryId = null,
-                categoryKey = null, dateDay = null, quantity = null, updatedAt = now,
-            ),
+        val reset = row.copy(
+            state = PendingReceiptState.RUNNING, problem = null, amountMinor = null, title = null, categoryId = null,
+            categoryKey = null, dateDay = null, quantity = null, updatedAt = now,
         )
-        return true
+        return dao.updatePendingReceipt(reset) > 0
     }
 
     /** The ids of the drafts that are still RUNNING. After a restart or a restore their work may be gone. */

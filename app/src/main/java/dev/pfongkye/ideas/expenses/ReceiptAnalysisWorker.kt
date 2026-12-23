@@ -78,13 +78,13 @@ class ReceiptAnalysisWorker(context: Context, params: WorkerParameters) : Corout
             .setProgress(0, 0, true)
             .setOngoing(true)
             .build()
-        return ForegroundInfo(FOREGROUND_NOTIFICATION_ID + id.hashCode().and(0xFF), notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        return ForegroundInfo(// Another id than the ready notification, which must survive the end of this service.
+        ExpenseNotifier.receiptNotificationId(inputData.getString(KEY_ID) ?: id.toString()) xor 0x20000000, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
     }
 
     companion object {
         const val KEY_ID = "pending_id"
         private const val FOREGROUND_CHANNEL_ID = "expense_receipt_running"
-        private const val FOREGROUND_NOTIFICATION_ID = 4300
 
         fun receiptProblemText(problem: ReceiptProblem): Int = when (problem) {
             ReceiptProblem.NO_KEY -> R.string.expense_receipt_no_key

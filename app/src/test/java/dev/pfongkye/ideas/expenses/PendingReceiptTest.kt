@@ -161,6 +161,25 @@ class PendingReceiptTest {
     }
 
     @Test
+    fun finishingADiscardedDraftDoesNotBringItBack() = runBlocking {
+        val p = repo.createPending(receiptFile())
+        repo.discardPending(p.id)
+        assertNull(repo.markDone(p.id, ExpenseDraft(amountMinor = 1)))
+        assertNull(repo.markFailed(p.id, ReceiptProblem.OTHER))
+        assertFalse(repo.markRunning(p.id))
+        assertNull(repo.pending(p.id))
+    }
+
+    @Test
+    fun receiptNotificationIsSkippedWithoutPermission() {
+        val app = ApplicationProvider.getApplicationContext<android.app.Application>()
+        org.robolectric.Shadows.shadowOf(app).denyPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        val notifier = ExpenseNotifier(app)
+        assertFalse(notifier.notifyReceiptReady("id", "Shop"))
+        assertFalse(notifier.notifyReceiptFailed("id", "x"))
+    }
+
+    @Test
     fun discardRemovesTheFileUnlessAnExpenseUsesIt() = runBlocking {
         val a = receiptFile("a.jpg")
         val pa = repo.createPending(a)
