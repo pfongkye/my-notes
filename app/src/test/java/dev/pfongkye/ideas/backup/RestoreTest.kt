@@ -331,4 +331,18 @@ class RestoreTest {
         assertEquals("{\"mine\":true}", File(signatures, "sig-1.json").readText())
         assertTrue(File(lib.pdfDir, "doc-1/original.pdf").exists())
     }
+
+    @Test
+    fun restore_keepsTheProfileFolder() {
+        val profile = File(lib.pdfDir.parentFile, "profile")
+        File(profile, "profile.enc").apply { parentFile!!.mkdirs() }.writeText("mine")
+        File(profile, "profile.enc.bak").writeText("mine-bak")
+        File(lib.pdfDir, "doc-1/original.pdf").delete()
+
+        val result = RestoreApplier(lib.targets()).apply(zip, now = 99)
+
+        assertTrue("$result", result is RestoreResult.Success)
+        assertEquals("mine", File(profile, "profile.enc").readText())
+        assertEquals("mine-bak", File(profile, "profile.enc.bak").readText())
+    }
 }
