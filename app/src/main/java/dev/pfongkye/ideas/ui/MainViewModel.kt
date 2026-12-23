@@ -78,8 +78,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         queuedReason(container.settings, requiredCapabilities(item.mediaKinds), onDeviceReady = { capability ->
             when (capability) {
                 Capability.SPEECH_TO_TEXT -> container.onDeviceSpeechReady()
-                Capability.STRUCTURING, Capability.FORM_FILLING -> container.onDeviceModelReady()
+                Capability.STRUCTURING, Capability.FORM_FILLING, Capability.ANSWERING -> container.onDeviceModelReady()
                 Capability.IMAGE_READING -> container.onDeviceImageModels().isNotEmpty()
+                Capability.EMBEDDINGS -> container.onDeviceEmbeddingReady()
             }
         }) { provider: Provider ->
             container.secrets.has(provider)

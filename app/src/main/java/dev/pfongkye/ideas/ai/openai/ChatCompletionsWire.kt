@@ -44,6 +44,19 @@ internal object ChatCompletionsWire {
         extra()
     }.toString()
 
+    /** A plain text answer: no schema, the reply is free text. */
+    fun textBody(model: String, system: String, user: String, extra: JsonObjectBuilder.() -> Unit = {}): String = buildJsonObject {
+        put("model", model)
+        put(
+            "messages",
+            buildJsonArray {
+                add(buildJsonObject { put("role", "system"); put("content", system) })
+                add(buildJsonObject { put("role", "user"); put("content", user) })
+            },
+        )
+        extra()
+    }.toString()
+
     fun imageBody(
         model: String,
         prompt: String,

@@ -209,7 +209,7 @@ Each interface has a cloud and an on-device implementation. A `ProviderRegistry`
 | Speech-to-text | Cloud speech API or Whisper-class API | Gemma 4 audio through LiteRT-LM (Whisper was dropped, see decisions.md) |
 | Image reading | Vision-capable LLM | Gemma 4 vision through LiteRT-LM (GPU vision backend). Quality on handwriting and diagrams is not measured |
 | Structuring, spec, answers | LLM API | Gemma 4 text through LiteRT-LM (`OnDeviceStructurer`, prompt `structure-ondevice.v1.txt`) |
-| Embeddings | Embedding API | MediaPipe text embedder or a small ONNX model |
+| Embeddings | Gemini `batchEmbedContents`, OpenAI and OpenRouter `/embeddings` (`EmbeddingClient`) | LiteRT-LM `EmbeddingEngine` with an EmbeddingGemma `.litertlm` (model file unverified), no extra library |
 
 On-device quality will be lower than cloud, especially for handwriting, diagrams and long specs. The spec treats this as a user choice, not a hidden fallback.
 
@@ -222,7 +222,7 @@ On-device quality will be lower than cloud, especially for handwriting, diagrams
 - `tag(id, name)`, `card_tag(card_id, tag_id)`
 - `question(id, card_id, text, resolved)`
 - `link(id, from_card_id, to_card_id, kind[RELATED|MERGED_FROM], state[SUGGESTED|ACCEPTED|DISMISSED])`
-- `embedding(card_id, model, dim, vector BLOB)`
+- `embedding(card_id, model_id, dim, vector BLOB, text_hash, updated_at)` (built, schema 5, see decisions.md "Vector store and background embedding"); `link(...)` is used by related ideas, merge and split (decisions.md "Related ideas, merge and split"). Only `from_card_id` is a foreign key, so a MERGED_FROM record can point to the absorbed card that was removed
 - `spec(id, card_id, version, markdown, created_at)`
 - `search_index` (Room FTS4 virtual table, one row per card, see Search)
 
@@ -236,8 +236,15 @@ Raw files live in app-private storage under `files/media/<capture_id>/`. Derived
 - Source filter: voice, photo, PDF, drawing, text, mixed. A drawing is an IMAGE capture, so it is told from a photo by the `.ink` strokes file next to its picture (`DrawingFiles.strokesOf`), checked when a source filter is on (`SearchRepository`, once per distinct image path). No schema change, so nothing can get out of step with the files. A card matches when it has any chosen source.
 - Semantic: embeddings stored as BLOBs. Brute-force cosine similarity in Kotlin is enough for thousands of cards (N2). Revisit with a vector index only if measured to be too slow.
 - Hybrid ranking: reciprocal rank fusion of the keyword and semantic result lists.
-- "Ask my ideas": retrieve top-k cards by hybrid search, send them with the question to the Answerer, return the answer with card links.
-- If the embedding model changes, re-embed in the background. Store the model name per vector.
+- "Ask my ideas" (R5.4): retrieve the best cards for the question (`AnswerRetriever`: each significant word searched on its own, fused with search by meaning when it is ready), cut them to the budget (`AnswerPrompt.build`: top 5 and the on-device token budget, up to 12 and 60,000 characters in the cloud), send only those cards and the question to the `Answerer` of the ANSWERING step, validate the citations and return the answer with the cards as links. Single turn, no history. Details in decisions.md "Ask my ideas".
+- If the embedding model changes, re-embed in the background. The model id is stored per vector (`embedding.model_id`); vectors of another model are ignored until their card is embedded again, so search falls back to keywords meanwhile. `EmbeddingWorker` (WorkManager, unique work `embed-library`) embeds new, edited, merged and re-read cards by the hash of the Markdown-stripped text, and backfills the rest.
+
+## Related ideas, merge and split (R6, R4.4)
+
+- Related ideas: top 5 cards with cosine similarity of at least 0.6 (`SemanticTuning.RELATED_MIN_SIMILARITY`), from the stored vectors, no network. Actions on a suggestion: Lier (ACCEPTED), Fusionner, Ignorer (DISMISSED, never suggested again). Accepted links show on both cards and are not indexed. Badge "N idées liées" on the detail.
+- Merge: the card on screen is kept, the suggested one is absorbed. Pure plan (`CardMerge.plan`), transactional apply (`CardDao.applyMerge`): captures moved, tags and questions unioned, bodies joined with `## title (date)` sections and a `---` line, kept title and summary win unless empty, MERGED_FROM link, absorbed card removed, index row and vector updated in the same transaction. Undo for about 10 seconds from an in-memory snapshot (`CardDao.undoMerge`).
+- Split: `Séparer` detaches one source capture, queues it, and the normal pipeline makes a card of its own. It does not split inside one capture's text and does not edit the original card's text.
+- Details, limits and reasons: decisions.md "Related ideas, merge and split".
 
 ## Capture service
 (The M3 composer does not use this service. See "Composer (mixed capture)".)

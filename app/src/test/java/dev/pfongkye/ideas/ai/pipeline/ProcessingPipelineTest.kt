@@ -112,6 +112,8 @@ private class FakeProviders(
     }
 
     override fun formFiller(): dev.pfongkye.ideas.ai.FormFiller = error("not used")
+    override fun embeddingClient(): dev.pfongkye.ideas.ai.EmbeddingClient = error("not used")
+    override fun answerer(): dev.pfongkye.ideas.ai.Answerer = error("not used")
 
     override fun imageReader(): ImageReader {
         if (imageOnDevice) throw AiException.ModelNotInstalled(Capability.IMAGE_READING)

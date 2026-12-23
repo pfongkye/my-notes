@@ -15,6 +15,11 @@ data class RecommendedModel(
     val reason: String,
     /** ISO date on which the id was checked against the provider's documentation. */
     val checked: String,
+    /**
+     * Embedding steps only: the price in US dollars of one million input tokens, for the cost estimate shown before the
+     * first run. A guide, not a quote: null when it could not be checked.
+     */
+    val usdPerMillionTokens: Double? = null,
 ) {
     val capability: Capability? get() = Capability.entries.firstOrNull { it.name == step }
     val reasonKind: RecommendReason? get() = RecommendReason.entries.firstOrNull { it.name.equals(reason, ignoreCase = true) }
@@ -24,6 +29,10 @@ data class RecommendedModel(
 class CloudRecommended(val models: List<RecommendedModel>) {
     fun forStep(provider: Provider, capability: Capability): List<RecommendedModel> =
         models.filter { it.provider == provider.name && it.capability == capability }
+
+    /** The recommended price of [model] for [capability], or null when the id is not in the list or has no price. */
+    fun usdPerMillionTokens(provider: Provider, capability: Capability, model: String): Double? =
+        forStep(provider, capability).firstOrNull { it.id == model }?.usdPerMillionTokens
 
     @Serializable
     private class File(val models: List<RecommendedModel> = emptyList())

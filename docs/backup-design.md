@@ -13,7 +13,7 @@ Verification methods that worked from the sandbox: Google Maven and Maven Centra
 
 ## What exists today
 
-- Room database, schema version 3 **[V: `IdeasDatabase.kt` `version = 3`, `app/schemas/.../1.json` to `3.json`]**. Migrations exist and are tested (`MigrationTest`).
+- Room database, schema version 3 at the time of writing (now 5) **[V: `IdeasDatabase.kt` `version = 3`, `app/schemas/.../1.json` to `3.json`]**. Migrations exist and are tested (`MigrationTest`).
 - Media under app-private `files/media/<captureId>/`, drawings with `<mediaId>.ink` sidecars **[V: `data/MediaFiles.kt`, briefing]**. PDF module data will live in a separate folder later.
 - Settings in SharedPreferences. API keys and the Hugging Face token are encrypted with an Android Keystore key. Model files are in `noBackupFilesDir/models` **[V: `docs/design.md`]**.
 - Cloud backup is switched off on purpose: `res/xml/data_extraction_rules.xml` excludes `root`, `file`, `database`, `sharedpref` and `external` from `<cloud-backup>` **[V: file read]**. Nothing is excluded from `<device-transfer>` because that section is absent **[V: file read]**, so a phone-to-phone transfer is not blocked by the app (what Android then does is **[U]**).

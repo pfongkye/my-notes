@@ -598,6 +598,9 @@
     <string name="search_match_transcript">transcription</string>
     <string name="search_match_image_text">texte de l\'image</string>
     <string name="search_match_diagram">diagramme</string>
+    <string name="search_found_by_meaning">Trouvé par le sens</string>
+    <string name="search_semantic_working">Ajout des résultats par le sens…</string>
+    <string name="search_semantic_hint">La recherche par le sens est désactivée. Activez-la dans Réglages, Fournisseurs et modèles, « Recherche par le sens ».</string>
     <string name="search_pending_hint">Les captures en cours de traitement ne sont pas cherchées.</string>
 
     <!-- Dictée dans les textes d'un PDF -->
@@ -693,4 +696,111 @@
     <string name="vf_err_read">Le formulaire n\'a pas pu être lu.</string>
     <string name="vf_err_apply">Les valeurs n\'ont pas pu être appliquées. Rien n\'a été modifié.</string>
     <string name="vf_err_failed">Le remplissage a échoué. Rien n\'a été conservé.</string>
+    <string name="settings_capability_embeddings">Recherche par le sens (embeddings)</string>
+    <string name="settings_disclosure_embeddings">Les embeddings dans le cloud envoient le titre, le résumé et le corps de chaque fiche au fournisseur choisi : toute la bibliothèque une fois, puis chaque fiche que vous ajoutez ou modifiez. Rien n\'est envoyé avant votre confirmation.</string>
+    <string name="settings_on_device_embeddings_ready">Les fiches sont transformées en vecteurs sur ce téléphone par un modèle installé. Rien n\'est envoyé dans cette étape.</string>
+    <string name="settings_on_device_embeddings_missing">Aucun modèle d\'embeddings n\'est installé, donc la recherche par le sens ne peut pas fonctionner. Installez-en un dans Modèles d\'IA, ou choisissez un fournisseur cloud. Rien n\'est envoyé au cloud entre-temps.</string>
+    <string name="providers_embeddings_choice">À choisir avant la première utilisation : vérifiez ce qui sera indexé et confirmez. Rien n\'est envoyé ni calculé tant que vous n\'avez pas confirmé.</string>
+    <string name="providers_embeddings_confirmed">Votre choix est confirmé. Changer le mode, le fournisseur ou le modèle le redemande.</string>
+    <string name="providers_embeddings_progress">Indexation de vos fiches : %1$d sur %2$d</string>
+    <string name="providers_embeddings_waiting">L\'indexation attend le réseau, la batterie ou l\'espace de stockage. Elle démarre seule.</string>
+    <string name="providers_embeddings_review">Vérifier avant d\'indexer</string>
+    <string name="providers_warning_not_embedding">Ce modèle ne ressemble pas à un modèle d\'embeddings : il risque de ne renvoyer aucun vecteur.</string>
+    <string name="embedding_dialog_title">Indexer vos fiches pour la recherche par le sens ?</string>
+    <string name="embedding_dialog_counting">Comptage de vos fiches…</string>
+    <plurals name="embedding_dialog_cards">
+        <item quantity="one">%1$d fiche, environ %2$s jetons de texte (titre, résumé et corps).</item>
+        <item quantity="many">%1$d fiches, environ %2$s jetons de texte (titre, résumé et corps).</item>
+        <item quantity="other">%1$d fiches, environ %2$s jetons de texte (titre, résumé et corps).</item>
+    </plurals>
+    <string name="embedding_dialog_empty">Vous n\'avez pas encore de fiche. Votre choix s\'appliquera aux fiches que vous ajouterez.</string>
+    <string name="embedding_dialog_cloud">Ce texte sera envoyé à %1$s (modèle %2$s) : toute la bibliothèque maintenant, puis chaque fiche que vous ajoutez ou modifiez. Vos mots de recherche sont envoyés au même fournisseur quand vous cherchez par le sens (à partir de 3 lettres).</string>
+    <string name="embedding_dialog_device">Le texte reste sur ce téléphone. Un modèle d\'embeddings installé ici calcule les vecteurs.</string>
+    <string name="embedding_dialog_device_missing">Aucun modèle d\'embeddings n\'est encore installé. Installez-en un dans Modèles d\'IA. Sa taille et son empreinte n\'ont pas pu être vérifiées : le téléchargement peut échouer.</string>
+    <string name="embedding_dialog_cost">Coût estimé : environ %1$s. Vérifiez la grille tarifaire de votre fournisseur.</string>
+    <string name="embedding_dialog_cost_small">Coût estimé : moins de %1$s. Vérifiez la grille tarifaire de votre fournisseur.</string>
+    <string name="embedding_dialog_cost_unknown">Coût estimé : inconnu pour ce modèle. Vérifiez la grille tarifaire de votre fournisseur.</string>
+    <string name="embedding_dialog_cost_device">Aucun coût : rien ne quitte le téléphone.</string>
+    <string name="embedding_dialog_blocked_privacy">« Confidentialité : sur l\'appareil uniquement » est activé, donc rien ne peut être envoyé. Passez cette étape sur l\'appareil ou désactivez ce réglage.</string>
+    <string name="embedding_dialog_blocked_key">Aucune clé d\'API n\'est enregistrée pour %1$s. Ajoutez-en une dans la section Clés d\'API d\'abord.</string>
+    <string name="embedding_dialog_confirm">Autoriser l\'indexation</string>
+    <!-- Idées liées, fusion et séparation (R6, R4.4) -->
+    <plurals name="related_badge">
+        <item quantity="one">%d idée liée</item>
+        <item quantity="other">%d idées liées</item>
+    </plurals>
+    <string name="related_title">Idées liées</string>
+    <string name="related_linked">Liée</string>
+    <string name="related_link">Lier</string>
+    <string name="related_merge">Fusionner</string>
+    <string name="related_ignore">Ignorer</string>
+    <string name="related_unlink">Délier</string>
+    <string name="merge_title">Fusionner ces fiches ?</string>
+    <string name="merge_line_remove">La fiche \u00ab\u00a0%1$s\u00a0\u00bb est fusionnée dans celle-ci puis supprimée.</string>
+    <plurals name="merge_line_captures">
+        <item quantity="one">%d capture source passe sur cette fiche.</item>
+        <item quantity="other">%d captures sources passent sur cette fiche.</item>
+    </plurals>
+    <string name="merge_line_title_kept">Cette fiche garde son titre : \u00ab\u00a0%1$s\u00a0\u00bb.</string>
+    <string name="merge_line_title_other">Cette fiche n\u2019a pas de titre, elle prend l\u2019autre : \u00ab\u00a0%1$s\u00a0\u00bb.</string>
+    <string name="merge_line_summary_other">Cette fiche n\u2019a pas de résumé, elle prend l\u2019autre.</string>
+    <string name="merge_line_body">Les deux textes sont mis bout à bout, chacun sous son titre et sa date (cette fiche %2$s, \u00ab\u00a0%1$s\u00a0\u00bb %3$s), avec une ligne entre les deux.</string>
+    <string name="merge_line_summary_body">Le résumé de l\u2019autre fiche est différent, il est gardé dans sa partie du texte.</string>
+    <string name="merge_line_tags">Étiquettes ajoutées : %1$s.</string>
+    <string name="merge_line_tags_none">Aucune nouvelle étiquette.</string>
+    <plurals name="merge_line_questions">
+        <item quantity="one">%d question ajoutée.</item>
+        <item quantity="other">%d questions ajoutées.</item>
+    </plurals>
+    <string name="merge_line_undo">Vous pouvez annuler pendant environ 10 secondes après la fusion.</string>
+    <string name="merge_done">Fiches fusionnées</string>
+    <string name="merge_undo">Annuler</string>
+    <string name="merge_undone">Fusion annulée</string>
+    <string name="merge_undo_failed">Annulation impossible : cette fiche a été modifiée après la fusion.</string>
+    <string name="merge_changed">Les fiches ont changé. Réessayez.</string>
+    <string name="split_title">Captures sources</string>
+    <string name="split_note">Cette fiche a été faite à partir de plusieurs captures. Séparer en déplace une vers une fiche à part.</string>
+    <string name="split_action">Séparer</string>
+    <string name="split_confirm_title">Séparer cette capture ?</string>
+    <string name="split_confirm_message">La capture est détachée de cette fiche et relue par les étapes habituelles, avec vos réglages actuels. Une nouvelle fiche apparaît à la fin. Cette fiche garde tout le reste de son contenu, y compris le texte déjà écrit à partir de cette capture.</string>
+    <string name="split_limit">Séparer agit sur des captures entières. Cela ne découpe pas le texte d\u2019une même capture en plusieurs fiches.</string>
+    <string name="split_started">Capture séparée. Une nouvelle fiche est en cours de création.</string>
+    <string name="split_failed">Cette capture ne peut pas être séparée.</string>
+
+    <!-- Demander à mes idées (R5.4) -->
+    <string name="settings_capability_answering">Demander à mes idées (réponses)</string>
+    <string name="settings_disclosure_answering">Les réponses dans le cloud envoient votre question et le texte des quelques fiches trouvées pour elle (12 au plus) au fournisseur choisi, jamais toute la bibliothèque. Vous voyez le texte exact avant la première utilisation.</string>
+    <string name="settings_on_device_answering_ready">Les réponses sont rédigées sur ce téléphone par un modèle installé, à partir de vos fiches les plus proches. Rien n\'est envoyé à cette étape.</string>
+    <string name="settings_on_device_answering_missing">Aucun modèle n\'est installé, donc « Demander à mes idées » ne peut pas fonctionner. Installez Gemma 4 E2B dans Modèles d\'IA, ou choisissez un fournisseur cloud. Rien n\'est envoyé au cloud en attendant.</string>
+    <string name="ask_entry">Demander à mes idées</string>
+    <string name="ask_chip">Poser cette question à mes idées</string>
+    <string name="ask_title">Demander à mes idées</string>
+    <string name="ask_intro">Posez une question. La réponse est rédigée uniquement à partir de vos fiches les plus proches, qui sont listées sous la réponse. Chaque question est indépendante : rien n\'est gardé comme conversation.</string>
+    <string name="ask_question_label">Votre question</string>
+    <string name="ask_submit">Demander</string>
+    <string name="ask_stop">Arrêter</string>
+    <string name="ask_dictate">Dicter</string>
+    <string name="ask_dictation_title">Dictez votre question</string>
+    <string name="ask_dictation_hint">Touchez le micro, parlez 30 secondes au plus, puis touchez à nouveau pour arrêter. Le texte est ajouté à votre question.</string>
+    <string name="ask_retrieving">Recherche de vos fiches…</string>
+    <string name="ask_generating">Rédaction de la réponse à partir de %1$d fiches. Sur un téléphone, cela peut prendre une minute. Vous pouvez arrêter à tout moment.</string>
+    <string name="ask_stopped">Arrêté. Rien n\'a été gardé.</string>
+    <string name="ask_refusal">Je n\'ai rien trouvé dans vos notes à ce sujet.</string>
+    <string name="ask_sources_title">Fiches utilisées</string>
+    <string name="ask_consulted_title">Fiches consultées</string>
+    <string name="ask_not_cited">Cette réponse ne cite aucune fiche : vérifiez-la avec les fiches consultées ci-dessous.</string>
+    <string name="ask_failed">La réponse n\'a pas pu être rédigée. Réessayez.</string>
+    <string name="ask_problem_needs_choice">À choisir avant la première utilisation : installez un modèle dans Modèles d\'IA, ou passez cette étape sur un fournisseur cloud. Rien n\'est envoyé tant que vous n\'avez pas choisi.</string>
+    <string name="ask_problem_model_missing">Aucun modèle n\'est installé pour cette étape. Installez-en un dans Modèles d\'IA, ou choisissez un fournisseur cloud. Rien n\'a été envoyé.</string>
+    <string name="ask_problem_privacy">« Confidentialité : sur l\'appareil uniquement » est activé, donc cette étape ne peut pas utiliser le cloud. Rien n\'a été envoyé.</string>
+    <string name="ask_problem_key">Cette étape utilise un fournisseur cloud sans clé d\'API. Ajoutez-en une dans les réglages des fournisseurs. Rien n\'a été envoyé.</string>
+    <string name="ask_open_models">Ouvrir Modèles d\'IA</string>
+    <string name="ask_open_providers">Ouvrir les fournisseurs</string>
+    <string name="ask_preview_title">Ce qui sera envoyé</string>
+    <string name="ask_preview_intro">Votre question et le texte de ces fiches seront envoyés à %1$s (modèle %2$s). Rien d\'autre n\'est envoyé, et pas le reste de votre bibliothèque.</string>
+    <string name="ask_preview_question">Question</string>
+    <string name="ask_preview_cards">Fiches (%1$d)</string>
+    <string name="ask_preview_note">Cet aperçu s\'affiche une fois pour ce fournisseur et ce modèle. Changer l\'un des deux le réaffiche.</string>
+    <string name="ask_preview_send">Envoyer et répondre</string>
+    <string name="ask_preview_cancel">Annuler</string>
 </resources>

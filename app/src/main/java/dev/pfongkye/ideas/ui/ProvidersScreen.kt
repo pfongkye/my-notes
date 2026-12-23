@@ -18,9 +18,11 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -39,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
@@ -101,7 +104,8 @@ fun ProvidersScreen(state: ProvidersUiState, actions: ProvidersActions, pickersO
             }
             OpenRouterPrivacyCard(state.denyDataCollection, actions.onDenyDataCollection)
             if (state.steps.isNotEmpty()) Text(stringResource(R.string.settings_ai_title), style = MaterialTheme.typography.titleMedium)
-            state.steps.forEach { step -> StepCard(step, state.onDeviceOnly, actions, pickersOpen) }
+            state.steps.forEach { step -> StepCard(step, state.onDeviceOnly, actions, pickersOpen, state.embeddingProgress) }
+            state.embeddingChoice?.let { EmbeddingChoiceDialog(it, actions) }
             Spacer(Modifier.height(12.dp))
         }
     }
@@ -181,6 +185,8 @@ private fun capabilityTitle(capability: Capability): Int = when (capability) {
     Capability.STRUCTURING -> R.string.settings_capability_structuring
     Capability.IMAGE_READING -> R.string.settings_capability_image_reading
     Capability.FORM_FILLING -> R.string.settings_capability_form_filling
+    Capability.EMBEDDINGS -> R.string.settings_capability_embeddings
+    Capability.ANSWERING -> R.string.settings_capability_answering
 }
 
 private fun capabilityDisclosure(capability: Capability): Int = when (capability) {
@@ -188,6 +194,8 @@ private fun capabilityDisclosure(capability: Capability): Int = when (capability
     Capability.STRUCTURING -> R.string.settings_disclosure_structuring
     Capability.IMAGE_READING -> R.string.settings_disclosure_image_reading
     Capability.FORM_FILLING -> R.string.settings_disclosure_form_filling
+    Capability.EMBEDDINGS -> R.string.settings_disclosure_embeddings
+    Capability.ANSWERING -> R.string.settings_disclosure_answering
 }
 
 private fun warningText(warning: ModelWarning): Int = when (warning) {
@@ -195,6 +203,7 @@ private fun warningText(warning: ModelWarning): Int = when (warning) {
     ModelWarning.NOT_A_TEXT_MODEL -> R.string.providers_warning_not_text
     ModelWarning.NOT_A_SPEECH_MODEL -> R.string.providers_warning_not_speech
     ModelWarning.SPEECH_ONLY_MODEL -> R.string.providers_warning_speech_only
+    ModelWarning.NOT_AN_EMBEDDING_MODEL -> R.string.providers_warning_not_embedding
 }
 
 private fun reasonText(reason: RecommendReason): Int = when (reason) {
@@ -205,14 +214,18 @@ private fun reasonText(reason: RecommendReason): Int = when (reason) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun StepCard(step: StepProviderState, onDeviceOnly: Boolean, actions: ProvidersActions, startExpanded: Boolean = false) {
+private fun StepCard(step: StepProviderState, onDeviceOnly: Boolean, actions: ProvidersActions,
+    startExpanded: Boolean = false,
+    progress: dev.pfongkye.ideas.embedding.EmbeddingProgress = dev.pfongkye.ideas.embedding.EmbeddingProgress.Idle,
+) {
     val capability = step.capability
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(capabilityTitle(capability)), style = MaterialTheme.typography.titleSmall)
             if (step.mode == ProcessingMode.ON_DEVICE) {
                 Text(stringResource(R.string.providers_step_on_device), style = MaterialTheme.typography.bodySmall)
-                if (step.needsChoice) Text(stringResource(R.string.providers_form_filling_choice), style = MaterialTheme.typography.bodySmall)
+                if (step.needsChoice) Text(stringResource(choiceText(capability)), style = MaterialTheme.typography.bodySmall)
+                if (capability == Capability.EMBEDDINGS) EmbeddingReview(step, actions, progress)
                 return@Column
             }
             Text(stringResource(R.string.settings_provider_label), style = MaterialTheme.typography.labelMedium)
@@ -235,7 +248,11 @@ private fun StepCard(step: StepProviderState, onDeviceOnly: Boolean, actions: Pr
                 return@Column
             }
             ModelPicker(step, startExpanded, actions)
-            if (step.provider == Provider.OPENROUTER) {
+            if (step.needsChoice && capability == Capability.EMBEDDINGS) {
+                Text(stringResource(R.string.providers_embeddings_choice), style = MaterialTheme.typography.bodySmall)
+            }
+            if (capability == Capability.EMBEDDINGS) EmbeddingReview(step, actions, progress)
+            if (step.provider == Provider.OPENROUTER && capability != Capability.EMBEDDINGS) {
                 OutlinedButton(onClick = { actions.onBrowse(capability) }, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.providers_browse))
                 }
@@ -250,6 +267,119 @@ private fun StepCard(step: StepProviderState, onDeviceOnly: Boolean, actions: Pr
         }
     }
 }
+
+private fun choiceText(capability: Capability): Int =
+    if (capability == Capability.EMBEDDINGS) R.string.providers_embeddings_choice else R.string.providers_form_filling_choice
+
+/** The way into the explicit choice dialog. Embedding never starts from here. */
+@Composable
+private fun EmbeddingReview(
+    step: StepProviderState,
+    actions: ProvidersActions,
+    progress: dev.pfongkye.ideas.embedding.EmbeddingProgress,
+) {
+    when (progress) {
+        is dev.pfongkye.ideas.embedding.EmbeddingProgress.Running -> {
+            Text(
+                stringResource(R.string.providers_embeddings_progress, progress.done, progress.total),
+                style = MaterialTheme.typography.bodySmall,
+            )
+            if (progress.total > 0) {
+                LinearProgressIndicator(progress = { progress.done.toFloat() / progress.total }, modifier = Modifier.fillMaxWidth())
+            } else {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+        }
+        dev.pfongkye.ideas.embedding.EmbeddingProgress.Waiting ->
+            Text(stringResource(R.string.providers_embeddings_waiting), style = MaterialTheme.typography.bodySmall)
+        dev.pfongkye.ideas.embedding.EmbeddingProgress.Idle -> {}
+    }
+    if (!step.needsChoice) Text(stringResource(R.string.providers_embeddings_confirmed), style = MaterialTheme.typography.bodySmall)
+    OutlinedButton(onClick = actions.onEmbeddingReview, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.providers_embeddings_review))
+    }
+}
+
+/**
+ * The explicit choice before the first embedding run. Shows the number of cards, the approximate tokens and, for the
+ * cloud, who gets the text and an estimated cost. Confirming records the choice and starts nothing.
+ */
+@Composable
+internal fun EmbeddingChoiceDialog(choice: EmbeddingChoiceState, actions: ProvidersActions) {
+    val locale = LocalConfiguration.current.locales[0]
+    val estimate = choice.estimate
+    AlertDialog(
+        onDismissRequest = actions.onEmbeddingDismiss,
+        title = { Text(stringResource(R.string.embedding_dialog_title)) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (estimate == null) {
+                    Text(stringResource(R.string.embedding_dialog_counting), style = MaterialTheme.typography.bodyMedium)
+                } else if (estimate.cards == 0) {
+                    Text(stringResource(R.string.embedding_dialog_empty), style = MaterialTheme.typography.bodyMedium)
+                } else {
+                    Text(
+                        pluralStringResource(
+                            R.plurals.embedding_dialog_cards,
+                            estimate.cards,
+                            estimate.cards,
+                            NumberFormat.getIntegerInstance(locale).format(estimate.approxTokens),
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                if (choice.onDevice) {
+                    Text(stringResource(R.string.embedding_dialog_device), style = MaterialTheme.typography.bodyMedium)
+                    if (!choice.modelInstalled) {
+                        Text(stringResource(R.string.embedding_dialog_device_missing), style = MaterialTheme.typography.bodyMedium)
+                    }
+                    Text(stringResource(R.string.embedding_dialog_cost_device), style = MaterialTheme.typography.bodyMedium)
+                } else {
+                    Text(
+                        stringResource(R.string.embedding_dialog_cloud, stringResource(providerLabel(choice.provider)), choice.model),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    if (estimate != null && estimate.cards > 0) Text(costText(estimate.costUsd, locale), style = MaterialTheme.typography.bodyMedium)
+                    when (choice.block) {
+                        EmbeddingBlock.PRIVACY_SWITCH -> Text(
+                            stringResource(R.string.embedding_dialog_blocked_privacy),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                        EmbeddingBlock.MISSING_KEY -> Text(
+                            stringResource(R.string.embedding_dialog_blocked_key, stringResource(providerLabel(choice.provider))),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                        null -> Unit
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = estimate != null && choice.block == null, onClick = actions.onEmbeddingConfirm) {
+                Text(stringResource(R.string.embedding_dialog_confirm))
+            }
+        },
+        dismissButton = { TextButton(onClick = actions.onEmbeddingDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}
+
+@Composable
+private fun costText(costUsd: Double?, locale: java.util.Locale): String {
+    if (costUsd == null) return stringResource(R.string.embedding_dialog_cost_unknown)
+    val format = NumberFormat.getCurrencyInstance(locale).apply { currency = java.util.Currency.getInstance("USD") }
+    return if (costUsd < SMALLEST_COST) {
+        stringResource(R.string.embedding_dialog_cost_small, format.format(SMALLEST_COST))
+    } else {
+        stringResource(R.string.embedding_dialog_cost, format.format(costUsd))
+    }
+}
+
+private const val SMALLEST_COST = 0.01
 
 @Composable
 private fun ModelPicker(step: StepProviderState, startExpanded: Boolean, actions: ProvidersActions) {

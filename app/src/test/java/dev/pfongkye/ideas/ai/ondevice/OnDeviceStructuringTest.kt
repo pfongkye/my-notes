@@ -526,6 +526,8 @@ class OnDeviceStructuringTest {
             override fun structurer(): Structurer = e.structurer
             override fun imageReader(): ImageReader = e.reader
             override fun formFiller() = error("not used")
+            override fun embeddingClient() = error("not used")
+            override fun answerer() = error("not used")
         },
         { "fr" },
     )

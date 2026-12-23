@@ -7,11 +7,13 @@ import dev.pfongkye.ideas.data.SearchHit
 import dev.pfongkye.ideas.data.SearchQuery
 import dev.pfongkye.ideas.data.SearchSnippet
 import dev.pfongkye.ideas.data.SearchSource
+import dev.pfongkye.ideas.data.SemanticTuning
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -70,12 +72,28 @@ data class FilterState(
 /** A found card with the text to show under its title. [snippet] is null without a query or past the first [SearchController.SNIPPET_LIMIT] hits. */
 data class SearchResult(val hit: SearchHit, val snippet: SearchSnippet?)
 
+/** Where search by meaning stands for the shown results. The keyword results are always there first. */
+enum class SemanticPhase {
+    /** No query, or meaning is not used for it. Nothing to show. */
+    IDLE,
+
+    /** Meaning is available and its results are coming (waiting for a pause in typing, or computing). Shows a small progress indicator. */
+    WORKING,
+
+    /** Meaning was added to the results. */
+    DONE,
+
+    /** Meaning is off or not ready (no model, no key, privacy, backfill not done): keyword only, with a one-line hint. */
+    UNAVAILABLE,
+}
+
 data class SearchUiState(
     val query: String = "",
     val filters: FilterState = FilterState(),
     val results: List<SearchResult> = emptyList(),
     /** False until the results for the current input have been loaded once, so the screen does not flash "no results". */
     val loaded: Boolean = false,
+    val semantic: SemanticPhase = SemanticPhase.IDLE,
 ) {
     /** A search or a filter is on: the results replace the list of ideas. */
     val active: Boolean get() = query.isNotBlank() || filters.any
@@ -93,6 +111,15 @@ class SearchController(
     private val find: suspend (String, SearchFilters) -> List<SearchHit>,
     /** The snippets of the hits, in the same order, read together (not one lookup per hit). */
     private val snippetsOf: suspend (List<SearchHit>, String) -> List<SearchSnippet?>,
+    /**
+     * Adds results found by meaning to the keyword hits: (query, filters, keyword hits) to the fused list, or null when
+     * meaning is not available. Null (the default) means the feature is not wired and search stays keyword only.
+     */
+    private val semanticOf: (suspend (String, SearchFilters, List<SearchHit>) -> List<SearchHit>?)? = null,
+    /** Cheap check that meaning can be used now (settings only, nothing is sent). */
+    private val semanticReady: () -> Boolean = { false },
+    /** Pause after the last keystroke before the query is embedded: longer for a provider than for the device. */
+    private val semanticDelayMs: () -> Long = { SemanticTuning.DEVICE_DELAY_MS },
     /** Emits when the cards changed, so the results follow edits. */
     changes: Flow<Any?> = emptyFlow(),
     private val debounceMs: Long = DEBOUNCE_MS,
@@ -103,16 +130,31 @@ class SearchController(
     private val queryFlow: StateFlow<String> = handle.getStateFlow(KEY_QUERY, "")
     private val filterFlow = MutableStateFlow(readFilters())
 
-    private val results: StateFlow<Pair<List<SearchResult>, Boolean>> = combine(
+    private class Stage(val results: List<SearchResult>, val loaded: Boolean, val semantic: SemanticPhase = SemanticPhase.IDLE)
+
+    private val results: StateFlow<Stage> = combine(
         queryFlow.debounce { if (it.isBlank()) 0L else debounceMs }.distinctUntilChanged(),
         filterFlow,
         changes.onStart { emit(Unit) },
     ) { query, filters, _ -> query to filters }
-        .flatMapLatest { (query, filters) -> flow { emit(run(query, filters) to true) } }
-        .stateIn(scope, SharingStarted.Eagerly, emptyList<SearchResult>() to false)
+        .flatMapLatest { (query, filters) ->
+            flow {
+                val keyword = findHits(query, filters) ?: return@flow emit(Stage(emptyList(), true))
+                val wantsMeaning = semanticOf != null && query.trim().length >= SemanticTuning.MIN_QUERY_CHARS && !SearchQuery.parse(query).isEmpty
+                // Keyword results come first, at once. Meaning is added after, and never holds typing back: a new
+                // keystroke cancels this flow and starts over.
+                val phase = if (wantsMeaning && semanticReady()) SemanticPhase.WORKING else if (wantsMeaning) SemanticPhase.UNAVAILABLE else SemanticPhase.IDLE
+                emit(Stage(present(keyword, query), true, phase))
+                if (phase != SemanticPhase.WORKING) return@flow
+                delay((semanticDelayMs() - debounceMs).coerceAtLeast(0))
+                val fused = semanticOf?.let { runCatching { it(query, filters.toFilters(now(), zone()), keyword) }.getOrElse { e -> if (e is kotlinx.coroutines.CancellationException) throw e else null } }
+                if (fused == null) emit(Stage(present(keyword, query), true, SemanticPhase.UNAVAILABLE)) else emit(Stage(present(fused, query), true, SemanticPhase.DONE))
+            }
+        }
+        .stateIn(scope, SharingStarted.Eagerly, Stage(emptyList(), false))
 
     val state: StateFlow<SearchUiState> = combine(queryFlow, filterFlow, results) { query, filters, found ->
-        SearchUiState(query, filters, found.first, found.second)
+        SearchUiState(query, filters, found.results, found.loaded, found.semantic)
     }.stateIn(scope, SharingStarted.Eagerly, SearchUiState(queryFlow.value, filterFlow.value))
 
     fun setQuery(text: String) {
@@ -160,16 +202,18 @@ class SearchController(
         customTo = handle.get<Long>(KEY_TO),
     )
 
-    private suspend fun run(query: String, filters: FilterState): List<SearchResult> {
+    /** The keyword hits, or null when there is nothing to search (no query and no filter, or nothing searchable). */
+    private suspend fun findHits(query: String, filters: FilterState): List<SearchHit>? {
         // Text with nothing searchable ("*", "OR") and no filter matches nothing instead of listing every card.
-        if (query.isBlank() && !filters.any) return emptyList()
-        if (query.isNotBlank() && SearchQuery.parse(query).isEmpty && !filters.any) return emptyList()
-        val hits = find(query, filters.toFilters(now(), zone()))
-        return withContext(work) {
-            val shown = hits.take(SNIPPET_LIMIT)
-            val snippets = snippetsOf(shown, query)
-            hits.mapIndexed { i, hit -> SearchResult(hit, if (i < shown.size) snippets.getOrNull(i) else null) }
-        }
+        if (query.isBlank() && !filters.any) return null
+        if (query.isNotBlank() && SearchQuery.parse(query).isEmpty && !filters.any) return null
+        return find(query, filters.toFilters(now(), zone()))
+    }
+
+    private suspend fun present(hits: List<SearchHit>, query: String): List<SearchResult> = withContext(work) {
+        val shown = hits.take(SNIPPET_LIMIT)
+        val snippets = snippetsOf(shown, query)
+        hits.mapIndexed { i, hit -> SearchResult(hit, if (i < shown.size) snippets.getOrNull(i) else null) }
     }
 
     companion object {

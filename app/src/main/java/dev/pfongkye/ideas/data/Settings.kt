@@ -62,13 +62,14 @@ class Settings(context: Context) : AiConfig, ModelPrefs, LoadMarker {
         set(value) = prefs.edit { putBoolean(KEY_OPENROUTER_DENY_DATA, value) }
 
     /**
-     * The mode of [capability]. A step the user never set is CLOUD, as before, except voice filling of forms: it sends
-     * the transcript and the field labels, so nothing is sent until the user chooses (see [hasChosenMode]). Nothing is
+     * The mode of [capability]. A step the user never set is CLOUD, as before, except voice filling of forms and
+     * embeddings: they send the transcript and the field labels, or the text of every card, so nothing is sent until the
+     * user chooses (see [hasChosenMode]). Nothing is
      * written for a new step, so the other steps keep exactly what they have.
      */
     override fun mode(capability: Capability): ProcessingMode =
         ProcessingMode.entries.firstOrNull { it.name == prefs.getString(modeKey(capability), null) }
-            ?: if (capability == Capability.FORM_FILLING) ProcessingMode.ON_DEVICE else ProcessingMode.CLOUD
+            ?: if (capability == Capability.FORM_FILLING || capability == Capability.EMBEDDINGS || capability == Capability.ANSWERING) ProcessingMode.ON_DEVICE else ProcessingMode.CLOUD
 
     /** True once the user picked a mode for [capability], on the settings screen or by restoring a backup. */
     fun hasChosenMode(capability: Capability): Boolean = prefs.contains(modeKey(capability))
@@ -95,6 +96,24 @@ class Settings(context: Context) : AiConfig, ModelPrefs, LoadMarker {
         prefs.edit {
             if (model.isBlank()) remove(modelKey(capability, provider)) else putString(modelKey(capability, provider), model.trim())
         }
+
+    /**
+     * The mode, provider and model the user confirmed for embeddings (see `EmbeddingConsent`), or null before the first
+     * confirmation. Not restored from a backup: the user confirms again on a new phone.
+     */
+    var embeddingConsent: String?
+        get() = prefs.getString(KEY_EMBEDDING_CONSENT, null)
+        set(value) = prefs.edit { if (value == null) remove(KEY_EMBEDDING_CONSENT) else putString(KEY_EMBEDDING_CONSENT, value) }
+
+    /** The cloud provider and model for which the user saw what Ask my ideas sends (see `AnsweringConsent`), or null. Not backed up. */
+    var answeringConsent: String?
+        get() = prefs.getString(KEY_ANSWERING_CONSENT, null)
+        set(value) = prefs.edit { if (value == null) remove(KEY_ANSWERING_CONSENT) else putString(KEY_ANSWERING_CONSENT, value) }
+
+    /** True while the user has paused the background embedding. Not backed up: a restore starts running again. */
+    var embeddingPaused: Boolean
+        get() = prefs.getBoolean(KEY_EMBEDDING_PAUSED, false)
+        set(value) = prefs.edit { putBoolean(KEY_EMBEDDING_PAUSED, value) }
 
     /** Id of the model chosen for on-device image reading, or null for "Automatique". */
     var onDeviceImageModelId: String?
@@ -139,18 +158,24 @@ class Settings(context: Context) : AiConfig, ModelPrefs, LoadMarker {
             Capability.STRUCTURING -> R.string.ai_default_model_gemini_structuring
             Capability.IMAGE_READING -> R.string.ai_default_model_gemini_image_reading
             Capability.FORM_FILLING -> R.string.ai_default_model_gemini_form_filling
+            Capability.EMBEDDINGS -> R.string.ai_default_model_gemini_embeddings
+            Capability.ANSWERING -> R.string.ai_default_model_gemini_answering
         }
         Provider.OPENAI -> when (capability) {
             Capability.SPEECH_TO_TEXT -> R.string.ai_default_model_openai_speech_to_text
             Capability.STRUCTURING -> R.string.ai_default_model_openai_structuring
             Capability.IMAGE_READING -> R.string.ai_default_model_openai_image_reading
             Capability.FORM_FILLING -> R.string.ai_default_model_openai_form_filling
+            Capability.EMBEDDINGS -> R.string.ai_default_model_openai_embeddings
+            Capability.ANSWERING -> R.string.ai_default_model_openai_answering
         }
         Provider.OPENROUTER -> when (capability) {
             Capability.SPEECH_TO_TEXT -> R.string.ai_default_model_openrouter_speech_to_text
             Capability.STRUCTURING -> R.string.ai_default_model_openrouter_structuring
             Capability.IMAGE_READING -> R.string.ai_default_model_openrouter_image_reading
             Capability.FORM_FILLING -> R.string.ai_default_model_openrouter_form_filling
+            Capability.EMBEDDINGS -> R.string.ai_default_model_openrouter_embeddings
+            Capability.ANSWERING -> R.string.ai_default_model_openrouter_answering
         }
     }
 
@@ -162,6 +187,9 @@ class Settings(context: Context) : AiConfig, ModelPrefs, LoadMarker {
         const val KEY_PDF_PAGES = "ondevice_pdf_pages"
         const val KEY_LOADING_MODEL = "ondevice_loading_model"
         const val KEY_ALLOW_MOBILE_DATA = "models_allow_mobile_data"
+        const val KEY_ANSWERING_CONSENT = "answering_consent"
+        const val KEY_EMBEDDING_CONSENT = "embeddings_consent"
+        const val KEY_EMBEDDING_PAUSED = "embeddings_paused"
         const val KEY_MODULES = "enabled_modules"
         const val KEY_HEADSET_TRIGGER = "headset_trigger_enabled"
     }

@@ -29,6 +29,8 @@ data class SearchHit(
     val createdAt: Long,
     val score: Int,
     val matchedIn: List<MatchField>,
+    /** True for a card found only by meaning (no keyword match), shown with a label. */
+    val bySense: Boolean = false,
 )
 
 /** Text around the first match, with the character ranges to highlight (indexes into [text]). */
@@ -66,6 +68,15 @@ class SearchRepository(
         val rows = dao.search(match, anyStatus, statuses, tagIds.size, tagIds, from, to)
         val allowed = allowedBySource(filters.sources)
         return rows.filter { allowed == null || it.cardId in allowed }.map { rank(it, query) }.sortedWith(compareByDescending<SearchHit> { it.score }.thenByDescending { it.createdAt }.thenBy { it.cardId })
+    }
+
+    /** The cards that pass [filters] (status, tags, date, source) with their dates, with no query. Used to restrict semantic search. */
+    suspend fun candidates(filters: SearchFilters): Map<String, Long> {
+        val statuses = filters.statuses.map { it.name }
+        val tagIds = filters.tagIds.toList()
+        val rows = dao.filterOnly(if (statuses.isEmpty()) 1 else 0, statuses, tagIds.size, tagIds, filters.from ?: Long.MIN_VALUE, filters.to ?: Long.MAX_VALUE)
+        val allowed = allowedBySource(filters.sources)
+        return rows.filter { allowed == null || it.cardId in allowed }.associate { it.cardId to it.createdAt }
     }
 
     /**

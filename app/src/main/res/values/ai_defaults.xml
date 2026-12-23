@@ -17,4 +17,14 @@
     <string name="ai_default_model_openai_form_filling" translatable="false">gpt-5.4-mini</string>
     <string name="ai_default_model_openrouter_form_filling" translatable="false">google/gemini-3.8-flash</string>
 
+
+    <!-- Embeddings for search by meaning. Multilingual models (French and English). Checked 2026-12-23, see docs/decisions.md. -->
+    <string name="ai_default_model_gemini_embeddings" translatable="false">gemini-embedding-2</string>
+    <string name="ai_default_model_openai_embeddings" translatable="false">text-embedding-3-small</string>
+    <string name="ai_default_model_openrouter_embeddings" translatable="false">openai/text-embedding-3-small</string>
+
+    <!-- Ask my ideas: a text answer from a few cards. Same models as structuring. -->
+    <string name="ai_default_model_gemini_answering" translatable="false">gemini-3.8-flash</string>
+    <string name="ai_default_model_openai_answering" translatable="false">gpt-5.4-mini</string>
+    <string name="ai_default_model_openrouter_answering" translatable="false">google/gemini-3.8-flash</string>
 </resources>

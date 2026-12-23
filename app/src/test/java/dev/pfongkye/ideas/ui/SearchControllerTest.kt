@@ -216,4 +216,113 @@ class SearchControllerTest {
         assertNull(c.state.value.results.last().snippet)
         assertEquals("h0", c.state.value.results.first().snippet?.text)
     }
+
+    private fun TestScope.semanticController(
+        handle: SavedStateHandle = SavedStateHandle(mapOf("search.query" to "bicyclette")),
+        ready: Boolean = true,
+        delay: Long = 900,
+        fused: suspend (String, SearchFilters, List<SearchHit>) -> List<SearchHit>? = { _, _, keyword -> keyword + SearchHit("m", 1, 0, emptyList(), bySense = true) },
+    ) = SearchController(
+        handle, backgroundScope,
+        find = { q, f -> calls += q to f; listOf(hit("k")) },
+        snippetsOf = { hs, _ -> hs.map { null } },
+        semanticOf = fused,
+        semanticReady = { ready },
+        semanticDelayMs = { delay },
+        now = { now }, zone = { zone }, work = StandardTestDispatcher(testScheduler),
+    )
+
+    @Test
+    fun keywordResultsComeFirstThenMeaningIsAddedAfterTheLongerPause() = runTest {
+        val c = semanticController()
+        advanceTimeBy(200)
+        runCurrent()
+        assertEquals(listOf("k"), c.state.value.results.map { it.hit.cardId })
+        assertEquals(SemanticPhase.WORKING, c.state.value.semantic)
+        advanceTimeBy(600)
+        runCurrent()
+        assertEquals(SemanticPhase.WORKING, c.state.value.semantic)
+        advanceTimeBy(200)
+        runCurrent()
+        assertEquals(listOf("k", "m"), c.state.value.results.map { it.hit.cardId })
+        assertTrue(c.state.value.results.last().hit.bySense)
+        assertEquals(SemanticPhase.DONE, c.state.value.semantic)
+    }
+
+    @Test
+    fun typingAgainCancelsTheMeaningStepAndNeverBlocks() = runTest {
+        var started = 0
+        val c = semanticController { _, _, keyword -> started++; keyword }
+        advanceTimeBy(500)
+        runCurrent()
+        c.setQuery("bicyclettes")
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertEquals("only the last query reaches the embedding step", 1, started)
+        assertEquals("bicyclettes", calls.last().first)
+    }
+
+    @Test
+    fun withoutMeaningSearchStaysKeywordOnlyAndSaysWhere() = runTest {
+        var called = false
+        val c = semanticController(ready = false) { _, _, k -> called = true; k }
+        settle()
+        assertEquals(SemanticPhase.UNAVAILABLE, c.state.value.semantic)
+        assertEquals(listOf("k"), c.state.value.results.map { it.hit.cardId })
+        assertFalse(called)
+    }
+
+    @Test
+    fun aNullAnswerFallsBackToKeywordWithTheHint() = runTest {
+        val c = semanticController { _, _, _ -> null }
+        advanceTimeBy(1_500)
+        runCurrent()
+        assertEquals(SemanticPhase.UNAVAILABLE, c.state.value.semantic)
+        assertEquals(listOf("k"), c.state.value.results.map { it.hit.cardId })
+    }
+
+    @Test
+    fun aThrowingMeaningStepKeepsTheKeywordResults() = runTest {
+        val c = semanticController { _, _, _ -> throw java.io.IOException("offline") }
+        advanceTimeBy(1_500)
+        runCurrent()
+        assertEquals(SemanticPhase.UNAVAILABLE, c.state.value.semantic)
+        assertEquals(listOf("k"), c.state.value.results.map { it.hit.cardId })
+    }
+
+    @Test
+    fun noQueryOrNothingSearchableUsesNoMeaning() = runTest {
+        var called = false
+        val c = semanticController(SavedStateHandle(mapOf("search.query" to "OR"))) { _, _, k -> called = true; k }
+        c.update { it.copy(statuses = setOf(CardStatus.INBOX)) }
+        advanceTimeBy(1_500)
+        runCurrent()
+        assertEquals(SemanticPhase.IDLE, c.state.value.semantic)
+        assertFalse(called)
+        c.setQuery("")
+        advanceTimeBy(1_500)
+        runCurrent()
+        assertEquals(SemanticPhase.IDLE, c.state.value.semantic)
+    }
+
+    @Test
+    fun filtersAreHandedToTheMeaningStepAndQueryAndFiltersStayInTheSavedState() = runTest {
+        val handle = SavedStateHandle(mapOf("search.query" to "holiday"))
+        var seen: SearchFilters? = null
+        val c = semanticController(handle) { _, f, k -> seen = f; k }
+        c.update { it.copy(statuses = setOf(CardStatus.KEPT), sources = setOf(SearchSource.PDF), date = DatePreset.DAYS_7) }
+        advanceTimeBy(1_500)
+        runCurrent()
+        assertEquals(setOf(CardStatus.KEPT), seen?.statuses)
+        assertEquals(setOf(SearchSource.PDF), seen?.sources)
+        assertTrue(seen?.from != null)
+        // The meaning phase is not saved, only the input: a restored screen starts from the keyword step again.
+        val restored = semanticController(handle)
+        assertEquals("holiday", restored.state.value.query)
+        assertEquals(setOf(CardStatus.KEPT), restored.state.value.filters.statuses)
+        assertEquals(setOf(SearchSource.PDF), restored.state.value.filters.sources)
+        advanceTimeBy(200)
+        runCurrent()
+        assertEquals(SemanticPhase.WORKING, restored.state.value.semantic)
+    }
 }

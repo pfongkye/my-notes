@@ -9,6 +9,12 @@ import dev.pfongkye.ideas.data.CardEntity
 import dev.pfongkye.ideas.data.CardField
 import dev.pfongkye.ideas.data.CardStatus
 import dev.pfongkye.ideas.data.CardWithDetails
+import dev.pfongkye.ideas.data.CaptureType
+import dev.pfongkye.ideas.data.LinkAction
+import dev.pfongkye.ideas.data.MergePlan
+import dev.pfongkye.ideas.data.MergeSnapshot
+import dev.pfongkye.ideas.data.RelatedState
+import dev.pfongkye.ideas.R
 import dev.pfongkye.ideas.data.ExtractionKind
 import dev.pfongkye.ideas.data.MediaKind
 import dev.pfongkye.ideas.draw.DrawingFiles
@@ -16,7 +22,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -54,6 +63,9 @@ data class CardSource(
     val error: String? = null,
 )
 
+/** One capture a card was made from, for the "Séparer" list. */
+data class SourceCapture(val captureId: String, val createdAt: Long, val type: CaptureType, val status: CaptureStatus)
+
 /** Text read from images and PDFs (R3.4): the OCR text per file and Mermaid code of diagrams. */
 data class CardExtras(
     val ocr: List<String> = emptyList(),
@@ -84,7 +96,20 @@ class CardDetailViewModel(application: Application, private val cardId: String) 
 
     init {
         viewModelScope.launch {
-            val captureId = container.cards.captureIds(cardId).firstOrNull() ?: return@launch
+            // Merge and split change the captures of the card, so the source follows them.
+            container.cards.observeCaptureIds(cardId).map { it.firstOrNull() }.distinctUntilChanged().collectLatest { captureId ->
+                if (captureId == null) {
+                    _source.value = null
+                    _transcript.value = null
+                    return@collectLatest
+                }
+                observeSource(captureId)
+            }
+        }
+    }
+
+    private suspend fun observeSource(captureId: String) {
+        run {
             _transcript.value = container.cards.transcript(captureId)?.text
             container.captures.observeCaptures()
                 .map { list -> list.firstOrNull { it.capture.id == captureId } }
@@ -113,6 +138,94 @@ class CardDetailViewModel(application: Application, private val cardId: String) 
                         )
                     }
                 }
+        }
+    }
+
+    /** The captures the card was made from, oldest first. More than one after a merge. */
+    val captures: StateFlow<List<SourceCapture>> = combine(
+        container.cards.observeCaptureIds(cardId),
+        container.captures.observeCaptures(),
+    ) { ids, all ->
+        ids.mapNotNull { id -> all.firstOrNull { it.capture.id == id }?.capture }
+            .map { SourceCapture(it.id, it.createdAt, it.type, it.status) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private val relatedRefresh = MutableStateFlow(0)
+
+    /** Related ideas, from the stored vectors. Computed again when the card changes or a link is set. */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val related: StateFlow<RelatedState> = combine(
+        container.cards.observeCard(cardId).map { it?.card?.updatedAt }.distinctUntilChanged(),
+        relatedRefresh,
+    ) { _, _ -> Unit }
+        .mapLatest { container.cards.related(cardId) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RelatedState(emptyList(), emptyList()))
+
+    private val _mergePreview = MutableStateFlow<MergePlan?>(null)
+
+    /** The merge waiting for the user's confirmation. */
+    val mergePreview: StateFlow<MergePlan?> = _mergePreview.asStateFlow()
+
+    private val _undoableMerge = MutableStateFlow<MergeSnapshot?>(null)
+
+    /** The merge that can still be undone. It is dropped when the undo window ends. */
+    val undoableMerge: StateFlow<MergeSnapshot?> = _undoableMerge.asStateFlow()
+
+    private val _message = MutableStateFlow<Int?>(null)
+
+    /** A short notice (string resource) to show once, then clear with [messageShown]. */
+    val message: StateFlow<Int?> = _message.asStateFlow()
+
+    fun messageShown() {
+        _message.value = null
+    }
+
+    /** "Lier" or "Ignorer" on a suggestion, or "Délier" on a linked card. */
+    fun setLink(otherId: String, action: LinkAction) {
+        viewModelScope.launch {
+            container.cards.setLink(cardId, otherId, action)
+            relatedRefresh.value++
+        }
+    }
+
+    /** Works out what merging [otherId] into this card does and asks for confirmation. */
+    fun requestMerge(otherId: String) {
+        viewModelScope.launch { _mergePreview.value = container.cards.previewMerge(cardId, otherId) }
+    }
+
+    fun cancelMerge() {
+        _mergePreview.value = null
+    }
+
+    fun confirmMerge() {
+        val plan = _mergePreview.value ?: return
+        _mergePreview.value = null
+        viewModelScope.launch {
+            val snapshot = container.cards.merge(plan)
+            if (snapshot == null) _message.value = R.string.merge_changed else _undoableMerge.value = snapshot
+            relatedRefresh.value++
+        }
+    }
+
+    fun undoMerge() {
+        val snapshot = _undoableMerge.value ?: return
+        _undoableMerge.value = null
+        viewModelScope.launch {
+            _message.value = if (container.cards.undoMerge(snapshot)) R.string.merge_undone else R.string.merge_undo_failed
+            relatedRefresh.value++
+        }
+    }
+
+    /** The undo window ended: the snapshot is dropped and the merge is final. */
+    fun mergeWindowEnded(snapshot: MergeSnapshot) {
+        if (_undoableMerge.value === snapshot) _undoableMerge.value = null
+    }
+
+    /** "Séparer": detaches [captureId] into a card of its own, made by the normal pipeline. */
+    fun split(captureId: String) {
+        viewModelScope.launch {
+            _message.value = if (container.cards.split(cardId, captureId)) R.string.split_started else R.string.split_failed
+            relatedRefresh.value++
         }
     }
 

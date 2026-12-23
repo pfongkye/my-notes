@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "checked": "2026-12-22",
+  "checked": "2026-12-23",
   "models": [
     {
       "id": "google/gemini-3.8-flash",
@@ -158,6 +158,90 @@
       "id": "gpt-5.4-mini",
       "name": "GPT-5.4 mini",
       "step": "FORM_FILLING",
+      "provider": "OPENAI",
+      "reason": "balanced",
+      "checked": "2026-12-22"
+    },
+    {
+      "id": "gemini-embedding-2",
+      "name": "Gemini Embedding 2",
+      "step": "EMBEDDINGS",
+      "provider": "GEMINI",
+      "reason": "balanced",
+      "checked": "2026-12-23"
+    },
+    {
+      "id": "text-embedding-3-small",
+      "name": "Text Embedding 3 Small",
+      "step": "EMBEDDINGS",
+      "provider": "OPENAI",
+      "reason": "balanced",
+      "checked": "2026-12-23",
+      "usdPerMillionTokens": 0.02
+    },
+    {
+      "id": "text-embedding-3-large",
+      "name": "Text Embedding 3 Large",
+      "step": "EMBEDDINGS",
+      "provider": "OPENAI",
+      "reason": "best",
+      "checked": "2026-12-23",
+      "usdPerMillionTokens": 0.13
+    },
+    {
+      "id": "openai/text-embedding-3-small",
+      "name": "Text Embedding 3 Small",
+      "step": "EMBEDDINGS",
+      "provider": "OPENROUTER",
+      "reason": "balanced",
+      "checked": "2026-12-23",
+      "usdPerMillionTokens": 0.02
+    },
+    {
+      "id": "openai/text-embedding-3-large",
+      "name": "Text Embedding 3 Large",
+      "step": "EMBEDDINGS",
+      "provider": "OPENROUTER",
+      "reason": "best",
+      "checked": "2026-12-23",
+      "usdPerMillionTokens": 0.13
+    },
+    {
+      "id": "google/gemini-3.8-flash",
+      "name": "Gemini 3.8 Flash",
+      "step": "ANSWERING",
+      "provider": "OPENROUTER",
+      "reason": "balanced",
+      "checked": "2026-12-22"
+    },
+    {
+      "id": "google/gemini-3.1-flash-lite",
+      "name": "Gemini 3.1 Flash Lite",
+      "step": "ANSWERING",
+      "provider": "OPENROUTER",
+      "reason": "cheap",
+      "checked": "2026-12-22"
+    },
+    {
+      "id": "anthropic/claude-sonnet-5.5",
+      "name": "Claude Sonnet 5.5",
+      "step": "ANSWERING",
+      "provider": "OPENROUTER",
+      "reason": "best",
+      "checked": "2026-12-22"
+    },
+    {
+      "id": "gemini-3.8-flash",
+      "name": "Gemini 3.8 Flash",
+      "step": "ANSWERING",
+      "provider": "GEMINI",
+      "reason": "balanced",
+      "checked": "2026-12-22"
+    },
+    {
+      "id": "gpt-5.4-mini",
+      "name": "GPT-5.4 mini",
+      "step": "ANSWERING",
       "provider": "OPENAI",
       "reason": "balanced",
       "checked": "2026-12-22"

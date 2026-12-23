@@ -23,7 +23,11 @@ sealed interface Route {
     /** Mixed capture composer: images or PDFs plus an optional voice note. */
     data object Composer : Route
 
-    data class CardDetail(val cardId: String) : Route
+    /** Ask my ideas: one question, one answer from a few cards. */
+    data object Ask : Route
+
+    /** A card opened from the sources of an answer. Back returns to [Ask]. */
+    data class CardDetail(val cardId: String, val fromAsk: Boolean = false) : Route
 
     /** The drawing canvas. [target] says where the finished drawing goes. */
     data class Draw(val target: DrawTarget) : Route
@@ -52,7 +56,8 @@ val RouteSaver: Saver<Route, String> = Saver(
             Route.Modules -> "modules"
             Route.Backup -> "backup"
             Route.Composer -> "composer"
-            is Route.CardDetail -> "card:${route.cardId}"
+            Route.Ask -> "ask"
+            is Route.CardDetail -> (if (route.fromAsk) "askcard:" else "card:") + route.cardId
             is Route.Draw -> when (val target = route.target) {
                 DrawTarget.NewCapture -> "draw:new"
                 is DrawTarget.Composer -> "draw:composer:${target.attachmentId.orEmpty()}"
@@ -68,6 +73,8 @@ val RouteSaver: Saver<Route, String> = Saver(
             saved == "modules" -> Route.Modules
             saved == "backup" -> Route.Backup
             saved == "composer" -> Route.Composer
+            saved == "ask" -> Route.Ask
+            saved.startsWith("askcard:") -> Route.CardDetail(saved.removePrefix("askcard:"), fromAsk = true)
             saved == "draw:new" -> Route.Draw(DrawTarget.NewCapture)
             saved.startsWith("draw:composer:") ->
                 Route.Draw(DrawTarget.Composer(saved.removePrefix("draw:composer:").takeIf { it.isNotEmpty() }))

@@ -3,6 +3,7 @@ package dev.pfongkye.ideas.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -84,6 +85,27 @@ class SearchScreenTest {
     }
 
     @Test
+    fun cardFoundOnlyByMeaningCarriesTheLabel() {
+        state = SearchUiState(
+            query = "bicyclette", loaded = true, semantic = SemanticPhase.DONE,
+            results = listOf(SearchResult(SearchHit("c1", 1, 0, emptyList(), bySense = true), null)),
+        )
+        show()
+        compose.onNodeWithText("Found by meaning").assertIsDisplayed()
+    }
+
+    @Test
+    fun hintTellsWhereToTurnOnMeaningAndProgressShowsWhileItWorks() {
+        state = SearchUiState(query = "velo", loaded = true, semantic = SemanticPhase.UNAVAILABLE)
+        show()
+        compose.onNodeWithText("Search by meaning is off.", substring = true).assertIsDisplayed()
+        state = state.copy(semantic = SemanticPhase.WORKING)
+        compose.onNodeWithText("Adding results by meaning\u2026").assertIsDisplayed()
+        state = state.copy(semantic = SemanticPhase.DONE)
+        compose.onNodeWithText("Adding results by meaning\u2026").assertDoesNotExist()
+    }
+
+    @Test
     fun noResultsShowsAdviceAndClearAllResetsEverything() {
         state = SearchUiState(query = "zzz", filters = FilterState(sources = setOf(SearchSource.DRAWING)), loaded = true)
         show()
@@ -114,5 +136,31 @@ class SearchScreenTest {
         compose.onNodeWithText("#sport").performClick()
         compose.onNodeWithText("#idee").performClick()
         assertEquals(setOf(1L, 2L), state.filters.tagIds)
+    }
+
+    @Test
+    fun askChipAppearsOnlyForAQuestionAndOpensAskWithTheQuery() {
+        val asked = mutableListOf<String>()
+        compose.setContent {
+            IdeasTheme {
+                LibraryScreen(
+                    false, 0, null, cards, emptyList(), null, { QueuedReason.WAITING }, AttachActions({}, {}, {}),
+                    {}, {}, {}, {}, {}, {}, {},
+                    search = SearchUi(
+                        state = state,
+                        tagCounts = emptyList(),
+                        onQuery = {},
+                        onFilters = {},
+                        onClearAll = {},
+                        onAsk = { asked += it },
+                    ),
+                )
+            }
+        }
+        state = SearchUiState(query = "velo", loaded = true)
+        compose.onAllNodesWithText("Ask my ideas about this question").assertCountEquals(0)
+        state = SearchUiState(query = "what did I write about the bike?", loaded = true)
+        compose.onNodeWithText("Ask my ideas about this question").performClick()
+        assertEquals(listOf("what did I write about the bike?"), asked)
     }
 }

@@ -601,6 +601,9 @@
     <string name="search_match_transcript">transcript</string>
     <string name="search_match_image_text">image text</string>
     <string name="search_match_diagram">diagram</string>
+    <string name="search_found_by_meaning">Found by meaning</string>
+    <string name="search_semantic_working">Adding results by meaning…</string>
+    <string name="search_semantic_hint">Search by meaning is off. Turn it on in Settings, Providers and models, \"Search by meaning\".</string>
     <string name="search_pending_hint">Captures still being processed are not searched.</string>
 
     <!-- Dictation into text items of a PDF -->
@@ -693,4 +696,110 @@
     <string name="vf_err_read">The form could not be read.</string>
     <string name="vf_err_apply">The values could not be applied. Nothing was changed.</string>
     <string name="vf_err_failed">Voice filling failed. Nothing was kept.</string>
+    <string name="settings_capability_embeddings">Search by meaning (embeddings)</string>
+    <string name="settings_disclosure_embeddings">Cloud embeddings send the title, summary and body of every card to the selected provider: the whole library once, then each card you add or edit. Nothing is sent before you confirm.</string>
+    <string name="settings_on_device_embeddings_ready">Cards are turned into vectors on this phone by an installed model. Nothing is sent in this step.</string>
+    <string name="settings_on_device_embeddings_missing">No embedding model is installed, so search by meaning cannot run. Install one in AI models, or choose a cloud provider. Nothing is sent to the cloud meanwhile.</string>
+    <string name="providers_embeddings_choice">Choose before first use: review what will be indexed and confirm. Nothing is sent or computed until you do.</string>
+    <string name="providers_embeddings_confirmed">Your choice is confirmed. Changing the mode, provider or model asks again.</string>
+    <string name="providers_embeddings_progress">Indexing your cards: %1$d of %2$d</string>
+    <string name="providers_embeddings_waiting">Indexing is waiting for a network, battery or storage. It starts by itself.</string>
+    <string name="providers_embeddings_review">Review before indexing</string>
+    <string name="providers_warning_not_embedding">This does not look like an embedding model, so it may return no vectors.</string>
+    <string name="embedding_dialog_title">Index your cards for search by meaning?</string>
+    <string name="embedding_dialog_counting">Counting your cards…</string>
+    <plurals name="embedding_dialog_cards">
+        <item quantity="one">%1$d card, about %2$s tokens of text (title, summary and body).</item>
+        <item quantity="other">%1$d cards, about %2$s tokens of text (title, summary and body).</item>
+    </plurals>
+    <string name="embedding_dialog_empty">You have no cards yet. Your choice applies to the cards you add later.</string>
+    <string name="embedding_dialog_cloud">This text will be sent to %1$s (model %2$s): the whole library now, then each card you add or edit. Your search words are sent to the same provider when you search by meaning (from 3 letters).</string>
+    <string name="embedding_dialog_device">The text stays on this phone. An embedding model installed here computes the vectors.</string>
+    <string name="embedding_dialog_device_missing">No embedding model is installed yet. Install one in AI models. Its size and checksum could not be verified, so the download may fail.</string>
+    <string name="embedding_dialog_cost">Estimated cost: about %1$s. Check your provider\'s price list.</string>
+    <string name="embedding_dialog_cost_small">Estimated cost: less than %1$s. Check your provider\'s price list.</string>
+    <string name="embedding_dialog_cost_unknown">Estimated cost: unknown for this model. Check your provider\'s price list.</string>
+    <string name="embedding_dialog_cost_device">No cost: nothing leaves the phone.</string>
+    <string name="embedding_dialog_blocked_privacy">\"Privacy: on-device only\" is on, so nothing can be sent. Switch this step to the device or turn that switch off.</string>
+    <string name="embedding_dialog_blocked_key">No API key is saved for %1$s. Add one in the API keys section first.</string>
+    <string name="embedding_dialog_confirm">Allow indexing</string>
+    <!-- Related ideas, merge and split (R6, R4.4) -->
+    <plurals name="related_badge">
+        <item quantity="one">%d related idea</item>
+        <item quantity="other">%d related ideas</item>
+    </plurals>
+    <string name="related_title">Related ideas</string>
+    <string name="related_linked">Linked</string>
+    <string name="related_link">Link</string>
+    <string name="related_merge">Merge</string>
+    <string name="related_ignore">Ignore</string>
+    <string name="related_unlink">Unlink</string>
+    <string name="merge_title">Merge these cards?</string>
+    <string name="merge_line_remove">The card \u201c%1$s\u201d is merged into this one and removed.</string>
+    <plurals name="merge_line_captures">
+        <item quantity="one">%d source capture moves to this card.</item>
+        <item quantity="other">%d source captures move to this card.</item>
+    </plurals>
+    <string name="merge_line_title_kept">This card keeps its title: \u201c%1$s\u201d.</string>
+    <string name="merge_line_title_other">This card has no title, so it takes the other one: \u201c%1$s\u201d.</string>
+    <string name="merge_line_summary_other">This card has no summary, so it takes the other one.</string>
+    <string name="merge_line_body">The two texts are put one after the other, each under its title and date (this card %2$s, \u201c%1$s\u201d %3$s), with a line between them.</string>
+    <string name="merge_line_summary_body">The summary of the other card is different, so it is kept in its section of the text.</string>
+    <string name="merge_line_tags">Tags added: %1$s.</string>
+    <string name="merge_line_tags_none">No new tags.</string>
+    <plurals name="merge_line_questions">
+        <item quantity="one">%d question added.</item>
+        <item quantity="other">%d questions added.</item>
+    </plurals>
+    <string name="merge_line_undo">You can undo for about 10 seconds after the merge.</string>
+    <string name="merge_done">Cards merged</string>
+    <string name="merge_undo">Undo</string>
+    <string name="merge_undone">Merge undone</string>
+    <string name="merge_undo_failed">Cannot undo: this card was edited after the merge.</string>
+    <string name="merge_changed">The cards changed. Try again.</string>
+    <string name="split_title">Source captures</string>
+    <string name="split_note">This card was made from several captures. Split moves one of them into a card of its own.</string>
+    <string name="split_action">Split</string>
+    <string name="split_confirm_title">Split this capture off?</string>
+    <string name="split_confirm_message">The capture is detached from this card and read again by the usual steps, with your current settings. A new card appears when that is done. This card keeps all its other content, including the text already written from this capture.</string>
+    <string name="split_limit">Split works on whole captures only. It cannot cut the text inside one capture into several cards.</string>
+    <string name="split_started">Capture split off. A new card is being made.</string>
+    <string name="split_failed">This capture cannot be split off.</string>
+
+    <!-- Ask my ideas (R5.4) -->
+    <string name="settings_capability_answering">Ask my ideas (answers)</string>
+    <string name="settings_disclosure_answering">Cloud answers send your question and the text of the few cards found for it (up to 12) to the selected provider, never the whole library. You see the exact text before the first use.</string>
+    <string name="settings_on_device_answering_ready">Answers are written on this phone by an installed model, from your best matching cards. Nothing is sent in this step.</string>
+    <string name="settings_on_device_answering_missing">No model is installed, so Ask my ideas cannot run. Install Gemma 4 E2B in AI models, or choose a cloud provider. Nothing is sent to the cloud meanwhile.</string>
+    <string name="ask_entry">Ask my ideas</string>
+    <string name="ask_chip">Ask my ideas about this question</string>
+    <string name="ask_title">Ask my ideas</string>
+    <string name="ask_intro">Ask a question. The answer is written only from your best matching cards, with those cards listed below it. Each question is separate: nothing is kept as a conversation.</string>
+    <string name="ask_question_label">Your question</string>
+    <string name="ask_submit">Ask</string>
+    <string name="ask_stop">Stop</string>
+    <string name="ask_dictate">Dictate</string>
+    <string name="ask_dictation_title">Dictate your question</string>
+    <string name="ask_dictation_hint">Tap the microphone, speak for 30 seconds at most, then tap again to stop. The text is added to your question.</string>
+    <string name="ask_retrieving">Looking for your cards…</string>
+    <string name="ask_generating">Writing the answer from %1$d cards. On a phone this can take a minute. You can stop at any time.</string>
+    <string name="ask_stopped">Stopped. Nothing was kept.</string>
+    <string name="ask_refusal">I found nothing in your notes on this subject.</string>
+    <string name="ask_sources_title">Cards used</string>
+    <string name="ask_consulted_title">Cards consulted</string>
+    <string name="ask_not_cited">This answer does not cite any card, so check it against the cards consulted below.</string>
+    <string name="ask_failed">The answer could not be written. Try again.</string>
+    <string name="ask_problem_needs_choice">Choose before first use: install a model in AI models, or set this step to a cloud provider. Nothing is sent until you choose.</string>
+    <string name="ask_problem_model_missing">No model is installed for this step. Install one in AI models, or choose a cloud provider. Nothing was sent.</string>
+    <string name="ask_problem_privacy">\"Privacy: on-device only\" is on, so this step cannot use the cloud. Nothing was sent.</string>
+    <string name="ask_problem_key">This step uses a cloud provider that has no API key. Add one in the provider settings. Nothing was sent.</string>
+    <string name="ask_open_models">Open AI models</string>
+    <string name="ask_open_providers">Open providers</string>
+    <string name="ask_preview_title">What will be sent</string>
+    <string name="ask_preview_intro">Your question and the text of these cards will be sent to %1$s (model %2$s). Nothing else is sent, and not the rest of your library.</string>
+    <string name="ask_preview_question">Question</string>
+    <string name="ask_preview_cards">Cards (%1$d)</string>
+    <string name="ask_preview_note">This is shown once for this provider and model. Changing either shows it again.</string>
+    <string name="ask_preview_send">Send and answer</string>
+    <string name="ask_preview_cancel">Cancel</string>
 </resources>
