@@ -119,7 +119,8 @@ Step 2: open, fill, save and share (branch feat/pdf-forms-fill; built, device te
 Later steps (not in this PR):
 - [x] Freehand pen (part 4 of pdf-editor-ux): Stylo tool with widths, colours, eraser, undo, strokes in `overlay.json`, drawn in the saved copy; transforms, serialization, export wiring and the viewer gesture handler (one finger, two fingers, pen, quick second touch, cancellation) are tested with Robolectric touch input. Device test pending: real drawing feel, two-finger scroll and zoom while armed, rendering of the saved PDF.
 - [x] Signature pad and signature placement (pdf-editor-ux part 3; device test pending: real finger drawing, pinch and handle feel, and the look of the saved PDF).
-- [ ] Voice filling with the on-device Gemma model.
+- [x] Voice filling of forms (R13; device test pending: JVM tests and Robolectric screenshots only). Fill target extraction from AcroForm fields and the text layer, a dictate tool, the form filling step (on-device by default, cloud only by choice), review sheet with quotes and "À vérifier", apply. Screenshots in `docs/pr-screenshots/pdf-voice-fill/`. The accuracy of a 2B on-device model for this is unproven, so the review sheet is the safety net.
+- [ ] Device test of voice filling: the real text layer (granularity, bounds, coordinate space, rotated pages), AcroForm writes, microphone and permission, model accuracy on real forms, memory and time on the device, cloud provider run, a scanned PDF, the placement of flat texts on real forms.
 - [ ] "My details" profile used to fill forms.
 
 ## On-device long input (fix/ondevice-long-input)

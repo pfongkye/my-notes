@@ -368,3 +368,24 @@ A two-minute voice note adds one thirtieth of the hourly speech cost, about $0.0
 **Nothing the model says is trusted.** `FillValidator` rejects ids that are not targets and ids given twice with different values. A value must be in the transcript, ignoring case, accents and punctuation, or be a normalisation of it (a spoken date or number as digits through the dictation normalisers, digits in groups, a spoken e-mail address). A choice must be one of the options and be said. A value that was not said but is plausible (the same words in another order, or sharing words with a quote that is in the transcript) is `NEEDS_CHECK`, shown as "à vérifier". A changed date or number is wrong, not plausible, and is dropped.
 
 **Accuracy is unproven.** How well a 2B model maps speech to fields has not been measured: there is no device and no model here. The review sheet (next part) is the safety net, and nothing is applied without it. Not covered by tests: LiteRT-LM itself, the platform text layer, real prompts against real models.
+
+## Voice filling: scope, privacy and what was left out (R13)
+
+**API levels found.** From `android.jar` 37.1 (`javap`, `api-versions.xml`): `PdfRenderer.Page.getTextContents()`, `searchText(String)` and `selectContent(SelectionBoundary, SelectionBoundary)` exist since API 35 and SDK extension 13, the same gate as form editing (`PdfApiGate.formEditing`). Their behaviour on a device is unverified: the granularity of each `PdfPageTextContent` (run, line or page), whether the bounds are per character or per run, and their coordinate space. The AOSP sources could not be reached from the sandbox. The code handles every shape and is tested with fixtures only. On Android versions without the API, flat forms give no targets and the editor offers dictation only.
+
+**No PdfBox.** PdfBox-Android would read the text layer on every device, but it adds several MB for a case the platform covers on the supported versions. The cost is that a device without the API cannot fill flat forms by voice. It is a reason to revisit if the device test shows the platform layer is unusable.
+
+**No vision pass.** A scanned PDF is not read by an image model: the user is told at once and can dictate into text items. A vision step over a rendered page would send the page to a provider or need an on-device multimodal run on a large image. It was left out until the text path is tested on a phone.
+
+**Why no profile.** A stored "My details" profile would keep names, addresses and numbers of the user, and perhaps of their children, in the app, and would need its own place in the backup rules, the cloud disclosure and the delete-all action. Speaking the values each time keeps nothing after the form is done. The profile stays open in `tasks.md`.
+
+**What leaves the phone, per mode.**
+- Everything on the device (speech-to-text and form filling On-device): nothing.
+- Speech-to-text in the cloud: the recording of the statement goes to that provider, as for any voice note. This is the speech step's own mode.
+- Form filling in the cloud: the transcript and, per target, an id, the kind, the label and the option labels. Not the PDF, the page, rectangles or current values. A disclosure names the provider the first time.
+- "Privacy: on-device only" on, or a missing key: nothing, the request is refused before any I/O and the flow says so.
+The step is on-device until the user chooses otherwise, and a model that is not installed leads to a choice prompt, not to a cloud call.
+
+**Backup.** The mode of the step is stored as `ai_mode_form_filling`, so it matches the `ai_mode_` allow-list prefix and a restore brings it back. On a new phone it counts as a choice already made, so a cloud mode chosen before is kept (the key is not in the backup, so the flow then asks for one). The statements, targets, values and the audio are not stored anywhere that is backed up.
+
+**Accuracy and what was not tested.** A 2B on-device model may map speech to the wrong field or invent a value. The checks against the transcript catch values that were not said, not a right value in the wrong field. The review sheet is the safety net: it shows what the user said next to each value, marks doubtful ones "À vérifier" and applies nothing unaccepted. Not run: LiteRT-LM, a real `PdfRenderer` text layer and AcroForm writes, a microphone and its permission dialog, a cloud provider, rotated real PDFs. Dialogs were checked in Robolectric at 360 dp, font scale 1.3 and 800 by 360 dp, where the platform dialog width may differ from a phone. The portrait entry is a popup menu line, which the screenshot tooling does not capture, so only the landscape rail button is shown.
