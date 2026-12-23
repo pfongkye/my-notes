@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -250,11 +252,15 @@ internal fun matchLabel(field: MatchField): Int = when (field) {
 private fun TagPicker(search: SearchUi, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(stringResource(R.string.search_tags_title), style = MaterialTheme.typography.titleMedium)
+            // Done sits next to the title and the list is capped, so both stay on screen in landscape and at large font sizes.
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.search_tags_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Button(onClick = onDismiss) { Text(stringResource(R.string.search_tags_done)) }
+            }
             if (search.tagCounts.isEmpty()) {
                 Text(stringResource(R.string.search_tags_empty), style = MaterialTheme.typography.bodyMedium)
             } else {
-                LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
+                LazyColumn(modifier = Modifier.heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.5f).dp)) {
                     items(search.tagCounts, key = { it.id }) { tag ->
                         val checked = tag.id in search.state.filters.tagIds
                         Row(
@@ -272,9 +278,7 @@ private fun TagPicker(search: SearchUi, onDismiss: () -> Unit) {
                     }
                 }
             }
-            Row(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.End) {
-                Button(onClick = onDismiss) { Text(stringResource(R.string.search_tags_done)) }
-            }
+            Spacer(Modifier.height(16.dp))
         }
     }
 }

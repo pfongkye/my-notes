@@ -558,7 +558,7 @@
     <string name="providers_browser_price_unknown">Prix variable</string>
     <string name="providers_browser_context">Contexte : %1$s jetons</string>
     <string name="search_open">Rechercher</string>
-    <string name="search_hint">Rechercher dans les idées</string>
+    <string name="search_hint">Rechercher</string>
     <string name="search_close">Fermer la recherche</string>
     <string name="search_clear">Effacer le texte recherché</string>
     <string name="search_filter_status">Statut</string>
