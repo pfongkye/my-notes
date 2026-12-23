@@ -3,6 +3,7 @@ package dev.pfongkye.ideas.ai.ondevice
 import dev.pfongkye.ideas.ai.AiException
 import dev.pfongkye.ideas.ai.Capability
 import dev.pfongkye.ideas.ai.ON_DEVICE_PROVIDER
+import dev.pfongkye.ideas.ai.PromptEcho
 import dev.pfongkye.ideas.ai.PromptLoader
 import dev.pfongkye.ideas.ai.PromptNames
 import dev.pfongkye.ideas.ai.SpeechToText
@@ -34,8 +35,8 @@ object OnDeviceSpeechPolicy {
         LanguageChoice.FR -> "French (fr)"
     }
 
-    /** Models sometimes wrap the reply in quotes or a marker line despite the prompt. */
-    fun cleanReply(reply: String): String = reply.lines()
+    /** Models sometimes wrap the reply in quotes or a marker line, or repeat the prompt, despite the instructions. */
+    fun cleanReply(reply: String): String = PromptEcho.strip(reply).lines()
         .filterNot { NO_SPEECH_MARKER.matches(it.trim()) }
         .joinToString("\n")
         .trim().removeSurrounding("\"").removeSurrounding("“", "”").trim()

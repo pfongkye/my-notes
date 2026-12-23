@@ -1,5 +1,6 @@
 package dev.pfongkye.ideas.pdf.voice
 
+import dev.pfongkye.ideas.ai.PromptEcho
 import java.util.Locale
 
 /**
@@ -36,7 +37,7 @@ object DictationCleaner {
      * in both (it never changes the output for text that is clearly French or English).
      */
     fun clean(raw: String, language: String? = null, normalise: Boolean = true): String {
-        var text = stripFillers(raw)
+        var text = stripFillers(PromptEcho.strip(raw))
         if (normalise) text = SpokenNumbers.normalise(text, language)
         text = dropClosingFullStop(text)
         return if (normalise) SpokenNumbers.dropLeadingArticle(text) else text
