@@ -228,7 +228,9 @@ class VoiceFillFlow(
         val before = current.review.items.associateBy { it.id }
         val items = m.match(targets, headings, saved, now).reviewItems().map { item ->
             val old = before[item.id]
-            if (old?.other != null) item.copy(other = old.other) else item
+            // A conflict is decided again against the new saved value: the spoken proposal stays the user's.
+            val said = if (old?.chosenSpoken == true) old.copy(other = null, chosenSpoken = false) else old?.other
+            if (said != null && !ValueMatch.same(item.value, said.value)) item.copy(other = said) else item
         }
         profileItems = items
         profileRun = runOf(saved, now)

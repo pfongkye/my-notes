@@ -657,9 +657,11 @@
     <string name="vf_review_quote">Vous avez dit : « %1$s »</string>
     <string name="vf_review_no_quote">Aucun mot correspondant trouvé</string>
     <string name="vf_review_source">Mes informations › %1$s › %2$s</string>
-    <string name="vf_review_other_saved">Mes informations indiquent : %1$s</string>
-    <string name="vf_review_other_spoken">Vous avez dit : %1$s</string>
-    <string name="vf_review_use_other">Utiliser celle-ci</string>
+    <string name="vf_conflict_title">Valeurs différentes : choisissez</string>
+    <string name="vf_conflict_saved">Enregistré : %1$s</string>
+    <string name="vf_conflict_edited">Modifié : %1$s</string>
+    <string name="vf_conflict_said">Dit : %1$s</string>
+    <string name="vf_conflict_ignore">Ignorer ce champ</string>
     <string name="vf_review_parents">Parents, dans cet ordre : %1$s</string>
     <string name="vf_profile_not_cloud">Vos informations enregistrées ne sont pas utilisées avec un fournisseur cloud</string>
     <string name="vf_err_profile_nothing">Rien dans vos informations enregistrées ne correspond à ce formulaire.</string>

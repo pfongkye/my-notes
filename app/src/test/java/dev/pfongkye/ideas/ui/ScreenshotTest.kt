@@ -46,6 +46,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.pfongkye.ideas.ai.ProcessingMode
@@ -1146,7 +1147,8 @@ class ScreenshotTest {
      * The dialogs of "Remplir en parlant", each captured on its own (a dialog is a separate window) in English and French,
      * at 360 dp wide with the font at 1.3, then in landscape (800 by 360 dp) with the same font.
      */
-    private fun vfDialog(name: String, content: @Composable () -> Unit) {
+    /** [landscapeScrollTo]: the index of the list item to scroll to in landscape, where the sheet shows only a few lines. */
+    private fun vfDialog(name: String, landscapeScrollTo: Int? = null, content: @Composable () -> Unit) {
         assumeTrue(System.getProperty("screenshots") == "true")
         val dir = File(System.getProperty("screenshotDir")!!).apply { mkdirs() }
         for ((suffix, qualifier) in listOf("" to "w360dp-h780dp", "-landscape" to "w800dp-h360dp")) {
@@ -1157,6 +1159,9 @@ class ScreenshotTest {
                         val density = LocalDensity.current
                         CompositionLocalProvider(LocalDensity provides Density(density.density, 1.3f)) { content() }
                     }
+                }
+                if (suffix.isNotEmpty() && landscapeScrollTo != null) {
+                    compose.onNode(androidx.compose.ui.test.hasScrollAction()).performScrollToIndex(landscapeScrollTo)
                 }
                 compose.onNode(isDialog()).captureRoboImage(File(dir, "$name$suffix-font1.3-$lang.png").path)
             }
@@ -1503,6 +1508,44 @@ class ScreenshotTest {
     fun profileReviewCloudNotUsed() = vfDialog("profile-review-cloud-not-used") {
         VoiceFillHost(
             dev.pfongkye.ideas.pdf.voice.VoiceFillState.Review(profileReview(), dev.pfongkye.ideas.pdf.voice.ProfileRun("Léa", listOf("Camille", "Alex"), cloudStep = true)),
+            dev.pfongkye.ideas.pdf.voice.DictationState.Idle, vfNoActions,
+        )
+    }
+
+    /** A review where the saved details and the voice disagree on two fields: the saved values are selected, or the spoken one is chosen. */
+    private fun profileConflictReview(spokenChosen: Boolean): ReviewState {
+        val fr = java.util.Locale.getDefault().language == "fr"
+        val saved = ReviewState.merge(
+            listOf(
+                dev.pfongkye.ideas.pdf.voice.ReviewItem(
+                    FillTarget("p1t1", 0, TargetKind.TEXT, "Date de naissance"), "03/05/2016", null, "", false, true,
+                    dev.pfongkye.ideas.pdf.voice.ProfileSource("Léa", if (fr) "Date de naissance" else "Date of birth"),
+                ),
+                dev.pfongkye.ideas.pdf.voice.ReviewItem(
+                    FillTarget("p1t2", 0, TargetKind.TEXT, "Médecin traitant"), "Dr Morel", null, "", true, false,
+                    dev.pfongkye.ideas.pdf.voice.ProfileSource("Léa", if (fr) "Médecin traitant" else "Family doctor"),
+                ),
+            ),
+            listOf(
+                dev.pfongkye.ideas.pdf.voice.ReviewItem(FillTarget("p1t1", 0, TargetKind.TEXT, "Date de naissance"), "13/05/2016", null, if (fr) "née le treize mai 2016" else "born on May 13th 2016", false, true),
+                dev.pfongkye.ideas.pdf.voice.ReviewItem(FillTarget("p1t2", 0, TargetKind.TEXT, "Médecin traitant"), "Dr Moreau", null, "Dr Moreau", false, true),
+            ),
+        )
+        return if (spokenChosen) saved.reduce(dev.pfongkye.ideas.pdf.voice.ReviewAction.Choose("p1t1", dev.pfongkye.ideas.pdf.voice.ReviewPick.SPOKEN)) else saved
+    }
+
+    @Test
+    fun profileReviewConflictSavedSelected() = vfDialog("profile-review-conflict-saved", landscapeScrollTo = 2) {
+        VoiceFillHost(
+            dev.pfongkye.ideas.pdf.voice.VoiceFillState.Review(profileConflictReview(false), dev.pfongkye.ideas.pdf.voice.ProfileRun("Léa", listOf("Alex"))),
+            dev.pfongkye.ideas.pdf.voice.DictationState.Idle, vfNoActions,
+        )
+    }
+
+    @Test
+    fun profileReviewConflictSpokenChosen() = vfDialog("profile-review-conflict-spoken", landscapeScrollTo = 2) {
+        VoiceFillHost(
+            dev.pfongkye.ideas.pdf.voice.VoiceFillState.Review(profileConflictReview(true), dev.pfongkye.ideas.pdf.voice.ProfileRun("Léa", listOf("Alex"))),
             dev.pfongkye.ideas.pdf.voice.DictationState.Idle, vfNoActions,
         )
     }

@@ -8,7 +8,8 @@ data class ProfileSource(val person: String, val field: String)
  * whose index in [FillTarget.options] is [option]. [quote] is the words of the user it comes from, empty when the model gave none.
  * [flagged] is the "À vérifier" mark of [FillValidator.Status.NEEDS_CHECK]: the value was not found as said, or a weak match of a saved detail.
  * [source] is set when the value was copied from the saved details of the user: the sheet shows it instead of a quote.
- * [other] is the competing proposal for the same target (a spoken value over a saved one, or the reverse): [ReviewAction.UseOther] swaps them.
+ * [other] is set only for a conflict: the saved details and the voice proposed different values for this target. The item is the chosen
+ * proposal and [other] the one not chosen ([chosenSpoken] tells which is which). A conflict never writes both: only the item is applied.
  */
 data class ReviewItem(
     val target: FillTarget,
@@ -19,11 +20,14 @@ data class ReviewItem(
     val accepted: Boolean,
     val source: ProfileSource? = null,
     val other: ReviewItem? = null,
+    val chosenSpoken: Boolean = false,
 ) {
     val id: String get() = target.id
     val page: Int get() = target.page
     val label: String get() = target.label
 }
+
+enum class ReviewPick { SAVED, SPOKEN, IGNORE }
 
 sealed interface ReviewAction {
     /** Accept a skipped item, or skip an accepted one. */
@@ -32,8 +36,11 @@ sealed interface ReviewAction {
     /** The user changed the value. For a choice, [option] is the index of the picked option. An edited item is accepted and no longer flagged. */
     data class Edit(val id: String, val value: String, val option: Int? = null) : ReviewAction
 
-    /** Puts the competing proposal of the item in its place (accepted), and keeps the current one as the competing one. */
-    data class UseOther(val id: String) : ReviewAction
+    /**
+     * The answer to a conflict row. [ReviewPick.SAVED] and [ReviewPick.SPOKEN] choose that value and tick it (a tap is a deliberate
+     * accept, even for a value marked "À vérifier"). [ReviewPick.IGNORE] unticks the row: the field stays empty.
+     */
+    data class Choose(val id: String, val pick: ReviewPick) : ReviewAction
 
     /** "Tout appliquer": every unflagged item is accepted. A flagged item stays as the user left it: only a tap or an edit accepts it. */
     data object AcceptAll : ReviewAction
@@ -53,10 +60,17 @@ data class ReviewState(val items: List<ReviewItem>) {
     fun reduce(action: ReviewAction): ReviewState = when (action) {
         is ReviewAction.Toggle -> update(action.id) { it.copy(accepted = !it.accepted) }
         is ReviewAction.Edit -> update(action.id) { edit(it, action) }
-        is ReviewAction.UseOther -> update(action.id) { item ->
-            item.other?.copy(accepted = true, other = item.copy(other = null)) ?: item
-        }
+        is ReviewAction.Choose -> update(action.id) { choose(it, action.pick) }
         ReviewAction.AcceptAll -> copy(items = items.map { it.copy(accepted = it.accepted || !it.flagged) })
+    }
+
+    private fun choose(item: ReviewItem, pick: ReviewPick): ReviewItem {
+        val other = item.other ?: return item
+        return when {
+            pick == ReviewPick.IGNORE -> item.copy(accepted = false)
+            (pick == ReviewPick.SPOKEN) == item.chosenSpoken -> item.copy(accepted = true)
+            else -> other.copy(accepted = true, other = item.copy(other = null), chosenSpoken = !item.chosenSpoken)
+        }
     }
 
     private fun edit(item: ReviewItem, action: ReviewAction.Edit): ReviewItem {
@@ -73,9 +87,11 @@ data class ReviewState(val items: List<ReviewItem>) {
 
     companion object {
         /**
-         * Saved-detail proposals ([saved]) and spoken ones together. A target proposed by both takes the spoken value, which the
-         * user said on purpose (a correction), with the saved one as the competing proposal ([ReviewAction.UseOther]). A spoken
-         * value flagged "À vérifier" does not replace a saved one: it would start skipped and leave the field empty.
+         * Saved-detail proposals ([saved]) and spoken ones together. A target proposed by both with the same value
+         * ([ValueMatch.same]) is one row noting both sources. With different values it is a conflict row: the saved value is the
+         * chosen one, with its own tick state (unticked when it is a weak match), and the spoken one is [ReviewItem.other].
+         * The spoken value is applied only after a deliberate choice, because saved details are typed by the user and speech
+         * recognition can be wrong. This applies to the saved-versus-voice case only.
          */
         fun merge(saved: List<ReviewItem>, spoken: List<ReviewItem>): ReviewState {
             val byTarget = spoken.associateBy { it.id }
@@ -83,8 +99,8 @@ data class ReviewState(val items: List<ReviewItem>) {
                 val said = byTarget[s.id]
                 when {
                     said == null -> s
-                    said.flagged -> s.copy(other = said)
-                    else -> said.copy(other = s)
+                    ValueMatch.same(s.value, said.value) -> s.copy(quote = said.quote)
+                    else -> s.copy(other = said.copy(other = null))
                 }
             }
             val savedIds = saved.map { it.id }.toSet()

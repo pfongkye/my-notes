@@ -7,10 +7,12 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -26,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -39,6 +42,7 @@ import dev.pfongkye.ideas.R
 import dev.pfongkye.ideas.pdf.voice.ProfileRun
 import dev.pfongkye.ideas.pdf.voice.ReviewAction
 import dev.pfongkye.ideas.pdf.voice.ReviewItem
+import dev.pfongkye.ideas.pdf.voice.ReviewPick
 import dev.pfongkye.ideas.pdf.voice.ReviewState
 import dev.pfongkye.ideas.pdf.voice.TargetKind
 
@@ -59,7 +63,7 @@ fun VoiceFillReviewSheet(
     onSwapParents: () -> Unit = {},
     onSpeakTheRest: () -> Unit = {},
 ) {
-    var editing by remember { mutableStateOf<String?>(null) }
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
     Dialog(
         onDismissRequest = onCancel,
         properties = DialogProperties(
@@ -134,34 +138,88 @@ private fun ReviewRow(item: ReviewItem, onAction: (ReviewAction) -> Unit, onEdit
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(item.label, style = MaterialTheme.typography.labelLarge)
-            Text(item.value, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-            if (item.flagged) {
-                Text(stringResource(R.string.vf_review_check), style = MaterialTheme.typography.labelMedium, color = colors.error, fontWeight = FontWeight.Bold)
-            }
-            val source = item.source
-            Text(
-                when {
-                    source != null -> stringResource(R.string.vf_review_source, source.person, source.field)
-                    item.quote.isBlank() -> stringResource(R.string.vf_review_no_quote)
-                    else -> stringResource(R.string.vf_review_quote, item.quote)
-                },
-                style = MaterialTheme.typography.bodySmall,
-            )
-            item.other?.let { other ->
-                Text(
-                    stringResource(if (other.source != null) R.string.vf_review_other_saved else R.string.vf_review_other_spoken, other.value),
-                    style = MaterialTheme.typography.bodySmall,
-                )
+            if (item.other != null) {
+                ConflictChoice(item, onAction)
+            } else {
+                Text(item.value, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                if (item.flagged) {
+                    Text(stringResource(R.string.vf_review_check), style = MaterialTheme.typography.labelMedium, color = colors.error, fontWeight = FontWeight.Bold)
+                }
+                val source = item.source
+                if (source != null) Text(stringResource(R.string.vf_review_source, source.person, source.field), style = MaterialTheme.typography.bodySmall)
+                // A saved value that is also what the user said notes both sources.
+                if (source == null || item.quote.isNotBlank()) {
+                    Text(
+                        if (item.quote.isBlank()) stringResource(R.string.vf_review_no_quote) else stringResource(R.string.vf_review_quote, item.quote),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
             }
             if (!item.accepted) Text(stringResource(R.string.vf_review_skipped), style = MaterialTheme.typography.labelMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = { onAction(ReviewAction.Toggle(item.id)) }) {
-                    Text(stringResource(if (item.accepted) R.string.vf_review_skip else R.string.vf_review_accept))
-                }
-                if (item.other != null) {
-                    TextButton(onClick = { onAction(ReviewAction.UseOther(item.id)) }) { Text(stringResource(R.string.vf_review_use_other)) }
+                if (item.other == null) {
+                    TextButton(onClick = { onAction(ReviewAction.Toggle(item.id)) }) {
+                        Text(stringResource(if (item.accepted) R.string.vf_review_skip else R.string.vf_review_accept))
+                    }
                 }
                 TextButton(onClick = onEdit) { Text(stringResource(R.string.vf_review_edit)) }
+            }
+        }
+    }
+}
+
+/**
+ * The saved value and the spoken one for the same field, as a choice. The saved value is selected by default. A weak saved match
+ * ("À vérifier") stays unticked until the user taps a value. "Ignorer ce champ" leaves the field empty.
+ */
+@Composable
+private fun ConflictChoice(item: ReviewItem, onAction: (ReviewAction) -> Unit) {
+    val other = item.other ?: return
+    val saved = if (item.chosenSpoken) other else item
+    val spoken = if (item.chosenSpoken) item else other
+    val selected = when {
+        !item.accepted && !item.flagged -> ReviewPick.IGNORE
+        item.chosenSpoken -> ReviewPick.SPOKEN
+        else -> ReviewPick.SAVED
+    }
+    Text(stringResource(R.string.vf_conflict_title), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+    Column(Modifier.selectableGroup()) {
+        ConflictOption(
+            ReviewPick.SAVED, selected, item.id, onAction,
+            stringResource(if (saved.source == null) R.string.vf_conflict_edited else R.string.vf_conflict_saved, saved.value),
+            saved.source?.let { stringResource(R.string.vf_review_source, it.person, it.field) },
+            saved.flagged,
+        )
+        ConflictOption(
+            ReviewPick.SPOKEN, selected, item.id, onAction,
+            stringResource(R.string.vf_conflict_said, spoken.value),
+            if (spoken.quote.isBlank()) null else stringResource(R.string.vf_review_quote, spoken.quote),
+            spoken.flagged,
+        )
+        ConflictOption(ReviewPick.IGNORE, selected, item.id, onAction, stringResource(R.string.vf_conflict_ignore), null, false)
+    }
+}
+
+@Composable
+private fun ConflictOption(
+    pick: ReviewPick,
+    selected: ReviewPick,
+    id: String,
+    onAction: (ReviewAction) -> Unit,
+    title: String,
+    detail: String?,
+    flagged: Boolean,
+) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(selected = selected == pick, role = Role.RadioButton, onClick = { onAction(ReviewAction.Choose(id, pick)) }),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected == pick, onClick = null)
+        Column(Modifier.padding(start = 8.dp, top = 8.dp, bottom = 8.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = if (pick == ReviewPick.IGNORE) FontWeight.Normal else FontWeight.SemiBold)
+            if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall)
+            if (flagged) {
+                Text(stringResource(R.string.vf_review_check), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -171,8 +229,8 @@ private fun ReviewRow(item: ReviewItem, onAction: (ReviewAction) -> Unit, onEdit
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun EditValueDialog(item: ReviewItem, onSave: (String, Int?) -> Unit, onDismiss: () -> Unit) {
-    var text by remember(item.id) { mutableStateOf(item.value) }
-    var option by remember(item.id) { mutableStateOf(item.option) }
+    var text by rememberSaveable(item.id) { mutableStateOf(item.value) }
+    var option by rememberSaveable(item.id) { mutableStateOf(item.option) }
     val isText = item.target.kind == TargetKind.TEXT
     AlertDialog(
         onDismissRequest = onDismiss,

@@ -138,10 +138,7 @@ class ProfileFillFlowTest {
         assertEquals(VoiceFillState.Failed(FillFailure.NO_PROFILE_MATCH, retry = false), r.flow.state.value)
     }
 
-    @Test
-    fun speakingCompletesAndASpokenValueWinsOverASavedOne() = runTest {
-        val filler = Filler().apply { answer = { listOf(RawFill("p1t3", "Test", "test"), RawFill("p1t1", "Alicia", "alicia")) } }
-        val r = rig(filler, texts = listOf("l'école c'est Test, Alicia"))
+    private fun TestScope.speak(r: Rig) {
         r.flow.beginProfile()
         runCurrent()
         r.flow.speakTheRest()
@@ -151,24 +148,62 @@ class ProfileFillFlowTest {
         runCurrent()
         r.flow.fill()
         runCurrent()
+    }
+
+    @Test
+    fun speakingCompletesAndASavedValueStaysTheDefaultOfAConflict() = runTest {
+        val filler = Filler().apply { answer = { listOf(RawFill("p1t3", "Test", "test"), RawFill("p1t1", "Alicia", "alicia")) } }
+        val r = rig(filler, texts = listOf("l'école c'est Test, Alicia"))
+        speak(r)
         val items = r.review().review.items
         assertEquals(listOf("p1t1", "p1t2", "p1t3"), items.map { it.id })
-        // The spoken value is proposed, with the saved one next to it.
-        assertEquals("Alicia", items[0].value)
-        assertNull(items[0].source)
-        assertEquals("Alice", items[0].other!!.value)
+        // The saved value is selected, with the spoken one next to it.
+        assertEquals("Alice", items[0].value)
+        assertNotNull(items[0].source)
+        assertEquals("Alicia", items[0].other!!.value)
+        assertEquals("alicia", items[0].other!!.quote)
         assertEquals("Test", items[2].value)
         assertNull(items[2].source)
-        r.flow.review(ReviewAction.UseOther("p1t1"))
-        val swapped = r.review().review.items[0]
-        assertEquals("Alice", swapped.value)
-        assertNotNull(swapped.source)
-        assertEquals("Alicia", swapped.other!!.value)
-        r.flow.review(ReviewAction.UseOther("p1t1"))
-        assertEquals("Alicia", r.review().review.items[0].value)
+        assertNull(items[2].other)
+        // Apply all writes the saved value of the conflict, one value per field, in one batch.
         r.flow.applyReview()
         runCurrent()
-        assertEquals(listOf("Alicia", "Bruno", "Test"), r.applied.single().map { it.value })
+        assertEquals(listOf("Alice", "Bruno", "Test"), r.applied.single().map { it.value })
+    }
+
+    @Test
+    fun choosingTheSpokenValueWritesItInsteadOfTheSavedOne() = runTest {
+        val filler = Filler().apply { answer = { listOf(RawFill("p1t1", "Alicia", "alicia")) } }
+        val r = rig(filler, texts = listOf("Alicia"))
+        speak(r)
+        r.flow.review(ReviewAction.Choose("p1t1", ReviewPick.SPOKEN))
+        assertEquals(2, r.review().review.acceptedCount)
+        r.flow.applyReview()
+        runCurrent()
+        assertEquals(1, r.applied.size)
+        assertEquals(listOf("Alicia", "Bruno"), r.applied.single().map { it.value })
+    }
+
+    @Test
+    fun ignoringAConflictLeavesTheFieldEmpty() = runTest {
+        val filler = Filler().apply { answer = { listOf(RawFill("p1t1", "Alicia", "alicia")) } }
+        val r = rig(filler, texts = listOf("Alicia"))
+        speak(r)
+        r.flow.review(ReviewAction.Choose("p1t1", ReviewPick.IGNORE))
+        r.flow.applyReview()
+        runCurrent()
+        assertEquals(listOf("Bruno"), r.applied.single().map { it.value })
+    }
+
+    @Test
+    fun theSameValueSaidIsNotAConflict() = runTest {
+        val filler = Filler().apply { answer = { listOf(RawFill("p1t1", "alice", "alice")) } }
+        val r = rig(filler, texts = listOf("alice"))
+        speak(r)
+        val first = r.review().review.items[0]
+        assertNull(first.other)
+        assertEquals("Alice", first.value)
+        assertNotNull(first.source)
     }
 
     @Test
