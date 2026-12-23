@@ -14,14 +14,23 @@ object CategoryMatcher {
             if (w.length > 3 && w.endsWith("s")) w.dropLast(1) else w
         }
 
+    /** A label can be found in free text only when it has a letter and at least 2 characters, so "5" or "a" match nothing. */
+    private fun matchable(label: String): Boolean {
+        val c = comparable(label)
+        return c.length >= 2 && c.any { it.isLetter() }
+    }
+
     /** The category whose typed label appears as whole words in [text] (longest label first), or null. */
     fun byLabel(text: String, categories: List<ParserCategory>): ParserCategory? {
         val haystack = " ${comparable(text)} "
         return categories
-            .filter { !it.label.isNullOrBlank() }
+            .filter { it.label != null && matchable(it.label) }
             .sortedByDescending { it.label!!.length }
             .firstOrNull { " ${comparable(it.label!!)} " in haystack }
     }
+
+    /** [categoryId] when it is one of the [categories], else null. A stored id may point to a category removed since. */
+    fun activeId(categoryId: Long?, categories: List<ParserCategory>): Long? = categoryId?.takeIf { id -> categories.any { it.id == id } }
 
     /** The category of the first default keyword in [words] whose default category is still active. */
     fun byKeyword(words: List<String>, categories: List<ParserCategory>): ParserCategory? {

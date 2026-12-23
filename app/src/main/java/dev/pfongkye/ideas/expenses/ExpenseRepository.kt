@@ -32,6 +32,9 @@ class ExpenseRepository(
     /** Makes the read, write, read sequence of [save] run one at a time, so two quick saves cannot see the same "before" level. */
     private val saveLock = Mutex()
 
+    /** Makes add, rename and remove of categories run one at a time, so their check and write cannot interleave. */
+    private val categoryLock = Mutex()
+
     /** Adds the default categories the first time. Safe to call again. */
     suspend fun ensureSeeded() {
         if (dao.categoryCount() > 0) return
@@ -50,12 +53,12 @@ class ExpenseRepository(
      * Adds a category named [name], or brings back a removed one with the same label (it takes the typed name).
      * [labelOf] gives the name the user sees for a category, which a default one translates.
      */
-    suspend fun addCategory(name: String, labelOf: (ExpenseCategoryEntity) -> String = { it.name }): CategoryResult {
+    suspend fun addCategory(name: String, labelOf: (ExpenseCategoryEntity) -> String = { it.name }): CategoryResult = categoryLock.withLock {
         val typed = name.trim()
-        if (typed.isEmpty()) return CategoryResult.EMPTY
+        if (typed.isEmpty()) return@withLock CategoryResult.EMPTY
         val all = dao.categories()
         val wanted = same(typed)
-        if (all.any { !it.archived && same(labelOf(it)) == wanted }) return CategoryResult.DUPLICATE
+        if (all.any { !it.archived && same(labelOf(it)) == wanted }) return@withLock CategoryResult.DUPLICATE
         val sort = (all.maxOfOrNull { it.sort } ?: -1) + 1
         val archived = all.firstOrNull { it.archived && same(labelOf(it)) == wanted }
         if (archived != null) {
@@ -64,31 +67,31 @@ class ExpenseRepository(
             val look = ExpenseCategories.palette[all.size % ExpenseCategories.palette.size]
             dao.insertCategory(ExpenseCategoryEntity(name = typed, iconKey = look.first, color = look.second, sort = sort, builtin = false))
         }
-        return CategoryResult.OK
+        CategoryResult.OK
     }
 
     /** Gives an active category the name [name]. A default one then shows this text instead of its translation. */
-    suspend fun renameCategory(id: Long, name: String, labelOf: (ExpenseCategoryEntity) -> String = { it.name }): CategoryResult {
+    suspend fun renameCategory(id: Long, name: String, labelOf: (ExpenseCategoryEntity) -> String = { it.name }): CategoryResult = categoryLock.withLock {
         val typed = name.trim()
-        if (typed.isEmpty()) return CategoryResult.EMPTY
+        if (typed.isEmpty()) return@withLock CategoryResult.EMPTY
         val all = dao.activeCategories()
-        val target = all.firstOrNull { it.id == id } ?: return CategoryResult.NOT_FOUND
-        if (all.any { it.id != id && same(labelOf(it)) == same(typed) }) return CategoryResult.DUPLICATE
+        val target = all.firstOrNull { it.id == id } ?: return@withLock CategoryResult.NOT_FOUND
+        if (all.any { it.id != id && same(labelOf(it)) == same(typed) }) return@withLock CategoryResult.DUPLICATE
         if (typed != labelOf(target)) dao.updateCategory(target.copy(name = typed, builtin = false))
-        return CategoryResult.OK
+        CategoryResult.OK
     }
 
     /**
      * Removes a category from the choices: it is archived, not deleted, so the expenses that use it keep its label. Its
      * budgets go. The last active category cannot be removed.
      */
-    suspend fun removeCategory(id: Long): CategoryResult {
+    suspend fun removeCategory(id: Long): CategoryResult = categoryLock.withLock {
         val all = dao.activeCategories()
-        val target = all.firstOrNull { it.id == id } ?: return CategoryResult.NOT_FOUND
-        if (all.size <= 1) return CategoryResult.LAST_ACTIVE
+        val target = all.firstOrNull { it.id == id } ?: return@withLock CategoryResult.NOT_FOUND
+        if (all.size <= 1) return@withLock CategoryResult.LAST_ACTIVE
         dao.updateCategory(target.copy(archived = true))
         dao.deleteBudgetsOfCategory(id)
-        return CategoryResult.OK
+        CategoryResult.OK
     }
 
     private fun same(label: String) = CategoryMatcher.comparable(label)

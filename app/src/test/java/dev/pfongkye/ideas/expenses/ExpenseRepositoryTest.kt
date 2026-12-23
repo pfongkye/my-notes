@@ -236,6 +236,23 @@ class ExpenseRepositoryTest {
     }
 
     @Test
+    fun concurrentRemovesNeverArchiveTheLastActiveCategory() = runBlocking {
+        repo.ensureSeeded()
+        val all = db.expenseDao().activeCategories()
+        val results = all.map { c -> async(Dispatchers.Default) { repo.removeCategory(c.id) } }.awaitAll()
+        assertEquals(1, db.expenseDao().activeCategories().size)
+        assertEquals(1, results.count { it == CategoryResult.LAST_ACTIVE })
+    }
+
+    @Test
+    fun concurrentAddsOfTheSameNameCreateOneCategory() = runBlocking {
+        repo.ensureSeeded()
+        val results = (1..4).map { async(Dispatchers.Default) { repo.addCategory("Pets") } }.awaitAll()
+        assertEquals(1, results.count { it == CategoryResult.OK })
+        assertEquals(1, db.expenseDao().activeCategories().count { it.name == "Pets" })
+    }
+
+    @Test
     fun addingARemovedNameBringsTheCategoryBack() = runBlocking {
         repo.ensureSeeded()
         val food = db.expenseDao().categories().first { it.name == "Food" }

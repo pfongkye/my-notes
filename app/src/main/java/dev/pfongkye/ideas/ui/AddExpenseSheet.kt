@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import dev.pfongkye.ideas.IdeasApp
 import dev.pfongkye.ideas.data.PendingReceiptState
+import dev.pfongkye.ideas.expenses.CategoryMatcher
 import dev.pfongkye.ideas.expenses.ExpenseDraft
 import dev.pfongkye.ideas.expenses.ReceiptOutcome
 import dev.pfongkye.ideas.expenses.ReceiptProblem
@@ -182,7 +183,7 @@ fun AddExpenseSheet(
         if (draft.title != null && (!titleTouched || title.isBlank())) {
             title = draft.title; titleTouched = true; filled = true
         }
-        val category = draft.categoryId ?: draft.categoryKey?.let { key -> state.activeCategories.firstOrNull { it.key == key }?.id }
+        val category = CategoryMatcher.activeId(draft.categoryId, state.parserCategories) ?: draft.categoryKey?.let { key -> state.activeCategories.firstOrNull { it.key == key }?.id }
         if (category != null && (!categoryTouched || categoryId == null)) {
             categoryId = category; categoryTouched = true; filled = true
         }
