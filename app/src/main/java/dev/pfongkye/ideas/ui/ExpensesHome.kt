@@ -13,7 +13,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -46,7 +50,9 @@ import dev.pfongkye.ideas.data.ExpenseEntity
 import dev.pfongkye.ideas.expenses.BudgetAlertEvent
 import dev.pfongkye.ideas.expenses.BudgetLevel
 import dev.pfongkye.ideas.expenses.BudgetStatus
+import dev.pfongkye.ideas.data.PendingReceiptState
 import dev.pfongkye.ideas.expenses.Money
+import dev.pfongkye.ideas.expenses.PendingReceipt
 import dev.pfongkye.ideas.expenses.categoryLabel
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -89,11 +95,25 @@ fun ExpensesHome(
     onBuyAgain: (dev.pfongkye.ideas.data.PurchasedItemEntity) -> Unit = {},
     onDismissAlert: (BudgetAlertEvent) -> Unit = {},
     onOpenBudgets: () -> Unit = {},
+    /** The id of a pending receipt a notification asked to open. */
+    openPendingRequest: String? = null,
+    onCompletePending: (String, ExpenseEntity) -> Unit = { _, _ -> },
 ) {
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var sheetOpen by rememberSaveable { mutableStateOf(false) }
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
+    // The receipt read in the background that the open sheet was started from.
+    var openPendingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var discardPendingId by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(openPendingRequest, state.pending) {
+        val id = openPendingRequest ?: return@LaunchedEffect
+        if (state.pending.none { it.id == id }) return@LaunchedEffect
+        editingId = null
+        openPendingId = id
+        sheetOpen = true
+        viewModel?.pendingOpened(id)
+    }
     val editing = state.expenses.firstOrNull { it.id == editingId }
     val deletedMessage = stringResource(R.string.expense_deleted)
     val undoLabel = stringResource(R.string.action_undo)
@@ -122,6 +142,21 @@ fun ExpensesHome(
             item { ExpensesOverview(state) }
             items(state.alerts, key = { "alert-${it.budget.id}-${it.level}" }) { event ->
                 AlertBanner(event, state, categories, onDismiss = { onDismissAlert(event) })
+            }
+            if (state.pending.isNotEmpty()) {
+                item(key = "pending-title") {
+                    Text(stringResource(R.string.expense_pending_title), style = MaterialTheme.typography.titleSmall)
+                }
+                items(state.pending, key = { "pending-${it.id}" }) { pending ->
+                    PendingReceiptCard(
+                        pending = pending,
+                        currency = state.currency,
+                        file = viewModel?.receiptFile(pending.receiptPath),
+                        onOpen = { editingId = null; openPendingId = pending.id; sheetOpen = true; viewModel?.pendingOpened(pending.id) },
+                        onRetry = { viewModel?.retryReading(pending.id) },
+                        onDiscard = { discardPendingId = pending.id },
+                    )
+                }
             }
             if (state.items.isNotEmpty()) {
                 item {
@@ -178,8 +213,21 @@ fun ExpensesHome(
             state = state,
             editing = editing,
             viewModel = viewModel,
+            fromPendingId = openPendingId,
             onSave = { onSave(it); sheetOpen = false; editingId = null },
-            onDismiss = { sheetOpen = false; editingId = null },
+            onSavePending = { id, expense -> onCompletePending(id, expense); sheetOpen = false; openPendingId = null },
+            onDismiss = { sheetOpen = false; editingId = null; openPendingId = null },
+        )
+    }
+    discardPendingId?.let { id ->
+        AlertDialog(
+            onDismissRequest = { discardPendingId = null },
+            title = { Text(stringResource(R.string.expense_pending_discard_title)) },
+            text = { Text(stringResource(R.string.expense_pending_discard_message)) },
+            confirmButton = {
+                TextButton(onClick = { viewModel?.discardPending(id); discardPendingId = null }) { Text(stringResource(R.string.expense_pending_discard)) }
+            },
+            dismissButton = { TextButton(onClick = { discardPendingId = null }) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
 }
@@ -268,5 +316,45 @@ private fun ExpenseRow(expense: ExpenseEntity, category: ExpenseCategoryEntity?,
         }
         Text(Money.format(expense.amountMinor, expense.currency, appLocale()), style = MaterialTheme.typography.bodyLarge)
         TextButton(onClick = onDelete) { Text(stringResource(R.string.action_delete)) }
+    }
+}
+
+/** A receipt read in the background: its state, and what the user can do with it. */
+@Composable
+internal fun PendingReceiptCard(
+    pending: PendingReceipt,
+    currency: String,
+    file: java.io.File?,
+    onOpen: () -> Unit,
+    onRetry: () -> Unit,
+    onDiscard: () -> Unit,
+) {
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+        Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (file != null) ReceiptThumbnail(file, onClick = onOpen)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(pendingReceiptStatus(pending, currency, appLocale()), style = MaterialTheme.typography.bodyMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    when (pending.state) {
+                        PendingReceiptState.RUNNING -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        PendingReceiptState.DONE -> OutlinedButton(onClick = onOpen) { Text(stringResource(R.string.expense_pending_open)) }
+                        PendingReceiptState.FAILED -> OutlinedButton(onClick = onRetry) { Text(stringResource(R.string.expense_pending_retry)) }
+                    }
+                    TextButton(onClick = onDiscard) { Text(stringResource(R.string.expense_pending_discard)) }
+                }
+            }
+        }
+    }
+}
+
+/** The line of a pending receipt card: reading, what was found, or why it failed. */
+@Composable
+internal fun pendingReceiptStatus(pending: PendingReceipt, currency: String, locale: Locale): String = when (pending.state) {
+    PendingReceiptState.RUNNING -> stringResource(R.string.expense_pending_running)
+    PendingReceiptState.FAILED -> stringResource(R.string.expense_pending_failed, stringResource(receiptProblemRes(pending.problem ?: dev.pfongkye.ideas.expenses.ReceiptProblem.OTHER)))
+    PendingReceiptState.DONE -> {
+        val d = pending.draft
+        val found = listOfNotNull(d?.title, d?.amountMinor?.let { Money.format(it, currency, locale) }).joinToString(" · ")
+        if (found.isEmpty()) stringResource(R.string.expense_pending_done_empty) else stringResource(R.string.expense_pending_done, found)
     }
 }

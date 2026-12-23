@@ -16,6 +16,7 @@ import dev.pfongkye.ideas.data.ExpenseEntity
 @Composable
 fun ExpensesModule(viewModel: ExpensesViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val openRequest by viewModel.openPendingRequest.collectAsStateWithLifecycle()
     var budgetsOpen by rememberSaveable { mutableStateOf(false) }
     // Alerts come as notifications. Ask for the permission once, the in-app banner works without it.
     var askedForNotifications by rememberSaveable { mutableStateOf(false) }
@@ -27,6 +28,8 @@ fun ExpensesModule(viewModel: ExpensesViewModel) {
         }
         viewModel.save(expense)
     }
+    // A notification asked for a draft: show the overview that lists it.
+    if (openRequest != null && budgetsOpen) budgetsOpen = false
     if (budgetsOpen) {
         BackHandler { budgetsOpen = false }
         BudgetsScreen(
@@ -48,6 +51,11 @@ fun ExpensesModule(viewModel: ExpensesViewModel) {
             onBuyAgain = viewModel::buyAgain,
             onDismissAlert = viewModel::dismissAlert,
             onOpenBudgets = { budgetsOpen = true },
+            openPendingRequest = openRequest,
+            onCompletePending = { id, expense ->
+                // Same notification permission flow as a plain save.
+                viewModel.completePending(id, expense)
+            },
         )
     }
 }
