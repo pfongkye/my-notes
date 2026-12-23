@@ -665,11 +665,20 @@
     <string name="vf_review_apply_all">Apply all</string>
     <string name="vf_review_all_note">Apply all also applies the values marked to check.</string>
     <string name="vf_done_title">Form filled</string>
-    <string name="vf_done_applied">%1$d values filled in.</string>
+    <plurals name="vf_done_applied">
+        <item quantity="one">%1$d value filled in.</item>
+        <item quantity="other">%1$d values filled in.</item>
+    </plurals>
     <string name="vf_done_tick_skipped">%1$s: box not detected: place the tick yourself.</string>
     <string name="vf_done_not_placed">%1$s: %2$s (no place found on the page. Add it with the Text tool)</string>
-    <string name="vf_done_refused">%1$d fields did not accept the value.</string>
-    <string name="vf_done_tight">%1$d values are tight. Check they do not cover other text.</string>
+    <plurals name="vf_done_refused">
+        <item quantity="one">%1$d field did not accept the value.</item>
+        <item quantity="other">%1$d fields did not accept the value.</item>
+    </plurals>
+    <plurals name="vf_done_tight">
+        <item quantity="one">%1$d value is tight. Check it does not cover other text.</item>
+        <item quantity="other">%1$d values are tight. Check they do not cover other text.</item>
+    </plurals>
     <string name="vf_done_move_hint">Texts and ticks can be moved and edited like the others. Save a copy when you are done.</string>
     <string name="vf_done_undo">Undo all</string>
     <string name="vf_err_blocked">Voice filling is set to a cloud provider, but on-device only is on. Nothing was sent.</string>

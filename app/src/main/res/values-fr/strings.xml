@@ -662,11 +662,23 @@
     <string name="vf_review_apply_all">Tout appliquer</string>
     <string name="vf_review_all_note">Tout appliquer applique aussi les valeurs à vérifier.</string>
     <string name="vf_done_title">Formulaire rempli</string>
-    <string name="vf_done_applied">%1$d valeurs remplies.</string>
+    <plurals name="vf_done_applied">
+        <item quantity="one">%1$d valeur remplie.</item>
+        <item quantity="many">%1$d valeurs remplies.</item>
+        <item quantity="other">%1$d valeurs remplies.</item>
+    </plurals>
     <string name="vf_done_tick_skipped">%1$s : case non détectée : placez la coche vous-même.</string>
     <string name="vf_done_not_placed">%1$s : %2$s (aucune place trouvée sur la page. Ajoutez-le avec l\'outil Texte)</string>
-    <string name="vf_done_refused">%1$d champs n\'ont pas accepté la valeur.</string>
-    <string name="vf_done_tight">%1$d valeurs sont serrées. Vérifiez qu\'elles ne couvrent pas d\'autre texte.</string>
+    <plurals name="vf_done_refused">
+        <item quantity="one">%1$d champ n\'a pas accepté la valeur.</item>
+        <item quantity="many">%1$d champs n\'ont pas accepté la valeur.</item>
+        <item quantity="other">%1$d champs n\'ont pas accepté la valeur.</item>
+    </plurals>
+    <plurals name="vf_done_tight">
+        <item quantity="one">%1$d valeur est serrée. Vérifiez qu\'elle ne couvre pas d\'autre texte.</item>
+        <item quantity="many">%1$d valeurs sont serrées. Vérifiez qu\'elles ne couvrent pas d\'autre texte.</item>
+        <item quantity="other">%1$d valeurs sont serrées. Vérifiez qu\'elles ne couvrent pas d\'autre texte.</item>
+    </plurals>
     <string name="vf_done_move_hint">Les textes et les coches se déplacent et se modifient comme les autres. Enregistrez une copie à la fin.</string>
     <string name="vf_done_undo">Tout annuler</string>
     <string name="vf_err_blocked">Remplir en parlant est réglé sur un fournisseur dans le cloud, mais « sur l\'appareil uniquement » est activé. Rien n\'a été envoyé.</string>

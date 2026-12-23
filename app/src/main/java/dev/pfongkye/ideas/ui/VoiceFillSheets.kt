@@ -19,6 +19,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -171,11 +172,11 @@ private fun Progress(text: String) {
 
 @Composable
 private fun ResultBody(report: ApplyReport) {
-    Text(stringResource(R.string.vf_done_applied, report.applied), style = MaterialTheme.typography.bodyLarge)
+    Text(pluralStringResource(R.plurals.vf_done_applied, report.applied, report.applied), style = MaterialTheme.typography.bodyLarge)
     report.ticksSkipped.forEach { Text(stringResource(R.string.vf_done_tick_skipped, it), color = MaterialTheme.colorScheme.error) }
     report.notPlaced.forEach { Text(stringResource(R.string.vf_done_not_placed, it.label, it.value), color = MaterialTheme.colorScheme.error) }
-    if (report.refused > 0) Text(stringResource(R.string.vf_done_refused, report.refused), color = MaterialTheme.colorScheme.error)
-    if (report.tight > 0) Text(stringResource(R.string.vf_done_tight, report.tight))
+    if (report.refused > 0) Text(pluralStringResource(R.plurals.vf_done_refused, report.refused, report.refused), color = MaterialTheme.colorScheme.error)
+    if (report.tight > 0) Text(pluralStringResource(R.plurals.vf_done_tight, report.tight, report.tight))
     if (report.overlayItems > 0) Text(stringResource(R.string.vf_done_move_hint), style = MaterialTheme.typography.bodySmall)
 }
 
