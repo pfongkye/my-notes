@@ -144,9 +144,11 @@ class MigrationTest {
             assertEquals(listOf("card1"), search.search("gras").map { it.cardId })
             assertEquals(listOf("card1"), search.search("solaire").map { it.cardId })
             assertEquals(listOf("card1"), search.search("cout").map { it.cardId })
-            assertEquals(emptyList<String>(), search.search("ancienne").map { it.cardId })
+            // A previous reading stays searchable until the new one replaces it.
+            assertEquals(listOf("card1"), search.search("ancienne").map { it.cardId })
             assertEquals(listOf("card2"), search.search("sans").map { it.cardId })
             assertTrue(SearchIndexSql.isConsistent(db.openHelper.writableDatabase))
+            assertTrue(SearchIndexSql.matchesCards(db.openHelper.writableDatabase))
             // The rows that were there are untouched.
             assertEquals("Réunion à l'école", db.cardDao().getCard("card1")?.title)
         } finally {

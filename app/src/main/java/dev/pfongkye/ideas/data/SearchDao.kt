@@ -69,12 +69,27 @@ abstract class SearchDao {
         to: Long,
     ): List<CardIdAndDate>
 
-    /** One row per capture of a card and image of that capture (null path when it has none), to decide the source type. */
+    /**
+     * One row per capture of a card whose type is in [types] and image of that capture (null path when it
+     * has none), to decide the source type. Other capture types are left out in SQL.
+     */
     @Query(
         "SELECT cc.cardId AS cardId, c.type AS type, m.relativePath AS imagePath FROM card_capture cc " +
-            "JOIN capture c ON c.id = cc.captureId LEFT JOIN media m ON m.captureId = c.id AND m.kind = 'IMAGE'",
+            "JOIN capture c ON c.id = cc.captureId LEFT JOIN media m ON m.captureId = c.id AND m.kind = 'IMAGE' " +
+            "WHERE c.type IN (:types)",
     )
-    abstract suspend fun sourceRows(): List<CardSourceRow>
+    abstract suspend fun sourceRows(types: List<String>): List<CardSourceRow>
+
+    /** Cards without any capture. */
+    @Query("SELECT id FROM card WHERE id NOT IN (SELECT cardId FROM card_capture)")
+    abstract suspend fun cardsWithoutCapture(): List<String>
+
+    /**
+     * A value that changes whenever the index or the cards do (Room re-emits on every write to these
+     * tables), without loading any card. The search runs again on each emission.
+     */
+    @Query("SELECT (SELECT COUNT(*) FROM search_index) + (SELECT COUNT(*) FROM card)")
+    abstract fun observeChanges(): Flow<Int>
 
     /** Every tag in use with its number of cards, most used first, for the tag picker. */
     @Query(

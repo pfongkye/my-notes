@@ -275,7 +275,7 @@ class SearchIndexTest {
     }
 
     @Test
-    fun relire_dropsThePreviousReadingFromTheIndexUntilTheNewOneIsSaved() = runBlocking {
+    fun relire_keepsThePreviousReadingSearchableUntilTheNewOneIsSaved() = runBlocking {
         val cap = newCapture(CaptureType.IMAGE)
         captures.insertMedia(MediaEntity("m1", cap, MediaKind.IMAGE, "p.png", null, 1, 1, 1))
         val id = addCard("Photo", capture = cap)
@@ -285,12 +285,79 @@ class SearchIndexTest {
         assertEquals(listOf(id), ids("ancienne"))
 
         assertTrue(captures.markVisualMediaForReread(cap, 9))
-        assertEquals(emptyList<String>(), ids("ancienne"))
-        assertEquals(emptyList<String>(), ids("noeud"))
+        // A failed or stopped re-read leaves the old text on the detail screen, so it stays findable.
+        assertEquals(listOf(id), ids("ancienne"))
+        assertEquals(listOf(id), ids("noeud"))
         assertEquals(listOf(id), ids("conservee"))
+        assertEquals(listOf(MatchField.IMAGE_TEXT), search.search("ancienne").single().matchedIn)
 
+        // Saving the new reading deletes the previous ones and the index follows.
+        cards.deleteExtractionsOfKinds("m1", listOf(ExtractionKind.OCR_PREVIOUS, ExtractionKind.DIAGRAM_PREVIOUS))
         extraction(cap, ExtractionKind.OCR, "lecture nouvelle", media = "m1")
         assertEquals(listOf(id), ids("nouvelle"))
+        assertEquals(emptyList<String>(), ids("ancienne"))
+        assertEquals(emptyList<String>(), ids("noeud"))
+    }
+
+    @Test
+    fun staleText_isFoundByTheDeepCheckAndRepaired() = runBlocking {
+        val id = addCard("Vélo", body = "guidon")
+        val raw = db.openHelper.writableDatabase
+        assertTrue(SearchIndexSql.matchesCards(raw))
+        // Same ids, old text: what a restored or hand-edited database can hold.
+        raw.execSQL("UPDATE card SET bodyMd = 'selle' WHERE id = '$id'")
+        assertTrue(SearchIndexSql.isConsistent(raw))
+        assertFalse(SearchIndexSql.matchesCards(raw))
+        assertTrue(search.ensureConsistentIndex())
+        assertEquals(listOf(id), ids("selle"))
+        assertEquals(emptyList<String>(), ids("guidon"))
+        assertFalse(search.ensureConsistentIndex())
+    }
+
+    @Test
+    fun snippets_forManyHitsMatchTheSingleSnippets() = runBlocking {
+        val a = addCard("Café", tags = listOf("boisson"), body = "un grand **café** noir")
+        val b = addCard("Autre", summary = "du café aussi")
+        val c = addCard("Rien")
+        val hits = search.search("cafe")
+        val batch = search.snippets(hits, "cafe")
+        assertEquals(hits.map { search.snippet(it, "cafe") }, batch)
+        assertEquals(setOf(a, b), hits.map { it.cardId }.toSet())
+        assertTrue(batch.all { it != null })
+        assertTrue(c !in hits.map { it.cardId })
+        assertEquals(listOf(null), search.snippets(listOf(SearchHit("gone", 1, 1, listOf(MatchField.TITLE))), "cafe"))
+    }
+
+    @Test
+    fun numberLikeCharacters_areRankedAndShownLikeTheIndexSplitsThem() = runBlocking {
+        val id = addCard("Formule", body = "x² et ½ tasse, chapitre Ⅳ")
+        for (q in listOf("x²", "½", "Ⅳ")) {
+            val hit = search.search(q).single()
+            assertEquals(id, hit.cardId)
+            assertTrue(q, hit.score > 0 && hit.matchedIn.isNotEmpty())
+            assertTrue(q, search.snippet(hit, q) != null)
+        }
+    }
+
+    @Test
+    fun sourceFilter_readsOnlyTheTypesAsked_andCaptureLessCardsAreText() = runBlocking {
+        val voice = addCard("Idée voix", type = CaptureType.VOICE)
+        val text = addCard("Idée texte", type = CaptureType.TEXT)
+        val pdf = addCard("Idée pdf", type = CaptureType.PDF)
+        // A card whose captures are gone has no source row.
+        val orphan = addCard("Idée seule")
+        db.openHelper.writableDatabase.execSQL("DELETE FROM card_capture WHERE cardId = '$orphan'")
+        assertEquals(setOf(text, orphan), ids("idee", SearchFilters(sources = setOf(SearchSource.TEXT))).toSet())
+        assertEquals(setOf(voice, pdf), ids("idee", SearchFilters(sources = setOf(SearchSource.VOICE, SearchSource.PDF))).toSet())
+        assertEquals(emptyList<String>(), ids("idee", SearchFilters(sources = setOf(SearchSource.PHOTO))))
+    }
+
+    @Test
+    fun observeChanges_emitsWhenACardChanges() = runBlocking {
+        val flow = db.searchDao().observeChanges()
+        val first = flow.first()
+        addCard("Nouveau")
+        assertTrue(flow.first() != first)
     }
 
     @Test

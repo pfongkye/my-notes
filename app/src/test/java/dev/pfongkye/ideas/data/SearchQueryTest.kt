@@ -24,8 +24,22 @@ class SearchQueryTest {
         assertEquals("ete*", match("l\u2019été"))
         assertEquals("abord*", match("d'abord"))
         assertEquals("peut* etre*", match("peut-être"))
-        assertEquals("clock*", match("o'clock"))
+        assertEquals("o* clock*", match("o'clock"))
         assertEquals("rock* roll*", match("rock'n'roll"))
+    }
+
+    @Test
+    fun elision_onlyForFrenchArticles_andNotInsideAPhrase() {
+        assertEquals("o* brien*", match("o'brien"))
+        assertEquals("elle* est*", match("qu'elle est"))
+        assertEquals("\"l ete\"", match("\"l'été\""))
+        assertEquals("\"o brien\"", match("\"o'brien\""))
+    }
+
+    @Test
+    fun numberCharacters_areWordCharacters() {
+        assertEquals("x²*", match("x²"))
+        assertEquals("½*", match("½"))
     }
 
     @Test

@@ -41,7 +41,10 @@ data class FilterState(
     val customFrom: Long? = null,
     val customTo: Long? = null,
 ) {
-    val any: Boolean get() = statuses.isNotEmpty() || tagIds.isNotEmpty() || sources.isNotEmpty() || date != DatePreset.ANY
+    /** A custom date without any date filters nothing, so it counts as no date. */
+    private val dateOn: Boolean get() = date != DatePreset.ANY && (date != DatePreset.CUSTOM || customFrom != null || customTo != null)
+
+    val any: Boolean get() = statuses.isNotEmpty() || tagIds.isNotEmpty() || sources.isNotEmpty() || dateOn
 
     /** The repository filters. [now] and [zone] resolve "today", "7 days" and "this year". */
     fun toFilters(now: Long, zone: ZoneId): SearchFilters {
@@ -88,7 +91,8 @@ class SearchController(
     private val handle: SavedStateHandle,
     scope: CoroutineScope,
     private val find: suspend (String, SearchFilters) -> List<SearchHit>,
-    private val snippetOf: suspend (SearchHit, String) -> SearchSnippet?,
+    /** The snippets of the hits, in the same order, read together (not one lookup per hit). */
+    private val snippetsOf: suspend (List<SearchHit>, String) -> List<SearchSnippet?>,
     /** Emits when the cards changed, so the results follow edits. */
     changes: Flow<Any?> = emptyFlow(),
     private val debounceMs: Long = DEBOUNCE_MS,
@@ -133,6 +137,15 @@ class SearchController(
 
     val scroll: Pair<Int, Int> get() = handle.get<IntArray>(KEY_SCROLL)?.let { it[0] to it[1] } ?: (0 to 0)
 
+    /**
+     * Drops chosen tags that no longer exist or lost their last card. The tag picker lists only tags in
+     * use, so such a tag could not be unticked and would leave the list empty.
+     */
+    fun retainTags(inUse: Set<Long>) {
+        if (filterFlow.value.tagIds.all { it in inUse }) return
+        update { it.copy(tagIds = it.tagIds.filterTo(HashSet()) { id -> id in inUse }) }
+    }
+
     fun clearAll() {
         setQuery("")
         update { FilterState() }
@@ -153,7 +166,9 @@ class SearchController(
         if (query.isNotBlank() && SearchQuery.parse(query).isEmpty && !filters.any) return emptyList()
         val hits = find(query, filters.toFilters(now(), zone()))
         return withContext(work) {
-            hits.mapIndexed { i, hit -> SearchResult(hit, if (i < SNIPPET_LIMIT) snippetOf(hit, query) else null) }
+            val shown = hits.take(SNIPPET_LIMIT)
+            val snippets = snippetsOf(shown, query)
+            hits.mapIndexed { i, hit -> SearchResult(hit, if (i < shown.size) snippets.getOrNull(i) else null) }
         }
     }
 

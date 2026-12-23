@@ -9,14 +9,19 @@ import dev.pfongkye.ideas.data.TagCount
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 /** Search of the Notes home. Query and filters are kept in the saved state. */
 class SearchViewModel(application: Application, handle: SavedStateHandle) : AndroidViewModel(application) {
     private val container = (application as IdeasApp).container
 
-    val controller = SearchController(handle, viewModelScope, container.search::search, container.search::snippet, changes = container.cards.observeCards())
+    val controller = SearchController(handle, viewModelScope, container.search::search, container.search::snippets, changes = container.search.observeChanges())
 
     val state: StateFlow<SearchUiState> = controller.state
+
+    init {
+        viewModelScope.launch { container.search.observeTagCounts().collect { counts -> controller.retainTags(counts.map { it.id }.toSet()) } }
+    }
 
     /** Tags in use with their number of cards, for the tag picker. */
     val tagCounts: StateFlow<List<TagCount>> = container.search.observeTagCounts()

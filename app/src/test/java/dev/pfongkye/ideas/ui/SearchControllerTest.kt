@@ -42,7 +42,7 @@ class SearchControllerTest {
     ) = SearchController(
         handle, backgroundScope,
         find = { q, f -> calls += q to f; listOf(hit("a:$q"), hit("b")) },
-        snippetOf = { h, q -> if (q.isBlank()) null else SearchSnippet(MatchField.TITLE, h.cardId, emptyList()) },
+        snippetsOf = { hs, q -> hs.map { h -> if (q.isBlank()) null else SearchSnippet(MatchField.TITLE, h.cardId, emptyList()) } },
         changes = changes ?: kotlinx.coroutines.flow.emptyFlow(),
         now = { now },
         zone = { zone },
@@ -176,5 +176,44 @@ class SearchControllerTest {
         changes.emit(Unit)
         settle()
         assertEquals(2, calls.size)
+    }
+
+    @Test
+    fun customDateWithoutDatesIsNoFilter() = runTest {
+        assertFalse(FilterState(date = DatePreset.CUSTOM).any)
+        assertTrue(FilterState(date = DatePreset.CUSTOM, customFrom = 1).any)
+        val c = controller()
+        c.update { it.copy(date = DatePreset.CUSTOM) }
+        settle()
+        assertTrue(calls.isEmpty())
+        assertTrue(c.state.value.results.isEmpty())
+    }
+
+    @Test
+    fun chosenTagsThatAreNoLongerInUseAreDropped() = runTest {
+        val c = controller()
+        c.update { it.copy(tagIds = setOf(1L, 2L)) }
+        c.retainTags(setOf(2L, 3L))
+        settle()
+        assertEquals(setOf(2L), c.state.value.filters.tagIds)
+        c.retainTags(setOf(2L))
+        settle()
+        assertEquals(setOf(2L), c.state.value.filters.tagIds)
+    }
+
+    @Test
+    fun snippetsAreReadInOneCallForTheShownHits() = runTest {
+        var batches = 0
+        val c = SearchController(
+            SavedStateHandle(mapOf("search.query" to "x")), backgroundScope,
+            find = { _, _ -> List(SearchController.SNIPPET_LIMIT + 5) { hit("h$it") } },
+            snippetsOf = { hs, _ -> batches++; hs.map { SearchSnippet(MatchField.TITLE, it.cardId, emptyList()) } },
+            now = { now }, zone = { zone }, work = StandardTestDispatcher(testScheduler),
+        )
+        settle()
+        assertEquals(1, batches)
+        assertEquals(SearchController.SNIPPET_LIMIT + 5, c.state.value.results.size)
+        assertNull(c.state.value.results.last().snippet)
+        assertEquals("h0", c.state.value.results.first().snippet?.text)
     }
 }

@@ -19,6 +19,7 @@ data class SearchQuery(val terms: List<QueryTerm>) {
         const val MAX_TERMS = 16
         private const val MAX_WORD_LENGTH = 64
         private val OPERATORS = setOf("OR", "AND", "NOT", "NEAR")
+        private val ELIDED = setOf("l", "d", "j", "m", "t", "s", "n", "c", "qu", "jusqu", "lorsqu", "puisqu", "quoiqu")
 
         fun parse(raw: String): SearchQuery {
             val terms = mutableListOf<QueryTerm>()
@@ -54,9 +55,10 @@ data class SearchQuery(val terms: List<QueryTerm>) {
                 val raw = text.substring(start, at)
                 start = -1
                 if (dropOperators && raw in OPERATORS) return
-                // l'été, qu'il, d'abord: the elided article is not a word to search for.
-                if (raw.length <= 2 && at < text.length && (text[at] == '\'' || text[at] == '\u2019') && at + 1 < text.length &&
-                    Character.isLetterOrDigit(text[at + 1])
+                // l'été, qu'il, d'abord: the elided article is not a word to search for. Only for the French
+                // articles, and not in a quoted phrase, which must match the words as typed ("o'brien" stays).
+                if (dropOperators && raw.lowercase() in ELIDED && at + 1 < text.length &&
+                    (text[at] == '\'' || text[at] == '\u2019') && SearchText.isTokenChar(text[at + 1])
                 ) {
                     return
                 }
@@ -64,7 +66,7 @@ data class SearchQuery(val terms: List<QueryTerm>) {
                 if (folded.isNotEmpty()) result += folded.take(MAX_WORD_LENGTH)
             }
             for (i in text.indices) {
-                val word = Character.isLetterOrDigit(text[i])
+                val word = SearchText.isTokenChar(text[i])
                 if (word && start < 0) start = i
                 if (!word && start >= 0) end(i)
             }

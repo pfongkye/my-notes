@@ -42,6 +42,9 @@ class SearchRepository(
 ) {
     fun observeTagCounts(): Flow<List<TagCount>> = dao.observeTagCounts()
 
+    /** Emits when the cards or the index change, so a shown search can run again. Carries no data. */
+    fun observeChanges(): Flow<Int> = dao.observeChanges()
+
     /**
      * Cards matching [rawQuery] and [filters], best first: title and tags, then summary, then body and
      * questions, then source text (transcript, image text, diagram); equal scores newest first. An empty
@@ -65,14 +68,29 @@ class SearchRepository(
         return rows.filter { allowed == null || it.cardId in allowed }.map { rank(it, query) }.sortedWith(compareByDescending<SearchHit> { it.score }.thenByDescending { it.createdAt }.thenBy { it.cardId })
     }
 
-    /** Ids of the cards that have one of [sources], or null when no source is chosen. */
+    /**
+     * Ids of the cards that have one of [sources], or null when no source is chosen. Only the capture
+     * types needed are read, and `.ink` files are only looked up for pictures when Photo or Drawing is
+     * chosen. A card without any capture counts as Text (a note typed in the app has no file behind it).
+     */
     private suspend fun allowedBySource(sources: Set<SearchSource>): Set<String>? {
         if (sources.isEmpty()) return null
-        val rows = dao.sourceRows()
+        val types = sources.map {
+            when (it) {
+                SearchSource.VOICE -> CaptureType.VOICE
+                SearchSource.PDF -> CaptureType.PDF
+                SearchSource.TEXT -> CaptureType.TEXT
+                SearchSource.MIXED -> CaptureType.MIXED
+                SearchSource.PHOTO, SearchSource.DRAWING -> CaptureType.IMAGE
+            }.name
+        }.distinct()
+        val rows = dao.sourceRows(types)
+        val captureless = if (SearchSource.TEXT in sources) dao.cardsWithoutCapture() else emptyList()
         return withContext(Dispatchers.IO) {
             val drawing = HashMap<String, Boolean>()
-            rows.filter { it.imagePath != null }.forEach { drawing.getOrPut(it.imagePath!!) { isDrawing(it.imagePath) } }
-            rows.filter { row ->
+            rows.filter { it.imagePath != null && it.type == CaptureType.IMAGE.name }
+                .forEach { drawing.getOrPut(it.imagePath!!) { isDrawing(it.imagePath) } }
+            val allowed = rows.filter { row ->
                 val image = row.imagePath
                 val isDrawing = image != null && drawing[image] == true
                 sources.any { source ->
@@ -86,6 +104,8 @@ class SearchRepository(
                     }
                 }
             }.mapTo(HashSet()) { it.cardId }
+            allowed.addAll(captureless)
+            allowed
         }
     }
 
@@ -127,10 +147,17 @@ class SearchRepository(
      * The text around the first match in the most important field of [hit], from the original text so
      * accents and case are kept. Null for a hit without a query or when the card is gone.
      */
-    suspend fun snippet(hit: SearchHit, rawQuery: String): SearchSnippet? {
+    suspend fun snippet(hit: SearchHit, rawQuery: String): SearchSnippet? = snippets(listOf(hit), rawQuery).single()
+
+    /** [snippet] for many hits at once: the original texts are read in a few queries for all of them. */
+    suspend fun snippets(hits: List<SearchHit>, rawQuery: String): List<SearchSnippet?> {
         val query = SearchQuery.parse(rawQuery)
-        if (query.isEmpty) return null
-        val sources = database.cardDao().sourcesOf(hit.cardId) ?: return null
+        if (query.isEmpty || hits.isEmpty()) return hits.map { null }
+        val sources = database.cardDao().sourcesOfAll(hits.map { it.cardId })
+        return hits.map { hit -> sources[hit.cardId]?.let { snippetOf(hit, it, query) } }
+    }
+
+    private fun snippetOf(hit: SearchHit, sources: CardSources, query: SearchQuery): SearchSnippet? {
         for (field in hit.matchedIn) {
             val originals = when (field) {
                 MatchField.TITLE -> listOf(sources.title)
@@ -154,7 +181,9 @@ class SearchRepository(
 
     /** Rebuilds the index when it does not match the cards. Returns true when it had to rebuild. */
     suspend fun ensureConsistentIndex(): Boolean = withContext(Dispatchers.IO) {
-        if (SearchIndexSql.isConsistent(database.openHelper.writableDatabase)) return@withContext false
+        val db = database.openHelper.writableDatabase
+        // The cheap id check first, then the text check that also finds a stale row (restored or edited database).
+        if (SearchIndexSql.isConsistent(db) && SearchIndexSql.matchesCards(db)) return@withContext false
         rebuildIndex()
         true
     }
@@ -227,7 +256,7 @@ internal object SearchMatcher {
         val spans = mutableListOf<IntRange>()
         var start = -1
         for (i in text.indices) {
-            val word = Character.isLetterOrDigit(text[i])
+            val word = SearchText.isTokenChar(text[i])
             if (word && start < 0) start = i
             if (!word && start >= 0) {
                 spans += start until i

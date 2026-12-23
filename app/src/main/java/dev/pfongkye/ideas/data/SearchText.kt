@@ -71,12 +71,26 @@ object SearchText {
         return out.toString()
     }
 
-    /** Splits on anything that is not a letter or a digit. Apostrophes and hyphens split words. */
+    /**
+     * What the index tokenizer (unicode61) treats as part of a word: letters, all numbers (so also
+     * superscripts, fractions and Roman numerals, which `Character.isLetterOrDigit` leaves out) and
+     * private use. Ranking and highlighting must split text the same way as the index, or a card found
+     * by SQL gets no match place and no snippet.
+     */
+    fun isTokenChar(c: Char): Boolean = when (Character.getType(c).toByte()) {
+        Character.UPPERCASE_LETTER, Character.LOWERCASE_LETTER, Character.TITLECASE_LETTER, Character.MODIFIER_LETTER,
+        Character.OTHER_LETTER, Character.DECIMAL_DIGIT_NUMBER, Character.LETTER_NUMBER, Character.OTHER_NUMBER,
+        Character.PRIVATE_USE,
+        -> true
+        else -> false
+    }
+
+    /** Splits on anything that is not a token character. Apostrophes and hyphens split words. */
     fun tokens(text: String): List<String> {
         val result = mutableListOf<String>()
         var start = -1
         for (i in text.indices) {
-            val word = Character.isLetterOrDigit(text[i])
+            val word = isTokenChar(text[i])
             if (word && start < 0) start = i
             if (!word && start >= 0) {
                 result += text.substring(start, i)
