@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import dev.pfongkye.ideas.R
+import dev.pfongkye.ideas.pdf.voice.ProfileRun
 import dev.pfongkye.ideas.pdf.voice.ReviewAction
 import dev.pfongkye.ideas.pdf.voice.ReviewItem
 import dev.pfongkye.ideas.pdf.voice.ReviewState
@@ -53,6 +54,7 @@ fun VoiceFillReviewSheet(
     onApply: () -> Unit,
     onApplyAll: () -> Unit,
     onCancel: () -> Unit,
+    profile: ProfileRun? = null,
 ) {
     var editing by remember { mutableStateOf<String?>(null) }
     Dialog(onDismissRequest = onCancel, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
@@ -74,6 +76,12 @@ fun VoiceFillReviewSheet(
                         }
                         items(items, key = { it.id }) { item -> ReviewRow(item, onAction, onEdit = { editing = item.id }) }
                     }
+                }
+                if (profile != null && profile.parents.isNotEmpty()) {
+                    Text(stringResource(R.string.vf_review_parents, profile.parents.joinToString(", ")), style = MaterialTheme.typography.bodySmall)
+                }
+                if (profile?.cloudStep == true) {
+                    Text(stringResource(R.string.vf_profile_not_cloud), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                 }
                 Text(stringResource(R.string.vf_review_all_note), style = MaterialTheme.typography.bodySmall)
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, androidx.compose.ui.Alignment.End)) {
@@ -107,14 +115,28 @@ private fun ReviewRow(item: ReviewItem, onAction: (ReviewAction) -> Unit, onEdit
             if (item.flagged) {
                 Text(stringResource(R.string.vf_review_check), style = MaterialTheme.typography.labelMedium, color = colors.error, fontWeight = FontWeight.Bold)
             }
+            val source = item.source
             Text(
-                if (item.quote.isBlank()) stringResource(R.string.vf_review_no_quote) else stringResource(R.string.vf_review_quote, item.quote),
+                when {
+                    source != null -> stringResource(R.string.vf_review_source, source.person, source.field)
+                    item.quote.isBlank() -> stringResource(R.string.vf_review_no_quote)
+                    else -> stringResource(R.string.vf_review_quote, item.quote)
+                },
                 style = MaterialTheme.typography.bodySmall,
             )
+            item.other?.let { other ->
+                Text(
+                    stringResource(if (other.source != null) R.string.vf_review_other_saved else R.string.vf_review_other_spoken, other.value),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
             if (!item.accepted) Text(stringResource(R.string.vf_review_skipped), style = MaterialTheme.typography.labelMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = { onAction(ReviewAction.Toggle(item.id)) }) {
                     Text(stringResource(if (item.accepted) R.string.vf_review_skip else R.string.vf_review_accept))
+                }
+                if (item.other != null) {
+                    TextButton(onClick = { onAction(ReviewAction.UseOther(item.id)) }) { Text(stringResource(R.string.vf_review_use_other)) }
                 }
                 TextButton(onClick = onEdit) { Text(stringResource(R.string.vf_review_edit)) }
             }

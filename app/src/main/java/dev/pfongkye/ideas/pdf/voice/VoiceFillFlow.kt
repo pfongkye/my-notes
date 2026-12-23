@@ -5,7 +5,12 @@ import dev.pfongkye.ideas.ai.FormFiller
 import dev.pfongkye.ideas.ai.FormFillWire
 import dev.pfongkye.ideas.ai.FormFillingReadiness
 import dev.pfongkye.ideas.ai.Provider
+import dev.pfongkye.ideas.ai.ProfileAwareFormFiller
 import dev.pfongkye.ideas.ai.RawFill
+import dev.pfongkye.ideas.profile.PersonType
+import dev.pfongkye.ideas.profile.Profile
+import dev.pfongkye.ideas.profile.ProfileChoice
+import dev.pfongkye.ideas.profile.ProfileMatcher
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -46,6 +51,9 @@ enum class FillFailure {
     TOO_LONG,
     UNREADABLE,
     NOTHING_TO_FILL,
+
+    /** Nothing in the saved details fits this form, or there are no saved details to read. */
+    NO_PROFILE_MATCH,
     READ_FAILED,
     APPLY_FAILED,
     FAILED,
@@ -74,7 +82,8 @@ sealed interface VoiceFillState {
     /** Model calls: [done] of [total] chunks of fields. */
     data class Filling(val done: Int, val total: Int) : VoiceFillState
 
-    data class Review(val review: ReviewState) : VoiceFillState
+    /** [profile] is set when the proposals come from the saved details: the review then offers to swap the adults and to complete by speaking. */
+    data class Review(val review: ReviewState, val profile: ProfileRun? = null) : VoiceFillState
 
     data object Applying : VoiceFillState
 
@@ -83,6 +92,9 @@ sealed interface VoiceFillState {
     /** [retry] is true when the statements and the fields are still held, so the same request can be made again. */
     data class Failed(val failure: FillFailure, val retry: Boolean) : VoiceFillState
 }
+
+/** Who the saved details of a run are about, for the review. Names only, never values: [parents] in the chosen order. */
+data class ProfileRun(val child: String?, val parents: List<String>, val cloudStep: Boolean = false)
 
 /** Remembers that the user saw the first-run notice for sending text to a cloud provider. */
 interface DisclosureStore {
@@ -110,6 +122,9 @@ class VoiceFillFlow(
     private val filler: () -> FormFiller,
     private val apply: suspend (accepted: List<ReviewItem>, targets: List<FillTarget>) -> ApplyReport,
     private val language: () -> String?,
+    /** The saved details, or null when there are none or they cannot be read. Only read by [beginProfile]. */
+    private val profile: suspend () -> Profile? = { null },
+    private val matcher: ProfileMatcher? = null,
 ) {
     private val _state = MutableStateFlow<VoiceFillState>(VoiceFillState.Idle)
     val state: StateFlow<VoiceFillState> = _state
@@ -120,6 +135,13 @@ class VoiceFillFlow(
     private var statements: List<String> = emptyList()
     private var targets: List<FillTarget> = emptyList()
     private var job: Job? = null
+
+    // Saved details of the run: kept in memory only, dropped with the run.
+    private var headings: List<SectionHeading> = emptyList()
+    private var people: Profile? = null
+    private var choice: ProfileChoice? = null
+    private var profileItems: List<ReviewItem> = emptyList()
+    private var profileRun: ProfileRun? = null
 
     init {
         scope.launch {
@@ -139,15 +161,108 @@ class VoiceFillFlow(
     /** The menu entry was chosen. Checks what is needed, then reads the form. Does nothing while a run is open. */
     fun begin() {
         if (isOpen) return
-        when (val ready = readiness()) {
-            FormFillingReadiness.ReadyOnDevice -> prepare()
+        gate(::prepare)
+    }
+
+    /** Checks what the voice step needs, then runs [ready]. Nothing is sent by any of this. */
+    private fun gate(ready: () -> Unit) {
+        when (val state = readiness()) {
+            FormFillingReadiness.ReadyOnDevice -> ready()
             is FormFillingReadiness.ReadyCloud ->
-                if (disclosure.seen(ready.provider)) prepare() else _state.value = VoiceFillState.Disclosure(ready.provider)
+                if (disclosure.seen(state.provider)) ready() else _state.value = VoiceFillState.Disclosure(state.provider)
             FormFillingReadiness.NeedsChoice -> _state.value = VoiceFillState.Choose(FillPrompt.NeedsChoice)
             FormFillingReadiness.ModelMissing -> _state.value = VoiceFillState.Choose(FillPrompt.ModelMissing)
             FormFillingReadiness.PrivacyBlocked -> _state.value = VoiceFillState.Choose(FillPrompt.PrivacyBlocked)
-            is FormFillingReadiness.MissingKey -> _state.value = VoiceFillState.Choose(FillPrompt.MissingKey(ready.provider))
+            is FormFillingReadiness.MissingKey -> _state.value = VoiceFillState.Choose(FillPrompt.MissingKey(state.provider))
         }
+    }
+
+    /**
+     * "Remplir avec mes informations". No model and no network: the labels of the form are compared with the saved details
+     * on the phone ([ProfileMatcher]) and the matches go to the review. The readiness of the voice step does not matter and
+     * nothing is sent anywhere. [chosen] is who the form is for, [ProfileChoice.default] when null.
+     */
+    fun beginProfile(chosen: ProfileChoice? = null) {
+        if (isOpen || matcher == null) return
+        _state.value = VoiceFillState.Preparing
+        job = scope.launch {
+            try {
+                val saved = profile()
+                val found = extract()
+                if (saved == null || found !is ExtractionResult.Found) {
+                    _state.value = when (found) {
+                        ExtractionResult.NoTextLayer -> VoiceFillState.DictationOnly(DictationOnlyReason.SCANNED)
+                        ExtractionResult.NoTargets -> VoiceFillState.DictationOnly(DictationOnlyReason.NO_FIELDS)
+                        else -> VoiceFillState.Failed(FillFailure.NO_PROFILE_MATCH, retry = false)
+                    }
+                    return@launch
+                }
+                targets = found.targets
+                headings = found.headings
+                people = saved
+                choice = chosen ?: ProfileChoice.default(saved)
+                statements = emptyList()
+                val items = matcher.match(targets, headings, saved, choice!!).reviewItems()
+                if (items.isEmpty()) {
+                    _state.value = endRun().let { VoiceFillState.Failed(FillFailure.NO_PROFILE_MATCH, retry = false) }
+                } else {
+                    profileItems = items
+                    profileRun = runOf(saved, choice!!)
+                    _state.value = VoiceFillState.Review(ReviewState(items), profileRun)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.value = endRun().let { VoiceFillState.Failed(FillFailure.READ_FAILED, retry = false) }
+            }
+        }
+    }
+
+    /** "Inverser les parents": the left column and the first adult swap places. What the user ticked is kept. */
+    fun swapParents() {
+        val current = _state.value as? VoiceFillState.Review ?: return
+        val saved = people ?: return
+        val now = choice?.swapped() ?: return
+        val m = matcher ?: return
+        choice = now
+        val before = current.review.items.associateBy { it.id }
+        val items = m.match(targets, headings, saved, now).reviewItems().map { item ->
+            val old = before[item.id]
+            if (old?.other != null) item.copy(other = old.other) else item
+        }
+        profileItems = items
+        profileRun = runOf(saved, now)
+        _state.value = VoiceFillState.Review(ReviewState(items), profileRun)
+    }
+
+    /** "Compléter en parlant": from the review of the saved details to the recording. Spoken values only replace saved ones when the user picks them. */
+    fun speakTheRest() {
+        val current = _state.value as? VoiceFillState.Review ?: return
+        if (current.profile == null) return
+        profileItems = current.review.items
+        gate(::openRecording)
+    }
+
+    private fun runOf(saved: Profile, c: ProfileChoice) = ProfileRun(
+        c.childId?.let { saved.person(it) }?.let(::displayOf),
+        c.parentIds.mapNotNull { saved.person(it) }.map(::displayOf),
+        // The review tells the user that saved details are not used by a cloud step.
+        cloudStep = readiness().let { it is FormFillingReadiness.ReadyCloud || it is FormFillingReadiness.MissingKey || it == FormFillingReadiness.PrivacyBlocked },
+    )
+
+    private fun displayOf(p: dev.pfongkye.ideas.profile.Person) = p.displayName.ifBlank { p.type.name.lowercase().replaceFirstChar { it.uppercase() } }
+
+    /**
+     * What the on-device step may know of the saved details: the names and roles of the people the run is about (`Paul (enfant)`).
+     * No value and no field name. Empty unless the step runs on the device: a cloud provider gets nothing from the saved details.
+     */
+    private fun peopleForStep(): List<String> {
+        if (readiness() != FormFillingReadiness.ReadyOnDevice) return emptyList()
+        val saved = people ?: return emptyList()
+        val c = choice ?: return emptyList()
+        val child = c.childId?.let { saved.person(it) }?.let { displayOf(it) + " (child)" }
+        return listOfNotNull(child) + c.parentIds.mapNotNull { saved.person(it) }
+            .map { displayOf(it) + if (it.type == PersonType.ME) " (me)" else " (adult)" }
     }
 
     fun acceptDisclosure() {
@@ -193,7 +308,11 @@ class VoiceFillFlow(
     fun cancelRecording() {
         val current = _state.value as? VoiceFillState.Listening ?: return
         dictation.cancel()
-        _state.value = if (current.statements.isEmpty()) endRun() else VoiceFillState.Heard(current.statements)
+        _state.value = when {
+            current.statements.isNotEmpty() -> VoiceFillState.Heard(current.statements)
+            profileItems.isNotEmpty() -> VoiceFillState.Review(ReviewState(profileItems), profileRun)
+            else -> endRun()
+        }
     }
 
     /** Another statement, from the list of statements or after a failure that keeps them. */
@@ -213,16 +332,17 @@ class VoiceFillFlow(
         job = scope.launch {
             try {
                 val step = filler()
+                val known = if (step is ProfileAwareFormFiller) peopleForStep() else emptyList()
                 val raw = mutableListOf<RawFill>()
                 chunks.forEachIndexed { i, chunk ->
-                    raw += step.fill(transcript, chunk, language())
+                    raw += if (step is ProfileAwareFormFiller && known.isNotEmpty()) step.fill(transcript, chunk, language(), known) else step.fill(transcript, chunk, language())
                     _state.value = VoiceFillState.Filling(i + 1, chunks.size)
                 }
                 val result = FillValidator.validate(transcript, targets, raw, language())
                 _state.value = if (result.fills.isEmpty()) {
                     VoiceFillState.Failed(FillFailure.NOTHING_TO_FILL, retry = true)
                 } else {
-                    VoiceFillState.Review(ReviewState.of(result.fills))
+                    VoiceFillState.Review(ReviewState.merge(profileItems, ReviewState.of(result.fills).items), profileRun)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -237,7 +357,7 @@ class VoiceFillFlow(
 
     fun review(action: ReviewAction) {
         val current = _state.value as? VoiceFillState.Review ?: return
-        _state.value = VoiceFillState.Review(current.review.reduce(action))
+        _state.value = VoiceFillState.Review(current.review.reduce(action), current.profile)
     }
 
     /** Applies the accepted values. The statements are dropped as soon as the review is applied. */
@@ -256,7 +376,7 @@ class VoiceFillFlow(
             } catch (e: Exception) {
                 _state.value = VoiceFillState.Failed(FillFailure.APPLY_FAILED, retry = false)
             } finally {
-                targets = emptyList()
+                endRun()
             }
         }
     }
@@ -275,6 +395,11 @@ class VoiceFillFlow(
     private fun endRun(): VoiceFillState {
         statements = emptyList()
         targets = emptyList()
+        headings = emptyList()
+        people = null
+        choice = null
+        profileItems = emptyList()
+        profileRun = null
         return VoiceFillState.Idle
     }
 

@@ -659,6 +659,13 @@
     <string name="vf_review_check">To check</string>
     <string name="vf_review_quote">You said: “%1$s”</string>
     <string name="vf_review_no_quote">No matching words found</string>
+    <string name="vf_review_source">My details › %1$s › %2$s</string>
+    <string name="vf_review_other_saved">My details say: %1$s</string>
+    <string name="vf_review_other_spoken">You said: %1$s</string>
+    <string name="vf_review_use_other">Use this one</string>
+    <string name="vf_review_parents">Parents, in this order: %1$s</string>
+    <string name="vf_profile_not_cloud">Your saved details are not used with a cloud provider</string>
+    <string name="vf_err_profile_nothing">Nothing in your saved details fits this form.</string>
     <string name="vf_review_accept">Accept</string>
     <string name="vf_review_skip">Skip</string>
     <string name="vf_review_skipped">Skipped</string>

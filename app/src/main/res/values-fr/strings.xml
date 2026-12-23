@@ -656,6 +656,13 @@
     <string name="vf_review_check">À vérifier</string>
     <string name="vf_review_quote">Vous avez dit : « %1$s »</string>
     <string name="vf_review_no_quote">Aucun mot correspondant trouvé</string>
+    <string name="vf_review_source">Mes informations › %1$s › %2$s</string>
+    <string name="vf_review_other_saved">Mes informations indiquent : %1$s</string>
+    <string name="vf_review_other_spoken">Vous avez dit : %1$s</string>
+    <string name="vf_review_use_other">Utiliser celle-ci</string>
+    <string name="vf_review_parents">Parents, dans cet ordre : %1$s</string>
+    <string name="vf_profile_not_cloud">Vos informations enregistrées ne sont pas utilisées avec un fournisseur cloud</string>
+    <string name="vf_err_profile_nothing">Rien dans vos informations enregistrées ne correspond à ce formulaire.</string>
     <string name="vf_review_accept">Accepter</string>
     <string name="vf_review_skip">Ignorer</string>
     <string name="vf_review_skipped">Ignoré</string>

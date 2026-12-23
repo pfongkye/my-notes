@@ -211,7 +211,21 @@ class PdfEditorViewModel(
         filler = container::formFiller,
         apply = ::applyVoiceFill,
         language = { container.settings.speechLanguageTag },
+        profile = {
+            withContext(Dispatchers.IO) { (container.profileStore.load() as? dev.pfongkye.ideas.profile.ProfileLoad.Loaded)?.profile?.takeIf { it.people.isNotEmpty() } }
+        },
+        matcher = dev.pfongkye.ideas.profile.ProfileMatcher(
+            dev.pfongkye.ideas.profile.StandardFields.load(application),
+            english = java.util.Locale.getDefault().language == "en",
+        ),
     )
+
+    /** "Remplir avec mes informations": no model, no network. The review follows, then [VoiceFillFlow.speakTheRest] if wanted. */
+    fun beginProfileFill(choice: dev.pfongkye.ideas.profile.ProfileChoice? = null) {
+        if (session == null) return
+        tool = PdfTool.SELECT
+        voiceFill.beginProfile(choice)
+    }
 
     /** The menu entry. Not while a voice note is being recorded: the microphone is taken. */
     fun beginVoiceFill() {
