@@ -52,10 +52,13 @@ data class FillTarget(
     val fieldIndex: Int? = null,
 )
 
+/** A line of the page that looks like a section title (`1 - ENFANT`, `RESPONSABLES`). [top] is in displayed page points. Only used to tell whose details a label asks for. */
+data class SectionHeading(val page: Int, val top: Float, val text: String)
+
 /** What reading a document for targets found. */
 sealed interface ExtractionResult {
     /** [positioned] is false when no target has a rectangle, so a flat form can only be filled by a text item the user places. */
-    data class Found(val targets: List<FillTarget>, val positioned: Boolean) : ExtractionResult
+    data class Found(val targets: List<FillTarget>, val positioned: Boolean, val headings: List<SectionHeading> = emptyList()) : ExtractionResult
 
     /** No form fields and no text: a scan. The UI stays with dictating into text items and says why. */
     data object NoTextLayer : ExtractionResult

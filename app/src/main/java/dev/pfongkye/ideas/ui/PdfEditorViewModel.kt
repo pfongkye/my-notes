@@ -72,6 +72,16 @@ enum class SignatureScreen { NONE, CHOOSER, PAD, MANAGER }
  */
 enum class PdfTool { SELECT, TEXT, DATE, TICK, CROSS, SIGNATURE, PEN, DICTATE }
 
+/** The people offered by "Pour qui ?" and the order proposed. Names and roles only. */
+class ProfileWho(val people: List<dev.pfongkye.ideas.profile.PersonLine>, val initial: List<String>)
+
+internal fun personTypeLabel(type: dev.pfongkye.ideas.profile.PersonType) = when (type) {
+    dev.pfongkye.ideas.profile.PersonType.ME -> R.string.profile_type_me
+    dev.pfongkye.ideas.profile.PersonType.PARTNER -> R.string.profile_type_partner
+    dev.pfongkye.ideas.profile.PersonType.CHILD -> R.string.profile_type_child
+    dev.pfongkye.ideas.profile.PersonType.OTHER -> R.string.profile_type_other
+}
+
 /** State of the editor of one PDF. The session is created off the main thread. */
 class PdfEditorViewModel(
     application: Application,
@@ -211,7 +221,61 @@ class PdfEditorViewModel(
         filler = container::formFiller,
         apply = ::applyVoiceFill,
         language = { container.settings.speechLanguageTag },
+        profile = {
+            // The lock gate must be open (see requestProfileFill): a closed gate reads nothing.
+            if (!container.profileLock.isOpen()) null else withContext(Dispatchers.IO) { (container.profileStore.load() as? dev.pfongkye.ideas.profile.ProfileLoad.Loaded)?.profile?.takeIf { it.people.isNotEmpty() } }
+        },
+        matcher = dev.pfongkye.ideas.profile.ProfileMatcher(
+            dev.pfongkye.ideas.profile.StandardFields.load(application),
+            english = java.util.Locale.getDefault().language == "en",
+        ),
     )
+
+    /** "Pour qui ?" is open: the people of the saved details (names and roles) and the order proposed. */
+    var profileWho by mutableStateOf<ProfileWho?>(null)
+        private set
+
+    /**
+     * The entry "Remplir avec mes informations". Asks for the lock first when it is on, then opens "Pour qui ?" with the
+     * people of the saved details. Not while a voice note is being recorded: the microphone is taken.
+     */
+    fun requestProfileFill(auth: dev.pfongkye.ideas.profile.ProfileAuthenticator) {
+        if (session == null || voiceFill.state.value != dev.pfongkye.ideas.pdf.voice.VoiceFillState.Idle) return
+        viewModelScope.launch {
+            if (container.profileLock.ensureOpen(auth) != dev.pfongkye.ideas.profile.AuthResult.OK) {
+                status = R.string.profile_locked_status
+                return@launch
+            }
+            val saved = withContext(Dispatchers.IO) { (container.profileStore.load() as? dev.pfongkye.ideas.profile.ProfileLoad.Loaded)?.profile }
+                ?: dev.pfongkye.ideas.profile.Profile.EMPTY
+            val fallback = { type: dev.pfongkye.ideas.profile.PersonType -> getApplication<Application>().getString(personTypeLabel(type)) }
+            val selection = dev.pfongkye.ideas.profile.WhoSelection.default(saved, fallback)
+            profileWho = ProfileWho(selection.people, selection.order)
+        }
+    }
+
+    /** "Remplir le formulaire" in "Pour qui ?": asks for the lock again if the short window has run out, then starts. */
+    fun chooseProfile(choice: dev.pfongkye.ideas.profile.ProfileChoice, auth: dev.pfongkye.ideas.profile.ProfileAuthenticator) {
+        viewModelScope.launch {
+            if (container.profileLock.ensureOpen(auth) != dev.pfongkye.ideas.profile.AuthResult.OK) {
+                status = R.string.profile_locked_status
+                return@launch
+            }
+            profileWho = null
+            beginProfileFill(choice)
+        }
+    }
+
+    fun cancelProfileChoice() {
+        profileWho = null
+    }
+
+    /** "Remplir avec mes informations": no model, no network. The review follows, then [VoiceFillFlow.speakTheRest] if wanted. */
+    fun beginProfileFill(choice: dev.pfongkye.ideas.profile.ProfileChoice? = null) {
+        if (session == null) return
+        tool = PdfTool.SELECT
+        voiceFill.beginProfile(choice)
+    }
 
     /** The menu entry. Not while a voice note is being recorded: the microphone is taken. */
     fun beginVoiceFill() {

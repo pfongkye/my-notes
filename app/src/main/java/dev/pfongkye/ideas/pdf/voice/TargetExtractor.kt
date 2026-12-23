@@ -28,7 +28,9 @@ object TargetExtractor {
     private const val MARGIN = 24f
     private const val MIN_VALUE_WIDTH = 24f
     private const val MAX_LABEL_CHARS = 60
-    private const val MAX_LABEL_WORDS = 8
+    private const val MAX_LABEL_WORDS = 10
+    private const val MAX_HEADING_CHARS = 50
+    private val NUMBERED_TITLE = Regex("""^\d+\s*[-–.)]\s*\p{L}""")
 
     /** Labels searched for when the text layer gave nothing, which is a last resort. Capital letters and accents are ignored. */
     val COMMON_LABELS = listOf(
@@ -65,7 +67,10 @@ object TargetExtractor {
 
     fun extract(pages: List<PageInput>): ExtractionResult {
         val targets = pages.flatMap { forPage(it) }
-        if (targets.isNotEmpty()) return ExtractionResult.Found(targets, positioned = targets.any { it.rect != null })
+        if (targets.isNotEmpty()) {
+            val headings = pages.flatMap { headingsOf(it.page, LineBuilder.build(it.runs, it.size)) }
+            return ExtractionResult.Found(targets, positioned = targets.any { it.rect != null }, headings = headings)
+        }
         val anyText = pages.any { p -> p.runs.any { it.text.isNotBlank() } }
         return if (anyText) ExtractionResult.NoTargets else ExtractionResult.NoTextLayer
     }
@@ -82,6 +87,17 @@ object TargetExtractor {
             if (list.all { it.rect != null }) list.sortedWith(compareBy({ (it.labelRect ?: it.rect)!!.top.toInt() / 6 }, { (it.labelRect ?: it.rect)!!.left })) else list
         }
         return all.mapIndexed { i, t -> t.copy(id = "p${input.page + 1}t${i + 1}") }
+    }
+
+    /** Short lines of capitals, or numbered (`1 - ENFANT`), with no separator and no box: section titles. */
+    internal fun headingsOf(page: Int, lines: List<TextLine>): List<SectionHeading> = lines.mapNotNull { line ->
+        val text = line.text.trim()
+        val letters = text.filter { it.isLetter() }
+        val shouted = letters.length >= 3 && letters.all { it.isUpperCase() }
+        val numbered = NUMBERED_TITLE.containsMatchIn(text)
+        if (text.length > MAX_HEADING_CHARS || letters.length < 3 || !(shouted || numbered)) return@mapNotNull null
+        if (SEPARATOR.containsMatchIn(text) || BOX.containsMatchIn(text)) return@mapNotNull null
+        line.rect(0, line.text.length)?.let { SectionHeading(page, it.top, text) }
     }
 
     private fun sameSpot(field: FillTarget, text: FillTarget): Boolean {

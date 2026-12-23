@@ -46,6 +46,8 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.pfongkye.ideas.ai.ProcessingMode
 import dev.pfongkye.ideas.ai.Provider
@@ -1145,7 +1147,8 @@ class ScreenshotTest {
      * The dialogs of "Remplir en parlant", each captured on its own (a dialog is a separate window) in English and French,
      * at 360 dp wide with the font at 1.3, then in landscape (800 by 360 dp) with the same font.
      */
-    private fun vfDialog(name: String, content: @Composable () -> Unit) {
+    /** [landscapeScrollTo]: the index of the list item to scroll to in landscape, where the sheet shows only a few lines. */
+    private fun vfDialog(name: String, landscapeScrollTo: Int? = null, content: @Composable () -> Unit) {
         assumeTrue(System.getProperty("screenshots") == "true")
         val dir = File(System.getProperty("screenshotDir")!!).apply { mkdirs() }
         for ((suffix, qualifier) in listOf("" to "w360dp-h780dp", "-landscape" to "w800dp-h360dp")) {
@@ -1156,6 +1159,9 @@ class ScreenshotTest {
                         val density = LocalDensity.current
                         CompositionLocalProvider(LocalDensity provides Density(density.density, 1.3f)) { content() }
                     }
+                }
+                if (suffix.isNotEmpty() && landscapeScrollTo != null) {
+                    compose.onNode(androidx.compose.ui.test.hasScrollAction()).performScrollToIndex(landscapeScrollTo)
                 }
                 compose.onNode(isDialog()).captureRoboImage(File(dir, "$name$suffix-font1.3-$lang.png").path)
             }
@@ -1384,5 +1390,177 @@ class ScreenshotTest {
             }
             compose.onNode(isDialog()).captureRoboImage(File(dir, "backup-restore-confirm-$lang.png").path)
         }
+    }
+    // ---- "Mes informations" (saved details). Invented names and values only. ----
+
+    private val profileFields by lazy { dev.pfongkye.ideas.profile.StandardFields.load(RuntimeEnvironment.getApplication()) }
+    private val profilePeople = dev.pfongkye.ideas.profile.Profile(
+        listOf(
+            dev.pfongkye.ideas.profile.Person(
+                "me", dev.pfongkye.ideas.profile.PersonType.ME, "Camille",
+                mapOf(
+                    "last_name" to "Durand", "first_name" to "Camille", "birth_date" to "1986-04-12", "address" to "12 rue des Lilas",
+                    "postal_code" to "69007", "city" to "Lyon", "phone" to "0612345678", "email" to "camille.durand@example.org",
+                    "social_security" to "2 86 04 69 123 456 78", "profession" to "Infirmière",
+                ),
+            ),
+            dev.pfongkye.ideas.profile.Person(
+                "partner", dev.pfongkye.ideas.profile.PersonType.PARTNER, "Alex",
+                mapOf("last_name" to "Martin", "first_name" to "Alex", "phone" to "0698765432", "address" to "12 rue des Lilas", "postal_code" to "69007", "city" to "Lyon"),
+            ),
+            dev.pfongkye.ideas.profile.Person(
+                "child", dev.pfongkye.ideas.profile.PersonType.CHILD, "Léa",
+                mapOf(
+                    "last_name" to "Durand", "first_name" to "Léa", "birth_date" to "2016-05-03", "address" to "12 rue des Lilas",
+                    "postal_code" to "69007", "city" to "Lyon", "school" to "École des Tilleuls", "class" to "CM1",
+                ),
+                listOf(dev.pfongkye.ideas.profile.CustomField("Numéro de badge cantine", "B-2041")),
+            ),
+        ),
+    )
+    private val profileReady = dev.pfongkye.ideas.profile.ProfileUi(dev.pfongkye.ideas.profile.ProfilePhase.READY, profilePeople)
+
+    @Test
+    fun profilePeopleList() = shootScaled("profile-people-font1.3", 1.3f, height = 860) {
+        ProfileScreen(profileReady, profileFields, ProfileActions())
+    }
+
+    @Test
+    fun profilePeopleListLandscape() = shootLandscape("profile-people-landscape-font1.3", 1.3f) {
+        ProfileScreen(profileReady.copy(lockEnabled = true), profileFields, ProfileActions())
+    }
+
+    @Test
+    fun profilePersonEditor() = shootScaled("profile-editor-font1.3", 1.3f, height = 1960) {
+        ProfileScreen(profileReady.copy(openPersonId = "me"), profileFields, ProfileActions())
+    }
+
+    @Test
+    fun profilePersonEditorWarnings() = shootScaled("profile-editor-warnings-font1.3", 1.3f, height = 1100) {
+        val odd = profilePeople.person("me")!!.let { it.copy(fields = it.fields + ("postal_code" to "690") + ("phone" to "061234") + ("email" to "camille@") ) }
+        ProfileScreen(profileReady.copy(profile = profilePeople.upsert(odd), openPersonId = "me"), profileFields, ProfileActions())
+    }
+
+    @Test
+    fun profileLocked() = shootScaled("profile-locked-font1.3", 1.3f, height = 800) {
+        ProfileScreen(dev.pfongkye.ideas.profile.ProfileUi(dev.pfongkye.ideas.profile.ProfilePhase.LOCKED, lockEnabled = true), profileFields, ProfileActions())
+    }
+
+    @Test fun profileDeleteAllConfirmEn() = profileDeleteAll("en")
+    @Test fun profileDeleteAllConfirmFr() = profileDeleteAll("fr")
+    private fun profileDeleteAll(lang: String) {
+        assumeTrue(System.getProperty("screenshots") == "true")
+        val dir = File(System.getProperty("screenshotDir")!!).apply { mkdirs() }
+        run {
+            RuntimeEnvironment.setQualifiers("+$lang-w360dp-h780dp")
+            compose.setContent {
+                IdeasTheme {
+                    val density = LocalDensity.current
+                    CompositionLocalProvider(LocalDensity provides Density(density.density, 1.3f)) {
+                        ProfileScreen(profileReady, profileFields, ProfileActions())
+                    }
+                }
+            }
+            val label = if (lang == "en") "Delete all my details" else "Supprimer toutes mes informations"
+            compose.onNode(androidx.compose.ui.test.hasScrollAction()).performScrollToNode(androidx.compose.ui.test.hasText(label))
+            compose.onNodeWithText(label).performClick()
+            compose.onNode(isDialog()).captureRoboImage(File(dir, "profile-delete-all-confirm-font1.3-$lang.png").path)
+        }
+    }
+
+    private val profileLines = listOf(
+        dev.pfongkye.ideas.profile.PersonLine("child", "Léa", dev.pfongkye.ideas.profile.PersonType.CHILD),
+        dev.pfongkye.ideas.profile.PersonLine("me", "Camille", dev.pfongkye.ideas.profile.PersonType.ME),
+        dev.pfongkye.ideas.profile.PersonLine("partner", "Alex", dev.pfongkye.ideas.profile.PersonType.PARTNER),
+        dev.pfongkye.ideas.profile.PersonLine("other", "Jeanne", dev.pfongkye.ideas.profile.PersonType.OTHER),
+    )
+
+    @Test
+    fun profileWhoSeveral() = vfDialog("profile-who") {
+        ProfileWhoDialog(profileLines, listOf("child", "me", "partner"), {}, {}, {})
+    }
+
+    private fun profileReview(): ReviewState {
+        val src = { person: String, en: String, fr: String -> dev.pfongkye.ideas.pdf.voice.ProfileSource(person, if (java.util.Locale.getDefault().language == "fr") fr else en) }
+        fun item(id: String, page: Int, label: String, value: String, source: dev.pfongkye.ideas.pdf.voice.ProfileSource, weak: Boolean = false) =
+            dev.pfongkye.ideas.pdf.voice.ReviewItem(FillTarget(id, page, TargetKind.TEXT, label), value, null, "", weak, !weak, source)
+        return ReviewState(
+            listOf(
+                item("p1t1", 0, "NOM de l'enfant", "Durand", src("Léa", "Last name", "Nom")),
+                item("p1t2", 0, "Date de naissance", "03/05/2016", src("Léa", "Date of birth", "Date de naissance")),
+                item("p1t3", 0, "Allergies", "NON", src("Léa", "Allergies", "Allergies"), weak = true),
+                item("p1t4", 0, "Responsable 1 : Téléphone", "06 98 76 54 32", src("Alex", "Mobile phone", "Téléphone portable")),
+                item("p1t5", 0, "Responsable 2 : Téléphone", "06 12 34 56 78", src("Camille", "Mobile phone", "Téléphone portable")),
+                item("p1t6", 0, "Médecin traitant", "Dr Morel", src("Léa", "Family doctor", "Médecin traitant"), weak = true),
+            ),
+        )
+    }
+
+    @Test
+    fun profileReviewSwapped() = vfDialog("profile-review-swapped") {
+        VoiceFillHost(
+            dev.pfongkye.ideas.pdf.voice.VoiceFillState.Review(profileReview(), dev.pfongkye.ideas.pdf.voice.ProfileRun("Léa", listOf("Alex", "Camille"))),
+            dev.pfongkye.ideas.pdf.voice.DictationState.Idle, vfNoActions,
+        )
+    }
+
+    @Test
+    fun profileReviewCloudNotUsed() = vfDialog("profile-review-cloud-not-used") {
+        VoiceFillHost(
+            dev.pfongkye.ideas.pdf.voice.VoiceFillState.Review(profileReview(), dev.pfongkye.ideas.pdf.voice.ProfileRun("Léa", listOf("Camille", "Alex"), cloudStep = true)),
+            dev.pfongkye.ideas.pdf.voice.DictationState.Idle, vfNoActions,
+        )
+    }
+
+    /** A review where the saved details and the voice disagree on two fields: the saved values are selected, or the spoken one is chosen. */
+    private fun profileConflictReview(spokenChosen: Boolean): ReviewState {
+        val fr = java.util.Locale.getDefault().language == "fr"
+        val saved = ReviewState.merge(
+            listOf(
+                dev.pfongkye.ideas.pdf.voice.ReviewItem(
+                    FillTarget("p1t1", 0, TargetKind.TEXT, "Date de naissance"), "03/05/2016", null, "", false, true,
+                    dev.pfongkye.ideas.pdf.voice.ProfileSource("Léa", if (fr) "Date de naissance" else "Date of birth"),
+                ),
+                dev.pfongkye.ideas.pdf.voice.ReviewItem(
+                    FillTarget("p1t2", 0, TargetKind.TEXT, "Médecin traitant"), "Dr Morel", null, "", true, false,
+                    dev.pfongkye.ideas.pdf.voice.ProfileSource("Léa", if (fr) "Médecin traitant" else "Family doctor"),
+                ),
+            ),
+            listOf(
+                dev.pfongkye.ideas.pdf.voice.ReviewItem(FillTarget("p1t1", 0, TargetKind.TEXT, "Date de naissance"), "13/05/2016", null, if (fr) "née le treize mai 2016" else "born on May 13th 2016", false, true),
+                dev.pfongkye.ideas.pdf.voice.ReviewItem(FillTarget("p1t2", 0, TargetKind.TEXT, "Médecin traitant"), "Dr Moreau", null, "Dr Moreau", false, true),
+            ),
+        )
+        return if (spokenChosen) saved.reduce(dev.pfongkye.ideas.pdf.voice.ReviewAction.Choose("p1t1", dev.pfongkye.ideas.pdf.voice.ReviewPick.SPOKEN)) else saved
+    }
+
+    @Test
+    fun profileReviewConflictSavedSelected() = vfDialog("profile-review-conflict-saved", landscapeScrollTo = 2) {
+        VoiceFillHost(
+            dev.pfongkye.ideas.pdf.voice.VoiceFillState.Review(profileConflictReview(false), dev.pfongkye.ideas.pdf.voice.ProfileRun("Léa", listOf("Alex"))),
+            dev.pfongkye.ideas.pdf.voice.DictationState.Idle, vfNoActions,
+        )
+    }
+
+    @Test
+    fun profileReviewConflictSpokenChosen() = vfDialog("profile-review-conflict-spoken", landscapeScrollTo = 2) {
+        VoiceFillHost(
+            dev.pfongkye.ideas.pdf.voice.VoiceFillState.Review(profileConflictReview(true), dev.pfongkye.ideas.pdf.voice.ProfileRun("Léa", listOf("Alex"))),
+            dev.pfongkye.ideas.pdf.voice.DictationState.Idle, vfNoActions,
+        )
+    }
+
+    @Test
+    fun profileFillEntryRailLandscape() = shootLandscape("profile-fill-entry-rail-landscape-font1.3", 1.3f) {
+        PdfEditorContent(
+            EditorUi(pdfUxTitle, pdfSizes, fields = pdfFields, support = pdfUxFields, showHint = false),
+            EditorActions(render = pdfRender),
+        )
+    }
+
+    @Test
+    fun profilePdfHomeEntry() = shootScaled("profile-pdf-home-entry-font1.3", 1.3f, height = 800) {
+        val thumb = picture("pdf-thumb", Color.rgb(235, 235, 235))
+        PdfHomeScreen(PdfHomeState(pdfDocs, 4_200_000), thumbnail = { thumb })
     }
 }

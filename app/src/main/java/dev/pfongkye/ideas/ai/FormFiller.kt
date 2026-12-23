@@ -25,6 +25,15 @@ interface FormFiller {
     suspend fun fill(transcript: String, targets: List<FillTarget>, language: String?): List<RawFill>
 }
 
+/**
+ * A [FormFiller] that runs on the device and may also be told who the saved details of the user are about. Only
+ * [people] reaches the model: names and roles such as `Paul (child)`, no value and no field name. A cloud filler does not
+ * implement this, so the saved details cannot reach a provider through this path.
+ */
+interface ProfileAwareFormFiller : FormFiller {
+    suspend fun fill(transcript: String, targets: List<FillTarget>, language: String?, people: List<String>): List<RawFill>
+}
+
 /** The text a model reads and the JSON it must answer with. Pure. */
 object FormFillWire {
     /** At most this many targets in one call, from one page. */

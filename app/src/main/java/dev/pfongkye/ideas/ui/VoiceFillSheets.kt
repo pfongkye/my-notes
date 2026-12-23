@@ -49,6 +49,8 @@ class VoiceFillActions(
     val onChooseProvider: () -> Unit = {},
     val onDictate: () -> Unit = {},
     val onUndo: () -> Unit = {},
+    val onSwapParents: () -> Unit = {},
+    val onSpeakTheRest: () -> Unit = {},
 )
 
 /** The text of a failure, in the language of the app. */
@@ -61,6 +63,7 @@ fun fillFailureText(failure: FillFailure): Int = when (failure) {
     FillFailure.TOO_LONG -> R.string.vf_err_too_long
     FillFailure.UNREADABLE -> R.string.vf_err_unreadable
     FillFailure.NOTHING_TO_FILL -> R.string.vf_err_nothing
+    FillFailure.NO_PROFILE_MATCH -> R.string.vf_err_profile_nothing
     FillFailure.READ_FAILED -> R.string.vf_err_read
     FillFailure.APPLY_FAILED -> R.string.vf_err_apply
     FillFailure.FAILED -> R.string.vf_err_failed
@@ -142,7 +145,10 @@ fun VoiceFillHost(
         ) {
             TextButton(onClick = actions.onCancel) { Text(stringResource(R.string.action_cancel)) }
         }
-        is VoiceFillState.Review -> VoiceFillReviewSheet(state.review, actions.onReview, actions.onApply, actions.onApplyAll, actions.onCancel)
+        is VoiceFillState.Review -> VoiceFillReviewSheet(
+            state.review, actions.onReview, actions.onApply, actions.onApplyAll, actions.onCancel, state.profile,
+            onSwapParents = actions.onSwapParents, onSpeakTheRest = actions.onSpeakTheRest,
+        )
         VoiceFillState.Applying -> FillDialog(stringResource(R.string.vf_entry), onDismiss = {}, body = { Progress(stringResource(R.string.vf_applying)) }) {}
         is VoiceFillState.Done -> FillDialog(stringResource(R.string.vf_done_title), actions.onCancel, body = { ResultBody(state.report) }) {
             if (state.report.overlayItems > 0) OutlinedButton(onClick = actions.onUndo) { Text(stringResource(R.string.vf_done_undo)) }

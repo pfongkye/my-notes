@@ -127,6 +127,19 @@ class AppContainer(app: Application) {
     val cards = CardRepository(database, database.cardDao(), queue = scheduler, modelId = { embeddingModelId() })
     val search = SearchRepository(database, database.searchDao(), app.filesDir)
 
+    /**
+     * Saved personal details for forms. Encrypted, in `noBackupFilesDir/profile`, a sibling of the PDF folder:
+     * outside Room, never in a backup and never sent to a cloud provider.
+     */
+    val profileStore = dev.pfongkye.ideas.profile.ProfileStore(
+        File(app.noBackupFilesDir, dev.pfongkye.ideas.profile.ProfileStore.FOLDER),
+        dev.pfongkye.ideas.profile.KeystoreProfileCrypto(),
+    )
+
+    /** The optional lock of the saved details (device code or biometrics), and the catalogue of standard fields. */
+    val profileLock = dev.pfongkye.ideas.profile.ProfileLockGate(dev.pfongkye.ideas.profile.PrefsProfileLockSetting(app))
+    val standardFields by lazy { dev.pfongkye.ideas.profile.StandardFields.load(app) }
+
     /** PDFs of the forms module. In the no-backup folder like the models: they are never uploaded. */
     val pdfStore = PdfStore(File(app.noBackupFilesDir, "pdf"))
 

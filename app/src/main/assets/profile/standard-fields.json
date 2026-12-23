@@ -1,0 +1,660 @@
+{
+ "version": 1,
+ "fields": [
+  {
+   "key": "last_name",
+   "labelFr": "Nom",
+   "labelEn": "Last name",
+   "section": "Identité",
+   "kind": "name",
+   "synonyms": [
+    "nom",
+    "nom de famille",
+    "nom patronymique",
+    "surname",
+    "family name",
+    "last name",
+    "lastname"
+   ],
+   "formatHint": "Majuscules acceptées"
+  },
+  {
+   "key": "maiden_name",
+   "labelFr": "Nom de naissance",
+   "labelEn": "Birth name",
+   "section": "Identité",
+   "kind": "name",
+   "synonyms": [
+    "nom de jeune fille",
+    "nom d'usage",
+    "nom de naissance",
+    "maiden name"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "first_name",
+   "labelFr": "Prénom",
+   "labelEn": "First name",
+   "section": "Identité",
+   "kind": "name",
+   "synonyms": [
+    "prénom",
+    "prénoms",
+    "given name",
+    "first name",
+    "firstname"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "birth_date",
+   "labelFr": "Date de naissance",
+   "labelEn": "Date of birth",
+   "section": "Identité",
+   "kind": "date",
+   "synonyms": [
+    "né(e) le",
+    "né le",
+    "née le",
+    "date de naissance",
+    "date naissance",
+    "naissance",
+    "birth date",
+    "date of birth",
+    "dob",
+    "birthday"
+   ],
+   "formatHint": "JJ/MM/AAAA"
+  },
+  {
+   "key": "birth_place",
+   "labelFr": "Lieu de naissance",
+   "labelEn": "Place of birth",
+   "section": "Identité",
+   "kind": "text",
+   "synonyms": [
+    "né(e) à",
+    "né à",
+    "née à",
+    "lieu de naissance",
+    "commune de naissance",
+    "ville de naissance",
+    "birth place",
+    "place of birth"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "birth_country",
+   "labelFr": "Pays de naissance",
+   "labelEn": "Country of birth",
+   "section": "Identité",
+   "kind": "text",
+   "synonyms": [
+    "pays de naissance",
+    "né(e) en",
+    "country of birth"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "nationality",
+   "labelFr": "Nationalité",
+   "labelEn": "Nationality",
+   "section": "Identité",
+   "kind": "text",
+   "synonyms": [
+    "nationalité",
+    "nationality"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "gender",
+   "labelFr": "Sexe",
+   "labelEn": "Sex",
+   "section": "Identité",
+   "kind": "text",
+   "synonyms": [
+    "sexe",
+    "genre",
+    "civilité",
+    "sex",
+    "gender"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "address",
+   "labelFr": "Adresse",
+   "labelEn": "Address",
+   "section": "Contact",
+   "kind": "text",
+   "synonyms": [
+    "adresse",
+    "adresse postale",
+    "adresse domicile",
+    "adresse du domicile",
+    "adresse personnelle",
+    "rue",
+    "domicile",
+    "street",
+    "address",
+    "home address"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "postal_code",
+   "labelFr": "Code postal",
+   "labelEn": "Postal code",
+   "section": "Contact",
+   "kind": "postal_code",
+   "synonyms": [
+    "code postal",
+    "cp",
+    "zip",
+    "zip code",
+    "postal code"
+   ],
+   "formatHint": "5 chiffres"
+  },
+  {
+   "key": "city",
+   "labelFr": "Ville",
+   "labelEn": "City",
+   "section": "Contact",
+   "kind": "text",
+   "synonyms": [
+    "ville",
+    "commune",
+    "localité",
+    "city",
+    "town"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "phone",
+   "labelFr": "Téléphone portable",
+   "labelEn": "Mobile phone",
+   "section": "Contact",
+   "kind": "phone",
+   "synonyms": [
+    "téléphone",
+    "tél",
+    "tel",
+    "téléphone portable",
+    "tél portable",
+    "portable",
+    "mobile",
+    "téléphone mobile",
+    "tél mobile",
+    "gsm",
+    "numéro de téléphone",
+    "phone",
+    "cell phone",
+    "mobile phone"
+   ],
+   "formatHint": "06 12 34 56 78"
+  },
+  {
+   "key": "home_phone",
+   "labelFr": "Téléphone domicile",
+   "labelEn": "Home phone",
+   "section": "Contact",
+   "kind": "phone",
+   "synonyms": [
+    "téléphone domicile",
+    "tél domicile",
+    "téléphone fixe",
+    "tél fixe",
+    "fixe",
+    "home phone",
+    "landline"
+   ],
+   "formatHint": "06 12 34 56 78"
+  },
+  {
+   "key": "work_phone",
+   "labelFr": "Téléphone professionnel",
+   "labelEn": "Work phone",
+   "section": "Contact",
+   "kind": "phone",
+   "synonyms": [
+    "téléphone professionnel",
+    "tél professionnel",
+    "tél travail",
+    "téléphone travail",
+    "tél bureau",
+    "téléphone bureau",
+    "work phone",
+    "office phone"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "email",
+   "labelFr": "Courriel",
+   "labelEn": "Email",
+   "section": "Contact",
+   "kind": "email",
+   "synonyms": [
+    "email",
+    "e-mail",
+    "mail",
+    "courriel",
+    "adresse électronique",
+    "adresse mail",
+    "adresse email",
+    "adresse e-mail",
+    "email address"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "school",
+   "labelFr": "École",
+   "labelEn": "School",
+   "section": "École",
+   "kind": "text",
+   "synonyms": [
+    "école",
+    "établissement",
+    "établissement scolaire",
+    "nom de l'école",
+    "nom de l'établissement",
+    "school"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "class",
+   "labelFr": "Classe",
+   "labelEn": "Class",
+   "section": "École",
+   "kind": "text",
+   "synonyms": [
+    "classe",
+    "niveau",
+    "niveau scolaire",
+    "grade",
+    "class"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "teacher",
+   "labelFr": "Enseignant",
+   "labelEn": "Teacher",
+   "section": "École",
+   "kind": "text",
+   "synonyms": [
+    "enseignant",
+    "enseignante",
+    "professeur",
+    "professeur des écoles",
+    "maître",
+    "maîtresse",
+    "instituteur",
+    "institutrice",
+    "nom de l'enseignant",
+    "nom du professeur",
+    "teacher"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "school_year",
+   "labelFr": "Année scolaire",
+   "labelEn": "School year",
+   "section": "École",
+   "kind": "text",
+   "synonyms": [
+    "année scolaire",
+    "année"
+   ],
+   "formatHint": "2025-2026"
+  },
+  {
+   "key": "canteen",
+   "labelFr": "Cantine",
+   "labelEn": "Canteen",
+   "section": "École",
+   "kind": "text",
+   "synonyms": [
+    "cantine",
+    "restauration scolaire",
+    "canteen",
+    "school lunch"
+   ],
+   "formatHint": "Oui, Non ou jours"
+  },
+  {
+   "key": "after_school",
+   "labelFr": "Périscolaire",
+   "labelEn": "After-school care",
+   "section": "École",
+   "kind": "text",
+   "synonyms": [
+    "périscolaire",
+    "garderie",
+    "accueil périscolaire",
+    "étude",
+    "centre de loisirs",
+    "after school",
+    "after-school"
+   ],
+   "formatHint": "Oui, Non ou jours"
+  },
+  {
+   "key": "social_security",
+   "labelFr": "Numéro de sécurité sociale",
+   "labelEn": "Social security number",
+   "section": "Santé",
+   "kind": "social_security",
+   "synonyms": [
+    "sécurité sociale",
+    "numéro de sécurité sociale",
+    "numéro sécurité sociale",
+    "n° sécu",
+    "sécu",
+    "nir",
+    "numéro d'assuré",
+    "n° ss",
+    "n° d'assuré",
+    "social security number"
+   ],
+   "formatHint": "15 chiffres"
+  },
+  {
+   "key": "social_security_regime",
+   "labelFr": "Régime de sécurité sociale",
+   "labelEn": "Social security scheme",
+   "section": "Santé",
+   "kind": "text",
+   "synonyms": [
+    "régime sécurité sociale",
+    "régime de sécurité sociale",
+    "régime",
+    "régime social",
+    "social security scheme"
+   ],
+   "formatHint": "Général, Maritime, MSA ou Autres"
+  },
+  {
+   "key": "health_insurance",
+   "labelFr": "Mutuelle (nom)",
+   "labelEn": "Health insurance (name)",
+   "section": "Santé",
+   "kind": "text",
+   "synonyms": [
+    "mutuelle",
+    "nom de la mutuelle",
+    "mutuelle complémentaire",
+    "complémentaire santé",
+    "assurance complémentaire",
+    "assurance maladie",
+    "health insurance"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "health_insurance_number",
+   "labelFr": "Numéro de mutuelle",
+   "labelEn": "Health insurance number",
+   "section": "Santé",
+   "kind": "text",
+   "synonyms": [
+    "numéro de mutuelle",
+    "n° de mutuelle",
+    "numéro adhérent",
+    "n° adhérent",
+    "numéro d'adhérent",
+    "numéro de contrat mutuelle",
+    "member number"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "doctor",
+   "labelFr": "Médecin traitant",
+   "labelEn": "Family doctor",
+   "section": "Santé",
+   "kind": "text",
+   "synonyms": [
+    "médecin traitant",
+    "médecin",
+    "docteur",
+    "nom du médecin",
+    "doctor",
+    "gp"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "allergies",
+   "labelFr": "Allergies",
+   "labelEn": "Allergies",
+   "section": "Santé",
+   "kind": "text",
+   "synonyms": [
+    "allergies",
+    "allergie",
+    "allergies connues",
+    "allergies alimentaires",
+    "allergies ou intolérances",
+    "allergy"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "treatments",
+   "labelFr": "Traitements en cours",
+   "labelEn": "Current treatments",
+   "section": "Santé",
+   "kind": "text",
+   "synonyms": [
+    "traitements",
+    "traitement en cours",
+    "traitement médical",
+    "traitements en cours",
+    "medication",
+    "treatments"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "vaccinations",
+   "labelFr": "Vaccinations (remarque)",
+   "labelEn": "Vaccinations note",
+   "section": "Santé",
+   "kind": "text",
+   "synonyms": [
+    "vaccinations",
+    "vaccins",
+    "vaccination",
+    "remarque vaccins",
+    "vaccinations à jour",
+    "vaccinations note"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "blood_type",
+   "labelFr": "Groupe sanguin",
+   "labelEn": "Blood type",
+   "section": "Santé",
+   "kind": "text",
+   "synonyms": [
+    "groupe sanguin",
+    "blood group",
+    "blood type"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "emergency_contact",
+   "labelFr": "Personne à prévenir",
+   "labelEn": "Emergency contact",
+   "section": "Santé",
+   "kind": "text",
+   "synonyms": [
+    "personne à prévenir",
+    "en cas d'urgence",
+    "contact d'urgence",
+    "personne à contacter",
+    "personne à contacter en cas d'urgence",
+    "emergency contact"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "emergency_phone",
+   "labelFr": "Téléphone d'urgence",
+   "labelEn": "Emergency phone",
+   "section": "Santé",
+   "kind": "phone",
+   "synonyms": [
+    "téléphone en cas d'urgence",
+    "tél urgence"
+   ],
+   "formatHint": "06 12 34 56 78"
+  },
+  {
+   "key": "insurance_company",
+   "labelFr": "Assurance (nom)",
+   "labelEn": "Insurance company",
+   "section": "Administratif",
+   "kind": "text",
+   "synonyms": [
+    "assurance",
+    "assureur",
+    "compagnie d'assurance",
+    "nom de l'assurance",
+    "nom de l'assureur",
+    "insurer",
+    "insurance company"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "insurance_number",
+   "labelFr": "Numéro de contrat d'assurance",
+   "labelEn": "Insurance policy number",
+   "section": "Administratif",
+   "kind": "text",
+   "synonyms": [
+    "numéro de contrat",
+    "n° de contrat",
+    "numéro de police",
+    "n° de police",
+    "police d'assurance",
+    "numéro d'assurance",
+    "n° d'assurance",
+    "contrat d'assurance",
+    "policy number"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "caf_number",
+   "labelFr": "Numéro d'allocataire CAF",
+   "labelEn": "CAF number",
+   "section": "Administratif",
+   "kind": "text",
+   "synonyms": [
+    "numéro d'allocataire",
+    "n° d'allocataire",
+    "n° allocataire",
+    "numéro allocataire",
+    "allocataire",
+    "numéro caf",
+    "n° caf",
+    "caf",
+    "caf number"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "tax_number",
+   "labelFr": "Numéro fiscal",
+   "labelEn": "Tax number",
+   "section": "Administratif",
+   "kind": "text",
+   "synonyms": [
+    "numéro fiscal",
+    "n° fiscal",
+    "numéro fiscal de référence"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "profession",
+   "labelFr": "Profession",
+   "labelEn": "Profession",
+   "section": "Administratif",
+   "kind": "text",
+   "synonyms": [
+    "profession",
+    "métier",
+    "emploi",
+    "situation professionnelle",
+    "occupation",
+    "job"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "employer",
+   "labelFr": "Employeur",
+   "labelEn": "Employer",
+   "section": "Administratif",
+   "kind": "text",
+   "synonyms": [
+    "employeur",
+    "nom de l'employeur",
+    "nom employeur",
+    "entreprise",
+    "société",
+    "nom de l'entreprise",
+    "lieu de travail",
+    "employer",
+    "company"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "employer_address",
+   "labelFr": "Adresse de l'employeur",
+   "labelEn": "Employer address",
+   "section": "Administratif",
+   "kind": "text",
+   "synonyms": [
+    "adresse employeur",
+    "adresse de l'employeur",
+    "adresse professionnelle",
+    "adresse du lieu de travail",
+    "adresse de l'entreprise",
+    "adresse entreprise",
+    "employer address",
+    "work address"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "iban",
+   "labelFr": "IBAN",
+   "labelEn": "IBAN",
+   "section": "Administratif",
+   "kind": "text",
+   "synonyms": [
+    "iban",
+    "rib",
+    "coordonnées bancaires"
+   ],
+   "formatHint": ""
+  }
+ ]
+}

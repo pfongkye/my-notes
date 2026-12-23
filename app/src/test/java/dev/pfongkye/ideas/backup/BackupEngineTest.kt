@@ -223,4 +223,19 @@ class BackupEngineTest {
         assertTrue(BackupPaths.isAllowed("noBackupFilesDir/pdf/doc-1/original.pdf"))
         assertTrue(zipEntries(zip).values.none { String(it).contains("SIGNATURE-INK") })
     }
+
+    @Test
+    fun profileFolder_isNeverBackedUp() {
+        val profile = File(lib.pdfDir.parentFile, "profile")
+        File(profile, "profile.enc").apply { parentFile!!.mkdirs() }.writeText("PROFILE-SECRET")
+        File(profile, "profile.enc.bak").writeText("PROFILE-SECRET")
+
+        val (result, zip) = backup()
+
+        assertTrue(zipEntries(zip).keys.none { it.contains("profile") })
+        assertTrue(result.manifest.files.none { it.path.contains("profile") })
+        assertTrue(zipEntries(zip).values.none { String(it).contains("PROFILE-SECRET") })
+        assertFalse(BackupPaths.isAllowed("noBackupFilesDir/profile/profile.enc"))
+        assertFalse(BackupPaths.isAllowed("noBackupFilesDir/profile"))
+    }
 }
