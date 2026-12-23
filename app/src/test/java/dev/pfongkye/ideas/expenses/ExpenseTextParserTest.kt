@@ -109,4 +109,10 @@ class ExpenseTextParserTest {
         assertNull(parse("Kombucha 3.50").categoryId)
         assertEquals(4L, parse("café noir 2", listOf(HistoryItem("Cafe noir", 4L))).categoryId)
     }
+
+    @Test
+    fun amountUsesTheCurrencyDigits() {
+        assertEquals(1500L, ExpenseTextParser.parse("lunch 1500", today, digits = 0).amountMinor)
+        assertEquals(1500L, ExpenseTextParser.parse("water 1.5", today, digits = 3).amountMinor)
+    }
 }

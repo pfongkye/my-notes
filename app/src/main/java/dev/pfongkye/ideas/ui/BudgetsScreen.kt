@@ -54,7 +54,7 @@ fun BudgetsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(stringResource(R.string.expense_budgets_intro), style = MaterialTheme.typography.bodyMedium)
-            CurrencyField(state.currency, onSetCurrency)
+            CurrencyField(state.currency, state.currencyLocked, onSetCurrency)
             BudgetCard(
                 key = "overall",
                 title = stringResource(R.string.expense_budget_overall),
@@ -78,7 +78,7 @@ fun BudgetsScreen(
 }
 
 @Composable
-private fun CurrencyField(current: String, onSet: (String) -> Unit) {
+private fun CurrencyField(current: String, locked: Boolean, onSet: (String) -> Unit) {
     var text by rememberSaveable(current) { mutableStateOf(current) }
     val valid = runCatching { Currency.getInstance(text.uppercase()) }.isSuccess
     OutlinedTextField(
@@ -89,6 +89,8 @@ private fun CurrencyField(current: String, onSet: (String) -> Unit) {
         },
         label = { Text(stringResource(R.string.expense_currency)) },
         isError = !valid,
+        enabled = !locked,
+        supportingText = if (locked) ({ Text(stringResource(R.string.expense_currency_locked)) }) else null,
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
     )
@@ -104,11 +106,11 @@ private fun BudgetCard(
     onSet: (Long?, Long?, Int) -> Unit,
 ) {
     val stored = state.budgets.firstOrNull { it.categoryId == categoryId && it.month == null }
-    var limitText by rememberSaveable(key) { mutableStateOf(stored?.let { Money.plain(it.limitMinor) } ?: "") }
+    var limitText by rememberSaveable(key) { mutableStateOf(stored?.let { Money.plain(it.limitMinor, Money.digitsOf(state.currency)) } ?: "") }
     var warnText by rememberSaveable(key) { mutableStateOf((stored?.warnPercent ?: 80).toString()) }
     fun apply(limit: String, warn: String) {
         val warnPercent = warn.toIntOrNull()?.coerceIn(1, 100) ?: 80
-        onSet(categoryId, if (limit.isBlank()) null else Money.parse(limit), warnPercent)
+        onSet(categoryId, if (limit.isBlank()) null else Money.parse(limit, Money.digitsOf(state.currency)), warnPercent)
     }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

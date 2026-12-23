@@ -66,6 +66,9 @@ class SystemSpeechInput(private val context: Context, private val languageTag: (
     override val available: Boolean
         get() = SpeechRecognizer.isOnDeviceRecognitionAvailable(context) || SpeechRecognizer.isRecognitionAvailable(context)
 
+    override val onDevice: Boolean
+        get() = SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+
     override fun start(onResult: (SpeechResult) -> Unit) {
         stop()
         val created = when {

@@ -50,7 +50,7 @@ object ExpenseTextParser {
             .replace(Regex("\\p{M}+"), "")
             .replace(Regex("\\s+"), " ")
 
-    fun parse(text: String, today: LocalDate, history: List<HistoryItem> = emptyList()): ExpenseDraft {
+    fun parse(text: String, today: LocalDate, history: List<HistoryItem> = emptyList(), digits: Int = 2): ExpenseDraft {
         var rest = text.trim()
         if (rest.isEmpty()) return ExpenseDraft()
 
@@ -89,7 +89,7 @@ object ExpenseTextParser {
             ?: candidates.lastOrNull()
         var amount: Long? = null
         if (chosen != null) {
-            amount = Money.parse(chosen.groupValues[2])
+            amount = Money.parse(chosen.groupValues[2], digits)
             rest = rest.removeRange(chosen.range)
         }
         if (amount != null && each != null && quantity != null) amount *= quantity!!

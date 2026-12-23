@@ -16,6 +16,9 @@ sealed interface SpeechResult {
 interface SpeechInput {
     val available: Boolean
 
+    /** False when the audio may leave the phone (no on-device recogniser). */
+    val onDevice: Boolean get() = true
+
     /** Listens for one phrase and calls [onResult] once, on the main thread. */
     fun start(onResult: (SpeechResult) -> Unit)
 
@@ -66,6 +69,9 @@ class ExpenseCapture(
     private val itemOf: suspend (String) -> PurchasedItemEntity?,
 ) {
     val canListen: Boolean get() = speech.available
+
+    /** False when listening would use a recogniser service that may send the audio off the phone. */
+    val listensOnDevice: Boolean get() = speech.onDevice
 
     fun dictate(today: LocalDate, history: List<HistoryItem>, onOutcome: (DictationOutcome) -> Unit) {
         speech.start { result ->

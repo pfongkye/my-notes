@@ -62,6 +62,8 @@ data class ExpensesState(
     /** Budgets that crossed a threshold in this session and were not dismissed yet: the in-app banner. */
     val alerts: List<BudgetAlertEvent> = emptyList(),
     val notificationsGranted: Boolean = true,
+    /** True once an expense or a budget exists: their amounts are in the current currency, so it can no longer change. */
+    val currencyLocked: Boolean = false,
 )
 
 /** Month selection, totals, budgets and actions of the expenses module. */
@@ -78,7 +80,7 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
         val monthly = combine(dao.observeRange(m.startDay, m.endDay), dao.observeTotalsByCategory(m.startDay, m.endDay), dao.observeTotalsByDay(ChartData.firstDay(m), m.endDay)) { list, cats, trend ->
             Triple(list, cats, trend)
         }
-        combine(monthly, dao.observeBudgets(), dao.observeCategories(), dao.observePurchasedItems(), combine(alerts, currency) { a, c -> a to c }) { (list, cats, trend), budgets, categories, items, (alertList, cur) ->
+        combine(monthly, dao.observeBudgets(), dao.observeCategories(), dao.observePurchasedItems(), combine(alerts, currency, dao.observeExpenseCount()) { a, c, n -> Triple(a, c, n) }) { (list, cats, trend), budgets, categories, items, (alertList, cur, expenseCount) ->
             val effective = effectiveBudgets(budgets, m.key)
             val totals = cats.associate { it.categoryId to it.total }
             val total = cats.sumOf { it.total }
@@ -98,6 +100,7 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
                 history = items.map { HistoryItem(it.name, it.categoryId) },
                 alerts = alertList,
                 notificationsGranted = notifier.hasPermission(),
+                currencyLocked = expenseCount > 0 || budgets.isNotEmpty(),
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ExpensesState(currency = currency.value))
@@ -189,7 +192,9 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch { repository.setBudget(categoryId, limitMinor, warnPercent) }
     }
 
+    /** Changes the currency of new entries. Refused once expenses or budgets exist, since their amounts keep the old currency. */
     fun setCurrency(code: String) {
+        if (state.value.currencyLocked) return
         (getApplication<Application>() as IdeasApp).container.settings.expenseCurrency = code
         currency.value = code
     }

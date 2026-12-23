@@ -174,6 +174,26 @@ class RestoreTest {
     }
 
     @Test
+    fun restoreFromBackupWithoutReceipts_emptiesLiveFolder_andKeepsReceiptsInSafetyCopy() {
+        // A backup made before the Expenses module has no receipts folder.
+        val older = Library(context, tmp.newFolder("older"))
+        older.fill()
+        older.receiptsDir.deleteRecursively()
+        val dir = tmp.newFolder("older-dest")
+        val olderZip = File(dir, BackupEngine(older.source()).run(DirectoryBackupDestination(dir), now = 1741064767000L).name)
+        assertTrue(zipEntries(olderZip).keys.none { it.startsWith("files/expenses/receipts/") })
+
+        File(lib.receiptsDir, "9.jpg").writeText("live receipt")
+        val result = RestoreApplier(lib.targets()).apply(olderZip, now = 100)
+
+        assertTrue("$result", result is RestoreResult.Success)
+        assertTrue(lib.receiptsDir.walkTopDown().none { it.isFile })
+        val safety = (result as RestoreResult.Success).safetyDir
+        assertEquals("live receipt", File(safety, "6-receipts/9.jpg").readText())
+        assertEquals("receipt bytes", File(safety, "6-receipts/7.jpg").readText())
+    }
+
+    @Test
     fun failedSwap_rollsBackFilesAndSettings() {
         File(lib.mediaDir, "c1/audio.m4a").writeText("current media")
         lib.prefs.edit().putBoolean("on_device_only", false).commit()

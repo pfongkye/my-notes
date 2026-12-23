@@ -26,6 +26,28 @@ class MoneyTest {
     }
 
     @Test
+    fun zeroDigitCurrencyHasNoFraction() {
+        assertEquals(0, Money.digitsOf("JPY"))
+        assertEquals(1500L, Money.parse("1500", 0))
+        assertEquals(1500L, Money.parse("1,500", 0))
+        assertEquals("1500", Money.plain(1500, 0))
+    }
+
+    @Test
+    fun threeDigitCurrencyReadsThreeFractionDigits() {
+        assertEquals(3, Money.digitsOf("KWD"))
+        assertEquals(1234L, Money.parse("1.234", 3))
+        assertEquals(1500L, Money.parse("1.5", 3))
+        assertEquals("1.500", Money.plain(1500, 3))
+    }
+
+    @Test
+    fun unknownCurrencyFallsBackToTwoDigits() {
+        assertEquals(2, Money.digitsOf("XXXX"))
+        assertEquals(2, Money.digitsOf("EUR"))
+    }
+
+    @Test
     fun ignoresCurrencySignsAndRejectsText() {
         assertEquals(1999L, Money.parse("€19.99"))
         assertEquals(1999L, Money.parse(" 19,99 EUR "))

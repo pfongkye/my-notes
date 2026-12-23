@@ -64,6 +64,9 @@ interface ExpenseDao {
     @Query("SELECT COUNT(*) FROM expense")
     suspend fun expenseCount(): Int
 
+    @Query("SELECT COUNT(*) FROM expense")
+    fun observeExpenseCount(): Flow<Int>
+
     // Budgets
     @Query("SELECT * FROM budget")
     fun observeBudgets(): Flow<List<BudgetEntity>>

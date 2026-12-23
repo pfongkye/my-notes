@@ -65,8 +65,9 @@ fun AddExpenseSheet(
     onDismiss: () -> Unit,
 ) {
     val today = remember { LocalDate.now() }
+    val digits = Money.digitsOf(state.currency)
     var line by rememberSaveable { mutableStateOf("") }
-    var amountText by rememberSaveable { mutableStateOf(editing?.let { Money.plain(it.amountMinor) } ?: "") }
+    var amountText by rememberSaveable { mutableStateOf(editing?.let { Money.plain(it.amountMinor, digits) } ?: "") }
     var title by rememberSaveable { mutableStateOf(editing?.title ?: "") }
     var quantityText by rememberSaveable { mutableStateOf((editing?.quantity ?: 1).toString()) }
     var categoryId by rememberSaveable { mutableStateOf(editing?.categoryId) }
@@ -93,9 +94,9 @@ fun AddExpenseSheet(
 
     fun read(text: String) {
         line = text
-        val draft = ExpenseTextParser.parse(text, today, state.history)
+        val draft = ExpenseTextParser.parse(text, today, state.history, digits)
         understood = text.isBlank() || draft.amountMinor != null
-        if (!amountTouched) amountText = draft.amountMinor?.let { Money.plain(it) } ?: ""
+        if (!amountTouched) amountText = draft.amountMinor?.let { Money.plain(it, digits) } ?: ""
         if (!titleTouched) title = draft.title ?: ""
         if (draft.quantity != null) quantityText = draft.quantity.toString() else if (!amountTouched) quantityText = "1"
         if (!categoryTouched) {
@@ -124,7 +125,7 @@ fun AddExpenseSheet(
                     barcode = outcome.code
                     newCode = false
                     title = outcome.item.name; titleTouched = true
-                    amountText = Money.plain(outcome.item.lastUnitPrice); amountTouched = true
+                    amountText = Money.plain(outcome.item.lastUnitPrice, digits); amountTouched = true
                     quantityText = "1"
                     outcome.item.categoryId?.let { categoryId = it; categoryTouched = true }
                 }
@@ -156,7 +157,7 @@ fun AddExpenseSheet(
         onDismiss()
     }
 
-    val amount = Money.parse(amountText)
+    val amount = Money.parse(amountText, digits)
     ModalBottomSheet(onDismissRequest = ::close) {
         Column(
             Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState()),
@@ -182,6 +183,9 @@ fun AddExpenseSheet(
                             Text(stringResource(if (dictation.listening) R.string.expense_voice_stop else R.string.expense_voice))
                         }
                         OutlinedButton(onClick = ::scan) { Text(stringResource(R.string.expense_scan)) }
+                    }
+                    if (!capture.listensOnDevice) {
+                        Text(stringResource(R.string.expense_voice_network), style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }

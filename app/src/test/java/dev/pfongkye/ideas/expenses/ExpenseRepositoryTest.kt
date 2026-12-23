@@ -5,6 +5,9 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import dev.pfongkye.ideas.data.ExpenseEntity
 import dev.pfongkye.ideas.data.IdeasDatabase
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -143,5 +146,16 @@ class ExpenseRepositoryTest {
         assertTrue(dao.budgets().isEmpty())
         assertTrue(dao.purchasedItems().isEmpty())
         assertEquals(8, dao.categoryCount())
+    }
+
+    @Test
+    fun concurrentSavesAlertOnceForTheSameBudget() = runBlocking {
+        repo.ensureSeeded()
+        repo.setBudget(null, 1000, 80)
+        val results = (1..8).map { async(Dispatchers.Default) { repo.save(expense(200, null, "Item $it")) } }.awaitAll()
+        // Total 1600 of 1000: the warning and the over-limit level each fire exactly once.
+        val levels = results.flatten().map { it.level }
+        assertEquals(2, levels.size)
+        assertEquals(setOf(BudgetLevel.WARNING, BudgetLevel.OVER), levels.toSet())
     }
 }

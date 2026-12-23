@@ -6,6 +6,8 @@ import dev.pfongkye.ideas.data.ExpenseCategoryEntity
 import dev.pfongkye.ideas.data.ExpenseDao
 import dev.pfongkye.ideas.data.ExpenseEntity
 import dev.pfongkye.ideas.data.PurchasedItemEntity
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.Currency
 import java.util.Locale
 
@@ -19,6 +21,9 @@ class ExpenseRepository(
     /** The currency code new expenses use. */
     val currency: () -> String = { defaultCurrency() },
 ) {
+    /** Makes the read, write, read sequence of [save] run one at a time, so two quick saves cannot see the same "before" level. */
+    private val saveLock = Mutex()
+
     /** Adds the default categories the first time. Safe to call again. */
     suspend fun ensureSeeded() {
         if (dao.categoryCount() > 0) return
@@ -33,7 +38,7 @@ class ExpenseRepository(
      * Inserts a new expense (id 0) or replaces an existing one, updates the items bought before for a new one, and returns
      * the budgets that crossed a threshold for the first time this month.
      */
-    suspend fun save(expense: ExpenseEntity): List<BudgetAlertEvent> {
+    suspend fun save(expense: ExpenseEntity): List<BudgetAlertEvent> = saveLock.withLock {
         val old = if (expense.id != 0L) dao.expense(expense.id) else null
         val scopes = listOfNotNull(MonthRange.ofEpochDay(expense.dateDay) to expense.categoryId, old?.let { MonthRange.ofEpochDay(it.dateDay) to it.categoryId }).distinct()
         val before = scopes.associateWith { statuses(it.first, it.second) }
@@ -53,7 +58,7 @@ class ExpenseRepository(
                 events += BudgetAlertEvent(budget, month, notify, status)
             }
         }
-        return events
+        events
     }
 
     /** Deletes the row. The receipt file stays until [finalizeDelete], so that undo can bring the expense back whole. */

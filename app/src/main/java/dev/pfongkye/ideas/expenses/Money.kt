@@ -17,12 +17,17 @@ object Money {
         return format.format(java.math.BigDecimal.valueOf(minor, digits))
     }
 
+    /** Number of minor unit digits of [currencyCode] (0 for JPY, 3 for KWD), or 2 when the code is unknown. */
+    fun digitsOf(currencyCode: String): Int =
+        runCatching { Currency.getInstance(currencyCode).defaultFractionDigits }.getOrNull()?.takeIf { it >= 0 } ?: 2
+
     /** The plain editable text of [minor], with a point, for example "12.40". */
     fun plain(minor: Long, digits: Int = 2): String = java.math.BigDecimal.valueOf(minor, digits).toPlainString()
 
     /**
      * Reads a typed amount into minor units, or null when it is not a number. A comma or a point is the decimal
-     * mark when one or two digits follow it. Three digits after a single mark mean thousands ("1,234" is 1234).
+     * mark when one or two digits follow it. Three digits after a single mark mean thousands ("1,234" is 1234), except for a currency with 3 minor digits.
+     * [digits] is the number of minor unit digits of the currency, see [digitsOf].
      * Spaces, currency signs and codes around the number are ignored.
      */
     fun parse(text: String, digits: Int = 2): Long? {
@@ -34,7 +39,7 @@ object Money {
         if (lastMark >= 0) {
             val after = cleaned.substring(lastMark + 1)
             val before = cleaned.substring(0, lastMark).filter { it.isDigit() }
-            val thousands = after.length == 3 && before.isNotEmpty() && before.trimStart('0').isNotEmpty()
+            val thousands = after.length == 3 && digits < 3 && before.isNotEmpty() && before.trimStart('0').isNotEmpty()
             if (!thousands) {
                 whole = before
                 fraction = after

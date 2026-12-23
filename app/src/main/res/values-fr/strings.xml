@@ -925,6 +925,8 @@
     <string name="expense_receipt_open">Ouvrir le reçu</string>
     <string name="expense_receipt_failed">Cette image n\'a pas pu être ajoutée.</string>
     <string name="expense_currency">Devise (code ISO, par exemple EUR)</string>
+    <string name="expense_currency_locked">La devise ne peut pas changer tant que des dépenses ou des budgets existent. Supprimez d\'abord les données du module dans Réglages > Modules.</string>
+    <string name="expense_voice_network">Aucun module de reconnaissance vocale sur l\'appareil : votre voix est envoyée au service de reconnaissance par défaut, qui peut la transmettre à son fournisseur.</string>
     <string name="expense_limit">Limite mensuelle (%1$s)</string>
     <string name="expense_warn_percent">Alerte à %%</string>
     <string name="expense_budgets_intro">Fixez une limite mensuelle globale ou par catégorie. Vous êtes prévenu au pourcentage choisi, puis quand la limite est atteinte. Laissez la limite vide pour ne pas avoir de budget.</string>

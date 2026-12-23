@@ -924,6 +924,8 @@
     <string name="expense_receipt_open">Open receipt</string>
     <string name="expense_receipt_failed">This image could not be added.</string>
     <string name="expense_currency">Currency (ISO code, for example EUR)</string>
+    <string name="expense_currency_locked">The currency cannot change while expenses or budgets exist. Delete the module data in Settings > Modules first.</string>
+    <string name="expense_voice_network">No on-device speech recogniser on this phone: your voice goes to the default recogniser service, which may send it to its provider.</string>
     <string name="expense_limit">Monthly limit (%1$s)</string>
     <string name="expense_warn_percent">Warn at %%</string>
     <string name="expense_budgets_intro">Set a monthly limit overall or for a category. You get a warning at the chosen percent and an alert when the limit is reached. Leave the limit empty for no budget.</string>
