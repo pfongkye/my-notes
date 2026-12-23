@@ -928,4 +928,19 @@
     <string name="expense_delete_all_title">Delete all expenses data?</string>
     <string name="expense_delete_all_body">All expenses, budgets and items bought before will be deleted from this phone. It cannot be undone.</string>
     <string name="expense_delete_all_done">Expenses data deleted.</string>
+    <string name="expense_overview">Overview</string>
+    <string name="expense_overview_empty">Charts appear once you add an expense this month.</string>
+    <string name="expense_chart_by_category">By category</string>
+    <string name="expense_chart_budget">Monthly budget</string>
+    <string name="expense_chart_daily">Spending through the month</string>
+    <string name="expense_chart_top">Top items</string>
+    <string name="expense_chart_months">Last 6 months</string>
+    <string name="expense_chart_months_empty">No spending in the previous months yet.</string>
+    <string name="expense_chart_spent_line">Spent</string>
+    <string name="expense_chart_pace_line">Budget pace</string>
+    <string name="expense_cd_donut">Spending by category: %1$s</string>
+    <string name="expense_cd_progress">%1$s spent of a %2$s budget, %3$d percent</string>
+    <string name="expense_cd_daily">Cumulative spending: %1$s on day %2$d of the month.%3$s</string>
+    <string name="expense_cd_daily_pace">The budget pace for that day is %1$s.</string>
+    <string name="expense_cd_months">Spending over the last 6 months: %1$s</string>
 </resources>

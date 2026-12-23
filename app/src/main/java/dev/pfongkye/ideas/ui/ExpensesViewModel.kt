@@ -13,6 +13,7 @@ import dev.pfongkye.ideas.data.ExpenseSource
 import dev.pfongkye.ideas.data.PurchasedItemEntity
 import dev.pfongkye.ideas.expenses.BudgetAlertEvent
 import dev.pfongkye.ideas.expenses.BudgetStatus
+import dev.pfongkye.ideas.expenses.ChartData
 import dev.pfongkye.ideas.expenses.ExpenseNotifier
 import dev.pfongkye.ideas.expenses.ExpenseRepository
 import dev.pfongkye.ideas.expenses.HistoryItem
@@ -39,6 +40,8 @@ data class ExpensesState(
     val total: Long = 0,
     val byCategory: List<CategoryTotal> = emptyList(),
     val byDay: List<DayTotal> = emptyList(),
+    /** Daily totals from the first day of the oldest month of the 6 month chart to the end of the selected month. */
+    val trend: List<DayTotal> = emptyList(),
     /** Repeating budgets as stored, for the budgets screen. */
     val budgets: List<BudgetEntity> = emptyList(),
     /** Status of the overall budget of the month, or null when none is set. */
@@ -63,10 +66,10 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
     private val currency = MutableStateFlow(repository.currency())
 
     val state: StateFlow<ExpensesState> = month.flatMapLatest { m ->
-        val monthly = combine(dao.observeRange(m.startDay, m.endDay), dao.observeTotalsByCategory(m.startDay, m.endDay), dao.observeTotalsByDay(m.startDay, m.endDay)) { list, cats, days ->
-            Triple(list, cats, days)
+        val monthly = combine(dao.observeRange(m.startDay, m.endDay), dao.observeTotalsByCategory(m.startDay, m.endDay), dao.observeTotalsByDay(ChartData.firstDay(m), m.endDay)) { list, cats, trend ->
+            Triple(list, cats, trend)
         }
-        combine(monthly, dao.observeBudgets(), dao.observeCategories(), dao.observePurchasedItems(), combine(alerts, currency) { a, c -> a to c }) { (list, cats, days), budgets, categories, items, (alertList, cur) ->
+        combine(monthly, dao.observeBudgets(), dao.observeCategories(), dao.observePurchasedItems(), combine(alerts, currency) { a, c -> a to c }) { (list, cats, trend), budgets, categories, items, (alertList, cur) ->
             val effective = effectiveBudgets(budgets, m.key)
             val totals = cats.associate { it.categoryId to it.total }
             val total = cats.sumOf { it.total }
@@ -77,7 +80,8 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
                 expenses = list,
                 total = total,
                 byCategory = cats,
-                byDay = days,
+                byDay = trend.filter { it.day in m },
+                trend = trend,
                 budgets = budgets,
                 overall = effective.firstOrNull { it.categoryId == null }?.let { BudgetStatus(it.limitMinor, total, it.warnPercent) },
                 categoryStatus = effective.filter { it.categoryId != null }.associate { it.categoryId!! to BudgetStatus(it.limitMinor, totals[it.categoryId] ?: 0, it.warnPercent) },

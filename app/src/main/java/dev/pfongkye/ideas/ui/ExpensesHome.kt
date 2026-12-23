@@ -116,6 +116,7 @@ fun ExpensesHome(
         ) {
             item { MonthHeader(state, onPreviousMonth, onNextMonth) }
             item { SummaryCard(state) }
+            item { ExpensesOverview(state) }
             items(state.alerts, key = { "alert-${it.budget.id}-${it.level}" }) { event ->
                 AlertBanner(event, state, categories, onDismiss = { onDismissAlert(event) })
             }

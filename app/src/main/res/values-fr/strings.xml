@@ -929,4 +929,19 @@
     <string name="expense_delete_all_title">Supprimer toutes les données de dépenses ?</string>
     <string name="expense_delete_all_body">Toutes les dépenses, les budgets et les articles déjà achetés seront supprimés de ce téléphone. Action irréversible.</string>
     <string name="expense_delete_all_done">Données de dépenses supprimées.</string>
+    <string name="expense_overview">Aperçu</string>
+    <string name="expense_overview_empty">Les graphiques apparaissent dès que vous ajoutez une dépense ce mois-ci.</string>
+    <string name="expense_chart_by_category">Par catégorie</string>
+    <string name="expense_chart_budget">Budget du mois</string>
+    <string name="expense_chart_daily">Dépenses au fil du mois</string>
+    <string name="expense_chart_top">Principaux articles</string>
+    <string name="expense_chart_months">6 derniers mois</string>
+    <string name="expense_chart_months_empty">Aucune dépense les mois précédents pour l\'instant.</string>
+    <string name="expense_chart_spent_line">Dépensé</string>
+    <string name="expense_chart_pace_line">Rythme du budget</string>
+    <string name="expense_cd_donut">Dépenses par catégorie : %1$s</string>
+    <string name="expense_cd_progress">%1$s dépensés sur un budget de %2$s, %3$d pour cent</string>
+    <string name="expense_cd_daily">Dépenses cumulées : %1$s au jour %2$d du mois.%3$s</string>
+    <string name="expense_cd_daily_pace">Le rythme du budget pour ce jour est de %1$s.</string>
+    <string name="expense_cd_months">Dépenses des 6 derniers mois : %1$s</string>
 </resources>
