@@ -48,7 +48,58 @@ class ExpenseNotifier(private val context: Context) {
         return true
     }
 
+    /**
+     * Tells that the reading of a receipt is finished. [summary] is the merchant and the amount found, or null when
+     * the reading found neither. Returns whether a notification was posted: without the permission nothing is posted
+     * and the draft is still listed in the Expenses screen.
+     */
+    fun notifyReceiptReady(id: String, summary: String?): Boolean = postReceipt(
+        id,
+        context.getString(R.string.expense_receipt_ready_title),
+        summary?.let { context.getString(R.string.expense_receipt_ready_body, it) } ?: context.getString(R.string.expense_receipt_ready_body_plain),
+    )
+
+    fun notifyReceiptFailed(id: String, message: String): Boolean =
+        postReceipt(id, context.getString(R.string.expense_receipt_failed_title), message)
+
+    /** Removes the notification of a draft that was opened, saved or discarded. */
+    fun cancelReceipt(id: String) {
+        context.getSystemService(NotificationManager::class.java).cancel(receiptNotificationId(id))
+    }
+
+    private fun postReceipt(id: String, title: String, body: String): Boolean {
+        if (!hasPermission()) return false
+        val manager = context.getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(
+            NotificationChannel(RECEIPT_CHANNEL_ID, context.getString(R.string.expense_receipt_channel_name), NotificationManager.IMPORTANCE_DEFAULT),
+        )
+        val notificationId = receiptNotificationId(id)
+        val open = PendingIntent.getActivity(
+            context, notificationId,
+            Intent(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                .putExtra(EXTRA_PENDING_RECEIPT_ID, id),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val notification = NotificationCompat.Builder(context, RECEIPT_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_tab_expenses)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+        manager.notify(notificationId, notification)
+        return true
+    }
+
     companion object {
         const val CHANNEL_ID = "expense_budget"
+        const val RECEIPT_CHANNEL_ID = "expense_receipt"
+
+        /** Intent extra of the notification: the id of the pending receipt to open in the Expenses screen. */
+        const val EXTRA_PENDING_RECEIPT_ID = "dev.pfongkye.ideas.PENDING_RECEIPT_ID"
+
+        /** Budget alerts use small ids (budget id * 2 + level), receipts start high so they never meet. */
+        fun receiptNotificationId(id: String): Int = 0x40000000 or (id.hashCode() and 0x3FFFFFFF)
     }
 }

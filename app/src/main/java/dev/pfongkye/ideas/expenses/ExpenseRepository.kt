@@ -5,7 +5,12 @@ import dev.pfongkye.ideas.data.BudgetEntity
 import dev.pfongkye.ideas.data.ExpenseCategoryEntity
 import dev.pfongkye.ideas.data.ExpenseDao
 import dev.pfongkye.ideas.data.ExpenseEntity
+import dev.pfongkye.ideas.data.PendingReceiptEntity
+import dev.pfongkye.ideas.data.PendingReceiptState
 import dev.pfongkye.ideas.data.PurchasedItemEntity
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import java.util.UUID
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.Currency
@@ -72,7 +77,82 @@ class ExpenseRepository(
 
     /** Deletes the receipt files no expense refers to. */
     /** Deletes receipt files no expense refers to. Files younger than [minAgeMs] stay, they may belong to an open sheet. */
-    suspend fun sweepReceipts(minAgeMs: Long = RECEIPT_SWEEP_MIN_AGE_MS) = receipts?.sweep(dao.receiptPaths().toSet(), minAgeMs)
+    suspend fun sweepReceipts(minAgeMs: Long = RECEIPT_SWEEP_MIN_AGE_MS) =
+        receipts?.sweep((dao.receiptPaths() + dao.pendingReceiptPaths()).toSet(), minAgeMs)
+
+    // Receipts read in the background
+
+    /** Receipts being read or waiting for the user, newest first. */
+    fun observePending(): Flow<List<PendingReceipt>> = dao.observePendingReceipts().map { list -> list.map(PendingReceipt::of) }
+
+    suspend fun pending(id: String): PendingReceipt? = dao.pendingReceipt(id)?.let(PendingReceipt::of)
+
+    /** Records that the receipt file [receiptPath] is being read. The file is then kept until the draft is saved or discarded. */
+    suspend fun createPending(receiptPath: String, now: Long = System.currentTimeMillis()): PendingReceipt {
+        val entity = PendingReceiptEntity(
+            id = UUID.randomUUID().toString(),
+            receiptPath = receiptPath,
+            state = PendingReceiptState.RUNNING,
+            createdAt = now,
+            updatedAt = now,
+        )
+        dao.putPendingReceipt(entity)
+        return PendingReceipt.of(entity)
+    }
+
+    /** Stores what the reading found. Returns the updated draft, or null when it was discarded meanwhile. */
+    suspend fun markDone(id: String, draft: ExpenseDraft, now: Long = System.currentTimeMillis()): PendingReceipt? {
+        val row = dao.pendingReceipt(id) ?: return null
+        val done = row.copy(
+            state = PendingReceiptState.DONE,
+            problem = null,
+            amountMinor = draft.amountMinor,
+            title = draft.title,
+            categoryId = draft.categoryId,
+            categoryKey = draft.categoryKey,
+            dateDay = draft.date?.toEpochDay(),
+            quantity = draft.quantity,
+            updatedAt = now,
+        )
+        return if (dao.updatePendingReceipt(done) > 0) PendingReceipt.of(done) else null
+    }
+
+    suspend fun markFailed(id: String, problem: ReceiptProblem, now: Long = System.currentTimeMillis()): PendingReceipt? {
+        val row = dao.pendingReceipt(id) ?: return null
+        val failed = row.copy(state = PendingReceiptState.FAILED, problem = problem.name, updatedAt = now)
+        return if (dao.updatePendingReceipt(failed) > 0) PendingReceipt.of(failed) else null
+    }
+
+    /** Puts a failed draft back to RUNNING. Returns false when it does not exist. */
+    suspend fun markRunning(id: String, now: Long = System.currentTimeMillis()): Boolean {
+        val row = dao.pendingReceipt(id) ?: return false
+        val reset = row.copy(
+            state = PendingReceiptState.RUNNING, problem = null, amountMinor = null, title = null, categoryId = null,
+            categoryKey = null, dateDay = null, quantity = null, updatedAt = now,
+        )
+        return dao.updatePendingReceipt(reset) > 0
+    }
+
+    /** The ids of the drafts that are still RUNNING. After a restart or a restore their work may be gone. */
+    suspend fun runningPendingIds(): List<String> = dao.runningPendingReceipts().map { it.id }
+
+    /** Removes the draft. Its file goes too, unless an expense already refers to it. */
+    suspend fun discardPending(id: String) {
+        val row = dao.pendingReceipt(id) ?: return
+        dao.deletePendingReceipt(id)
+        if (row.receiptPath !in dao.receiptPaths()) receipts?.delete(row.receiptPath)
+    }
+
+    /**
+     * Saves [expense] (which must carry the receipt file of the draft) and then removes the draft row. The expense row
+     * is written first, so the file is always referenced by one of the two and never orphaned.
+     */
+    suspend fun completePending(id: String, expense: ExpenseEntity): List<BudgetAlertEvent> {
+        val row = dao.pendingReceipt(id)
+        val events = save(if (row != null && expense.receiptPath == null) expense.copy(receiptPath = row.receiptPath) else expense)
+        dao.deletePendingReceipt(id)
+        return events
+    }
 
     /** Puts back a deleted expense with its id (undo). Does not alert. */
     suspend fun restore(expense: ExpenseEntity) {

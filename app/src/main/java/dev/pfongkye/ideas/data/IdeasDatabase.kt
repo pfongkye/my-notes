@@ -26,10 +26,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         BudgetEntity::class,
         BudgetAlertStateEntity::class,
         PurchasedItemEntity::class,
+        PendingReceiptEntity::class,
     ],
     version = IdeasDatabase.VERSION,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 6, to = 7)],
 )
 @TypeConverters(Converters::class)
 abstract class IdeasDatabase : RoomDatabase() {
@@ -47,7 +48,7 @@ abstract class IdeasDatabase : RoomDatabase() {
 
     companion object {
         /** Schema version. A backup made by a newer version is refused, an older one is migrated. */
-        const val VERSION = 6
+        const val VERSION = 7
 
         /**
          * Adds the search index and fills it for the cards already stored. Written by hand: an
@@ -162,6 +163,12 @@ class Converters {
 
     @TypeConverter
     fun stringToExpenseSource(value: String): ExpenseSource = ExpenseSource.valueOf(value)
+
+    @TypeConverter
+    fun pendingReceiptStateToString(value: PendingReceiptState): String = value.name
+
+    @TypeConverter
+    fun stringToPendingReceiptState(value: String): PendingReceiptState = PendingReceiptState.valueOf(value)
 
     @TypeConverter
     fun cardStatusToString(value: CardStatus): String = value.name

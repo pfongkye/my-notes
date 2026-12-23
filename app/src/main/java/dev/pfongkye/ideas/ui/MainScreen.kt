@@ -52,7 +52,12 @@ internal tailrec fun Context.findActivity(): Activity? = when (this) {
 
 /** Hosts the three screens and the recording and permission plumbing they share. */
 @Composable
-fun MainScreen(viewModel: MainViewModel = viewModel()) {
+fun MainScreen(
+    viewModel: MainViewModel = viewModel(),
+    /** A pending receipt a notification asked to open: shows the Expenses module with it. */
+    openReceiptId: String? = null,
+    onReceiptRequested: () -> Unit = {},
+) {
     val context = LocalContext.current
     // A restore closed the database: nothing else may run until the process restarts.
     val restoreFinished by (context.applicationContext as IdeasApp).container.restoreFinished.collectAsStateWithLifecycle()
@@ -100,6 +105,12 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
         openPdfId = id
         selectedModuleId = AppModule.PDF_FORMS.id
         (context.applicationContext as IdeasApp).container.pdfToOpen.value = null
+    }
+    LaunchedEffect(openReceiptId) {
+        val id = openReceiptId ?: return@LaunchedEffect
+        expensesViewModel.requestOpenPending(id)
+        selectedModuleId = AppModule.EXPENSES.id
+        onReceiptRequested()
     }
     val tabs = ModuleTabs.visible(enabledModules)
     val selectedModule = ModuleTabs.resolveSelected(selectedModuleId, tabs)

@@ -23,6 +23,7 @@ import dev.pfongkye.ideas.expenses.ExpenseNotifier
 import dev.pfongkye.ideas.expenses.ExpenseRepository
 import dev.pfongkye.ideas.expenses.HistoryItem
 import dev.pfongkye.ideas.expenses.MonthRange
+import dev.pfongkye.ideas.expenses.PendingReceipt
 import dev.pfongkye.ideas.expenses.ReceiptAnalyser
 import dev.pfongkye.ideas.expenses.ReceiptOutcome
 import dev.pfongkye.ideas.expenses.ReceiptProblem
@@ -67,7 +68,12 @@ data class ExpensesState(
     val notificationsGranted: Boolean = true,
     /** True once an expense or a budget exists: their amounts are in the current currency, so it can no longer change. */
     val currencyLocked: Boolean = false,
+    /** Receipts read in the background that are not saved as expenses yet, oldest first. */
+    val pending: List<PendingReceipt> = emptyList(),
 )
+
+/** The small flows combined into [ExpensesState] beside the month data. */
+private data class Extras(val alerts: List<BudgetAlertEvent>, val currency: String, val expenseCount: Int, val pending: List<PendingReceipt>)
 
 /** Month selection, totals, budgets and actions of the expenses module. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -83,7 +89,8 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
         val monthly = combine(dao.observeRange(m.startDay, m.endDay), dao.observeTotalsByCategory(m.startDay, m.endDay), dao.observeTotalsByDay(ChartData.firstDay(m), m.endDay)) { list, cats, trend ->
             Triple(list, cats, trend)
         }
-        combine(monthly, dao.observeBudgets(), dao.observeCategories(), dao.observePurchasedItems(), combine(alerts, currency, dao.observeExpenseCount()) { a, c, n -> Triple(a, c, n) }) { (list, cats, trend), budgets, categories, items, (alertList, cur, expenseCount) ->
+        combine(monthly, dao.observeBudgets(), dao.observeCategories(), dao.observePurchasedItems(), combine(alerts, currency, dao.observeExpenseCount(), repository.observePending(), ::Extras)) { (list, cats, trend), budgets, categories, items, extras ->
+            val (alertList, cur, expenseCount, pendingList) = extras
             val effective = effectiveBudgets(budgets, m.key)
             val totals = cats.associate { it.categoryId to it.total }
             val total = cats.sumOf { it.total }
@@ -104,6 +111,7 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
                 alerts = alertList,
                 notificationsGranted = notifier.hasPermission(),
                 currencyLocked = expenseCount > 0 || budgets.isNotEmpty(),
+                pending = pendingList,
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ExpensesState(currency = currency.value))
@@ -123,18 +131,18 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
 
     /** Saves a new or edited expense, then alerts for the budgets it pushed over a threshold. */
     fun save(expense: ExpenseEntity) {
-        viewModelScope.launch {
-            val events = repository.save(expense)
-            if (events.isNotEmpty()) {
-                val categories = dao.categories()
-                val resources = getApplication<Application>().resources
-                events.forEach { event ->
-                    val name = event.budget.categoryId?.let { id -> categories.firstOrNull { it.id == id }?.let { categoryLabel(resources, it) } }
-                    notifier.notify(event, name, currency.value)
-                }
-                alerts.update { it.filter { old -> events.none { e -> e.budget.id == old.budget.id } } + events }
-            }
+        viewModelScope.launch { notifyBudgetEvents(repository.save(expense)) }
+    }
+
+    private suspend fun notifyBudgetEvents(events: List<BudgetAlertEvent>) {
+        if (events.isEmpty()) return
+        val categories = dao.categories()
+        val resources = getApplication<Application>().resources
+        events.forEach { event ->
+            val name = event.budget.categoryId?.let { id -> categories.firstOrNull { it.id == id }?.let { categoryLabel(resources, it) } }
+            notifier.notify(event, name, currency.value)
         }
+        alerts.update { it.filter { old -> events.none { e -> e.budget.id == old.budget.id } } + events }
     }
 
     fun delete(expense: ExpenseEntity) {
@@ -179,6 +187,53 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
     suspend fun analyseReceipt(name: String?, today: LocalDate, history: List<HistoryItem>, digits: Int): ReceiptOutcome {
         val file = receiptFile(name) ?: return ReceiptOutcome.Failed(ReceiptProblem.OTHER)
         return receiptAnalyser.analyse(file, today, history, digits)
+    }
+
+    private val scheduler get() = (getApplication<Application>() as IdeasApp).container.receiptAnalysis
+
+    /** The pending receipt a notification asked to open. Cleared once the screen showed it. */
+    private val openRequest = MutableStateFlow<String?>(null)
+    val openPendingRequest: StateFlow<String?> = openRequest
+
+    fun requestOpenPending(id: String?) {
+        openRequest.value = id
+    }
+
+    fun pendingOpened(id: String) {
+        openRequest.update { if (it == id) null else it }
+        notifier.cancelReceipt(id)
+    }
+
+    /**
+     * Keeps the receipt file [name] as a draft and reads it in the background (WorkManager), so that leaving the app
+     * does not stop the reading. Returns the id of the draft, which the Expenses screen lists until it is saved or discarded.
+     */
+    suspend fun startReading(name: String): String {
+        val pending = repository.createPending(name)
+        scheduler.enqueue(pending.id)
+        return pending.id
+    }
+
+    /** Reads a failed receipt again in the background. */
+    fun retryReading(id: String) {
+        viewModelScope.launch { scheduler.retry(id) }
+    }
+
+    /** Removes a draft and its file, and stops its reading. */
+    fun discardPending(id: String) {
+        scheduler.cancel(id)
+        notifier.cancelReceipt(id)
+        viewModelScope.launch(Dispatchers.IO) { repository.discardPending(id) }
+    }
+
+    /** Saves the checked draft as an expense and removes it from the receipts to check. */
+    fun completePending(id: String, expense: ExpenseEntity) {
+        scheduler.cancel(id)
+        notifier.cancelReceipt(id)
+        viewModelScope.launch {
+            val events = repository.completePending(id, expense)
+            notifyBudgetEvents(events)
+        }
     }
 
     fun capture(speech: SpeechInput, scanner: BarcodeScanner) = ExpenseCapture(speech, scanner, repository::itemByBarcode)
