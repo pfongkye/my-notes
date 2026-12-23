@@ -2,6 +2,8 @@ package dev.pfongkye.ideas.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -38,6 +40,7 @@ import dev.pfongkye.ideas.IdeasApp
 import dev.pfongkye.ideas.data.PendingReceiptState
 import dev.pfongkye.ideas.expenses.CategoryMatcher
 import dev.pfongkye.ideas.expenses.ExpenseDraft
+import dev.pfongkye.ideas.expenses.ReceiptImport
 import dev.pfongkye.ideas.expenses.ReceiptOutcome
 import dev.pfongkye.ideas.expenses.ReceiptProblem
 import dev.pfongkye.ideas.expenses.ScanOutcome
@@ -170,6 +173,7 @@ fun AddExpenseSheet(
         }
     }
     val receiptFailed = stringResource(R.string.expense_receipt_failed)
+    val receiptImportTooLarge = stringResource(R.string.expense_receipt_import_too_large)
     val receiptProblems = ReceiptProblem.entries.associateWith { stringResource(receiptProblemRes(it)) }
     val receiptRead = stringResource(R.string.expense_receipt_read)
     val receiptNothing = stringResource(R.string.expense_receipt_nothing)
@@ -221,9 +225,10 @@ fun AddExpenseSheet(
     val attach = rememberAttachActions { uris ->
         val vm = viewModel ?: return@rememberAttachActions
         scope.launch {
-            val name = uris.firstOrNull()?.let { vm.importReceipt(it) }
+            val imported = uris.firstOrNull()?.let { vm.importReceipt(it) }
+            val name = (imported as? ReceiptImport.Added)?.name
             if (name == null) {
-                showToast(context, receiptFailed)
+                showToast(context, if ((imported as? ReceiptImport.Refused)?.problem == ReceiptProblem.TOO_LARGE) receiptImportTooLarge else receiptFailed)
             } else if (editing == null) {
                 // A new entry: the reading runs in the background and survives leaving the app.
                 pendingId?.let(vm::discardPending) ?: receiptPath?.let(vm::discardReceipt)
@@ -377,9 +382,11 @@ fun AddExpenseSheet(
                     }
                     receiptNote?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = attach.takePhoto) { Text(stringResource(R.string.expense_receipt_photo)) }
                         OutlinedButton(onClick = attach.pickImages) { Text(stringResource(R.string.expense_receipt_pick)) }
+                        OutlinedButton(onClick = attach.pickFiles) { Text(stringResource(R.string.expense_receipt_pick_file)) }
                     }
                 }
             }

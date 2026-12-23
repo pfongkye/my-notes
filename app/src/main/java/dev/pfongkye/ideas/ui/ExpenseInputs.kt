@@ -16,7 +16,16 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
@@ -47,7 +56,11 @@ import dev.pfongkye.ideas.expenses.BarcodeScanner
 import dev.pfongkye.ideas.expenses.ExpenseCapture
 import dev.pfongkye.ideas.expenses.ScanResult
 import dev.pfongkye.ideas.expenses.SpeechErrors
+import dev.pfongkye.ideas.expenses.ReceiptAnalyser
+import dev.pfongkye.ideas.expenses.ReceiptKind
+import dev.pfongkye.ideas.expenses.ReceiptText
 import dev.pfongkye.ideas.expenses.SpeechFailure
+import dev.pfongkye.ideas.pdf.PlatformPdfEngine
 import dev.pfongkye.ideas.expenses.SpeechInput
 import dev.pfongkye.ideas.expenses.SpeechResult
 import kotlinx.coroutines.Dispatchers
@@ -247,41 +260,109 @@ fun speechFailureRes(reason: SpeechFailure): Int = when (reason) {
 
 internal fun showToast(context: Context, text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
 
-/** The receipt image decoded at about [maxEdge] pixels, or null while loading or when the file is unreadable. */
-@Composable
-private fun rememberReceiptBitmap(file: File?, maxEdge: Int): Bitmap? {
-    val bitmap by produceState<Bitmap?>(null, file) {
-        value = if (file == null) null else withContext(Dispatchers.IO) {
+/** What a receipt file shows: its first page or image, the pages of a PDF, or the start of a text file. [failed] when it cannot be shown. */
+private data class ReceiptPreview(val bitmap: Bitmap? = null, val pages: Int = 0, val text: String? = null, val failed: Boolean = false)
+
+/** The longest text shown for a text receipt. */
+private const val PREVIEW_CHARS = 20_000
+
+/** Decodes [file] at about [maxEdge] pixels. Never throws: a file that cannot be shown gives [ReceiptPreview.failed]. */
+private fun loadPreview(file: File, maxEdge: Int): ReceiptPreview = try {
+    when (ReceiptKind.of(file)) {
+        ReceiptKind.IMAGE -> {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(file.path, bounds)
             var sample = 1
             while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxEdge) sample *= 2
-            BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })
+            val bitmap = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })
+            ReceiptPreview(bitmap, failed = bitmap == null)
         }
+        ReceiptKind.PDF -> PlatformPdfEngine(file).use { engine ->
+            val size = engine.pageSize(0)
+            val width = if (size.height > size.width) (maxEdge * size.width / size.height).toInt() else maxEdge
+            ReceiptPreview(kotlinx.coroutines.runBlocking { engine.render(0, width.coerceAtLeast(1)) }, pages = engine.pageCount)
+        }
+        ReceiptKind.TEXT -> ReceiptPreview(text = ReceiptText.read(file).take(PREVIEW_CHARS))
     }
-    return bitmap
+} catch (e: Exception) {
+    ReceiptPreview(failed = true)
 }
 
-/** Small preview of a receipt. Tap to open [ReceiptViewer]. */
+@Composable
+private fun rememberReceiptPreview(file: File?, maxEdge: Int): ReceiptPreview? {
+    val preview by produceState<ReceiptPreview?>(null, file) {
+        value = if (file == null) null else withContext(Dispatchers.IO) { loadPreview(file, maxEdge) }
+    }
+    return preview
+}
+
+/** Small preview of a receipt: the image, the first page of a PDF, or a TXT mark for a text file. Tap to open [ReceiptViewer]. */
 @Composable
 fun ReceiptThumbnail(file: File, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val bitmap = rememberReceiptBitmap(file, 256)
+    val preview = rememberReceiptPreview(file, 256)
     val description = stringResource(R.string.expense_receipt_open)
     Box(modifier.size(72.dp).clickable(onClickLabel = description, onClick = onClick), contentAlignment = Alignment.Center) {
-        bitmap?.let { Image(it.asImageBitmap(), contentDescription = description, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+        val bitmap = preview?.bitmap
+        if (bitmap != null) {
+            Image(bitmap.asImageBitmap(), contentDescription = description, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        } else if (preview != null && ReceiptKind.of(file) != ReceiptKind.IMAGE) {
+            Text(if (ReceiptKind.of(file) == ReceiptKind.PDF) "PDF" else "TXT", style = MaterialTheme.typography.titleMedium)
+        }
     }
 }
 
-/** Full screen view of a receipt. */
+/** The intent that shows [file] in another app, through a copy in `cache/receipt-share`. Null when the copy fails. */
+internal fun receiptViewIntent(context: Context, file: File): Intent? = try {
+    val folder = File(context.cacheDir, "receipt-share").apply { deleteRecursively(); mkdirs() }
+    val copy = file.copyTo(File(folder, file.name), overwrite = true)
+    val mime = when (ReceiptKind.of(file)) {
+        ReceiptKind.PDF -> "application/pdf"
+        ReceiptKind.TEXT -> "text/plain"
+        ReceiptKind.IMAGE -> ReceiptAnalyser.mimeOf(file)
+    }
+    Intent(Intent.ACTION_VIEW)
+        .setDataAndType(androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".fileprovider", copy), mime)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+} catch (e: Exception) {
+    null
+}
+
+/** Full screen view of a receipt: the image, the first page of a PDF with its page count, or the text. PDF and text can be opened in another app. */
 @Composable
 fun ReceiptViewer(file: File, onClose: () -> Unit) {
-    val bitmap = rememberReceiptBitmap(file, 2048)
+    val preview = rememberReceiptPreview(file, 2048)
+    val context = LocalContext.current
+    val kind = ReceiptKind.of(file)
+    val noViewer = stringResource(R.string.expense_receipt_no_viewer)
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxSize()) {
-            bitmap?.let {
-                Image(it.asImageBitmap(), contentDescription = stringResource(R.string.expense_receipt), contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+        Surface(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize()) {
+                val bitmap = preview?.bitmap
+                val text = preview?.text
+                if (bitmap != null) {
+                    Image(bitmap.asImageBitmap(), contentDescription = stringResource(R.string.expense_receipt), contentScale = ContentScale.Fit, modifier = if (kind == ReceiptKind.IMAGE) Modifier.fillMaxSize() else Modifier.fillMaxSize().padding(top = 48.dp, bottom = 48.dp))
+                } else if (text != null) {
+                    SelectionContainer {
+                        Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.fillMaxSize().padding(top = 48.dp, start = 16.dp, end = 16.dp).verticalScroll(rememberScrollState()))
+                    }
+                } else if (preview?.failed == true) {
+                    Text(stringResource(R.string.expense_receipt_preview_failed), modifier = Modifier.align(Alignment.Center).padding(16.dp))
+                }
+                if (kind != ReceiptKind.IMAGE) {
+                    Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(if (kind == ReceiptKind.PDF && (preview?.pages ?: 0) > 0) stringResource(R.string.expense_receipt_pdf_pages, preview?.pages ?: 0) else "", style = MaterialTheme.typography.bodySmall)
+                        TextButton(onClick = {
+                            val intent = receiptViewIntent(context, file)
+                            try {
+                                context.startActivity(intent ?: throw android.content.ActivityNotFoundException())
+                            } catch (e: android.content.ActivityNotFoundException) {
+                                showToast(context, noViewer)
+                            }
+                        }) { Text(stringResource(R.string.expense_receipt_open_with)) }
+                    }
+                }
+                TextButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd)) { Text(stringResource(R.string.action_close)) }
             }
-            TextButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd)) { Text(stringResource(R.string.action_close)) }
         }
     }
 }
@@ -294,5 +375,9 @@ fun receiptProblemRes(problem: dev.pfongkye.ideas.expenses.ReceiptProblem): Int 
     dev.pfongkye.ideas.expenses.ReceiptProblem.NETWORK -> R.string.expense_receipt_network
     dev.pfongkye.ideas.expenses.ReceiptProblem.TOO_LARGE -> R.string.expense_receipt_too_large
     dev.pfongkye.ideas.expenses.ReceiptProblem.UNSUPPORTED -> R.string.expense_receipt_unsupported
+    dev.pfongkye.ideas.expenses.ReceiptProblem.PASSWORD -> R.string.expense_receipt_password
+    dev.pfongkye.ideas.expenses.ReceiptProblem.DAMAGED -> R.string.expense_receipt_damaged
+    dev.pfongkye.ideas.expenses.ReceiptProblem.NO_TEXT -> R.string.expense_receipt_no_text
+    dev.pfongkye.ideas.expenses.ReceiptProblem.ENCODING -> R.string.expense_receipt_encoding
     dev.pfongkye.ideas.expenses.ReceiptProblem.OTHER -> R.string.expense_receipt_unreadable
 }
