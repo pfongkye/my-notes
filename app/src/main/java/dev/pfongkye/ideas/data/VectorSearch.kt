@@ -23,6 +23,9 @@ object SemanticTuning {
      */
     const val RELATED_MIN_SIMILARITY = 0.6f
 
+    /** Shortest query (trimmed) that is embedded. A shorter one stays on keywords, so one or two typed letters are never sent to a provider. */
+    const val MIN_QUERY_CHARS = 3
+
     /** Most related ideas shown on a card. */
     const val MAX_RELATED = 5
 

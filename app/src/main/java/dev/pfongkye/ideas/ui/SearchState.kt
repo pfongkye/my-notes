@@ -140,7 +140,7 @@ class SearchController(
         .flatMapLatest { (query, filters) ->
             flow {
                 val keyword = findHits(query, filters) ?: return@flow emit(Stage(emptyList(), true))
-                val wantsMeaning = semanticOf != null && query.isNotBlank() && !SearchQuery.parse(query).isEmpty
+                val wantsMeaning = semanticOf != null && query.trim().length >= SemanticTuning.MIN_QUERY_CHARS && !SearchQuery.parse(query).isEmpty
                 // Keyword results come first, at once. Meaning is added after, and never holds typing back: a new
                 // keystroke cancels this flow and starts over.
                 val phase = if (wantsMeaning && semanticReady()) SemanticPhase.WORKING else if (wantsMeaning) SemanticPhase.UNAVAILABLE else SemanticPhase.IDLE

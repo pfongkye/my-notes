@@ -273,6 +273,24 @@ class CardMergeTest {
     }
 
     @Test
+    fun undo_leavesACaptureBothCardsHadOnTheKeptCard() = runBlocking {
+        val a = addCard("A", "", "x")
+        val b = addCard("B", "", "y")
+        val shared = cards.captureIdsForCard(b).single()
+        cards.insertCardCapture(CardCaptureEntity(a, shared))
+        val own = cards.captureIdsForCard(a).filter { it != shared }
+        val sidesBefore = listOf(a, b).map { side(it).captureIds.toSet() }
+
+        val snapshot = repo.merge(repo.previewMerge(a, b)!!)!!
+        assertTrue(repo.undoMerge(snapshot))
+
+        assertEquals(sidesBefore, listOf(a, b).map { side(it).captureIds.toSet() })
+        assertTrue(shared in cards.captureIdsForCard(a))
+        assertEquals(own.toSet() + shared, cards.captureIdsForCard(a).toSet())
+        assertTrue(consistent())
+    }
+
+    @Test
     fun undo_isRefusedAfterTheKeptCardWasEdited_andChangesNothing() = runBlocking {
         val a = addCard("A", "", "x")
         val b = addCard("B", "", "y")

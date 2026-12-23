@@ -713,7 +713,7 @@
         <item quantity="other">%1$d cards, about %2$s tokens of text (title, summary and body).</item>
     </plurals>
     <string name="embedding_dialog_empty">You have no cards yet. Your choice applies to the cards you add later.</string>
-    <string name="embedding_dialog_cloud">This text will be sent to %1$s (model %2$s): the whole library now, then each card you add or edit.</string>
+    <string name="embedding_dialog_cloud">This text will be sent to %1$s (model %2$s): the whole library now, then each card you add or edit. Your search words are sent to the same provider when you search by meaning (from 3 letters).</string>
     <string name="embedding_dialog_device">The text stays on this phone. An embedding model installed here computes the vectors.</string>
     <string name="embedding_dialog_device_missing">No embedding model is installed yet. Install one in AI models. Its size and checksum could not be verified, so the download may fail.</string>
     <string name="embedding_dialog_cost">Estimated cost: about %1$s. Check your provider\'s price list.</string>

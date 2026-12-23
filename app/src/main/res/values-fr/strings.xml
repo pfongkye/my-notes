@@ -714,7 +714,7 @@
         <item quantity="other">%1$d fiches, environ %2$s jetons de texte (titre, résumé et corps).</item>
     </plurals>
     <string name="embedding_dialog_empty">Vous n\'avez pas encore de fiche. Votre choix s\'appliquera aux fiches que vous ajouterez.</string>
-    <string name="embedding_dialog_cloud">Ce texte sera envoyé à %1$s (modèle %2$s) : toute la bibliothèque maintenant, puis chaque fiche que vous ajoutez ou modifiez.</string>
+    <string name="embedding_dialog_cloud">Ce texte sera envoyé à %1$s (modèle %2$s) : toute la bibliothèque maintenant, puis chaque fiche que vous ajoutez ou modifiez. Vos mots de recherche sont envoyés au même fournisseur quand vous cherchez par le sens (à partir de 3 lettres).</string>
     <string name="embedding_dialog_device">Le texte reste sur ce téléphone. Un modèle d\'embeddings installé ici calcule les vecteurs.</string>
     <string name="embedding_dialog_device_missing">Aucun modèle d\'embeddings n\'est encore installé. Installez-en un dans Modèles d\'IA. Sa taille et son empreinte n\'ont pas pu être vérifiées : le téléchargement peut échouer.</string>
     <string name="embedding_dialog_cost">Coût estimé : environ %1$s. Vérifiez la grille tarifaire de votre fournisseur.</string>

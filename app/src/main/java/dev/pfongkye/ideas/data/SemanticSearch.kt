@@ -30,7 +30,7 @@ class SemanticSearch(
      * Null when meaning is not available. Cards found only by meaning have [SearchHit.bySense] set.
      */
     suspend fun fuse(query: String, filters: SearchFilters, keyword: List<SearchHit>): List<SearchHit>? {
-        if (!isReady()) return null
+        if (!isReady() || query.trim().length < SemanticTuning.MIN_QUERY_CHARS) return null
         val model = modelId() ?: return null
         val vectors = embeddings.vectors(model)
         if (vectors.isEmpty()) return null

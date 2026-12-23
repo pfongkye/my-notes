@@ -333,8 +333,10 @@ abstract class CardDao : SearchIndexDao() {
         }
         clearQuestions(keptId)
         insertQuestions(snapshot.keptQuestions + snapshot.absorbedQuestions)
+        val moved = snapshot.plan.movedCaptureIds.toSet()
         for (captureId in snapshot.absorbedCaptureIds) {
-            deleteCardCapture(keptId, captureId)
+            // A capture both cards had was never moved: the kept card keeps its own link to it.
+            if (captureId in moved) deleteCardCapture(keptId, captureId)
             if (captureStatus(captureId) != null) insertCardCapture(CardCaptureEntity(absorbedId, captureId))
         }
         deleteLinks(snapshot.createdLinkIds)
