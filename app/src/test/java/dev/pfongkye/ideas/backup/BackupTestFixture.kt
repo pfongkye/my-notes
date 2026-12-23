@@ -22,7 +22,7 @@ class Library(val context: Context, val root: File) {
     val secrets = context.getSharedPreferences("secrets-" + UUID.randomUUID(), Context.MODE_PRIVATE)
     val settings = PrefsSettingsBackup(prefs)
 
-    fun fill(schemaVersion: Int = 3) {
+    fun fill(schemaVersion: Int = 3, extra: (SQLiteDatabase) -> Unit = {}) {
         createSchemaDatabase(dbFile, schemaVersion) {
             it.execSQL("INSERT INTO capture (id, type, createdAt, updatedAt, status, error) VALUES ('c1', 'VOICE', 1, 2, 'DONE', NULL)")
             it.execSQL("INSERT INTO media (id, captureId, kind, relativePath, durationMs, sizeBytes, createdAt, updatedAt) VALUES ('m1', 'c1', 'AUDIO', 'media/c1/audio.m4a', 1000, 10, 1, 2)")
@@ -31,6 +31,7 @@ class Library(val context: Context, val root: File) {
                 it.execSQL("INSERT INTO card (id, title, summary, bodyMd, status, createdAt, updatedAt, userEditedFields, promptVersion) VALUES ('card1', 'T', 'S', 'B', 'INBOX', 4, 5, 'title', 'structure.v1')")
                 it.execSQL("INSERT INTO card_capture (cardId, captureId) VALUES ('card1', 'c1')")
             }
+            extra(it)
         }
         write(mediaDir, "c1/audio.m4a", "audio bytes")
         write(mediaDir, "c1/page.ink", "ink sidecar")
@@ -52,9 +53,9 @@ class Library(val context: Context, val root: File) {
         secrets.edit().putString("key_gemini", SECRET_VALUE).putString("named_huggingface", SECRET_VALUE).commit()
     }
 
-    fun targets(closeDatabase: () -> Unit = {}, settings: SettingsBackup = this.settings) = RestoreTargets(
+    fun targets(closeDatabase: () -> Unit = {}, settings: SettingsBackup = this.settings, appSchemaVersion: Int = 3) = RestoreTargets(
         databaseFile = dbFile, mediaDir = mediaDir, pdfDir = pdfDir, receiptsDir = receiptsDir, workDir = workDir,
-        settings = settings, appSchemaVersion = 3, closeDatabase = closeDatabase,
+        settings = settings, appSchemaVersion = appSchemaVersion, closeDatabase = closeDatabase,
     )
 
     fun source(settings: SettingsBackup = this.settings) = BackupSource(

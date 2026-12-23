@@ -346,6 +346,58 @@ class RestoreTest {
     }
 
     @Test
+    fun version7Backup_restores_andKeepsTheWaterLabelOnItsExpenses() = runBlocking {
+        val oldLib = Library(context, tmp.newFolder("old7"))
+        oldLib.fill(schemaVersion = 7) {
+            it.execSQL("INSERT INTO expense_category (id, name, icon_key, color, sort, builtin) VALUES (1, 'Food', 'restaurant', 1, 0, 1)")
+            it.execSQL("INSERT INTO expense_category (id, name, icon_key, color, sort, builtin) VALUES (2, 'Water', 'water', 2, 1, 1)")
+            it.execSQL("INSERT INTO expense_category (id, name, icon_key, color, sort, builtin) VALUES (3, 'Pets', 'tag', 3, 2, 0)")
+            it.execSQL("INSERT INTO expense (id, amount_minor, currency, category_id, title, note, date_day, source, quantity, created_at) VALUES (1, 150, 'EUR', 2, 'Evian', '', 20000, 'TEXT', 1, 1)")
+        }
+        val dir = tmp.newFolder("old7Dest")
+        val made = BackupEngine(oldLib.source()).run(DirectoryBackupDestination(dir), now = 1)
+        assertEquals(7, made.manifest.schemaVersion)
+
+        val fresh = Library(context, tmp.newFolder("fresh7"))
+        val result = RestoreApplier(fresh.targets(appSchemaVersion = IdeasDatabase.VERSION)).apply(File(dir, made.name))
+        assertTrue("$result", result is RestoreResult.Success)
+        val db = Room.databaseBuilder(context, IdeasDatabase::class.java, fresh.dbFile.path).addMigrations(*IdeasDatabase.MIGRATIONS).allowMainThreadQueries().build()
+        try {
+            val dao = db.expenseDao()
+            val water = dao.categories().single { it.id == 2L }
+            assertTrue(water.archived && water.builtin && water.key == "Water")
+            assertEquals("Water", dev.pfongkye.ideas.expenses.categoryLabel(context.resources, water))
+            assertEquals(2L, dao.expense(1)?.categoryId)
+            assertEquals(listOf(1L, 3L), dao.activeCategories().map { it.id })
+        } finally {
+            db.close()
+        }
+        assertEquals(IdeasDatabase.VERSION, DatabaseSnapshot.userVersion(fresh.dbFile))
+    }
+
+    @Test
+    fun currentBackup_keepsRenamedAddedAndRemovedCategories() = runBlocking {
+        val src = Library(context, tmp.newFolder("cur"))
+        src.fill(schemaVersion = IdeasDatabase.VERSION) {
+            it.execSQL("INSERT INTO expense_category (id, name, icon_key, color, sort, builtin, `key`, archived) VALUES (1, 'Snacks', 'restaurant', 1, 0, 0, 'Food', 0)")
+            it.execSQL("INSERT INTO expense_category (id, name, icon_key, color, sort, builtin, `key`, archived) VALUES (2, 'Pets', 'pet', 2, 1, 0, NULL, 1)")
+        }
+        val dir = tmp.newFolder("curDest")
+        val made = BackupEngine(src.source()).run(DirectoryBackupDestination(dir), now = 1)
+        val fresh = Library(context, tmp.newFolder("curFresh"))
+        val result = RestoreApplier(fresh.targets(appSchemaVersion = IdeasDatabase.VERSION)).apply(File(dir, made.name))
+        assertTrue("$result", result is RestoreResult.Success)
+        val db = Room.databaseBuilder(context, IdeasDatabase::class.java, fresh.dbFile.path).addMigrations(*IdeasDatabase.MIGRATIONS).allowMainThreadQueries().build()
+        try {
+            val cats = db.expenseDao().categories()
+            assertEquals(listOf("Snacks" to false, "Pets" to true), cats.map { it.name to it.archived })
+            assertEquals("Food", cats.first().key)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun restore_keepsTheSignatureFolder() {
         val signatures = File(lib.pdfDir.parentFile, "pdf-signatures")
         File(signatures, "sig-1.json").apply { parentFile!!.mkdirs() }.writeText("{\"mine\":true}")

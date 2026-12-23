@@ -274,4 +274,38 @@ class MigrationTest {
             db.close()
         }
     }
+
+    @Test
+    fun migrate7To8_archivesWaterKeepingItsLabel_andKeysTheOtherDefaults() = runBlocking {
+        val file = context.getDatabasePath("migration-test-v7.db").apply { parentFile!!.mkdirs() }
+        createDatabase(file, 7) {
+            it.execSQL("INSERT INTO expense_category (id, name, icon_key, color, sort, builtin) VALUES (1, 'Food', 'restaurant', 1, 0, 1)")
+            it.execSQL("INSERT INTO expense_category (id, name, icon_key, color, sort, builtin) VALUES (2, 'Water', 'water', 2, 1, 1)")
+            it.execSQL("INSERT INTO expense_category (id, name, icon_key, color, sort, builtin) VALUES (3, 'Pets', 'tag', 3, 2, 0)")
+            it.execSQL("INSERT INTO expense (id, amount_minor, currency, category_id, title, note, date_day, source, quantity, created_at) VALUES (1, 150, 'EUR', 2, 'Evian', '', 20000, 'TEXT', 1, 1)")
+            it.execSQL("INSERT INTO budget (id, category_id, month, limit_minor, warn_percent) VALUES (1, 2, NULL, 1000, 80)")
+            it.execSQL("INSERT INTO budget (id, category_id, month, limit_minor, warn_percent) VALUES (2, 1, NULL, 2000, 80)")
+        }
+        val db = Room.databaseBuilder(context, IdeasDatabase::class.java, file.path)
+            .addMigrations(*IdeasDatabase.MIGRATIONS).allowMainThreadQueries().build()
+        try {
+            val dao = db.expenseDao()
+            val byId = dao.categories().associateBy { it.id }
+            assertEquals(3, byId.size)
+            assertEquals("Food", byId.getValue(1).key)
+            assertEquals(false, byId.getValue(1).archived)
+            // Water stays a default row (its translated label is kept) but is archived.
+            assertEquals("Water", byId.getValue(2).key)
+            assertEquals(true, byId.getValue(2).builtin)
+            assertEquals(true, byId.getValue(2).archived)
+            assertEquals(null, byId.getValue(3).key)
+            assertEquals(false, byId.getValue(3).archived)
+            assertEquals(listOf(1L, 3L), dao.activeCategories().map { it.id })
+            // The expense keeps its category. Only the budget of the archived category is gone.
+            assertEquals(2L, dao.expense(1)?.categoryId)
+            assertEquals(listOf(1L), dao.budgets().map { it.categoryId })
+        } finally {
+            db.close()
+        }
+    }
 }

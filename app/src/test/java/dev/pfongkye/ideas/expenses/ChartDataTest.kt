@@ -73,4 +73,11 @@ class ChartDataTest {
         assertEquals(300L, top[1].total)
         assertEquals(2, top[1].count)
     }
+
+    @Test
+    fun anArchivedCategoryKeepsItsSlice() {
+        // Shares are by category id: removing (archiving) a category does not drop or merge what was spent in it.
+        val s = ChartData.categoryShares(listOf(CategoryTotal(1, 300), CategoryTotal(9, 100)))
+        assertEquals(listOf<Long?>(1, 9), s.map { it.categoryId })
+    }
 }
