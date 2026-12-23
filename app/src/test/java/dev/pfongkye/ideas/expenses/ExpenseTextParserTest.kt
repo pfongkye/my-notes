@@ -13,10 +13,10 @@ class ExpenseTextParserTest {
 
     @Test
     fun itemThenAmount() {
-        val d = parse("water 1.50")
+        val d = parse("coffee 1.50")
         assertEquals(150L, d.amountMinor)
-        assertEquals("Water", d.title)
-        assertEquals("Water", d.categoryKey)
+        assertEquals("Coffee", d.title)
+        assertEquals("Food", d.categoryKey)
         assertNull(d.date)
         assertNull(d.quantity)
     }
@@ -72,7 +72,8 @@ class ExpenseTextParserTest {
 
         val e = parse("eau 0,85 €")
         assertEquals(85L, e.amountMinor)
-        assertEquals("Water", e.categoryKey)
+        // Water is no longer a default category: no keyword points anywhere.
+        assertNull(e.categoryKey)
 
         val f = parse("3 x yaourt 0,60 chacun")
         assertEquals(180L, f.amountMinor)
@@ -114,5 +115,39 @@ class ExpenseTextParserTest {
     fun amountUsesTheCurrencyDigits() {
         assertEquals(1500L, ExpenseTextParser.parse("lunch 1500", today, digits = 0).amountMinor)
         assertEquals(1500L, ExpenseTextParser.parse("water 1.5", today, digits = 3).amountMinor)
+    }
+
+    private val custom = listOf(
+        ParserCategory(1, "Food", null),
+        ParserCategory(2, "Groceries", "Supermarché"),
+        ParserCategory(3, null, "Pets"),
+        ParserCategory(4, null, "Café"),
+    )
+
+    @Test
+    fun customLabelMatchesIgnoringCaseAccentsAndPlural() {
+        assertEquals(3L, ExpenseTextParser.parse("pet food 12", today, categories = custom).categoryId)
+        assertEquals(4L, ExpenseTextParser.parse("cafe 3", today, categories = custom).categoryId)
+        assertEquals(3L, ExpenseTextParser.parse("12 pets", today, categories = custom).categoryId)
+        assertNull(ExpenseTextParser.parse("coffee 3", today, categories = custom).categoryKey)
+    }
+
+    @Test
+    fun renamedDefaultStillMatchesItsKeywords() {
+        assertEquals(2L, ExpenseTextParser.parse("bread 1.20", today, categories = custom).categoryId)
+        assertEquals(2L, ExpenseTextParser.parse("supermarche 20", today, categories = custom).categoryId)
+    }
+
+    @Test
+    fun keywordsOfRemovedDefaultsDoNotMatch() {
+        val onlyFood = listOf(ParserCategory(1, "Food", null))
+        assertNull(ExpenseTextParser.parse("bread 1.20", today, categories = onlyFood).categoryId)
+        assertEquals(1L, ExpenseTextParser.parse("lunch 9", today, categories = onlyFood).categoryId)
+    }
+
+    @Test
+    fun historyWinsOverLabels() {
+        val d = ExpenseTextParser.parse("pets 10", today, history = listOf(HistoryItem("Pets", 1L)), categories = custom)
+        assertEquals(1L, d.categoryId)
     }
 }

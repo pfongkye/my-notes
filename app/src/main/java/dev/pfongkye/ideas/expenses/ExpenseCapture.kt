@@ -76,11 +76,11 @@ class ExpenseCapture(
     /** False when listening would use a recogniser service that may send the audio off the phone. */
     val listensOnDevice: Boolean get() = speech.onDevice
 
-    fun dictate(today: LocalDate, history: List<HistoryItem>, onOutcome: (DictationOutcome) -> Unit) {
+    fun dictate(today: LocalDate, history: List<HistoryItem>, categories: List<ParserCategory>? = null, onOutcome: (DictationOutcome) -> Unit) {
         speech.start { result ->
             onOutcome(
                 when (result) {
-                    is SpeechResult.Text -> DictationOutcome.Heard(result.text, ExpenseTextParser.parse(result.text, today, history))
+                    is SpeechResult.Text -> DictationOutcome.Heard(result.text, ExpenseTextParser.parse(result.text, today, history, categories = categories))
                     is SpeechResult.Failed -> DictationOutcome.Failed(result.reason)
                 },
             )

@@ -32,9 +32,18 @@ object DatabaseSnapshot {
 
     fun userVersion(file: File): Int = open(file) { it.version }
 
-    /** `PRAGMA quick_check` says "ok". */
+    /**
+     * `PRAGMA quick_check` says "ok". The file is opened read-write: SQLite checks the FTS4 search index with a
+     * write, and on a read-only connection it reports "attempt to write a readonly database" for every database
+     * from version 4 on. Only snapshots and staged copies are checked here, never the live database.
+     */
     fun isIntact(file: File): Boolean = try {
-        open(file) { db -> db.rawQuery("PRAGMA quick_check", null).use { it.moveToFirst() && it.getString(0) == "ok" } }
+        val db = SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE)
+        try {
+            db.rawQuery("PRAGMA quick_check", null).use { it.moveToFirst() && it.getString(0) == "ok" }
+        } finally {
+            db.close()
+        }
     } catch (e: Exception) {
         false
     }

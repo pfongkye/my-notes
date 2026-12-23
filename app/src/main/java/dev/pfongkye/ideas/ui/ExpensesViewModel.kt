@@ -28,6 +28,8 @@ import dev.pfongkye.ideas.expenses.ReceiptAnalyser
 import dev.pfongkye.ideas.expenses.ReceiptOutcome
 import dev.pfongkye.ideas.expenses.ReceiptProblem
 import dev.pfongkye.ideas.expenses.SpeechInput
+import dev.pfongkye.ideas.expenses.CategoryResult
+import dev.pfongkye.ideas.expenses.ParserCategory
 import dev.pfongkye.ideas.expenses.categoryLabel
 import dev.pfongkye.ideas.expenses.effectiveBudgets
 import kotlinx.coroutines.Dispatchers
@@ -70,7 +72,15 @@ data class ExpensesState(
     val currencyLocked: Boolean = false,
     /** Receipts read in the background that are not saved as expenses yet, oldest first. */
     val pending: List<PendingReceipt> = emptyList(),
-)
+) {
+    /** The categories the user can pick, parse into and set budgets for. [categories] also holds the removed ones, for display. */
+    val activeCategories: List<ExpenseCategoryEntity> get() = categories.filter { !it.archived }
+
+    /** [activeCategories] as the parsers need them. */
+    val parserCategories: List<ParserCategory> get() = activeCategories.map { it.toParser() }
+}
+
+fun ExpenseCategoryEntity.toParser() = ParserCategory(id, key, if (builtin) null else name)
 
 /** The small flows combined into [ExpensesState] beside the month data. */
 private data class Extras(val alerts: List<BudgetAlertEvent>, val currency: String, val expenseCount: Int, val pending: List<PendingReceipt>)
@@ -107,7 +117,7 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
                 overall = effective.firstOrNull { it.categoryId == null }?.let { BudgetStatus(it.limitMinor, total, it.warnPercent) },
                 categoryStatus = effective.filter { it.categoryId != null }.associate { it.categoryId!! to BudgetStatus(it.limitMinor, totals[it.categoryId] ?: 0, it.warnPercent) },
                 items = items,
-                history = items.map { HistoryItem(it.name, it.categoryId) },
+                history = items.map { HistoryItem(it.name, it.categoryId?.takeIf { id -> categories.any { c -> c.id == id && !c.archived } }) },
                 alerts = alertList,
                 notificationsGranted = notifier.hasPermission(),
                 currencyLocked = expenseCount > 0 || budgets.isNotEmpty(),
@@ -184,9 +194,9 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
      * Reads the receipt file [name] with the image reader of the providers settings and returns the draft found in it.
      * Sends the image to a provider only when the settings say so. Nothing is saved.
      */
-    suspend fun analyseReceipt(name: String?, today: LocalDate, history: List<HistoryItem>, digits: Int): ReceiptOutcome {
+    suspend fun analyseReceipt(name: String?, today: LocalDate, history: List<HistoryItem>, digits: Int, categories: List<ParserCategory>? = null): ReceiptOutcome {
         val file = receiptFile(name) ?: return ReceiptOutcome.Failed(ReceiptProblem.OTHER)
-        return receiptAnalyser.analyse(file, today, history, digits)
+        return receiptAnalyser.analyse(file, today, history, digits, categories)
     }
 
     private val scheduler get() = (getApplication<Application>() as IdeasApp).container.receiptAnalysis
@@ -259,6 +269,24 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun dismissAlert(event: BudgetAlertEvent) = alerts.update { list -> list.filter { it.budget.id != event.budget.id || it.level != event.level } }
+
+    private fun labelOf(): (ExpenseCategoryEntity) -> String {
+        val resources = getApplication<Application>().resources
+        return { categoryLabel(resources, it) }
+    }
+
+    /** Adds, renames or removes a category and reports the outcome (validation errors included) to [onResult]. */
+    fun addCategory(name: String, onResult: (CategoryResult) -> Unit) {
+        viewModelScope.launch { onResult(repository.addCategory(name, labelOf())) }
+    }
+
+    fun renameCategory(id: Long, name: String, onResult: (CategoryResult) -> Unit) {
+        viewModelScope.launch { onResult(repository.renameCategory(id, name, labelOf())) }
+    }
+
+    fun removeCategory(id: Long, onResult: (CategoryResult) -> Unit) {
+        viewModelScope.launch { onResult(repository.removeCategory(id)) }
+    }
 
     fun setBudget(categoryId: Long?, limitMinor: Long?, warnPercent: Int) {
         viewModelScope.launch { repository.setBudget(categoryId, limitMinor, warnPercent) }

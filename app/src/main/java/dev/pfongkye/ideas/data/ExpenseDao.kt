@@ -27,6 +27,19 @@ interface ExpenseDao {
     @Insert
     suspend fun insertCategory(category: ExpenseCategoryEntity): Long
 
+    @Query("SELECT * FROM expense_category WHERE archived = 0 ORDER BY sort, id")
+    fun observeActiveCategories(): Flow<List<ExpenseCategoryEntity>>
+
+    @Query("SELECT * FROM expense_category WHERE archived = 0 ORDER BY sort, id")
+    suspend fun activeCategories(): List<ExpenseCategoryEntity>
+
+    @Update
+    suspend fun updateCategory(category: ExpenseCategoryEntity)
+
+    @Query("DELETE FROM budget WHERE category_id = :categoryId")
+    suspend fun deleteBudgetsOfCategory(categoryId: Long)
+
+    /** Every category, removed ones included, so expenses keep their label. */
     @Query("SELECT * FROM expense_category ORDER BY sort, id")
     fun observeCategories(): Flow<List<ExpenseCategoryEntity>>
 

@@ -38,7 +38,7 @@ class ReceiptAnalyser(
     private val reader: () -> ImageReader,
     private val language: () -> String?,
 ) {
-    suspend fun analyse(file: File, today: LocalDate, history: List<HistoryItem>, digits: Int): ReceiptOutcome {
+    suspend fun analyse(file: File, today: LocalDate, history: List<HistoryItem>, digits: Int, categories: List<ParserCategory>? = null): ReceiptOutcome {
         val imageReader = try {
             reader()
         } catch (e: AiException) {
@@ -58,7 +58,7 @@ class ReceiptAnalyser(
         } catch (e: Exception) {
             return ReceiptOutcome.Failed(ReceiptProblem.OTHER)
         }
-        return ReceiptOutcome.Read(ReceiptTextParser.parse(content.text, today, history, digits))
+        return ReceiptOutcome.Read(ReceiptTextParser.parse(content.text, today, history, digits, categories))
     }
 
     companion object {

@@ -19,6 +19,9 @@ import java.util.Locale
 /** A budget that just reached [level]. The screens show it and the notifier posts it. */
 data class BudgetAlertEvent(val budget: BudgetEntity, val month: String, val level: BudgetLevel, val status: BudgetStatus)
 
+/** What happened to an add, rename or remove of a category. */
+enum class CategoryResult { OK, EMPTY, DUPLICATE, LAST_ACTIVE, NOT_FOUND }
+
 /** Stores expenses, keeps the items bought before and the budgets, and says which budgets just crossed a threshold. */
 class ExpenseRepository(
     val dao: ExpenseDao,
@@ -29,15 +32,69 @@ class ExpenseRepository(
     /** Makes the read, write, read sequence of [save] run one at a time, so two quick saves cannot see the same "before" level. */
     private val saveLock = Mutex()
 
+    /** Makes add, rename and remove of categories run one at a time, so their check and write cannot interleave. */
+    private val categoryLock = Mutex()
+
     /** Adds the default categories the first time. Safe to call again. */
     suspend fun ensureSeeded() {
         if (dao.categoryCount() > 0) return
         dao.insertCategories(
             ExpenseCategories.defaults.mapIndexed { i, c ->
-                ExpenseCategoryEntity(name = c.name, iconKey = c.iconKey, color = c.color, sort = i, builtin = true)
+                ExpenseCategoryEntity(name = c.name, iconKey = c.iconKey, color = c.color, sort = i, builtin = true, key = c.name)
             },
         )
     }
+
+    /** The active categories as the parsers need them. */
+    suspend fun parserCategories(): List<ParserCategory> =
+        dao.activeCategories().map { ParserCategory(it.id, it.key, if (it.builtin) null else it.name) }
+
+    /**
+     * Adds a category named [name], or brings back a removed one with the same label (it takes the typed name).
+     * [labelOf] gives the name the user sees for a category, which a default one translates.
+     */
+    suspend fun addCategory(name: String, labelOf: (ExpenseCategoryEntity) -> String = { it.name }): CategoryResult = categoryLock.withLock {
+        val typed = name.trim()
+        if (typed.isEmpty()) return@withLock CategoryResult.EMPTY
+        val all = dao.categories()
+        val wanted = same(typed)
+        if (all.any { !it.archived && same(labelOf(it)) == wanted }) return@withLock CategoryResult.DUPLICATE
+        val sort = (all.maxOfOrNull { it.sort } ?: -1) + 1
+        val archived = all.firstOrNull { it.archived && same(labelOf(it)) == wanted }
+        if (archived != null) {
+            dao.updateCategory(archived.copy(name = typed, builtin = false, archived = false, sort = sort))
+        } else {
+            val look = ExpenseCategories.palette[all.size % ExpenseCategories.palette.size]
+            dao.insertCategory(ExpenseCategoryEntity(name = typed, iconKey = look.first, color = look.second, sort = sort, builtin = false))
+        }
+        CategoryResult.OK
+    }
+
+    /** Gives an active category the name [name]. A default one then shows this text instead of its translation. */
+    suspend fun renameCategory(id: Long, name: String, labelOf: (ExpenseCategoryEntity) -> String = { it.name }): CategoryResult = categoryLock.withLock {
+        val typed = name.trim()
+        if (typed.isEmpty()) return@withLock CategoryResult.EMPTY
+        val all = dao.activeCategories()
+        val target = all.firstOrNull { it.id == id } ?: return@withLock CategoryResult.NOT_FOUND
+        if (all.any { it.id != id && same(labelOf(it)) == same(typed) }) return@withLock CategoryResult.DUPLICATE
+        if (typed != labelOf(target)) dao.updateCategory(target.copy(name = typed, builtin = false))
+        CategoryResult.OK
+    }
+
+    /**
+     * Removes a category from the choices: it is archived, not deleted, so the expenses that use it keep its label. Its
+     * budgets go. The last active category cannot be removed.
+     */
+    suspend fun removeCategory(id: Long): CategoryResult = categoryLock.withLock {
+        val all = dao.activeCategories()
+        val target = all.firstOrNull { it.id == id } ?: return@withLock CategoryResult.NOT_FOUND
+        if (all.size <= 1) return@withLock CategoryResult.LAST_ACTIVE
+        dao.updateCategory(target.copy(archived = true))
+        dao.deleteBudgetsOfCategory(id)
+        CategoryResult.OK
+    }
+
+    private fun same(label: String) = CategoryMatcher.comparable(label)
 
     /**
      * Inserts a new expense (id 0) or replaces an existing one, updates the items bought before for a new one, and returns
@@ -199,9 +256,12 @@ class ExpenseRepository(
     }
 
     /** Words the parser compares a typed title with. */
-    suspend fun history(): List<HistoryItem> = dao.purchasedItems().map { HistoryItem(it.name, it.categoryId) }
+    suspend fun history(): List<HistoryItem> {
+        val active = dao.activeCategories().map { it.id }.toSet()
+        return dao.purchasedItems().map { HistoryItem(it.name, it.categoryId?.takeIf { id -> id in active }) }
+    }
 
-    /** Deletes every expense, budget, item and custom category, then restores the default categories. */
+    /** Deletes every expense, budget, item and category, then adds the default categories again (without Water). */
     suspend fun deleteAll() {
         dao.clearAll()
         receipts?.clear()

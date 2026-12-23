@@ -21,7 +21,6 @@ object ExpenseCategories {
                 "légumes", "legumes", "viande", "riz", "pâtes", "pates", "courses", "supermarché",
             ),
         ),
-        DefaultCategory("Water", "water", 0xFF4FC3F7.toInt(), listOf("water", "eau", "evian", "volvic", "perrier")),
         DefaultCategory(
             "Transport", "car", 0xFFFFB74D.toInt(),
             listOf(
@@ -44,6 +43,23 @@ object ExpenseCategories {
         DefaultCategory("Other", "other", 0xFF90A4AE.toInt(), emptyList()),
     )
 
-    /** The default category a [word] points to, or null. */
-    fun keyFor(word: String): String? = defaults.firstOrNull { word in it.keywords }?.name
+    /**
+     * Key of the former default "Water", kept only so the expenses made with it still show its label. It is archived
+     * by the migration and is no longer offered or matched.
+     */
+    const val WATER_KEY = "Water"
+
+    /** Colours and icons given in turn to the categories the user adds. */
+    val palette: List<Pair<String, Int>> = listOf(
+        "pet" to 0xFFBA68C8.toInt(),
+        "gift" to 0xFFFF8A65.toInt(),
+        "book" to 0xFF7986CB.toInt(),
+        "work" to 0xFFA1887F.toInt(),
+        "star" to 0xFFFFD54F.toInt(),
+        "tag" to 0xFF64B5F6.toInt(),
+    )
+
+    /** The default category a [word] points to, or null. Only keys in [activeKeys] match when it is given. */
+    fun keyFor(word: String, activeKeys: Set<String>? = null): String? =
+        defaults.firstOrNull { word in it.keywords && (activeKeys == null || it.name in activeKeys) }?.name
 }

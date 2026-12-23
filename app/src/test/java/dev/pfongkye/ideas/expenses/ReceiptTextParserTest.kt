@@ -120,4 +120,13 @@ class ReceiptTextParserTest {
         assertNull(draft.title)
         assertNull(draft.date)
     }
+
+    @Test
+    fun receiptUsesLabelsAndActiveDefaultsOnly() {
+        val cats = listOf(ParserCategory(1, "Food", null), ParserCategory(2, null, "Vet"))
+        assertEquals(2L, ReceiptTextParser.parse("Vet Clinic\nTotal 40,00", today, categories = cats).categoryId)
+        // Groceries is not active: its keywords do not match.
+        assertNull(ReceiptTextParser.parse("Lidl\nbread\nmilk\nTotal 5,00", today, categories = cats).categoryId)
+        assertEquals(1L, ReceiptTextParser.parse("Pizza Roma\nTotal 12,00", today, categories = cats).categoryId)
+    }
 }

@@ -48,9 +48,9 @@ class ExpensesScreenshotTest {
         ExpenseEntity(id, amount, "EUR", category, title, dateDay = day(d), createdAt = id)
 
     private val expenses = listOf(
-        expense(1, "Rent", 52_000, 5, 1), expense(2, "Groceries Lidl", 14_820, 2, 6), expense(3, "Lunch", 1_240, 1, 8),
-        expense(4, "Water", 150, 3, 9), expense(5, "Water", 150, 3, 15), expense(6, "Train", 4_500, 4, 18),
-        expense(7, "Cinema", 2_400, 7, 22), expense(8, "Pharmacy", 1_890, 6, 25),
+        expense(1, "Rent", 52_000, 4, 1), expense(2, "Groceries Lidl", 14_820, 2, 6), expense(3, "Lunch", 1_240, 1, 8),
+        expense(4, "Bread", 150, 2, 9), expense(5, "Bread", 150, 2, 15), expense(6, "Train", 4_500, 3, 18),
+        expense(7, "Cinema", 2_400, 6, 22), expense(8, "Pharmacy", 1_890, 5, 25),
     )
     private val total = expenses.sumOf { it.amountMinor }
     private val trend = listOf(
