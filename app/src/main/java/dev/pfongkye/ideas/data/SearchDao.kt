@@ -20,6 +20,9 @@ data class SearchRow(
 
 data class CardIdAndDate(val cardId: String, val createdAt: Long)
 
+/** [type] is a CaptureType name. */
+data class CardSourceRow(val cardId: String, val type: String, val imagePath: String?)
+
 data class TagCount(val id: Long, val name: String, val cards: Int)
 
 /**
@@ -38,8 +41,6 @@ abstract class SearchDao {
             "WHERE search_index MATCH :match " +
             "AND (:anyStatus = 1 OR card.status IN (:statuses)) " +
             "AND (:tagCount = 0 OR (SELECT COUNT(DISTINCT tagId) FROM card_tag WHERE cardId = card.id AND tagId IN (:tagIds)) = :tagCount) " +
-            "AND (:anySource = 1 OR EXISTS (SELECT 1 FROM card_capture cc JOIN capture c ON c.id = cc.captureId " +
-            "WHERE cc.cardId = card.id AND c.type IN (:sources))) " +
             "AND card.createdAt >= :from AND card.createdAt <= :to",
     )
     abstract suspend fun search(
@@ -48,8 +49,6 @@ abstract class SearchDao {
         statuses: List<String>,
         tagCount: Int,
         tagIds: List<Long>,
-        anySource: Int,
-        sources: List<String>,
         from: Long,
         to: Long,
     ): List<SearchRow>
@@ -59,8 +58,6 @@ abstract class SearchDao {
         "SELECT card.id AS cardId, card.createdAt AS createdAt FROM card WHERE " +
             "(:anyStatus = 1 OR card.status IN (:statuses)) " +
             "AND (:tagCount = 0 OR (SELECT COUNT(DISTINCT tagId) FROM card_tag WHERE cardId = card.id AND tagId IN (:tagIds)) = :tagCount) " +
-            "AND (:anySource = 1 OR EXISTS (SELECT 1 FROM card_capture cc JOIN capture c ON c.id = cc.captureId " +
-            "WHERE cc.cardId = card.id AND c.type IN (:sources))) " +
             "AND card.createdAt >= :from AND card.createdAt <= :to ORDER BY card.createdAt DESC, card.id",
     )
     abstract suspend fun filterOnly(
@@ -68,11 +65,16 @@ abstract class SearchDao {
         statuses: List<String>,
         tagCount: Int,
         tagIds: List<Long>,
-        anySource: Int,
-        sources: List<String>,
         from: Long,
         to: Long,
     ): List<CardIdAndDate>
+
+    /** One row per capture of a card and image of that capture (null path when it has none), to decide the source type. */
+    @Query(
+        "SELECT cc.cardId AS cardId, c.type AS type, m.relativePath AS imagePath FROM card_capture cc " +
+            "JOIN capture c ON c.id = cc.captureId LEFT JOIN media m ON m.captureId = c.id AND m.kind = 'IMAGE'",
+    )
+    abstract suspend fun sourceRows(): List<CardSourceRow>
 
     /** Every tag in use with its number of cards, most used first, for the tag picker. */
     @Query(

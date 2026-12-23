@@ -69,6 +69,28 @@ class SearchIndexTest {
         runBlocking { search.search(query, filters).map { it.cardId } }
 
     @Test
+    fun drawingSourceIsToldFromPhotoBySidecarFile() {
+        val dir = java.nio.file.Files.createTempDirectory("files").toFile()
+        val repo = SearchRepository(db, db.searchDao(), dir)
+        fun imageCard(title: String, name: String, drawing: Boolean): String {
+            val capture = newCapture(CaptureType.IMAGE)
+            runBlocking { captures.insertMedia(MediaEntity("m$name", capture, MediaKind.IMAGE, "media/$name.png", null, null, 1, 1)) }
+            if (drawing) java.io.File(dir, "media/$name.ink").apply { parentFile!!.mkdirs() }.writeText("x")
+            return addCard(title, capture = capture)
+        }
+        val drawing = imageCard("Schema velo", "a", true)
+        val photo = imageCard("Photo velo", "b", false)
+        val voice = addCard("Voix velo")
+        fun ids(sources: Set<SearchSource>, query: String = "velo") =
+            runBlocking { repo.search(query, SearchFilters(sources = sources)).map { it.cardId }.toSet() }
+        assertEquals(setOf(drawing), ids(setOf(SearchSource.DRAWING)))
+        assertEquals(setOf(photo), ids(setOf(SearchSource.PHOTO)))
+        assertEquals(setOf(drawing, voice), ids(setOf(SearchSource.DRAWING, SearchSource.VOICE)))
+        assertEquals(setOf(drawing), ids(setOf(SearchSource.DRAWING), query = ""))
+        dir.deleteRecursively()
+    }
+
+    @Test
     fun findsAccentedAndLigatureText_withUnaccentedQueries() {
         val ecole = addCard("Réunion à l'école")
         val elena = addCard("Idée d'Eléna")
@@ -351,15 +373,15 @@ class SearchIndexTest {
         assertEquals(listOf(keptPdf), ids("velo", SearchFilters(statuses = setOf(CardStatus.KEPT))))
         assertEquals(setOf(inboxVoice, keptPdf), ids("velo", SearchFilters(tagIds = setOf(sport))).toSet())
         assertEquals(listOf(inboxVoice), ids("velo", SearchFilters(tagIds = setOf(sport, ville))))
-        assertEquals(listOf(archivedImage), ids("velo", SearchFilters(sources = setOf(CaptureType.IMAGE))))
-        assertEquals(setOf(inboxVoice, keptPdf), ids("velo", SearchFilters(sources = setOf(CaptureType.VOICE, CaptureType.PDF))).toSet())
+        assertEquals(listOf(archivedImage), ids("velo", SearchFilters(sources = setOf(SearchSource.PHOTO))))
+        assertEquals(setOf(inboxVoice, keptPdf), ids("velo", SearchFilters(sources = setOf(SearchSource.VOICE, SearchSource.PDF))).toSet())
         assertEquals(listOf(keptPdf), ids("velo", SearchFilters(from = 150, to = 250)))
         assertEquals(listOf(archivedImage, keptPdf), ids("velo", SearchFilters(from = 150)))
         assertEquals(
             listOf(keptPdf),
-            ids("velo", SearchFilters(statuses = setOf(CardStatus.KEPT, CardStatus.INBOX), tagIds = setOf(sport), sources = setOf(CaptureType.PDF), from = 100, to = 200)),
+            ids("velo", SearchFilters(statuses = setOf(CardStatus.KEPT, CardStatus.INBOX), tagIds = setOf(sport), sources = setOf(SearchSource.PDF), from = 100, to = 200)),
         )
-        assertEquals(emptyList<String>(), ids("velo", SearchFilters(statuses = setOf(CardStatus.KEPT), sources = setOf(CaptureType.VOICE))))
+        assertEquals(emptyList<String>(), ids("velo", SearchFilters(statuses = setOf(CardStatus.KEPT), sources = setOf(SearchSource.VOICE))))
     }
 
     @Test
@@ -416,7 +438,7 @@ class SearchIndexTest {
             ms
         }
         val filtered = System.nanoTime().let {
-            search.search("projet", SearchFilters(statuses = setOf(CardStatus.INBOX), sources = setOf(CaptureType.VOICE), from = 100, to = 4000))
+            search.search("projet", SearchFilters(statuses = setOf(CardStatus.INBOX), sources = setOf(SearchSource.VOICE), from = 100, to = 4000))
             (System.nanoTime() - it) / 1_000_000
         }
         val single = System.nanoTime().let {

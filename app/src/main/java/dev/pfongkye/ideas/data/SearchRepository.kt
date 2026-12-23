@@ -4,16 +4,24 @@ import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
+import dev.pfongkye.ideas.draw.DrawingFiles
+import java.io.File
 
 /** Optional narrowing of a search. Empty sets and null dates mean "no filter". All chosen tags must be on the card. */
 data class SearchFilters(
     val statuses: Set<CardStatus> = emptySet(),
     val tagIds: Set<Long> = emptySet(),
-    /** The type of the capture a card came from. A drawing is an IMAGE capture: the database cannot tell it from a photo. */
-    val sources: Set<CaptureType> = emptySet(),
+    /** Where the card came from. A card matches when it has any of the chosen sources. */
+    val sources: Set<SearchSource> = emptySet(),
     val from: Long? = null,
     val to: Long? = null,
 )
+
+/**
+ * The source types of the filter. A drawing is stored as an IMAGE capture, so it is told from a photo by
+ * the `.ink` strokes file next to its picture (no schema change, nothing to keep in sync).
+ */
+enum class SearchSource { VOICE, PHOTO, PDF, DRAWING, TEXT, MIXED }
 
 /** A matching card. [matchedIn] is ordered from the most to the least important place. Without a query it is empty. */
 data class SearchHit(
@@ -29,6 +37,8 @@ data class SearchSnippet(val field: MatchField, val text: String, val highlights
 class SearchRepository(
     private val database: IdeasDatabase,
     private val dao: SearchDao,
+    /** The app files directory, where media paths are relative to. Without it no picture counts as a drawing. */
+    private val filesDir: File? = null,
 ) {
     fun observeTagCounts(): Flow<List<TagCount>> = dao.observeTagCounts()
 
@@ -42,17 +52,46 @@ class SearchRepository(
         val match = query.toMatch()
         val statuses = filters.statuses.map { it.name }
         val tagIds = filters.tagIds.toList()
-        val sources = filters.sources.map { it.name }
         val anyStatus = if (statuses.isEmpty()) 1 else 0
-        val anySource = if (sources.isEmpty()) 1 else 0
         val from = filters.from ?: Long.MIN_VALUE
         val to = filters.to ?: Long.MAX_VALUE
         if (match == null) {
-            return dao.filterOnly(anyStatus, statuses, tagIds.size, tagIds, anySource, sources, from, to)
-                .map { SearchHit(it.cardId, it.createdAt, 0, emptyList()) }
+            val rows = dao.filterOnly(anyStatus, statuses, tagIds.size, tagIds, from, to)
+            val allowed = allowedBySource(filters.sources) ?: return rows.map { SearchHit(it.cardId, it.createdAt, 0, emptyList()) }
+            return rows.filter { it.cardId in allowed }.map { SearchHit(it.cardId, it.createdAt, 0, emptyList()) }
         }
-        val rows = dao.search(match, anyStatus, statuses, tagIds.size, tagIds, anySource, sources, from, to)
-        return rows.map { rank(it, query) }.sortedWith(compareByDescending<SearchHit> { it.score }.thenByDescending { it.createdAt }.thenBy { it.cardId })
+        val rows = dao.search(match, anyStatus, statuses, tagIds.size, tagIds, from, to)
+        val allowed = allowedBySource(filters.sources)
+        return rows.filter { allowed == null || it.cardId in allowed }.map { rank(it, query) }.sortedWith(compareByDescending<SearchHit> { it.score }.thenByDescending { it.createdAt }.thenBy { it.cardId })
+    }
+
+    /** Ids of the cards that have one of [sources], or null when no source is chosen. */
+    private suspend fun allowedBySource(sources: Set<SearchSource>): Set<String>? {
+        if (sources.isEmpty()) return null
+        val rows = dao.sourceRows()
+        return withContext(Dispatchers.IO) {
+            val drawing = HashMap<String, Boolean>()
+            rows.filter { it.imagePath != null }.forEach { drawing.getOrPut(it.imagePath!!) { isDrawing(it.imagePath) } }
+            rows.filter { row ->
+                val image = row.imagePath
+                val isDrawing = image != null && drawing[image] == true
+                sources.any { source ->
+                    when (source) {
+                        SearchSource.VOICE -> row.type == CaptureType.VOICE.name
+                        SearchSource.PDF -> row.type == CaptureType.PDF.name
+                        SearchSource.TEXT -> row.type == CaptureType.TEXT.name
+                        SearchSource.MIXED -> row.type == CaptureType.MIXED.name
+                        SearchSource.PHOTO -> row.type == CaptureType.IMAGE.name && !isDrawing
+                        SearchSource.DRAWING -> isDrawing
+                    }
+                }
+            }.mapTo(HashSet()) { it.cardId }
+        }
+    }
+
+    private fun isDrawing(relativePath: String): Boolean {
+        val dir = filesDir ?: return false
+        return DrawingFiles.strokesOf(File(dir, relativePath)) != null
     }
 
     private fun rank(row: SearchRow, query: SearchQuery): SearchHit {
