@@ -5,6 +5,7 @@ import android.app.Application
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import dev.pfongkye.ideas.pdf.voice.DictationState
+import dev.pfongkye.ideas.pdf.voice.VoiceFillState
 import android.content.Intent
 import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.SnackbarDuration
@@ -37,6 +39,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -172,6 +175,9 @@ class EditorUi(
     val dictation: DictationState = DictationState.Idle,
     /** A dictated text waiting for the text dialog to take it. */
     val dictatedText: String? = null,
+    /** "Remplir en parlant": where the flow is, and what the microphone of its recording sheet is doing. */
+    val voiceFill: VoiceFillState = VoiceFillState.Idle,
+    val voiceDictation: DictationState = DictationState.Idle,
 )
 
 class EditorActions(
@@ -216,11 +222,21 @@ class EditorActions(
     val onDictationCancel: () -> Unit = {},
     val onDictateField: (id: String) -> Unit = {},
     val onDictatedTextTaken: () -> Unit = {},
+    /** The menu entry and the rail button "Remplir en parlant". */
+    val onVoiceFill: () -> Unit = {},
+    /** What the sheets of the voice filling flow can ask for. */
+    val voice: VoiceFillActions = VoiceFillActions(),
 )
 
 /** The screen of one open PDF. Creates the view model that owns the session. */
 @Composable
-fun PdfEditorScreen(documentId: String, onClose: () -> Unit) {
+fun PdfEditorScreen(
+    documentId: String,
+    onClose: () -> Unit,
+    /** Opens the screen to install a model, and the screen to choose a provider. Both are in the Notes module. */
+    onOpenModels: () -> Unit = {},
+    onOpenProviders: () -> Unit = {},
+) {
     val context = LocalContext.current
     val vm: PdfEditorViewModel = viewModel(
         key = "pdf-$documentId",
@@ -240,6 +256,11 @@ fun PdfEditorScreen(documentId: String, onClose: () -> Unit) {
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) vm.dictationStart() else vm.dictationPermissionDenied()
     }
+    val voiceState by vm.voiceFill.state.collectAsStateWithLifecycle()
+    val voiceDictation by vm.voiceFill.dictationState.collectAsStateWithLifecycle()
+    val voiceMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) vm.voiceFill.startRecording() else vm.dictationPermissionDenied()
+    }
     val saveAs = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         if (uri != null) vm.saveAs(context, uri)
     }
@@ -249,6 +270,7 @@ fun PdfEditorScreen(documentId: String, onClose: () -> Unit) {
         canRedo = canRedo, busy = vm.busy, status = vm.status, statusDetail = vm.statusDetail, editingTextId = vm.editingTextId, immersive = vm.immersive,
         signatures = vm.signatures, signatureScreen = vm.signatureScreen, pen = vm.pen, draft = vm.draft, penHint = vm.penHint,
         dictationOpen = vm.dictationTarget != null, dictation = dictationState, dictatedText = vm.dictatedText,
+        voiceFill = voiceState, voiceDictation = voiceDictation,
     )
     val actions = EditorActions(
         render = vm::render,
@@ -295,6 +317,26 @@ fun PdfEditorScreen(documentId: String, onClose: () -> Unit) {
         onDictationCancel = vm::dictationCancel,
         onDictateField = vm::dictateIntoField,
         onDictatedTextTaken = vm::dictatedTextTaken,
+        onVoiceFill = vm::beginVoiceFill,
+        voice = VoiceFillActions(
+            onStart = {
+                val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                if (granted) vm.voiceFill.startRecording() else voiceMic.launch(Manifest.permission.RECORD_AUDIO)
+            },
+            onStop = vm.voiceFill::stopRecording,
+            onCancelRecording = vm.voiceFill::cancelRecording,
+            onAddStatement = vm.voiceFill::addStatement,
+            onFill = vm.voiceFill::fill,
+            onReview = vm.voiceFill::review,
+            onApply = vm.voiceFill::applyReview,
+            onApplyAll = vm::applyAllVoiceFills,
+            onCancel = vm.voiceFill::cancel,
+            onAcceptDisclosure = vm.voiceFill::acceptDisclosure,
+            onInstallModel = { vm.voiceFill.cancel(); onOpenModels() },
+            onChooseProvider = { vm.voiceFill.cancel(); onOpenProviders() },
+            onDictate = vm::voiceFillDictate,
+            onUndo = vm::voiceFillUndo,
+        ),
     )
     PdfEditorContent(ui, actions)
 }
@@ -406,6 +448,7 @@ fun PdfEditorContent(
         }
         SignatureScreens(ui, actions, signaturePad)
         if (ui.dictationOpen) DictationSheet(ui.dictation, actions.onDictationStart, actions.onDictationStop, actions.onDictationCancel)
+        VoiceFillHost(ui.voiceFill, ui.voiceDictation, actions.voice)
     }
 
     val textId = ui.editingTextId
@@ -555,6 +598,8 @@ private fun EditorTopBar(ui: EditorUi, actions: EditorActions, controller: Viewe
                 IconButton(onClick = { open = true }) { Icon(PdfIcons.More, stringResource(R.string.pdf_more)) }
                 DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                     val close = { open = false }
+                    MenuEntry(R.string.vf_entry, !ui.busy && ui.voiceFill == VoiceFillState.Idle, close, actions.onVoiceFill)
+                    HorizontalDivider()
                     MenuEntry(R.string.pdf_save_copy, !ui.busy, close, actions.onSaveCopy)
                     MenuEntry(R.string.pdf_share, !ui.busy, close, actions.onShare)
                     MenuEntry(R.string.pdf_save_as, !ui.busy, close, actions.onSaveAs)
@@ -591,18 +636,37 @@ private fun ToolStrip(ui: EditorUi, actions: EditorActions) {
 /** The tools on the left, for landscape: one column, or two when the window is too short for one. */
 @Composable
 private fun ToolRail(ui: EditorUi, actions: EditorActions, fontScale: Float, availableHeightDp: Float) {
-    val columns = railColumns(availableHeightDp, fontScale, TOOLS.size)
+    // The extra button is taller than a tool: it has up to three lines of label.
+    val columns = railColumns(availableHeightDp, fontScale, TOOLS.size + 2)
     Surface(tonalElevation = 3.dp) {
         Row(
             Modifier.width((railWidthDp(fontScale) * columns).dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(vertical = 4.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
-            TOOLS.chunked((TOOLS.size + columns - 1) / columns).forEach { column ->
+            val chunks = TOOLS.chunked((TOOLS.size + columns - 1) / columns)
+            chunks.forEachIndexed { i, column ->
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     column.forEach { (tool, label, icon) -> ToolButton(ui, actions, tool, label, icon) }
+                    if (i == chunks.lastIndex) VoiceFillRailButton(ui, actions)
                 }
             }
         }
+    }
+}
+
+/** "Remplir en parlant" in the rail. Its label is longer than a tool's, so it wraps on up to three lines. */
+@Composable
+private fun VoiceFillRailButton(ui: EditorUi, actions: EditorActions) {
+    val enabled = !ui.busy && ui.voiceFill == VoiceFillState.Idle
+    Column(
+        Modifier.defaultMinSize(minWidth = 52.dp, minHeight = 48.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(enabled = enabled, role = Role.Button, onClick = actions.onVoiceFill)
+            .padding(horizontal = 4.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(PdfIcons.Mic, null, Modifier.size(24.dp), tint = if (enabled) LocalContentColor.current else LocalContentColor.current.copy(alpha = 0.4f))
+        Text(stringResource(R.string.vf_entry), style = MaterialTheme.typography.labelSmall, maxLines = 3, textAlign = TextAlign.Center)
     }
 }
 

@@ -44,7 +44,15 @@ import dev.pfongkye.ideas.pdf.PlatformPdfEngine
 import dev.pfongkye.ideas.pdf.TextItem
 import dev.pfongkye.ideas.capture.RecorderState
 import dev.pfongkye.ideas.capture.VoiceRecorder
+import dev.pfongkye.ideas.pdf.voice.ApplyReport
 import dev.pfongkye.ideas.pdf.voice.DictationPlacement
+import dev.pfongkye.ideas.pdf.voice.DisclosureStore
+import dev.pfongkye.ideas.pdf.voice.FillApplier
+import dev.pfongkye.ideas.pdf.voice.FillTarget
+import dev.pfongkye.ideas.pdf.voice.ReviewAction
+import dev.pfongkye.ideas.pdf.voice.ReviewItem
+import dev.pfongkye.ideas.pdf.voice.TargetExtractor
+import dev.pfongkye.ideas.pdf.voice.VoiceFillFlow
 import dev.pfongkye.ideas.pdf.voice.DictationState
 import dev.pfongkye.ideas.pdf.voice.DictationTarget
 import dev.pfongkye.ideas.pdf.formatFrenchDate
@@ -183,6 +191,70 @@ class PdfEditorViewModel(
         set(value) {
             if (value != null) prefs.edit().putFloat(KEY_TEXT_SIZE, value).apply()
         }
+
+    // Voice filling
+
+    /**
+     * "Remplir en parlant". It has its own microphone and transcription, apart from [dictation], and nothing it holds is
+     * written anywhere: audio is a temporary file, the statements and values are in memory. Cancelled when the editor closes.
+     */
+    val voiceFill = VoiceFillFlow(
+        scope = viewModelScope,
+        dictation = container.newDictationRunner(viewModelScope, VoiceRecorder(application)),
+        readiness = container::formFillingReadiness,
+        disclosure = object : DisclosureStore {
+            override fun seen() = prefs.getBoolean(KEY_VOICE_NOTICE_SEEN, false)
+            override fun markSeen() = prefs.edit().putBoolean(KEY_VOICE_NOTICE_SEEN, true).apply()
+        },
+        extract = { withContext(Dispatchers.IO) { TargetExtractor.extract(checkNotNull(session).engine) } },
+        filler = container::formFiller,
+        apply = ::applyVoiceFill,
+        language = { container.settings.speechLanguageTag },
+    )
+
+    /** The menu entry. Not while a voice note is being recorded: the microphone is taken. */
+    fun beginVoiceFill() {
+        if (session == null) return
+        if (RecorderState.state.value.recording) {
+            status = R.string.pdf_dictation_busy_recorder
+            return
+        }
+        tool = PdfTool.SELECT
+        voiceFill.begin()
+    }
+
+    /** "Tout appliquer": every proposed value is accepted, then applied. */
+    fun applyAllVoiceFills() {
+        voiceFill.review(ReviewAction.AcceptAll)
+        voiceFill.applyReview()
+    }
+
+    /** The PDF has no readable text: leaves the flow and arms the Dictate tool, as the message offers. */
+    fun voiceFillDictate() {
+        voiceFill.cancel()
+        toggleTool(PdfTool.DICTATE)
+    }
+
+    /** One undo takes away every text and tick that the voice filling put on the page. */
+    fun voiceFillUndo() {
+        undo()
+        voiceFill.dismiss()
+    }
+
+    private suspend fun applyVoiceFill(items: List<ReviewItem>, targets: List<FillTarget>): ApplyReport {
+        val s = checkNotNull(session)
+        val applier = FillApplier(
+            overlay = s.overlay,
+            pageSize = { pageSizes[it] },
+            fields = s::fields,
+            applyField = s::applyField,
+            textSize = { ViewerMath.newTextSize(lastTextSize) },
+        )
+        val report = applier.apply(items, targets)
+        items.map { it.page }.distinct().forEach { fields[it] = s.fields(it) }
+        changed()
+        return report
+    }
 
     private fun armedPen() {
         if (tool == PdfTool.PEN && !prefs.getBoolean(KEY_PEN_HINT_SHOWN, false)) penHint = true
@@ -593,6 +665,7 @@ class PdfEditorViewModel(
 
     override fun onCleared() {
         dictation.cancel()
+        voiceFill.cancel()
         val s = session
         if (s != null) {
             // Writes the last edits to overlay.json.
@@ -618,5 +691,6 @@ class PdfEditorViewModel(
         const val KEY_PAGE_FRACTION = "view_page_fraction"
         const val KEY_PEN_HINT_SHOWN = "pen_hint_shown"
         const val KEY_IMMERSIVE = "immersive"
+        const val KEY_VOICE_NOTICE_SEEN = "voice_fill_cloud_notice_seen"
     }
 }
