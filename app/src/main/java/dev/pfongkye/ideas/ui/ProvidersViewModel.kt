@@ -189,6 +189,7 @@ class ProvidersViewModel(application: Application) : AndroidViewModel(applicatio
                 supported = ProviderSupport.supports(provider, capability),
                 options = ProvidersPresentation.pickerOptions(recommended, listOf(settings.defaultModel(capability, provider))),
                 warning = ProvidersPresentation.warning(capability, model, catalogue),
+                needsChoice = capability == Capability.FORM_FILLING && !settings.hasChosenMode(capability) && !container.onDeviceModelReady(),
             )
         }
         val shown = browser?.let { it.copy(models = ModelFilter.search(browserList, it.query), total = browserList.size) }

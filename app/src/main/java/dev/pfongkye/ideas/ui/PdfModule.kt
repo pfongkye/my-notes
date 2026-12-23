@@ -21,6 +21,9 @@ fun PdfModule(
     home: PdfHomeViewModel,
     openId: String?,
     onOpenChange: (String?) -> Unit,
+    /** Voice filling asks to install a model or to choose a provider: both screens are in the Notes module. */
+    onOpenModels: () -> Unit = {},
+    onOpenProviders: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val state by home.state.collectAsStateWithLifecycle()
@@ -37,7 +40,12 @@ fun PdfModule(
     }
     if (openId != null && state.documents.any { it.id == openId }) {
         BackHandler { onOpenChange(null); home.refresh() }
-        PdfEditorScreen(documentId = openId, onClose = { onOpenChange(null); home.refresh() })
+        PdfEditorScreen(
+            documentId = openId,
+            onClose = { onOpenChange(null); home.refresh() },
+            onOpenModels = onOpenModels,
+            onOpenProviders = onOpenProviders,
+        )
     } else {
         PdfHomeScreen(
             state = state,

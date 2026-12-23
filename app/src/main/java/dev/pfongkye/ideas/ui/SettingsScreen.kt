@@ -135,11 +135,13 @@ private fun CapabilityCard(
         Capability.SPEECH_TO_TEXT -> R.string.settings_capability_stt
         Capability.STRUCTURING -> R.string.settings_capability_structuring
         Capability.IMAGE_READING -> R.string.settings_capability_image_reading
+        Capability.FORM_FILLING -> R.string.settings_capability_form_filling
     }
     val disclosure = when (capability) {
         Capability.SPEECH_TO_TEXT -> R.string.settings_disclosure_stt
         Capability.STRUCTURING -> R.string.settings_disclosure_structuring
         Capability.IMAGE_READING -> R.string.settings_disclosure_image_reading
+        Capability.FORM_FILLING -> R.string.settings_disclosure_form_filling
     }
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -181,6 +183,7 @@ private fun OnDeviceNote(capability: Capability, ready: Boolean, onOpenModels: (
         Capability.SPEECH_TO_TEXT -> if (ready) R.string.settings_on_device_stt_ready else R.string.settings_on_device_stt_missing
         Capability.STRUCTURING -> if (ready) R.string.settings_on_device_structuring_ready else R.string.settings_on_device_structuring_missing
         Capability.IMAGE_READING -> if (ready) R.string.settings_on_device_image_ready else R.string.settings_on_device_image_missing
+        Capability.FORM_FILLING -> if (ready) R.string.settings_on_device_form_filling_ready else R.string.settings_on_device_form_filling_missing
     }
     Text(
         stringResource(note),

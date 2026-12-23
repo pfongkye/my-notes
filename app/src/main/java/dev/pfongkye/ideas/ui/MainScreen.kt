@@ -162,7 +162,14 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
         selected = selectedModule,
         showBar = ModuleTabs.showBar(tabs, selectedModule, notesAtTopLevel = route == Route.Library, pdfAtHome = openPdfId == null),
         onSelect = { selectedModuleId = it.id },
-        pdf = { PdfModule(pdfHome, openPdfId) { openPdfId = it } },
+        pdf = {
+            PdfModule(
+                pdfHome, openPdfId,
+                onOpenChange = { openPdfId = it },
+                onOpenModels = { route = Route.Models; selectedModuleId = AppModule.default.id },
+                onOpenProviders = { route = Route.Providers; selectedModuleId = AppModule.default.id },
+            )
+        },
         notes = {
     when (val current = route) {
         Route.Library -> LibraryScreen(

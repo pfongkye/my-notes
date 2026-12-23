@@ -29,6 +29,7 @@ internal object ChatCompletionsWire {
         system: String,
         user: String,
         schema: JsonElement,
+        schemaName: String = "idea_card",
         extra: JsonObjectBuilder.() -> Unit = {},
     ): String = buildJsonObject {
         put("model", model)
@@ -39,7 +40,7 @@ internal object ChatCompletionsWire {
                 add(buildJsonObject { put("role", "user"); put("content", user) })
             },
         )
-        put("response_format", responseFormat("idea_card", schema))
+        put("response_format", responseFormat(schemaName, schema))
         extra()
     }.toString()
 

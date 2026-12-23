@@ -64,6 +64,30 @@ class PdfEditorSessionTest {
     }
 
     @Test
+    fun dictatedTextBecomesAnItemThatIsSavedAndUndoRemoves() = runTest(StandardTestDispatcher()) {
+        val store = store()
+        val meta = import(store)
+        val s = session(store, meta)
+        val id = dev.pfongkye.ideas.pdf.voice.DictationPlacement.place(
+            s.overlay, dev.pfongkye.ideas.pdf.voice.DictationTarget.NewAt(0, 40f, 80f), "03/03/2015", 12f,
+        )!!
+        s.scheduleSave()
+        advanceTimeBy(400)
+        runCurrent()
+        val written = OverlayJson.decode(store.overlay(meta.id).readText())
+        assertEquals(listOf(TextItem(id, 0, 40f, 80f, 12f, "03/03/2015")), written.items)
+        assertEquals(PdfEditorSession::class, s::class)
+        assertEquals(SavePlan.FLATTEN, s.plan)
+
+        s.overlay.undo()
+        s.scheduleSave()
+        advanceTimeBy(400)
+        runCurrent()
+        assertTrue(s.overlay.items.value.isEmpty())
+        assertTrue(OverlayJson.decode(store.overlay(meta.id).readText()).items.isEmpty())
+    }
+
+    @Test
     fun manyChangesWriteOnce() = runTest(StandardTestDispatcher()) {
         val store = store()
         val meta = import(store)

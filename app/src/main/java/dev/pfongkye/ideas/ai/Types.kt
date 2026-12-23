@@ -16,7 +16,20 @@ enum class Provider {
     }
 }
 
-enum class Capability { SPEECH_TO_TEXT, STRUCTURING, IMAGE_READING }
+enum class Capability {
+    SPEECH_TO_TEXT,
+    STRUCTURING,
+    IMAGE_READING,
+
+    /** Maps what was said to the fields of a PDF form (PDF editor, voice filling). Not a step of a capture. */
+    FORM_FILLING,
+    ;
+
+    companion object {
+        /** The steps a capture goes through. Voice filling of a form runs on its own, from the PDF editor. */
+        val captureSteps: Set<Capability> = setOf(SPEECH_TO_TEXT, STRUCTURING, IMAGE_READING)
+    }
+}
 
 /** [provider] is the name of a cloud [Provider], or [ON_DEVICE_PROVIDER] when the device produced it. */
 data class Transcript(val text: String, val provider: String, val model: String)

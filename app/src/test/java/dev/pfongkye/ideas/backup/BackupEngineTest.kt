@@ -181,6 +181,31 @@ class BackupEngineTest {
     private fun ValidationResultOk(r: ValidationResult) = r is ValidationResult.Valid
 
     @Test
+    fun voiceFillingLeavesNothingInTheBackup() {
+        // Temporary audio of a dictation is in the cache folder, next to nothing that a backup reads.
+        File(lib.cacheDir, "dictation/dictation-1.m4a").apply { parentFile!!.mkdirs() }.writeText("VOICE-AUDIO")
+        // A transcript or a proposed value is never written: even a folder made for it by mistake is not read.
+        File(lib.pdfDir.parentFile, "pdf-voice-fill/transcript.txt").apply { parentFile!!.mkdirs() }.writeText("VOICE-TRANSCRIPT")
+
+        val (result, zip) = backup()
+
+        val entries = zipEntries(zip)
+        assertTrue(entries.keys.none { it.contains("dictation") || it.contains("voice") || it.contains("cache/") })
+        assertTrue(result.manifest.files.none { it.path.contains("dictation") || it.path.contains("voice") })
+        assertTrue(entries.values.none { String(it).contains("VOICE-AUDIO") || String(it).contains("VOICE-TRANSCRIPT") })
+        for (path in listOf(
+            "cache/dictation/dictation-1.m4a", "noBackupFilesDir/pdf-voice-fill/transcript.txt", "files/voice-fill/x",
+            "noBackupFilesDir/voice-fill/fills.json", "noBackupFilesDir/pdf-voice-fill",
+        )) {
+            assertFalse(path, BackupPaths.isAllowed(path))
+        }
+        // The notice flag of the editor and any transcript key are not settings that a backup carries.
+        for (key in listOf("voice_fill_cloud_notice_seen", "voice_fill_transcript", "voice_fill_last_statement")) {
+            assertFalse(key, SettingsAllowList.isAllowed(key))
+        }
+    }
+
+    @Test
     fun signatureFolderNextToPdf_isNeverBackedUp() {
         // Signatures live in noBackupFilesDir/pdf-signatures, a sibling of noBackupFilesDir/pdf.
         val signatures = File(lib.pdfDir.parentFile, "pdf-signatures")

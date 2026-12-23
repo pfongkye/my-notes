@@ -42,6 +42,20 @@ import dev.pfongkye.ideas.pdf.SignatureInk
 import dev.pfongkye.ideas.pdf.SignatureItem
 import dev.pfongkye.ideas.pdf.PlatformPdfEngine
 import dev.pfongkye.ideas.pdf.TextItem
+import dev.pfongkye.ideas.capture.RecorderState
+import dev.pfongkye.ideas.capture.VoiceRecorder
+import dev.pfongkye.ideas.pdf.voice.ApplyReport
+import dev.pfongkye.ideas.pdf.voice.DictationPlacement
+import dev.pfongkye.ideas.ai.Provider
+import dev.pfongkye.ideas.pdf.voice.DisclosureStore
+import dev.pfongkye.ideas.pdf.voice.FillApplier
+import dev.pfongkye.ideas.pdf.voice.FillTarget
+import dev.pfongkye.ideas.pdf.voice.ReviewAction
+import dev.pfongkye.ideas.pdf.voice.ReviewItem
+import dev.pfongkye.ideas.pdf.voice.TargetExtractor
+import dev.pfongkye.ideas.pdf.voice.VoiceFillFlow
+import dev.pfongkye.ideas.pdf.voice.DictationState
+import dev.pfongkye.ideas.pdf.voice.DictationTarget
 import dev.pfongkye.ideas.pdf.formatFrenchDate
 import dev.pfongkye.ideas.pdf.newOverlayId
 import kotlinx.coroutines.Dispatchers
@@ -54,9 +68,9 @@ enum class SignatureScreen { NONE, CHOOSER, PAD, MANAGER }
 
 /**
  * What a tap on the page does. [SELECT] selects items and opens form fields; the others place something.
- * [SIGNATURE] places the chosen saved signature. [PEN] draws freehand: one finger draws or erases, two fingers scroll and zoom, see the pen functions below.
+ * [SIGNATURE] places the chosen saved signature. [DICTATE] opens the dictation sheet for the tapped place. [PEN] draws freehand: one finger draws or erases, two fingers scroll and zoom, see the pen functions below.
  */
-enum class PdfTool { SELECT, TEXT, DATE, TICK, CROSS, SIGNATURE, PEN }
+enum class PdfTool { SELECT, TEXT, DATE, TICK, CROSS, SIGNATURE, PEN, DICTATE }
 
 /** State of the editor of one PDF. The session is created off the main thread. */
 class PdfEditorViewModel(
@@ -133,7 +147,21 @@ class PdfEditorViewModel(
 
     private val signatureStore = container.signatureStore
 
+    /** The microphone and the transcription of a dictation. Cancelled, with its temporary audio, when the editor closes. */
+    val dictation = container.newDictationRunner(viewModelScope, VoiceRecorder(application))
+
+    /** Where the dictation in progress will put its text. Not null while the dictation sheet is open. */
+    var dictationTarget by mutableStateOf<DictationTarget?>(null)
+        private set
+
+    /** A dictated text for the open text dialog, until the dialog has taken it. */
+    var dictatedText by mutableStateOf<String?>(null)
+        private set
+
     init {
+        viewModelScope.launch {
+            dictation.state.collect { state -> if (state is DictationState.Done) dictated(state.text) }
+        }
         viewModelScope.launch { signatures = withContext(Dispatchers.IO) { signatureStore.list() } }
         viewModelScope.launch {
             try {
@@ -164,6 +192,70 @@ class PdfEditorViewModel(
         set(value) {
             if (value != null) prefs.edit().putFloat(KEY_TEXT_SIZE, value).apply()
         }
+
+    // Voice filling
+
+    /**
+     * "Remplir en parlant". It has its own microphone and transcription, apart from [dictation], and nothing it holds is
+     * written anywhere: audio is a temporary file, the statements and values are in memory. Cancelled when the editor closes.
+     */
+    val voiceFill = VoiceFillFlow(
+        scope = viewModelScope,
+        dictation = container.newDictationRunner(viewModelScope, VoiceRecorder(application), folder = "dictation-voicefill"),
+        readiness = container::formFillingReadiness,
+        disclosure = object : DisclosureStore {
+            override fun seen(provider: Provider) = prefs.getBoolean(KEY_VOICE_NOTICE_SEEN + "_" + provider.name, false)
+            override fun markSeen(provider: Provider) = prefs.edit().putBoolean(KEY_VOICE_NOTICE_SEEN + "_" + provider.name, true).apply()
+        },
+        extract = { withContext(Dispatchers.IO) { TargetExtractor.extract(checkNotNull(session).engine) } },
+        filler = container::formFiller,
+        apply = ::applyVoiceFill,
+        language = { container.settings.speechLanguageTag },
+    )
+
+    /** The menu entry. Not while a voice note is being recorded: the microphone is taken. */
+    fun beginVoiceFill() {
+        if (session == null) return
+        if (RecorderState.state.value.recording) {
+            status = R.string.pdf_dictation_busy_recorder
+            return
+        }
+        tool = PdfTool.SELECT
+        voiceFill.begin()
+    }
+
+    /** "Tout appliquer": every proposed value is accepted, then applied. */
+    fun applyAllVoiceFills() {
+        voiceFill.review(ReviewAction.AcceptAll)
+        voiceFill.applyReview()
+    }
+
+    /** The PDF has no readable text: leaves the flow and arms the Dictate tool, as the message offers. */
+    fun voiceFillDictate() {
+        voiceFill.cancel()
+        toggleTool(PdfTool.DICTATE)
+    }
+
+    /** One undo takes away every text and tick that the voice filling put on the page. Edits of form fields are not undone: the result sheet says so. */
+    fun voiceFillUndo() {
+        undo()
+        voiceFill.dismiss()
+    }
+
+    private suspend fun applyVoiceFill(items: List<ReviewItem>, targets: List<FillTarget>): ApplyReport {
+        val s = checkNotNull(session)
+        val applier = FillApplier(
+            overlay = s.overlay,
+            pageSize = { pageSizes[it] },
+            fields = s::fields,
+            applyField = s::applyField,
+            textSize = { ViewerMath.newTextSize(lastTextSize) },
+        )
+        val report = applier.apply(items, targets)
+        items.map { it.page }.distinct().forEach { fields[it] = s.fields(it) }
+        changed()
+        return report
+    }
 
     private fun armedPen() {
         if (tool == PdfTool.PEN && !prefs.getBoolean(KEY_PEN_HINT_SHOWN, false)) penHint = true
@@ -247,6 +339,19 @@ class PdfEditorViewModel(
     /** A tap on a tool button: arms it for one placement, or disarms it. */
     fun toggleTool(chosen: PdfTool) {
         toolKept = false
+        if (chosen == PdfTool.DICTATE && tool != PdfTool.DICTATE) {
+            // A selected text takes the dictation at once. Otherwise the tool waits for a tap on the page.
+            val selected = item(selectedId) as? TextItem
+            if (selected != null) {
+                tool = PdfTool.SELECT
+                openDictation(DictationTarget.Existing(selected.id))
+                return
+            }
+            tool = PdfTool.DICTATE
+            penCancel()
+            status = R.string.pdf_dictate_hint
+            return
+        }
         if (chosen == PdfTool.SIGNATURE && tool != PdfTool.SIGNATURE) {
             // Nothing saved yet: go straight to the pad. Otherwise choose which signature to place.
             signatureScreen = if (signatures.isEmpty()) SignatureScreen.PAD else SignatureScreen.CHOOSER
@@ -307,6 +412,7 @@ class PdfEditorViewModel(
                 s.overlay.add(item)
                 selectedId = item.id
             }
+            PdfTool.DICTATE -> openDictation(DictationTarget.NewAt(page, xPts, yPts))
             PdfTool.TEXT -> {
                 val item = TextItem(newOverlayId(), page, xPts, yPts, ViewerMath.newTextSize(lastTextSize), "")
                 s.overlay.add(item)
@@ -328,6 +434,54 @@ class PdfEditorViewModel(
         }
         // Back to moving and scrolling, unless the tool was kept armed with a long press.
         if (placing != PdfTool.SELECT && !toolKept) tool = PdfTool.SELECT
+        changed()
+    }
+
+    // Dictation
+
+    /** Opens the dictation sheet for [target]. Not while a voice note is being recorded: the microphone is taken. */
+    fun openDictation(target: DictationTarget) {
+        if (RecorderState.state.value.recording) {
+            status = R.string.pdf_dictation_busy_recorder
+            return
+        }
+        dictation.reset()
+        dictationTarget = target
+    }
+
+    /** The microphone permission is granted: starts recording. */
+    fun dictationStart() = dictation.start()
+
+    fun dictationStop() = dictation.stop()
+
+    /** Closes the sheet. A recording or a transcription in progress is cancelled and its audio deleted. */
+    fun dictationCancel() {
+        dictation.cancel()
+        dictationTarget = null
+    }
+
+    fun dictationPermissionDenied() {
+        status = R.string.pdf_dictation_permission
+    }
+
+    /** Dictate into the text dialog of the item [id]. The words go to the dialog's field, so the user can edit them first. */
+    fun dictateIntoField(id: String) = openDictation(DictationTarget.Field(id))
+
+    fun dictatedTextTaken() {
+        dictatedText = null
+    }
+
+    private fun dictated(text: String) {
+        val target = dictationTarget ?: return
+        dictationTarget = null
+        dictation.reset()
+        if (target is DictationTarget.Field) {
+            dictatedText = text
+            return
+        }
+        val s = session ?: return
+        val id = DictationPlacement.place(s.overlay, target, text, ViewerMath.newTextSize(lastTextSize))
+        if (id != null) selectedId = id
         changed()
     }
 
@@ -511,6 +665,8 @@ class PdfEditorViewModel(
     }
 
     override fun onCleared() {
+        dictation.cancel()
+        voiceFill.cancel()
         val s = session
         if (s != null) {
             // Writes the last edits to overlay.json.
@@ -536,5 +692,6 @@ class PdfEditorViewModel(
         const val KEY_PAGE_FRACTION = "view_page_fraction"
         const val KEY_PEN_HINT_SHOWN = "pen_hint_shown"
         const val KEY_IMMERSIVE = "immersive"
+        const val KEY_VOICE_NOTICE_SEEN = "voice_fill_cloud_notice_seen"
     }
 }

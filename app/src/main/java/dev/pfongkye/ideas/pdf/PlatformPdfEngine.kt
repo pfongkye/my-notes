@@ -9,6 +9,7 @@ import android.graphics.pdf.PdfRenderer
 import android.graphics.pdf.models.FormEditRecord
 import android.graphics.pdf.models.FormWidgetInfo
 import android.os.ParcelFileDescriptor
+import dev.pfongkye.ideas.pdf.voice.TextRun
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -102,6 +103,38 @@ class PlatformPdfEngine(file: File, private val gate: PdfApiGate = PdfApiGate.fo
                     multiSelect = w.isMultiSelect,
                 )
             }
+        }
+    }
+
+    /**
+     * The text of [page] from `Page.getTextContents()` (API 35 or extension 13, the same gate as forms). Any failure of the
+     * platform gives no text, so the caller treats the page as a scan. The bounds are passed on as the platform gave them:
+     * one box per character, one per run or none (see [TextRun]). Not verified on a device.
+     */
+    @SuppressLint("NewApi")
+    override suspend fun runs(page: Int): List<TextRun> = withContext(dispatcher) {
+        if (!gate.formEditing) return@withContext emptyList()
+        try {
+            renderer.openPage(page).use { p ->
+                p.textContents.map { c ->
+                    TextRun(c.text, c.bounds.map { PageRect(it.left, it.top, it.right, it.bottom) })
+                }
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    /** `Page.searchText` (same gate): the first box of each match. */
+    @SuppressLint("NewApi")
+    override suspend fun search(page: Int, query: String): List<PageRect> = withContext(dispatcher) {
+        if (!gate.formEditing) return@withContext emptyList()
+        try {
+            renderer.openPage(page).use { p ->
+                p.searchText(query).mapNotNull { m -> m.bounds.firstOrNull()?.let { PageRect(it.left, it.top, it.right, it.bottom) } }
+            }
+        } catch (e: Exception) {
+            emptyList()
         }
     }
 

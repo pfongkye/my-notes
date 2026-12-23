@@ -22,8 +22,9 @@ class ProcessingConstraintsTest {
         assertEquals(setOf(Capability.SPEECH_TO_TEXT, Capability.STRUCTURING), ProcessingConstraints.requiredCapabilities(voice))
         assertEquals(setOf(Capability.IMAGE_READING, Capability.STRUCTURING), ProcessingConstraints.requiredCapabilities(images))
         assertEquals(setOf(Capability.STRUCTURING), ProcessingConstraints.requiredCapabilities(listOf(MediaKind.TEXT)))
-        assertEquals(Capability.entries.toSet(), ProcessingConstraints.requiredCapabilities(mixed + MediaKind.PDF))
-        assertEquals(Capability.entries.toSet(), ProcessingConstraints.requiredCapabilities(emptyList()))
+        // Voice filling of forms is not a step of a capture.
+        assertEquals(Capability.captureSteps, ProcessingConstraints.requiredCapabilities(mixed + MediaKind.PDF))
+        assertEquals(Capability.captureSteps, ProcessingConstraints.requiredCapabilities(emptyList()))
     }
 
     @Test

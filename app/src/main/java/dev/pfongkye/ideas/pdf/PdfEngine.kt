@@ -1,6 +1,7 @@
 package dev.pfongkye.ideas.pdf
 
 import android.graphics.Bitmap
+import dev.pfongkye.ideas.pdf.voice.TextLayerSource
 import java.io.File
 
 /** A rectangle in page points, origin at the top left of the page as displayed (after /Rotate and crop box). */
@@ -48,8 +49,8 @@ sealed interface FormChange {
     data class SetChoice(val indices: List<Int>) : FormChange
 }
 
-/** Opens a PDF for display and form editing. Implementations are not thread-safe for the caller: use [PdfEngine] from one coroutine at a time per call. */
-interface PdfEngine : AutoCloseable {
+/** Opens a PDF for display and form editing. The text layer (for voice filling) has no text on engines that cannot read it. Implementations are not thread-safe for the caller: use [PdfEngine] from one coroutine at a time per call. */
+interface PdfEngine : AutoCloseable, TextLayerSource {
     val pageCount: Int
     val formType: PdfFormType
 

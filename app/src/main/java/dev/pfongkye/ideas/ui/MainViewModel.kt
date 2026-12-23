@@ -78,7 +78,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         queuedReason(container.settings, requiredCapabilities(item.mediaKinds), onDeviceReady = { capability ->
             when (capability) {
                 Capability.SPEECH_TO_TEXT -> container.onDeviceSpeechReady()
-                Capability.STRUCTURING -> container.onDeviceModelReady()
+                Capability.STRUCTURING, Capability.FORM_FILLING -> container.onDeviceModelReady()
                 Capability.IMAGE_READING -> container.onDeviceImageModels().isNotEmpty()
             }
         }) { provider: Provider ->

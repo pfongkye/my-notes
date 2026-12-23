@@ -23,6 +23,7 @@ data class SettingsUiState(
     val speechToText: CapabilityState,
     val structuring: CapabilityState,
     val imageReading: CapabilityState,
+    val formFilling: CapabilityState = imageReading,
     /** Only whether a key exists. A saved key is never exposed to the UI. */
     val keySaved: Map<Provider, Boolean>,
     /** True when a model that can transcribe is installed, so the on-device option can run. */
@@ -43,13 +44,14 @@ data class SettingsUiState(
         Capability.SPEECH_TO_TEXT -> speechToText
         Capability.STRUCTURING -> structuring
         Capability.IMAGE_READING -> imageReading
+        Capability.FORM_FILLING -> formFilling
     }
 
     /** Whether the on-device option of [capability] has an installed model to run. */
     fun onDeviceReady(capability: Capability) =
         when (capability) {
             Capability.SPEECH_TO_TEXT -> onDeviceSpeechReady
-            Capability.STRUCTURING -> onDeviceModelReady
+            Capability.STRUCTURING, Capability.FORM_FILLING -> onDeviceModelReady
             Capability.IMAGE_READING -> onDeviceImageReady
         }
 }
@@ -104,6 +106,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             speechToText = capabilityState(Capability.SPEECH_TO_TEXT),
             structuring = capabilityState(Capability.STRUCTURING),
             imageReading = capabilityState(Capability.IMAGE_READING),
+            formFilling = capabilityState(Capability.FORM_FILLING),
             keySaved = Provider.entries.associateWith { secrets.has(it) },
             onDeviceSpeechReady = container.onDeviceSpeechReady(),
             onDeviceModelReady = container.onDeviceModelReady(),

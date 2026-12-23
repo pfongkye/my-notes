@@ -36,6 +36,13 @@ class VoiceRecorder(private val context: Context) {
         startedAt = SystemClock.elapsedRealtime()
     }
 
+    /** The loudest sample since the last call, 0 to 32767, or 0 when not recording. For a level meter. */
+    fun maxAmplitude(): Int = try {
+        recorder?.maxAmplitude ?: 0
+    } catch (e: RuntimeException) {
+        0
+    }
+
     /**
      * Stops recording and returns the duration in milliseconds,
      * or null if the recorder produced no valid audio.

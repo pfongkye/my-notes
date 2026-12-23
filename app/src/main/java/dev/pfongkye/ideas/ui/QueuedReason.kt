@@ -19,7 +19,7 @@ fun requiredCapabilities(kinds: Collection<MediaKind>): Set<Capability> = buildS
 /** Only the steps in [capabilities] are checked, so a voice note is not held up by the image-reading setting. */
 fun queuedReason(
     config: AiConfig,
-    capabilities: Set<Capability> = Capability.entries.toSet(),
+    capabilities: Set<Capability> = Capability.captureSteps,
     onDeviceReady: (Capability) -> Boolean = { true },
     hasKey: (Provider) -> Boolean,
 ): QueuedReason {

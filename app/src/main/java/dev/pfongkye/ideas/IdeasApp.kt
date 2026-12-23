@@ -26,6 +26,7 @@ import dev.pfongkye.ideas.ai.ondevice.ModelRuntime
 import dev.pfongkye.ideas.ai.ondevice.ModelTask
 import dev.pfongkye.ideas.ai.ondevice.ModelStore
 import dev.pfongkye.ideas.ai.ondevice.OnDeviceSpeechPolicy
+import dev.pfongkye.ideas.ai.ondevice.OnDeviceFormFiller
 import dev.pfongkye.ideas.ai.ondevice.OnDeviceImageReader
 import dev.pfongkye.ideas.ai.ondevice.OnDeviceModelPolicy
 import dev.pfongkye.ideas.ai.ondevice.OnDeviceRuntime
@@ -51,7 +52,10 @@ import dev.pfongkye.ideas.data.CaptureRepository
 import dev.pfongkye.ideas.data.IdeasDatabase
 import dev.pfongkye.ideas.data.SearchRepository
 import dev.pfongkye.ideas.data.Settings
+import dev.pfongkye.ideas.capture.VoiceRecorder
 import dev.pfongkye.ideas.pdf.PdfStore
+import dev.pfongkye.ideas.pdf.voice.DictationRunner
+import dev.pfongkye.ideas.pdf.voice.VoiceDictationRecorder
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -205,6 +209,7 @@ class AppContainer(app: Application) {
         languageTag = { settings.speechLanguageTag },
     )
     private val onDeviceStructurer = OnDeviceStructurer(modelCatalogue, modelStore, onDeviceRuntime, prompts, diagnostics = { android.util.Log.w("IdeasStructure", it) })
+    private val onDeviceFormFiller = OnDeviceFormFiller(modelCatalogue, modelStore, onDeviceRuntime, prompts, diagnostics = { android.util.Log.w("IdeasFormFill", it) })
     private val onDeviceImageReader = OnDeviceImageReader(
         modelCatalogue, modelStore, onDeviceRuntime, prompts,
         chosenModelId = { settings.onDeviceImageModelId },
@@ -220,7 +225,23 @@ class AppContainer(app: Application) {
         onDeviceStructurer = onDeviceStructurer,
         onDeviceImageReader = onDeviceImageReader,
         audioDecoder = MediaCodecAudioDecoder(),
+        onDeviceFormFiller = onDeviceFormFiller,
     )
+    private val cacheRoot = app.cacheDir
+
+    /**
+     * A dictation for the PDF editor: records with the microphone and transcribes with the speech step as set in
+     * Settings, through the same registry as the capture pipeline (so N4 holds). The temporary audio goes to the cache
+     * folder [folder], which no backup reads. Each runner has its own folder, as each sweeps its files when it starts.
+     */
+    fun newDictationRunner(scope: kotlinx.coroutines.CoroutineScope, recorder: VoiceRecorder, folder: String = "dictation"): DictationRunner = DictationRunner(
+        recorder = VoiceDictationRecorder(recorder),
+        speech = registry::speechToText,
+        tempDir = File(cacheRoot, folder),
+        language = { settings.speechLanguageTag },
+        scope = scope,
+    )
+
     val progress = ProcessingProgress()
     val pipeline = ProcessingPipeline(
         store = RoomPipelineStore(app.filesDir, database.captureDao(), database.cardDao()),
@@ -228,6 +249,20 @@ class AppContainer(app: Application) {
         speechLanguageTag = { settings.speechLanguageTag },
         progress = progress,
         runsOnDevice = { settings.mode(it) == ProcessingMode.ON_DEVICE },
+    )
+
+    /**
+     * Voice filling of forms as the settings say, through the same registry as the other steps (so N4 holds). The PDF editor
+     * asks [formFillingReadiness] first and only then calls this.
+     */
+    fun formFiller() = registry.formFiller()
+
+    /** Whether voice filling can start, and if not what the user must choose. Nothing is sent to find out. */
+    fun formFillingReadiness(): dev.pfongkye.ideas.ai.FormFillingReadiness = dev.pfongkye.ideas.ai.FormFillingPolicy.readiness(
+        config = settings,
+        chosen = settings.hasChosenMode(dev.pfongkye.ideas.ai.Capability.FORM_FILLING),
+        onDeviceInstalled = onDeviceModelReady(),
+        hasKey = { secrets.has(it) },
     )
 
     /** True when a model that can transcribe is installed, so on-device speech-to-text can run. */

@@ -159,6 +159,21 @@ Built, device test pending: only JVM tests and Robolectric screenshots ran, and 
 - R12.9 Provider and model choices, the data setting and keys are not in backups.
 - R12.10 AWS Bedrock is not offered (see `decisions.md`).
 
+### R13 Voice filling of forms
+Built, device test pending: only JVM tests and Robolectric screenshots ran. Nothing ran against a real `PdfRenderer` text layer, the on-device model, a microphone or a cloud provider. The accuracy of a 2B on-device model for mapping speech to form fields is unproven. The review sheet (R13.5) is the safety net: nothing is written to the form before the user accepts it. Screenshots in `docs/pr-screenshots/pdf-voice-fill/`.
+
+- R13.1 In the PDF editor, "Remplir en parlant" ("Voice filling") is in the overflow menu and, in landscape, the last button of the tool rail. A separate tool, "Dicter" (Dictate), speaks into one text item at a time.
+- R13.2 The app reads the form before it records. AcroForm fields come from the engine. A flat form is read from the text layer (labels ending with a colon or dotted leaders, groups of options with a box glyph). A scanned PDF with no text says so at once and offers dictation into text items only.
+- R13.3 The user may record one or several statements (each up to the dictation limit), then taps Fill. The audio is transcribed by the speech-to-text step as configured. A fourth step, "form filling", maps the transcript to the targets. It is on-device by default and never falls back to a cloud provider on its own.
+- R13.4 When no model is installed and no provider was chosen, the app offers to install a model or choose a provider. Nothing is sent. The first time a cloud provider is used, a disclosure names the provider and what is sent.
+- R13.5 A review sheet lists the proposed values per page, each with the words the user said. Values that were not found as said are marked "À vérifier" ("To check") and start skipped. Each item can be skipped, accepted or edited. "Tout appliquer" ("Apply all") accepts every unflagged item and leaves flagged ones as the user set them, and says so. A choice is flagged, not dropped, only when the words quoted share a word or the first four letters of a word with the option. Only accepted items are applied.
+- R13.6 Applying writes AcroForm values through the engine and places flat values as text and tick items on the page in one undo step. Ticks whose box was not found, values with no writing area and values squeezed into a small space are listed in the result, in the language of the app. Texts and ticks can then be moved and edited like the others. "Undo all" takes back the texts and ticks only; values written into AcroForm fields stay, and the result says so.
+- R13.7 The proposed values are checked against the transcript before they are shown (`FillValidator`). Ids that are not targets, duplicates, values that were not said and choices that are not options are dropped.
+- R13.8 Privacy: the audio file lives in the cache folder and is deleted when the transcription ends, fails or is cancelled. The statements, targets and values stay in memory and are dropped on cancel or apply. They are not saved, logged, or put in a backup. With "Privacy: on-device only" on, or no key, a cloud request is refused before any network I/O (N4).
+- R13.9 With a cloud provider, the transcript and, per target, an id, its kind, its label and its option labels are sent. The PDF, the page image, rectangles and existing values are not. With the device model, nothing leaves the phone. The speech step has its own mode: audio leaves the phone only when speech-to-text is set to Cloud.
+- R13.10 All texts are in English and French and hold at 360 dp, font scale 1.3 and in landscape.
+- R13.11 Not built: a profile of the user's own details ("My details") to fill forms, and a vision pass over a rendered scanned page.
+
 ## Non-functional requirements
 - N1 Time from trigger to recording: under 2 seconds on a mid-range phone.
 - N2 Search results appear in under 500 ms for 5,000 cards.

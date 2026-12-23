@@ -76,6 +76,11 @@ import dev.pfongkye.ideas.modules.ModuleTabs
 import dev.pfongkye.ideas.draw.DrawingState
 import dev.pfongkye.ideas.draw.DrawnStroke
 import dev.pfongkye.ideas.draw.PendingDrawing
+import dev.pfongkye.ideas.pdf.voice.FillTarget
+import dev.pfongkye.ideas.pdf.voice.FillValidator
+import dev.pfongkye.ideas.pdf.voice.ReviewState
+import dev.pfongkye.ideas.pdf.voice.TargetKind
+import dev.pfongkye.ideas.pdf.voice.TargetOption
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -1134,6 +1139,131 @@ class ScreenshotTest {
         }
         compose.onAllNodesWithText(if (lang == "en") "Delete" else "Supprimer")[0].performClick()
         compose.onNode(isDialog()).captureRoboImage(File(dir, "pdf-delete-one-confirm-$lang.png").path)
+    }
+
+    /**
+     * The dialogs of "Remplir en parlant", each captured on its own (a dialog is a separate window) in English and French,
+     * at 360 dp wide with the font at 1.3, then in landscape (800 by 360 dp) with the same font.
+     */
+    private fun vfDialog(name: String, content: @Composable () -> Unit) {
+        assumeTrue(System.getProperty("screenshots") == "true")
+        val dir = File(System.getProperty("screenshotDir")!!).apply { mkdirs() }
+        for ((suffix, qualifier) in listOf("" to "w360dp-h780dp", "-landscape" to "w800dp-h360dp")) {
+            for (lang in listOf("en", "fr")) {
+                RuntimeEnvironment.setQualifiers("+$lang-$qualifier")
+                compose.setContent {
+                    IdeasTheme {
+                        val density = LocalDensity.current
+                        CompositionLocalProvider(LocalDensity provides Density(density.density, 1.3f)) { content() }
+                    }
+                }
+                compose.onNode(isDialog()).captureRoboImage(File(dir, "$name$suffix-font1.3-$lang.png").path)
+            }
+        }
+    }
+
+    private val vfNoActions = dev.pfongkye.ideas.ui.VoiceFillActions()
+
+    @Test
+    fun vfDictationSheet() = vfDialog("vf-dictation-sheet") {
+        DictationSheet(
+            dev.pfongkye.ideas.pdf.voice.DictationState.Recording(7_000, 0.6f, 30_000), {}, {}, {},
+        )
+    }
+
+    @Test
+    fun vfRecording() = vfDialog("vf-recording") {
+        VoiceFillHost(
+            dev.pfongkye.ideas.pdf.voice.VoiceFillState.Listening(emptyList()),
+            dev.pfongkye.ideas.pdf.voice.DictationState.Recording(7_000, 0.6f, 30_000), vfNoActions,
+        )
+    }
+
+    @Test
+    fun vfProcessing() = vfDialog("vf-processing") {
+        VoiceFillHost(dev.pfongkye.ideas.pdf.voice.VoiceFillState.Filling(1, 3), dev.pfongkye.ideas.pdf.voice.DictationState.Idle, vfNoActions)
+    }
+
+    private fun vfReview(): dev.pfongkye.ideas.pdf.voice.ReviewState {
+        val name = FillTarget("p1t1", 0, TargetKind.TEXT, "Nom")
+        val sex = FillTarget("p1t3", 0, TargetKind.CHECK_GROUP, "Demi-pension", options = listOf(TargetOption("Oui"), TargetOption("Non")))
+        val city = FillTarget("p2t1", 1, TargetKind.TEXT, "Ville")
+        return ReviewState.of(
+            listOf(
+                FillValidator.Fill(name, "Dupont", "je m'appelle Dupont", FillValidator.Status.OK),
+                FillValidator.Fill(sex, "Oui", "elle mange à la cantine", FillValidator.Status.OK, 0),
+                FillValidator.Fill(city, "Lyon", "on habite vers Lyon je crois", FillValidator.Status.NEEDS_CHECK),
+            ),
+        )
+    }
+
+    @Test
+    fun vfReviewSheet() = vfDialog("vf-review") {
+        VoiceFillHost(
+            dev.pfongkye.ideas.pdf.voice.VoiceFillState.Review(vfReview()), dev.pfongkye.ideas.pdf.voice.DictationState.Idle, vfNoActions,
+        )
+    }
+
+    @Test
+    fun vfModelNotInstalled() = vfDialog("vf-choose-model") {
+        VoiceFillHost(
+            dev.pfongkye.ideas.pdf.voice.VoiceFillState.Choose(dev.pfongkye.ideas.pdf.voice.FillPrompt.NeedsChoice),
+            dev.pfongkye.ideas.pdf.voice.DictationState.Idle, vfNoActions,
+        )
+    }
+
+    @Test
+    fun vfScannedPdf() = vfDialog("vf-scanned") {
+        VoiceFillHost(
+            dev.pfongkye.ideas.pdf.voice.VoiceFillState.DictationOnly(dev.pfongkye.ideas.pdf.voice.DictationOnlyReason.SCANNED),
+            dev.pfongkye.ideas.pdf.voice.DictationState.Idle, vfNoActions,
+        )
+    }
+
+    @Test
+    fun vfResultSheet() = vfDialog("vf-result") {
+        VoiceFillHost(
+            dev.pfongkye.ideas.pdf.voice.VoiceFillState.Done(
+                dev.pfongkye.ideas.pdf.voice.ApplyReport(
+                    applied = 4, ticksSkipped = listOf("Demi-pension"),
+                    notPlaced = listOf(dev.pfongkye.ideas.pdf.voice.NotPlaced("Ville", "Lyon")), overlayItems = 3, tight = 1,
+                ),
+            ),
+            dev.pfongkye.ideas.pdf.voice.DictationState.Idle, vfNoActions,
+        )
+    }
+
+    /** The page after the fill: the values sit on the fixture page as items, ready to be moved. */
+    private val vfPlaced = listOf(
+        dev.pfongkye.ideas.pdf.TextItem("v1", 0, 124f, 153f, 14f, "Dupont"),
+        dev.pfongkye.ideas.pdf.TextItem("v2", 0, 124f, 203f, 14f, "Marie"),
+        dev.pfongkye.ideas.pdf.TextItem("v3", 0, 124f, 253f, 14f, "05/03/2026"),
+        dev.pfongkye.ideas.pdf.MarkItem("v4", 0, 151f, 302f, 16f, dev.pfongkye.ideas.pdf.MarkKind.TICK),
+    )
+
+    @Test
+    fun vfResultOnThePage() = shootScaled("vf-result-page-font1.3", 1.3f, height = 780) {
+        PdfEditorContent(
+            EditorUi(pdfUxTitle, pdfSizes, items = vfPlaced, fields = pdfFields, support = pdfUxFields, canUndo = true, showHint = false),
+            EditorActions(render = pdfRender),
+        )
+    }
+
+    @Test
+    fun vfResultOnThePageLandscape() = shootLandscape("vf-result-page-landscape-font1.3", 1.3f) {
+        PdfEditorContent(
+            EditorUi(pdfUxTitle, pdfSizes, items = vfPlaced, fields = pdfFields, support = pdfUxFields, canUndo = true, showHint = false),
+            EditorActions(render = pdfRender),
+        )
+    }
+
+    /** The entry in landscape is the last button of the rail. */
+    @Test
+    fun vfEntryRail() = shootLandscape("vf-entry-rail-landscape-font1.3", 1.3f) {
+        PdfEditorContent(
+            EditorUi(pdfUxTitle, pdfSizes, fields = pdfFields, support = pdfUxFields, showHint = false),
+            EditorActions(render = pdfRender),
+        )
     }
 
     private val backupActions = BackupActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})

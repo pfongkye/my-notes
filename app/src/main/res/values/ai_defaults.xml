@@ -12,4 +12,9 @@
     <string name="ai_default_model_openrouter_speech_to_text" translatable="false">openai/whisper-large-v3</string>
     <string name="ai_default_model_openrouter_structuring" translatable="false">google/gemini-3.8-flash</string>
     <string name="ai_default_model_openrouter_image_reading" translatable="false">google/gemini-3.8-flash</string>
+    <!-- Voice filling of forms. Same models as structuring: the reply is short JSON. -->
+    <string name="ai_default_model_gemini_form_filling" translatable="false">gemini-3.8-flash</string>
+    <string name="ai_default_model_openai_form_filling" translatable="false">gpt-5.4-mini</string>
+    <string name="ai_default_model_openrouter_form_filling" translatable="false">google/gemini-3.8-flash</string>
+
 </resources>

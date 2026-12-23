@@ -140,6 +140,13 @@ class OverlayEditor(initial: List<OverlayItem> = emptyList(), private val maxHis
         _items.value = _items.value + item
     }
 
+    /** Adds all [items] as one undo step: one undo removes them all, one redo brings them back. */
+    fun addAll(items: List<OverlayItem>) {
+        if (items.isEmpty()) return
+        checkpoint()
+        _items.value = _items.value + items
+    }
+
     /** Replaces the item with the same id. With [record] false no undo step is made (use after [checkpoint] while dragging). */
     fun replace(item: OverlayItem, record: Boolean = true) {
         if (_items.value.none { it.id == item.id }) return
