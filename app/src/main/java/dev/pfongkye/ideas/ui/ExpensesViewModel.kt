@@ -12,7 +12,7 @@ import dev.pfongkye.ideas.data.ExpenseCategoryEntity
 import dev.pfongkye.ideas.data.ExpenseEntity
 import dev.pfongkye.ideas.data.ExpenseSource
 import dev.pfongkye.ideas.data.MediaFiles
-import dev.pfongkye.ideas.data.MediaKind
+import dev.pfongkye.ideas.data.ImportException
 import dev.pfongkye.ideas.data.PurchasedItemEntity
 import dev.pfongkye.ideas.expenses.BudgetAlertEvent
 import dev.pfongkye.ideas.expenses.BudgetStatus
@@ -25,8 +25,10 @@ import dev.pfongkye.ideas.expenses.HistoryItem
 import dev.pfongkye.ideas.expenses.MonthRange
 import dev.pfongkye.ideas.expenses.PendingReceipt
 import dev.pfongkye.ideas.expenses.ReceiptAnalyser
+import dev.pfongkye.ideas.expenses.ReceiptImport
 import dev.pfongkye.ideas.expenses.ReceiptOutcome
 import dev.pfongkye.ideas.expenses.ReceiptProblem
+import dev.pfongkye.ideas.expenses.ReceiptTypes
 import dev.pfongkye.ideas.expenses.SpeechInput
 import dev.pfongkye.ideas.expenses.CategoryResult
 import dev.pfongkye.ideas.expenses.ParserCategory
@@ -164,17 +166,27 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch(Dispatchers.IO) { repository.finalizeDelete(expense) }
     }
 
-    /** Copies the image at [uri] to the receipts folder and returns the file name, or null when it is not a usable image. */
-    suspend fun importReceipt(uri: Uri): String? = withContext(Dispatchers.IO) {
+    /**
+     * Copies the image, PDF or text file at [uri] to the receipts folder. The extension of the stored file says what it
+     * is, see [ReceiptKind]. A file of another type, a PDF that does not start like one, or a file over
+     * [MediaFiles.MAX_IMPORT_BYTES] is refused and nothing is kept.
+     */
+    suspend fun importReceipt(uri: Uri): ReceiptImport = withContext(Dispatchers.IO) {
         val app = getApplication<Application>()
-        val store = repository.receipts ?: return@withContext null
+        val store = repository.receipts ?: return@withContext ReceiptImport.Refused(ReceiptProblem.OTHER)
         try {
-            val mime = MediaFiles.resolveMime(app, uri)
-            if (MediaFiles.kindOf(mime) != MediaKind.IMAGE) return@withContext null
-            val ext = MediaFiles.extensionOf(mime!!) ?: return@withContext null
-            app.contentResolver.openInputStream(uri)?.use { store.import(it, ext) }
+            val ext = ReceiptTypes.extensionOf(MediaFiles.resolveMime(app, uri)) ?: return@withContext ReceiptImport.Refused(ReceiptProblem.UNSUPPORTED)
+            val name = app.contentResolver.openInputStream(uri)?.use { store.import(it, ext) }
+                ?: return@withContext ReceiptImport.Refused(ReceiptProblem.OTHER)
+            if (ext == "pdf" && !ReceiptTypes.startsLikePdf(store.file(name))) {
+                store.delete(name)
+                return@withContext ReceiptImport.Refused(ReceiptProblem.UNSUPPORTED)
+            }
+            ReceiptImport.Added(name)
+        } catch (e: ImportException) {
+            ReceiptImport.Refused(ReceiptProblem.TOO_LARGE)
         } catch (e: Exception) {
-            null
+            ReceiptImport.Refused(ReceiptProblem.OTHER)
         }
     }
 
@@ -187,7 +199,7 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
 
     private val receiptAnalyser by lazy {
         val container = (getApplication<Application>() as IdeasApp).container
-        ReceiptAnalyser(reader = container::imageReader, language = { container.settings.speechLanguageTag })
+        ReceiptAnalyser(reader = container::imageReader, language = { container.settings.speechLanguageTag }, tempDir = getApplication<Application>().cacheDir)
     }
 
     /**

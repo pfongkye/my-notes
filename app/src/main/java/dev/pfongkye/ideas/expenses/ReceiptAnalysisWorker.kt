@@ -30,7 +30,7 @@ class ReceiptAnalysisWorker(context: Context, params: WorkerParameters) : Corout
         val notifier = ExpenseNotifier(applicationContext)
         val runner = ReceiptAnalysisRunner(
             repository = repository,
-            analyser = ReceiptAnalyser(reader = container::imageReader, language = { container.settings.speechLanguageTag }),
+            analyser = ReceiptAnalyser(reader = container::imageReader, language = { container.settings.speechLanguageTag }, tempDir = applicationContext.cacheDir),
             onDone = { done ->
                 val d = done.draft
                 val summary = listOfNotNull(d?.title, d?.amountMinor?.let { Money.format(it, repository.currency(), Locale.getDefault()) })
@@ -93,6 +93,10 @@ class ReceiptAnalysisWorker(context: Context, params: WorkerParameters) : Corout
             ReceiptProblem.NETWORK -> R.string.expense_receipt_network
             ReceiptProblem.TOO_LARGE -> R.string.expense_receipt_too_large
             ReceiptProblem.UNSUPPORTED -> R.string.expense_receipt_unsupported
+            ReceiptProblem.PASSWORD -> R.string.expense_receipt_password
+            ReceiptProblem.DAMAGED -> R.string.expense_receipt_damaged
+            ReceiptProblem.NO_TEXT -> R.string.expense_receipt_no_text
+            ReceiptProblem.ENCODING -> R.string.expense_receipt_encoding
             ReceiptProblem.OTHER -> R.string.expense_receipt_unreadable
         }
     }

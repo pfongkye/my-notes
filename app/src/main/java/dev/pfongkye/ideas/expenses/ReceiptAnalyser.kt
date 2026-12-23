@@ -19,6 +19,18 @@ enum class ReceiptProblem {
     NETWORK,
     TOO_LARGE,
     UNSUPPORTED,
+
+    /** A PDF that needs a password. */
+    PASSWORD,
+
+    /** A PDF or file that is damaged or cannot be opened. */
+    DAMAGED,
+
+    /** The file has no text, or the reader found none on the pages. */
+    NO_TEXT,
+
+    /** A text file in an encoding that gives no readable text. */
+    ENCODING,
     OTHER,
 }
 
@@ -30,38 +42,110 @@ sealed interface ReceiptOutcome {
 }
 
 /**
- * Reads a receipt image with the image reader chosen in the providers settings (cloud or on-device, never a silent
+ * Reads a receipt (image, PDF or text file) with the image reader chosen in the providers settings (cloud or on-device, never a silent
  * fallback to the cloud, see [dev.pfongkye.ideas.ai.ProviderRegistry]) and turns its text into a draft with
  * [ReceiptTextParser]. Nothing is saved: the sheet fills the fields that the user did not touch.
  */
 class ReceiptAnalyser(
     private val reader: () -> ImageReader,
     private val language: () -> String?,
+    /** Where the rendered pages of a scanned PDF are written for the reader. They are deleted after the reading. */
+    private val tempDir: File = File(System.getProperty("java.io.tmpdir") ?: "."),
+    private val openPdf: (File) -> ReceiptPdf = ::PlatformReceiptPdf,
 ) {
+    /**
+     * A text file and a PDF with a text layer are parsed on the device without the image reader. Only a PDF without
+     * text is rendered, page by page, and read by the reader of the providers settings.
+     */
     suspend fun analyse(file: File, today: LocalDate, history: List<HistoryItem>, digits: Int, categories: List<ParserCategory>? = null): ReceiptOutcome {
-        val imageReader = try {
-            reader()
-        } catch (e: AiException) {
-            return ReceiptOutcome.Failed(problemOf(e))
-        }
-        val content = try {
-            try {
-                imageReader.read(file, mimeOf(file), language())
-            } catch (e: AiException.InvalidOutput) {
-                // A model reply that is not valid is retried once, like in the capture pipeline.
-                imageReader.read(file, mimeOf(file), language())
+        val text = try {
+            when (ReceiptKind.of(file)) {
+                ReceiptKind.TEXT -> ReceiptText.read(file)
+                ReceiptKind.PDF -> pdfText(file)
+                ReceiptKind.IMAGE -> readImage(reader(), file, mimeOf(file))
             }
         } catch (e: CancellationException) {
             throw e
+        } catch (e: ReceiptFileException) {
+            return ReceiptOutcome.Failed(e.problem)
         } catch (e: AiException) {
             return ReceiptOutcome.Failed(problemOf(e))
         } catch (e: Exception) {
             return ReceiptOutcome.Failed(ReceiptProblem.OTHER)
         }
-        return ReceiptOutcome.Read(ReceiptTextParser.parse(content.text, today, history, digits, categories))
+        return ReceiptOutcome.Read(ReceiptTextParser.parse(text, today, history, digits, categories))
+    }
+
+    private suspend fun readImage(imageReader: ImageReader, file: File, mime: String): String {
+        return try {
+            imageReader.read(file, mime, language())
+        } catch (e: AiException.InvalidOutput) {
+            // A model reply that is not valid is retried once, like in the capture pipeline.
+            imageReader.read(file, mime, language())
+        }.text
+    }
+
+    private suspend fun pdfText(file: File): String {
+        val pdf = try {
+            openPdf(file)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: SecurityException) {
+            throw ReceiptFileException(ReceiptProblem.PASSWORD, e)
+        } catch (e: Exception) {
+            throw ReceiptFileException(ReceiptProblem.DAMAGED, e)
+        }
+        pdf.use {
+            if (pdf.pageCount <= 0) throw ReceiptFileException(ReceiptProblem.DAMAGED)
+            val layer = (0 until minOf(pdf.pageCount, MAX_TEXT_PAGES)).map {
+                try {
+                    pdf.text(it)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    ""
+                }
+            }.joinToString("\n")
+            if (layer.count { c -> !c.isWhitespace() } >= MIN_TEXT_CHARS) return layer
+            // A scan, or a device that cannot read the text layer: the pages go to the image reader.
+            // The reader is asked for first, so that a missing key or "on-device only" fails before any rendering.
+            val imageReader = reader()
+            val scanned = (0 until minOf(pdf.pageCount, MAX_SCAN_PAGES)).map { scanPage(imageReader, pdf, it) }.joinToString("\n")
+            if (scanned.isBlank()) throw ReceiptFileException(ReceiptProblem.NO_TEXT)
+            return scanned
+        }
+    }
+
+    private suspend fun scanPage(imageReader: ImageReader, pdf: ReceiptPdf, page: Int): String {
+        tempDir.mkdirs()
+        val jpeg = File.createTempFile("receipt-page", ".jpg", tempDir)
+        try {
+            try {
+                pdf.renderJpeg(page, MAX_EDGE_PX, jpeg)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                throw ReceiptFileException(ReceiptProblem.DAMAGED, e)
+            }
+            return readImage(imageReader, jpeg, "image/jpeg")
+        } finally {
+            jpeg.delete()
+        }
     }
 
     companion object {
+        /** Pages whose text layer is read. */
+        const val MAX_TEXT_PAGES = 5
+
+        /** Pages of a scanned PDF sent to the image reader. */
+        const val MAX_SCAN_PAGES = 3
+
+        /** Longest edge in pixels of a rendered page. */
+        const val MAX_EDGE_PX = 1600
+
+        /** Fewer visible characters than this in the text layer count as a scan. */
+        const val MIN_TEXT_CHARS = 20
+
         fun problemOf(e: AiException): ReceiptProblem = when (e) {
             is AiException.MissingApiKey -> ReceiptProblem.NO_KEY
             is AiException.CloudBlocked -> ReceiptProblem.BLOCKED
