@@ -39,6 +39,7 @@ fun ModuleHost(
     onSelect: (AppModule) -> Unit,
     notes: @Composable () -> Unit,
     pdf: @Composable () -> Unit,
+    expenses: @Composable () -> Unit = {},
 ) {
     val stateHolder = rememberSaveableStateHolder()
     Column(Modifier.fillMaxSize()) {
@@ -49,6 +50,7 @@ fun ModuleHost(
                 when (selected) {
                     AppModule.NOTES -> notes()
                     AppModule.PDF_FORMS -> pdf()
+                    AppModule.EXPENSES -> expenses()
                 }
             }
         }

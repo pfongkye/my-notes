@@ -89,6 +89,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
     var selectedModuleId by rememberSaveable { mutableStateOf(AppModule.default.id) }
     var openPdfId by rememberSaveable { mutableStateOf<String?>(null) }
     val pdfHome: PdfHomeViewModel = viewModel()
+    val expensesViewModel: ExpensesViewModel = viewModel()
     val resources = LocalResources.current
     val pdfHomeState by pdfHome.state.collectAsStateWithLifecycle()
     // A PDF stored by the share receiver (answer "Forms") opens here, once.
@@ -166,6 +167,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
         selected = selectedModule,
         showBar = ModuleTabs.showBar(tabs, selectedModule, notesAtTopLevel = route == Route.Library, pdfAtHome = openPdfId == null),
         onSelect = { selectedModuleId = it.id },
+        expenses = { ExpensesModule(expensesViewModel) },
         pdf = {
             PdfModule(
                 pdfHome, openPdfId,
@@ -261,6 +263,11 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
         LaunchedEffect(Unit) { pdfHome.refresh() }
         ModulesScreen(
             pdfBytes = pdfHomeState.totalBytes,
+            onDeleteAllExpenses = {
+                expensesViewModel.deleteAll {
+                    Toast.makeText(context, R.string.expense_delete_all_done, Toast.LENGTH_LONG).show()
+                }
+            },
             onDeleteAllPdf = {
                 pdfHome.deleteAll { freed ->
                     openPdfId = null

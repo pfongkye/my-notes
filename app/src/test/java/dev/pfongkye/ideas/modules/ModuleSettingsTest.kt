@@ -28,6 +28,15 @@ class ModuleSettingsTest {
     }
 
     @Test
+    fun expensesModuleCanBeSwitchedOnAlongsidePdf() {
+        settings().setModuleEnabled(AppModule.EXPENSES.id, true)
+        settings().setModuleEnabled(AppModule.PDF_FORMS.id, true)
+        assertEquals(setOf("expenses", "pdf_forms"), settings().enabledModuleIds)
+        settings().setModuleEnabled(AppModule.EXPENSES.id, false)
+        assertEquals(setOf("pdf_forms"), settings().enabledModuleIds)
+    }
+
+    @Test
     fun modulesRouteSurvivesSaveAndRestore() {
         val saved = with(RouteSaver) { androidx.compose.runtime.saveable.SaverScope { true }.save(Route.Modules) }
         assertEquals("modules", saved)

@@ -1,0 +1,161 @@
+package dev.pfongkye.ideas.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import dev.pfongkye.ideas.IdeasApp
+import dev.pfongkye.ideas.data.BudgetEntity
+import dev.pfongkye.ideas.data.CategoryTotal
+import dev.pfongkye.ideas.data.DayTotal
+import dev.pfongkye.ideas.data.ExpenseCategoryEntity
+import dev.pfongkye.ideas.data.ExpenseEntity
+import dev.pfongkye.ideas.data.ExpenseSource
+import dev.pfongkye.ideas.data.PurchasedItemEntity
+import dev.pfongkye.ideas.expenses.BudgetAlertEvent
+import dev.pfongkye.ideas.expenses.BudgetStatus
+import dev.pfongkye.ideas.expenses.ExpenseNotifier
+import dev.pfongkye.ideas.expenses.ExpenseRepository
+import dev.pfongkye.ideas.expenses.HistoryItem
+import dev.pfongkye.ideas.expenses.MonthRange
+import dev.pfongkye.ideas.expenses.categoryLabel
+import dev.pfongkye.ideas.expenses.effectiveBudgets
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+
+/** What the expenses screens show for the selected month. Amounts are minor units. */
+data class ExpensesState(
+    val month: MonthRange = MonthRange.of(LocalDate.now()),
+    val currency: String = "EUR",
+    val categories: List<ExpenseCategoryEntity> = emptyList(),
+    val expenses: List<ExpenseEntity> = emptyList(),
+    val total: Long = 0,
+    val byCategory: List<CategoryTotal> = emptyList(),
+    val byDay: List<DayTotal> = emptyList(),
+    /** Repeating budgets as stored, for the budgets screen. */
+    val budgets: List<BudgetEntity> = emptyList(),
+    /** Status of the overall budget of the month, or null when none is set. */
+    val overall: BudgetStatus? = null,
+    /** Status of the category budgets of the month by category id. */
+    val categoryStatus: Map<Long, BudgetStatus> = emptyMap(),
+    val items: List<PurchasedItemEntity> = emptyList(),
+    val history: List<HistoryItem> = emptyList(),
+    /** Budgets that crossed a threshold in this session and were not dismissed yet: the in-app banner. */
+    val alerts: List<BudgetAlertEvent> = emptyList(),
+    val notificationsGranted: Boolean = true,
+)
+
+/** Month selection, totals, budgets and actions of the expenses module. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class ExpensesViewModel(application: Application) : AndroidViewModel(application) {
+    private val repository: ExpenseRepository = (application as IdeasApp).container.expenses
+    private val dao = repository.dao
+    private val notifier = ExpenseNotifier(application)
+    private val month = MutableStateFlow(MonthRange.of(LocalDate.now()))
+    private val alerts = MutableStateFlow<List<BudgetAlertEvent>>(emptyList())
+    private val currency = MutableStateFlow(repository.currency())
+
+    val state: StateFlow<ExpensesState> = month.flatMapLatest { m ->
+        val monthly = combine(dao.observeRange(m.startDay, m.endDay), dao.observeTotalsByCategory(m.startDay, m.endDay), dao.observeTotalsByDay(m.startDay, m.endDay)) { list, cats, days ->
+            Triple(list, cats, days)
+        }
+        combine(monthly, dao.observeBudgets(), dao.observeCategories(), dao.observePurchasedItems(), combine(alerts, currency) { a, c -> a to c }) { (list, cats, days), budgets, categories, items, (alertList, cur) ->
+            val effective = effectiveBudgets(budgets, m.key)
+            val totals = cats.associate { it.categoryId to it.total }
+            val total = cats.sumOf { it.total }
+            ExpensesState(
+                month = m,
+                currency = cur,
+                categories = categories,
+                expenses = list,
+                total = total,
+                byCategory = cats,
+                byDay = days,
+                budgets = budgets,
+                overall = effective.firstOrNull { it.categoryId == null }?.let { BudgetStatus(it.limitMinor, total, it.warnPercent) },
+                categoryStatus = effective.filter { it.categoryId != null }.associate { it.categoryId!! to BudgetStatus(it.limitMinor, totals[it.categoryId] ?: 0, it.warnPercent) },
+                items = items,
+                history = items.map { HistoryItem(it.name, it.categoryId) },
+                alerts = alertList,
+                notificationsGranted = notifier.hasPermission(),
+            )
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ExpensesState(currency = currency.value))
+
+    init {
+        viewModelScope.launch { repository.ensureSeeded() }
+    }
+
+    fun previousMonth() = month.update { it.previous() }
+
+    fun nextMonth() = month.update { it.next() }
+
+    fun goToMonth(day: Long) = month.update { MonthRange.ofEpochDay(day) }
+
+    /** Saves a new or edited expense, then alerts for the budgets it pushed over a threshold. */
+    fun save(expense: ExpenseEntity) {
+        viewModelScope.launch {
+            val events = repository.save(expense)
+            if (events.isNotEmpty()) {
+                val categories = dao.categories()
+                val resources = getApplication<Application>().resources
+                events.forEach { event ->
+                    val name = event.budget.categoryId?.let { id -> categories.firstOrNull { it.id == id }?.let { categoryLabel(resources, it) } }
+                    notifier.notify(event, name, currency.value)
+                }
+                alerts.update { it.filter { old -> events.none { e -> e.budget.id == old.budget.id } } + events }
+            }
+        }
+    }
+
+    fun delete(expense: ExpenseEntity) {
+        viewModelScope.launch { repository.delete(expense) }
+    }
+
+    fun undoDelete(expense: ExpenseEntity) {
+        viewModelScope.launch { repository.restore(expense) }
+    }
+
+    /** Adds the item again today at its last unit price. */
+    fun buyAgain(item: PurchasedItemEntity) {
+        save(
+            ExpenseEntity(
+                amountMinor = item.lastUnitPrice,
+                currency = currency.value,
+                categoryId = item.categoryId,
+                title = item.name,
+                dateDay = LocalDate.now().toEpochDay(),
+                source = if (item.barcode != null) ExpenseSource.BARCODE else ExpenseSource.TEXT,
+                barcode = item.barcode,
+                createdAt = System.currentTimeMillis(),
+            ),
+        )
+    }
+
+    fun dismissAlert(event: BudgetAlertEvent) = alerts.update { list -> list.filter { it.budget.id != event.budget.id || it.level != event.level } }
+
+    fun setBudget(categoryId: Long?, limitMinor: Long?, warnPercent: Int) {
+        viewModelScope.launch { repository.setBudget(categoryId, limitMinor, warnPercent) }
+    }
+
+    fun setCurrency(code: String) {
+        (getApplication<Application>() as IdeasApp).container.settings.expenseCurrency = code
+        currency.value = code
+    }
+
+    /** Deletes all the data of the module (Settings > Modules). */
+    fun deleteAll(onDone: () -> Unit) {
+        viewModelScope.launch {
+            repository.deleteAll()
+            alerts.value = emptyList()
+            onDone()
+        }
+    }
+}

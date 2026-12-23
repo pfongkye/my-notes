@@ -880,4 +880,53 @@
         <item quantity="one">%d information</item>
         <item quantity="other">%d informations</item>
     </plurals>
+
+    <!-- Module Dépenses -->
+    <string name="module_expenses_tab">Dépenses</string>
+    <string name="module_expenses_title">Dépenses</string>
+    <string name="module_expenses_description">Suivez vos dépenses du mois par catégorie, avec des budgets et des alertes. Tout reste sur ce téléphone.</string>
+    <string name="action_undo">Annuler</string>
+    <string name="action_ok">OK</string>
+    <string name="expense_add">Ajouter</string>
+    <string name="expense_edit">Modifier la dépense</string>
+    <string name="expense_budgets">Budgets</string>
+    <string name="expense_previous">Précédent</string>
+    <string name="expense_next">Suivant</string>
+    <string name="expense_spent">Dépensé ce mois-ci</string>
+    <string name="expense_no_budget">Aucun budget défini. Utilisez Budgets pour fixer une limite mensuelle.</string>
+    <string name="expense_budget_of">Budget %1$s, %2$d%% utilisé</string>
+    <string name="expense_remaining">Il reste %1$s</string>
+    <string name="expense_over_by">Dépassement de %1$s</string>
+    <string name="expense_budget_overall">Budget global</string>
+    <string name="expense_bought_before">Déjà acheté</string>
+    <string name="expense_bought_before_hint">Touchez pour l\'ajouter à nouveau aujourd\'hui.</string>
+    <string name="expense_empty">Aucune dépense ce mois-ci. Touchez Ajouter et saisissez par exemple : eau 1,50</string>
+    <string name="expense_deleted">Dépense supprimée</string>
+    <string name="expense_line_hint">Saisissez ou dites : eau 1,50</string>
+    <string name="expense_not_understood">Aucun montant trouvé. Saisissez-le ci-dessous.</string>
+    <string name="expense_amount">Montant (%1$s)</string>
+    <string name="expense_quantity">Qté</string>
+    <string name="expense_title">De quoi s\'agit-il</string>
+    <string name="expense_untitled">Dépense</string>
+    <string name="expense_currency">Devise (code ISO, par exemple EUR)</string>
+    <string name="expense_limit">Limite mensuelle (%1$s)</string>
+    <string name="expense_warn_percent">Alerte à %%</string>
+    <string name="expense_budgets_intro">Fixez une limite mensuelle globale ou par catégorie. Vous êtes prévenu au pourcentage choisi, puis quand la limite est atteinte. Laissez la limite vide pour ne pas avoir de budget.</string>
+    <string name="expense_alert_warning_title">%1$s : proche de la limite</string>
+    <string name="expense_alert_over_title">%1$s : limite dépassée</string>
+    <string name="expense_alert_body">%1$s dépensés sur %2$s (%3$d%%).</string>
+    <string name="expense_channel_name">Alertes de budget</string>
+    <string name="expense_cat_food">Restauration</string>
+    <string name="expense_cat_groceries">Courses</string>
+    <string name="expense_cat_water">Eau</string>
+    <string name="expense_cat_transport">Transport</string>
+    <string name="expense_cat_housing">Logement</string>
+    <string name="expense_cat_health">Santé</string>
+    <string name="expense_cat_leisure">Loisirs</string>
+    <string name="expense_cat_other">Autre</string>
+    <string name="expense_cat_uncategorized">Sans catégorie</string>
+    <string name="expense_delete_all_button">Supprimer toutes les données de dépenses</string>
+    <string name="expense_delete_all_title">Supprimer toutes les données de dépenses ?</string>
+    <string name="expense_delete_all_body">Toutes les dépenses, les budgets et les articles déjà achetés seront supprimés de ce téléphone. Action irréversible.</string>
+    <string name="expense_delete_all_done">Données de dépenses supprimées.</string>
 </resources>
