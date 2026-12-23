@@ -597,4 +597,28 @@
     <string name="search_match_image_text">image text</string>
     <string name="search_match_diagram">diagram</string>
     <string name="search_pending_hint">Captures still being processed are not searched.</string>
+
+    <!-- Dictation into text items of a PDF -->
+    <string name="pdf_tool_dictate">Dictate</string>
+    <string name="pdf_dictate_hint">Tap the page where the text goes, then speak.</string>
+    <string name="pdf_dictation_title">Dictate</string>
+    <string name="pdf_dictation_idle">Tap the microphone, speak for 30 seconds at most, then tap again to stop.</string>
+    <string name="pdf_dictation_start">Start recording</string>
+    <string name="pdf_dictation_stop">Stop recording</string>
+    <string name="pdf_dictation_timer">%1$s of %2$s</string>
+    <string name="pdf_dictation_level">Microphone level</string>
+    <string name="pdf_dictation_transcribing">Transcribing…</string>
+    <string name="pdf_dictation_retry">Try again</string>
+    <string name="pdf_dictation_in_field">Dictate into this text</string>
+    <string name="pdf_dictation_busy_recorder">Stop the other recording first.</string>
+    <string name="pdf_dictation_permission">Allow the microphone to dictate.</string>
+    <string name="pdf_dictation_err_mic">The microphone could not start. Another app may be using it.</string>
+    <string name="pdf_dictation_err_too_short">The recording was too short.</string>
+    <string name="pdf_dictation_err_nothing">No speech was heard. Try again, closer to the microphone.</string>
+    <string name="pdf_dictation_err_model">No on-device speech model is installed. Install one in AI models.</string>
+    <string name="pdf_dictation_err_blocked">Speech-to-text is set to a cloud provider, but on-device only is on. Nothing was sent.</string>
+    <string name="pdf_dictation_err_key">No API key is set for speech-to-text. Add one in Settings. Nothing was sent.</string>
+    <string name="pdf_dictation_err_provider">The speech provider could not be reached or refused the request. Try again later.</string>
+    <string name="pdf_dictation_err_busy">The on-device model is busy or the phone is low on memory. Try again in a moment.</string>
+    <string name="pdf_dictation_err_failed">The dictation failed. Nothing was kept.</string>
 </resources>

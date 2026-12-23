@@ -51,7 +51,10 @@ import dev.pfongkye.ideas.data.CaptureRepository
 import dev.pfongkye.ideas.data.IdeasDatabase
 import dev.pfongkye.ideas.data.SearchRepository
 import dev.pfongkye.ideas.data.Settings
+import dev.pfongkye.ideas.capture.VoiceRecorder
 import dev.pfongkye.ideas.pdf.PdfStore
+import dev.pfongkye.ideas.pdf.voice.DictationRunner
+import dev.pfongkye.ideas.pdf.voice.VoiceDictationRecorder
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -221,6 +224,21 @@ class AppContainer(app: Application) {
         onDeviceImageReader = onDeviceImageReader,
         audioDecoder = MediaCodecAudioDecoder(),
     )
+    private val cacheRoot = app.cacheDir
+
+    /**
+     * A dictation for the PDF editor: records with the microphone and transcribes with the speech step as set in
+     * Settings, through the same registry as the capture pipeline (so N4 holds). The temporary audio goes to the cache
+     * folder, which no backup reads.
+     */
+    fun newDictationRunner(scope: kotlinx.coroutines.CoroutineScope, recorder: VoiceRecorder): DictationRunner = DictationRunner(
+        recorder = VoiceDictationRecorder(recorder),
+        speech = registry::speechToText,
+        tempDir = File(cacheRoot, "dictation"),
+        language = { settings.speechLanguageTag },
+        scope = scope,
+    )
+
     val progress = ProcessingProgress()
     val pipeline = ProcessingPipeline(
         store = RoomPipelineStore(app.filesDir, database.captureDao(), database.cardDao()),

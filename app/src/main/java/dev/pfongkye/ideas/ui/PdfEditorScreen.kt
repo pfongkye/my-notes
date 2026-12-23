@@ -1,6 +1,10 @@
 package dev.pfongkye.ideas.ui
 
+import android.Manifest
 import android.app.Application
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
+import dev.pfongkye.ideas.pdf.voice.DictationState
 import android.content.Intent
 import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -163,6 +167,11 @@ class EditorUi(
     val draft: PenStrokeItem? = null,
     /** Show the one-time pen hint (one finger draws, two fingers scroll or zoom). */
     val penHint: Boolean = false,
+    /** The dictation sheet is open, and what the recording and the transcription are doing. */
+    val dictationOpen: Boolean = false,
+    val dictation: DictationState = DictationState.Idle,
+    /** A dictated text waiting for the text dialog to take it. */
+    val dictatedText: String? = null,
 )
 
 class EditorActions(
@@ -202,6 +211,11 @@ class EditorActions(
     val onPenEnd: () -> Unit = {},
     val onPenCancel: () -> Unit = {},
     val onPenHintShown: () -> Unit = {},
+    val onDictationStart: () -> Unit = {},
+    val onDictationStop: () -> Unit = {},
+    val onDictationCancel: () -> Unit = {},
+    val onDictateField: (id: String) -> Unit = {},
+    val onDictatedTextTaken: () -> Unit = {},
 )
 
 /** The screen of one open PDF. Creates the view model that owns the session. */
@@ -222,6 +236,10 @@ fun PdfEditorScreen(documentId: String, onClose: () -> Unit) {
     val canUndo by session.overlay.canUndo.collectAsStateWithLifecycle()
     val canRedo by session.overlay.canRedo.collectAsStateWithLifecycle()
     val versions by session.pageVersion.collectAsStateWithLifecycle()
+    val dictationState by vm.dictation.state.collectAsStateWithLifecycle()
+    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) vm.dictationStart() else vm.dictationPermissionDenied()
+    }
     val saveAs = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         if (uri != null) vm.saveAs(context, uri)
     }
@@ -230,6 +248,7 @@ fun PdfEditorScreen(documentId: String, onClose: () -> Unit) {
         support = session.support, tool = vm.tool, toolKept = vm.toolKept, selectedId = vm.selectedId, view = vm.view, canUndo = canUndo,
         canRedo = canRedo, busy = vm.busy, status = vm.status, statusDetail = vm.statusDetail, editingTextId = vm.editingTextId, immersive = vm.immersive,
         signatures = vm.signatures, signatureScreen = vm.signatureScreen, pen = vm.pen, draft = vm.draft, penHint = vm.penHint,
+        dictationOpen = vm.dictationTarget != null, dictation = dictationState, dictatedText = vm.dictatedText,
     )
     val actions = EditorActions(
         render = vm::render,
@@ -268,6 +287,14 @@ fun PdfEditorScreen(documentId: String, onClose: () -> Unit) {
         onPenEnd = vm::penEnd,
         onPenCancel = vm::penCancel,
         onPenHintShown = vm::penHintShown,
+        onDictationStart = {
+            val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+            if (granted) vm.dictationStart() else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+        },
+        onDictationStop = vm::dictationStop,
+        onDictationCancel = vm::dictationCancel,
+        onDictateField = vm::dictateIntoField,
+        onDictatedTextTaken = vm::dictatedTextTaken,
     )
     PdfEditorContent(ui, actions)
 }
@@ -378,17 +405,32 @@ fun PdfEditorContent(
             }
         }
         SignatureScreens(ui, actions, signaturePad)
+        if (ui.dictationOpen) DictationSheet(ui.dictation, actions.onDictationStart, actions.onDictationStop, actions.onDictationCancel)
     }
 
     val textId = ui.editingTextId
     val textItem = ui.items.firstOrNull { it.id == textId } as? TextItem
     if (textItem != null) {
         var text by rememberSaveable(textItem.id) { mutableStateOf(textItem.text) }
+        // A dictated text goes after what is typed, so the user sees it and can edit it before confirming.
+        val dictated = ui.dictatedText
+        LaunchedEffect(dictated) {
+            if (dictated != null) {
+                text = if (text.isBlank()) dictated else text.trimEnd() + " " + dictated
+                actions.onDictatedTextTaken()
+            }
+        }
+        val dictateLabel = stringResource(R.string.pdf_dictation_in_field)
         AlertDialog(
             onDismissRequest = { actions.onCommitText(textItem.id, textItem.text) },
             title = { Text(stringResource(R.string.pdf_text_dialog_title)) },
             text = {
-                OutlinedTextField(text, { text = it }, label = { Text(stringResource(R.string.pdf_text_label)) }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    text, { text = it }, label = { Text(stringResource(R.string.pdf_text_label)) }, modifier = Modifier.fillMaxWidth(),
+                    trailingIcon = {
+                        IconButton(onClick = { actions.onDictateField(textItem.id) }) { Icon(PdfIcons.Mic, dictateLabel) }
+                    },
+                )
             },
             confirmButton = { TextButton(onClick = { actions.onCommitText(textItem.id, text) }) { Text(stringResource(R.string.pdf_ok)) } },
             dismissButton = { TextButton(onClick = { actions.onCommitText(textItem.id, textItem.text) }) { Text(stringResource(R.string.action_cancel)) } },
@@ -492,6 +534,7 @@ private val TOOLS = listOf(
     Triple(PdfTool.CROSS, R.string.pdf_tool_cross, PdfIcons.Cross),
     Triple(PdfTool.SIGNATURE, R.string.pdf_tool_signature, PdfIcons.Signature),
     Triple(PdfTool.PEN, R.string.pdf_tool_pen, PdfIcons.Pen),
+    Triple(PdfTool.DICTATE, R.string.pdf_tool_dictate, PdfIcons.Mic),
 )
 
 /** Slim top bar: back, title, undo, redo and the overflow menu (save, share, full screen, zoom). */

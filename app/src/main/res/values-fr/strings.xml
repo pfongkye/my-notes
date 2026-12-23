@@ -594,4 +594,28 @@
     <string name="search_match_image_text">texte de l\'image</string>
     <string name="search_match_diagram">diagramme</string>
     <string name="search_pending_hint">Les captures en cours de traitement ne sont pas cherchées.</string>
+
+    <!-- Dictée dans les textes d'un PDF -->
+    <string name="pdf_tool_dictate">Dicter</string>
+    <string name="pdf_dictate_hint">Touchez la page à l\'endroit voulu, puis parlez.</string>
+    <string name="pdf_dictation_title">Dicter</string>
+    <string name="pdf_dictation_idle">Touchez le micro, parlez 30 secondes au plus, puis touchez à nouveau pour arrêter.</string>
+    <string name="pdf_dictation_start">Démarrer l\'enregistrement</string>
+    <string name="pdf_dictation_stop">Arrêter l\'enregistrement</string>
+    <string name="pdf_dictation_timer">%1$s sur %2$s</string>
+    <string name="pdf_dictation_level">Niveau du micro</string>
+    <string name="pdf_dictation_transcribing">Transcription…</string>
+    <string name="pdf_dictation_retry">Réessayer</string>
+    <string name="pdf_dictation_in_field">Dicter dans ce texte</string>
+    <string name="pdf_dictation_busy_recorder">Arrêtez d\'abord l\'autre enregistrement.</string>
+    <string name="pdf_dictation_permission">Autorisez le micro pour dicter.</string>
+    <string name="pdf_dictation_err_mic">Le micro n\'a pas pu démarrer. Une autre application l\'utilise peut-être.</string>
+    <string name="pdf_dictation_err_too_short">L\'enregistrement était trop court.</string>
+    <string name="pdf_dictation_err_nothing">Aucune parole détectée. Réessayez en vous rapprochant du micro.</string>
+    <string name="pdf_dictation_err_model">Aucun modèle vocal n\'est installé sur l\'appareil. Installez-en un dans Modèles d\'IA.</string>
+    <string name="pdf_dictation_err_blocked">La transcription est réglée sur un service en ligne, mais « sur l\'appareil uniquement » est activé. Rien n\'a été envoyé.</string>
+    <string name="pdf_dictation_err_key">Aucune clé API n\'est définie pour la transcription. Ajoutez-en une dans les réglages. Rien n\'a été envoyé.</string>
+    <string name="pdf_dictation_err_provider">Le service de transcription est injoignable ou a refusé la demande. Réessayez plus tard.</string>
+    <string name="pdf_dictation_err_busy">Le modèle sur l\'appareil est occupé ou la mémoire est insuffisante. Réessayez dans un instant.</string>
+    <string name="pdf_dictation_err_failed">La dictée a échoué. Rien n\'a été conservé.</string>
 </resources>
