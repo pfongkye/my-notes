@@ -124,7 +124,7 @@ class AppContainer(app: Application) {
     val secrets = KeystoreSecretStore(app)
     val scheduler = ProcessingScheduler(app, settings) { id -> database.captureDao().listMedia(id).map { it.kind } }
     val captures = CaptureRepository(app, database.captureDao(), scheduler)
-    val cards = CardRepository(database, database.cardDao())
+    val cards = CardRepository(database, database.cardDao(), queue = scheduler, modelId = { embeddingModelId() })
     val search = SearchRepository(database, database.searchDao(), app.filesDir)
 
     /** PDFs of the forms module. In the no-backup folder like the models: they are never uploaded. */

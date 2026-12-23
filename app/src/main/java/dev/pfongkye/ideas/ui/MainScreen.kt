@@ -340,6 +340,11 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
             val source by detailViewModel.source.collectAsStateWithLifecycle()
             val extras by detailViewModel.extras.collectAsStateWithLifecycle()
             val detailPlayingId by detailViewModel.playingId.collectAsStateWithLifecycle()
+            val related by detailViewModel.related.collectAsStateWithLifecycle()
+            val detailCaptures by detailViewModel.captures.collectAsStateWithLifecycle()
+            val mergePreview by detailViewModel.mergePreview.collectAsStateWithLifecycle()
+            val undoableMerge by detailViewModel.undoableMerge.collectAsStateWithLifecycle()
+            val detailMessage by detailViewModel.message.collectAsStateWithLifecycle()
             CardDetailScreen(
                 card = card,
                 transcript = transcript,
@@ -353,6 +358,20 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                 onDelete = { detailViewModel.delete { route = Route.Library } },
                 onEditDrawing = { mediaId -> route = Route.Draw(DrawTarget.Card(current.cardId, mediaId)) },
                 onReread = detailViewModel::reread,
+                related = related,
+                captures = detailCaptures,
+                mergePreview = mergePreview,
+                undoableMerge = undoableMerge,
+                message = detailMessage,
+                onOpenCard = { route = Route.CardDetail(it) },
+                onLink = detailViewModel::setLink,
+                onRequestMerge = detailViewModel::requestMerge,
+                onConfirmMerge = detailViewModel::confirmMerge,
+                onCancelMerge = detailViewModel::cancelMerge,
+                onUndoMerge = detailViewModel::undoMerge,
+                onMergeWindowEnded = detailViewModel::mergeWindowEnded,
+                onSplit = detailViewModel::split,
+                onMessageShown = detailViewModel::messageShown,
             )
         }
 

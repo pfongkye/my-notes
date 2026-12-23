@@ -49,7 +49,7 @@ Legend: [x] built and checked by build and lint. "Device test pending" means it 
 - [x] FTS keyword search. (R5.1) Device test pending.
 - [x] Search screen with filters by status, tags, source and date. (R5.1) Device test pending.
 - [ ] Embeddings and semantic search, hybrid ranking. (R5.2, R5.3) Step 1 built, device test pending: the EMBEDDINGS step (mode, provider, model, explicit choice dialog). Step 2 built: vector store (schema 5), background embedding and backfill, start check, link table (no screen). Step 3 built: search by meaning, hybrid ranking with the filters, "Found by meaning" label, keyword-only fallback with a hint. Device test pending. See decisions.md.
-- [ ] Related-idea suggestions, merge and split. (R6, R4.4)
+- [x] Related-idea suggestions, link states, merge with undo, split by capture. (R6, R4.4) Device test pending (no embedding model can run in the build environment).
 - [ ] Ask my ideas. (R5.4)
 
 ## M5 Prototype

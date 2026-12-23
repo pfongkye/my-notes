@@ -15,6 +15,17 @@ object SemanticTuning {
      */
     const val MIN_SIMILARITY = 0.35f
 
+    /**
+     * Cosine similarity above which another card is suggested as a related idea, higher than [MIN_SIMILARITY]: two
+     * cards are long texts, so even loosely related ones score above the query threshold, and a short list of close
+     * cards is more useful than a long one. Not tuned on a real model (none runs in the build environment): raise it
+     * if unrelated cards are suggested, lower it if related ones are missing.
+     */
+    const val RELATED_MIN_SIMILARITY = 0.6f
+
+    /** Most related ideas shown on a card. */
+    const val MAX_RELATED = 5
+
     /** Most cards taken from the semantic side before fusion, after the threshold. */
     const val MAX_SEMANTIC_HITS = 50
 

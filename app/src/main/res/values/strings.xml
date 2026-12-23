@@ -721,4 +721,46 @@
     <string name="embedding_dialog_blocked_privacy">\"Privacy: on-device only\" is on, so nothing can be sent. Switch this step to the device or turn that switch off.</string>
     <string name="embedding_dialog_blocked_key">No API key is saved for %1$s. Add one in the API keys section first.</string>
     <string name="embedding_dialog_confirm">Allow indexing</string>
+    <!-- Related ideas, merge and split (R6, R4.4) -->
+    <plurals name="related_badge">
+        <item quantity="one">%d related idea</item>
+        <item quantity="other">%d related ideas</item>
+    </plurals>
+    <string name="related_title">Related ideas</string>
+    <string name="related_linked">Linked</string>
+    <string name="related_link">Link</string>
+    <string name="related_merge">Merge</string>
+    <string name="related_ignore">Ignore</string>
+    <string name="related_unlink">Unlink</string>
+    <string name="merge_title">Merge these cards?</string>
+    <string name="merge_line_remove">The card \u201c%1$s\u201d is merged into this one and removed.</string>
+    <plurals name="merge_line_captures">
+        <item quantity="one">%d source capture moves to this card.</item>
+        <item quantity="other">%d source captures move to this card.</item>
+    </plurals>
+    <string name="merge_line_title_kept">This card keeps its title: \u201c%1$s\u201d.</string>
+    <string name="merge_line_title_other">This card has no title, so it takes the other one: \u201c%1$s\u201d.</string>
+    <string name="merge_line_summary_other">This card has no summary, so it takes the other one.</string>
+    <string name="merge_line_body">The two texts are put one after the other, each under its title and date (this card %2$s, \u201c%1$s\u201d %3$s), with a line between them.</string>
+    <string name="merge_line_summary_body">The summary of the other card is different, so it is kept in its section of the text.</string>
+    <string name="merge_line_tags">Tags added: %1$s.</string>
+    <string name="merge_line_tags_none">No new tags.</string>
+    <plurals name="merge_line_questions">
+        <item quantity="one">%d question added.</item>
+        <item quantity="other">%d questions added.</item>
+    </plurals>
+    <string name="merge_line_undo">You can undo for about 10 seconds after the merge.</string>
+    <string name="merge_done">Cards merged</string>
+    <string name="merge_undo">Undo</string>
+    <string name="merge_undone">Merge undone</string>
+    <string name="merge_undo_failed">Cannot undo: this card was edited after the merge.</string>
+    <string name="merge_changed">The cards changed. Try again.</string>
+    <string name="split_title">Source captures</string>
+    <string name="split_note">This card was made from several captures. Split moves one of them into a card of its own.</string>
+    <string name="split_action">Split</string>
+    <string name="split_confirm_title">Split this capture off?</string>
+    <string name="split_confirm_message">The capture is detached from this card and read again by the usual steps, with your current settings. A new card appears when that is done. This card keeps all its other content, including the text already written from this capture.</string>
+    <string name="split_limit">Split works on whole captures only. It cannot cut the text inside one capture into several cards.</string>
+    <string name="split_started">Capture split off. A new card is being made.</string>
+    <string name="split_failed">This capture cannot be split off.</string>
 </resources>

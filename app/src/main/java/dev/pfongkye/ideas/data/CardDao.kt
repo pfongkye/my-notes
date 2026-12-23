@@ -170,8 +170,203 @@ abstract class CardDao : SearchIndexDao() {
 
     @Transaction
     open suspend fun deleteCard(id: String) {
+        // The link table has no foreign key on its "to" side (see LinkEntity), so the links are removed here.
+        deleteLinksOf(id)
         deleteCardRow(id)
         removeFromIndex(id)
+    }
+
+    // Links, vectors and captures, for merge, split and the related ideas.
+
+    @Query(
+        "SELECT card_capture.captureId FROM card_capture JOIN capture ON capture.id = card_capture.captureId " +
+            "WHERE card_capture.cardId = :cardId ORDER BY capture.createdAt, capture.id",
+    )
+    abstract fun observeCaptureIds(cardId: String): Flow<List<String>>
+
+    @Query("SELECT tagId FROM card_tag WHERE cardId = :cardId ORDER BY tagId")
+    abstract suspend fun tagIdsOf(cardId: String): List<Long>
+
+    @Query("SELECT * FROM embedding WHERE card_id = :cardId")
+    abstract suspend fun embeddingOf(cardId: String): EmbeddingEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    protected abstract suspend fun putEmbedding(row: EmbeddingEntity)
+
+    @Query("DELETE FROM embedding WHERE card_id = :cardId")
+    abstract suspend fun deleteEmbedding(cardId: String)
+
+    @Query("SELECT * FROM link WHERE from_card_id = :cardId OR to_card_id = :cardId ORDER BY id")
+    abstract suspend fun linksOfCard(cardId: String): List<LinkEntity>
+
+    /** The RELATED link of a pair, whichever card is the "from" side. */
+    @Query(
+        "SELECT * FROM link WHERE kind = 'RELATED' AND ((from_card_id = :a AND to_card_id = :b) OR (from_card_id = :b AND to_card_id = :a)) LIMIT 1",
+    )
+    abstract suspend fun relatedLink(a: String, b: String): LinkEntity?
+
+    /** The RELATED links of a card that are in [state], with the id of the card on the other side. */
+    @Query(
+        "SELECT CASE WHEN from_card_id = :cardId THEN to_card_id ELSE from_card_id END FROM link " +
+            "WHERE kind = 'RELATED' AND state = :state AND (from_card_id = :cardId OR to_card_id = :cardId) ORDER BY id",
+    )
+    abstract suspend fun relatedCardIds(cardId: String, state: LinkState): List<String>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    abstract suspend fun insertLink(link: LinkEntity): Long
+
+    @Query("UPDATE link SET state = :state WHERE id = :id")
+    abstract suspend fun setLinkState(id: Long, state: LinkState)
+
+    @Query("DELETE FROM link WHERE id IN (:ids)")
+    protected abstract suspend fun deleteLinks(ids: List<Long>)
+
+    @Query("DELETE FROM link WHERE from_card_id = :cardId OR to_card_id = :cardId")
+    protected abstract suspend fun deleteLinksOf(cardId: String)
+
+    @Query("UPDATE OR IGNORE card_capture SET cardId = :to WHERE cardId = :from")
+    protected abstract suspend fun moveCaptures(from: String, to: String)
+
+    @Query("DELETE FROM card_capture WHERE cardId = :cardId AND captureId = :captureId")
+    protected abstract suspend fun deleteCardCapture(cardId: String, captureId: String)
+
+    @Query("UPDATE capture SET status = 'QUEUED', error = NULL, updatedAt = :now WHERE id = :id")
+    protected abstract suspend fun queueCapture(id: String, now: Long)
+
+    /** Reads a card as a merge sees it, or null when it does not exist. */
+    open suspend fun mergeSide(cardId: String): MergeSide? {
+        val card = getCard(cardId) ?: return null
+        return MergeSide(card, indexTags(cardId), questionsOf(cardId), captureIdsForCard(cardId).sorted())
+    }
+
+    /**
+     * Merges [plan.absorbedId] into [plan.keptId] in one transaction: the other card's captures, tags and questions
+     * move to the kept card, the body is written, a MERGED_FROM link is recorded, the absorbed card is removed, and
+     * the search index and vectors follow. The plan is worked out again from what is stored now; if the cards changed
+     * since [plan] was shown, nothing is written and null is returned. Returns what [undoMerge] needs otherwise.
+     */
+    @Transaction
+    open suspend fun applyMerge(plan: MergePlan, now: Long, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): MergeSnapshot? {
+        if (plan.keptId == plan.absorbedId) return null
+        val kept = mergeSide(plan.keptId) ?: return null
+        val absorbed = mergeSide(plan.absorbedId) ?: return null
+        if (CardMerge.plan(kept, absorbed, zone) != plan) return null
+
+        val keptEmbedding = embeddingOf(kept.card.id)
+        val absorbedEmbedding = embeddingOf(absorbed.card.id)
+        val absorbedLinks = linksOfCard(absorbed.card.id)
+        val keptTagIds = tagIdsOf(kept.card.id)
+        val absorbedTagIds = tagIdsOf(absorbed.card.id)
+
+        writeCardFields(kept.card.id, plan.title, plan.summary, plan.bodyMd, plan.userEditedFields, now)
+        clearCardTags(kept.card.id)
+        for (name in plan.tags) {
+            insertTagIgnore(TagEntity(name = name))
+            insertCardTag(CardTagEntity(kept.card.id, tagId(name)))
+        }
+        clearQuestions(kept.card.id)
+        insertQuestions(
+            plan.questions.mapIndexed { index, q ->
+                QuestionEntity(java.util.UUID.randomUUID().toString(), kept.card.id, q.text, q.resolved, index)
+            },
+        )
+        moveCaptures(absorbed.card.id, kept.card.id)
+
+        // Links of the absorbed card go to the kept card, so an accepted link, or a dismissed pair, is not lost.
+        val created = ArrayList<Long>()
+        for (link in absorbedLinks) {
+            val fromAbsorbed = link.fromCardId == absorbed.card.id
+            val other = if (fromAbsorbed) link.toCardId else link.fromCardId
+            if (link.kind == LinkKind.RELATED) {
+                if (other == kept.card.id || relatedLink(kept.card.id, other) != null) continue
+                val moved = if (fromAbsorbed) link.copy(id = 0, fromCardId = kept.card.id) else link.copy(id = 0, toCardId = kept.card.id)
+                insertLink(moved).takeIf { it > 0 }?.let { created += it }
+            } else if (fromAbsorbed) {
+                insertLink(link.copy(id = 0, fromCardId = kept.card.id)).takeIf { it > 0 }?.let { created += it }
+            }
+        }
+        deleteCard(absorbed.card.id)
+        insertLink(LinkEntity(fromCardId = kept.card.id, toCardId = absorbed.card.id, kind = LinkKind.MERGED_FROM, state = LinkState.ACCEPTED))
+            .takeIf { it > 0 }?.let { created += it }
+
+        // The vector of the kept card no longer matches its text. Until it is embedded again it is the mean of both.
+        deleteEmbedding(kept.card.id)
+        mergedVector(keptEmbedding, absorbedEmbedding)?.let {
+            putEmbedding(EmbeddingEntity(kept.card.id, keptEmbedding!!.modelId, keptEmbedding.dim, it, MERGED_VECTOR_HASH, now))
+        }
+        reindexCard(kept.card.id)
+        return MergeSnapshot(
+            plan = plan,
+            kept = kept.card,
+            absorbed = absorbed.card,
+            keptTagIds = keptTagIds,
+            absorbedTagIds = absorbedTagIds,
+            keptQuestions = kept.questions,
+            absorbedQuestions = absorbed.questions,
+            keptCaptureIds = kept.captureIds,
+            absorbedCaptureIds = absorbed.captureIds,
+            keptEmbedding = keptEmbedding,
+            absorbedEmbedding = absorbedEmbedding,
+            absorbedLinks = absorbedLinks,
+            createdLinkIds = created,
+            mergedUpdatedAt = now,
+        )
+    }
+
+    /**
+     * Puts both cards back as [applyMerge] found them, in one transaction. Returns false and changes nothing when the
+     * kept card was edited since the merge (its `updatedAt` moved), so an undo never discards a later edit.
+     */
+    @Transaction
+    open suspend fun undoMerge(snapshot: MergeSnapshot): Boolean {
+        val keptId = snapshot.kept.id
+        val absorbedId = snapshot.absorbed.id
+        val current = getCard(keptId) ?: return false
+        if (current.updatedAt != snapshot.mergedUpdatedAt || getCard(absorbedId) != null) return false
+
+        val k = snapshot.kept
+        writeCardFields(keptId, k.title, k.summary, k.bodyMd, k.userEditedFields, k.updatedAt)
+        insertCard(snapshot.absorbed)
+        for ((id, tagIds) in listOf(keptId to snapshot.keptTagIds, absorbedId to snapshot.absorbedTagIds)) {
+            clearCardTags(id)
+            tagIds.forEach { insertCardTag(CardTagEntity(id, it)) }
+        }
+        clearQuestions(keptId)
+        insertQuestions(snapshot.keptQuestions + snapshot.absorbedQuestions)
+        for (captureId in snapshot.absorbedCaptureIds) {
+            deleteCardCapture(keptId, captureId)
+            if (captureStatus(captureId) != null) insertCardCapture(CardCaptureEntity(absorbedId, captureId))
+        }
+        deleteLinks(snapshot.createdLinkIds)
+        for (link in snapshot.absorbedLinks) {
+            val other = if (link.fromCardId == absorbedId) link.toCardId else link.fromCardId
+            val fromExists = link.fromCardId == absorbedId || getCard(link.fromCardId) != null
+            val toExists = link.kind == LinkKind.MERGED_FROM || link.toCardId == absorbedId || getCard(other) != null
+            if (fromExists && toExists) insertLink(link)
+        }
+        deleteEmbedding(keptId)
+        snapshot.keptEmbedding?.let { putEmbedding(it) }
+        snapshot.absorbedEmbedding?.let { putEmbedding(it) }
+        reindexCard(keptId)
+        reindexCard(absorbedId)
+        return true
+    }
+
+    /**
+     * Detaches one capture from a card made from several, in one transaction, and queues it so the normal pipeline
+     * makes a card of its own from it. The readings of the capture are kept, so only the structuring step runs again.
+     * The card keeps everything else, including text already written from the detached capture. Returns false and
+     * changes nothing when the capture cannot be detached (see [CardMerge.checkSplit]).
+     */
+    @Transaction
+    open suspend fun detachCapture(cardId: String, captureId: String, now: Long): Boolean {
+        if (CardMerge.checkSplit(captureIdsForCard(cardId), captureId) != SplitCheck.OK) return false
+        deleteCardCapture(cardId, captureId)
+        queueCapture(captureId, now)
+        // The text of the card lost that capture's readings, so its vector is stale. It is made again with the next run.
+        deleteEmbedding(cardId)
+        reindexCard(cardId)
+        return true
     }
 
     @Query("DELETE FROM card WHERE id = :id")

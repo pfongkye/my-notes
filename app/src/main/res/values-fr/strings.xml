@@ -722,4 +722,46 @@
     <string name="embedding_dialog_blocked_privacy">« Confidentialité : sur l\'appareil uniquement » est activé, donc rien ne peut être envoyé. Passez cette étape sur l\'appareil ou désactivez ce réglage.</string>
     <string name="embedding_dialog_blocked_key">Aucune clé d\'API n\'est enregistrée pour %1$s. Ajoutez-en une dans la section Clés d\'API d\'abord.</string>
     <string name="embedding_dialog_confirm">Autoriser l\'indexation</string>
+    <!-- Idées liées, fusion et séparation (R6, R4.4) -->
+    <plurals name="related_badge">
+        <item quantity="one">%d idée liée</item>
+        <item quantity="other">%d idées liées</item>
+    </plurals>
+    <string name="related_title">Idées liées</string>
+    <string name="related_linked">Liée</string>
+    <string name="related_link">Lier</string>
+    <string name="related_merge">Fusionner</string>
+    <string name="related_ignore">Ignorer</string>
+    <string name="related_unlink">Délier</string>
+    <string name="merge_title">Fusionner ces fiches ?</string>
+    <string name="merge_line_remove">La fiche \u00ab\u00a0%1$s\u00a0\u00bb est fusionnée dans celle-ci puis supprimée.</string>
+    <plurals name="merge_line_captures">
+        <item quantity="one">%d capture source passe sur cette fiche.</item>
+        <item quantity="other">%d captures sources passent sur cette fiche.</item>
+    </plurals>
+    <string name="merge_line_title_kept">Cette fiche garde son titre : \u00ab\u00a0%1$s\u00a0\u00bb.</string>
+    <string name="merge_line_title_other">Cette fiche n\u2019a pas de titre, elle prend l\u2019autre : \u00ab\u00a0%1$s\u00a0\u00bb.</string>
+    <string name="merge_line_summary_other">Cette fiche n\u2019a pas de résumé, elle prend l\u2019autre.</string>
+    <string name="merge_line_body">Les deux textes sont mis bout à bout, chacun sous son titre et sa date (cette fiche %2$s, \u00ab\u00a0%1$s\u00a0\u00bb %3$s), avec une ligne entre les deux.</string>
+    <string name="merge_line_summary_body">Le résumé de l\u2019autre fiche est différent, il est gardé dans sa partie du texte.</string>
+    <string name="merge_line_tags">Étiquettes ajoutées : %1$s.</string>
+    <string name="merge_line_tags_none">Aucune nouvelle étiquette.</string>
+    <plurals name="merge_line_questions">
+        <item quantity="one">%d question ajoutée.</item>
+        <item quantity="other">%d questions ajoutées.</item>
+    </plurals>
+    <string name="merge_line_undo">Vous pouvez annuler pendant environ 10 secondes après la fusion.</string>
+    <string name="merge_done">Fiches fusionnées</string>
+    <string name="merge_undo">Annuler</string>
+    <string name="merge_undone">Fusion annulée</string>
+    <string name="merge_undo_failed">Annulation impossible : cette fiche a été modifiée après la fusion.</string>
+    <string name="merge_changed">Les fiches ont changé. Réessayez.</string>
+    <string name="split_title">Captures sources</string>
+    <string name="split_note">Cette fiche a été faite à partir de plusieurs captures. Séparer en déplace une vers une fiche à part.</string>
+    <string name="split_action">Séparer</string>
+    <string name="split_confirm_title">Séparer cette capture ?</string>
+    <string name="split_confirm_message">La capture est détachée de cette fiche et relue par les étapes habituelles, avec vos réglages actuels. Une nouvelle fiche apparaît à la fin. Cette fiche garde tout le reste de son contenu, y compris le texte déjà écrit à partir de cette capture.</string>
+    <string name="split_limit">Séparer agit sur des captures entières. Cela ne découpe pas le texte d\u2019une même capture en plusieurs fiches.</string>
+    <string name="split_started">Capture séparée. Une nouvelle fiche est en cours de création.</string>
+    <string name="split_failed">Cette capture ne peut pas être séparée.</string>
 </resources>

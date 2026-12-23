@@ -12,14 +12,30 @@ object CardField {
     const val QUESTIONS = "questions"
 }
 
+/** A card shown in the related ideas of another card. [score] is the cosine similarity, 0 for a card linked by the user. */
+data class RelatedCard(val cardId: String, val title: String, val summary: String, val score: Float)
+
+/** The related ideas of a card: suggestions (not linked, not dismissed) and the cards the user linked. */
+data class RelatedState(val suggestions: List<RelatedCard>, val linked: List<RelatedCard>) {
+    /** Number shown in the "N idées liées" badge. */
+    val count: Int get() = suggestions.size + linked.size
+}
+
 /** What the library and detail screens read and change. */
 class CardRepository(
     private val database: IdeasDatabase,
     private val dao: CardDao,
+    /** Runs the pipeline of a capture. Needed only by [split]. */
+    private val queue: dev.pfongkye.ideas.ai.pipeline.ProcessingQueue? = null,
+    /** The id of the embedding model in use, or null when none is chosen. Related ideas need it and nothing else. */
+    private val modelId: () -> String? = { null },
+    private val zone: () -> java.time.ZoneId = { java.time.ZoneId.systemDefault() },
 ) {
     fun observeCards(): Flow<List<CardWithDetails>> = dao.observeCards()
 
     fun observeCard(id: String): Flow<CardWithDetails?> = dao.observeCard(id)
+
+    fun observeCaptureIds(cardId: String): Flow<List<String>> = dao.observeCaptureIds(cardId)
 
     fun observeCardForCapture(captureId: String): Flow<CardWithDetails?> = dao.observeCardForCapture(captureId)
 
@@ -67,4 +83,66 @@ class CardRepository(
 
     private fun editedSet(value: String?): Set<String> =
         value.orEmpty().split(',').filter { it.isNotBlank() }.toSet()
+
+    // Related ideas (R6), merge and split (R4.4)
+
+    /**
+     * Up to [SemanticTuning.MAX_RELATED] cards close in meaning to [cardId], and the cards the user linked. Reads the
+     * stored vectors only: nothing is sent anywhere. Empty suggestions when no model is chosen or the card has no
+     * vector yet. A card with an accepted or dismissed link is not suggested.
+     */
+    suspend fun related(cardId: String): RelatedState {
+        val linked = dao.relatedCardIds(cardId, LinkState.ACCEPTED).distinct().mapNotNull { relatedCard(it, 0f) }
+        val model = modelId() ?: return RelatedState(emptyList(), linked)
+        val vectors = database.embeddingDao().vectors(model)
+        val own = vectors.firstOrNull { it.cardId == cardId } ?: return RelatedState(emptyList(), linked)
+        val excluded = (dao.relatedCardIds(cardId, LinkState.ACCEPTED) + dao.relatedCardIds(cardId, LinkState.DISMISSED)).toSet()
+        val near = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            RelatedIdeas.suggest(dev.pfongkye.ideas.embedding.VectorCodec.decode(own.vector), vectors.asSequence(), cardId, excluded)
+        }
+        return RelatedState(near.mapNotNull { relatedCard(it.cardId, it.score) }, linked)
+    }
+
+    private suspend fun relatedCard(id: String, score: Float): RelatedCard? =
+        dao.getCard(id)?.let { RelatedCard(it.id, it.title, it.summary, score) }
+
+    /**
+     * Applies [action] to the RELATED link of the pair, following [LinkRules]. Returns the new state, or null when the
+     * action is not allowed (a dismissed pair cannot be linked) or a card is missing.
+     */
+    suspend fun setLink(cardId: String, otherId: String, action: LinkAction): LinkState? = database.withTransaction {
+        if (cardId == otherId || dao.getCard(cardId) == null || dao.getCard(otherId) == null) return@withTransaction null
+        val existing = dao.relatedLink(cardId, otherId)
+        val next = LinkRules.next(existing?.state, action) ?: return@withTransaction null
+        if (existing == null) {
+            dao.insertLink(LinkEntity(fromCardId = cardId, toCardId = otherId, kind = LinkKind.RELATED, state = next))
+        } else if (existing.state != next) {
+            dao.setLinkState(existing.id, next)
+        }
+        next
+    }
+
+    /** What merging [absorbedId] into [keptId] would do, for the confirmation. Null when a card is missing. */
+    suspend fun previewMerge(keptId: String, absorbedId: String): MergePlan? {
+        if (keptId == absorbedId) return null
+        val kept = dao.mergeSide(keptId) ?: return null
+        val absorbed = dao.mergeSide(absorbedId) ?: return null
+        return CardMerge.plan(kept, absorbed, zone())
+    }
+
+    /** Writes the merge shown by [plan]. Null when the cards changed since, so the caller shows the preview again. */
+    suspend fun merge(plan: MergePlan): MergeSnapshot? = dao.applyMerge(plan, System.currentTimeMillis(), zone())
+
+    /** Restores both cards. False when the kept card was edited since the merge. */
+    suspend fun undoMerge(snapshot: MergeSnapshot): Boolean = dao.undoMerge(snapshot)
+
+    /**
+     * Detaches [captureId] from the card and runs the normal pipeline on it, which makes a new card with the current
+     * mode, privacy and retry settings. False when the capture cannot be detached.
+     */
+    suspend fun split(cardId: String, captureId: String): Boolean {
+        if (!dao.detachCapture(cardId, captureId, System.currentTimeMillis())) return false
+        queue?.retry(captureId)
+        return true
+    }
 }

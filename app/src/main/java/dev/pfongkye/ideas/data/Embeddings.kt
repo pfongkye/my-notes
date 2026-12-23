@@ -92,15 +92,18 @@ enum class LinkKind { RELATED, MERGED_FROM }
 enum class LinkState { SUGGESTED, ACCEPTED, DISMISSED }
 
 /**
- * A relation between two cards: [LinkKind.RELATED] is a suggestion or a choice of the user, [LinkKind.MERGED_FROM]
- * says the "from" card was made from the "to" card. Deleting either card deletes the link. Entity and DAO only: the
- * screens that use it come later.
+ * A relation between two cards: [LinkKind.RELATED] is a choice of the user (accepted, or dismissed so that the pair is
+ * never suggested again), [LinkKind.MERGED_FROM] says the "from" card was made from the "to" card.
+ *
+ * Only `from_card_id` is a foreign key: deleting the "from" card deletes the link. `to_card_id` is not, because a
+ * MERGED_FROM link points to a card that no longer exists (the absorbed one), and a foreign key would delete the
+ * record at the moment it is written. Links of a deleted card are removed by `CardDao.deleteCard`, which is the only
+ * place a card is deleted. Links are never indexed: they do not change what a search finds.
  */
 @Entity(
     tableName = "link",
     foreignKeys = [
         ForeignKey(entity = CardEntity::class, parentColumns = ["id"], childColumns = ["from_card_id"], onDelete = ForeignKey.CASCADE),
-        ForeignKey(entity = CardEntity::class, parentColumns = ["id"], childColumns = ["to_card_id"], onDelete = ForeignKey.CASCADE),
     ],
     indices = [
         Index("from_card_id"),

@@ -69,8 +69,7 @@ abstract class IdeasDatabase : RoomDatabase() {
                 db.execSQL(
                     "CREATE TABLE IF NOT EXISTS `link` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `from_card_id` TEXT NOT NULL, " +
                         "`to_card_id` TEXT NOT NULL, `kind` TEXT NOT NULL, `state` TEXT NOT NULL, " +
-                        "FOREIGN KEY(`from_card_id`) REFERENCES `card`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , " +
-                        "FOREIGN KEY(`to_card_id`) REFERENCES `card`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+                        "FOREIGN KEY(`from_card_id`) REFERENCES `card`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
                 )
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_link_from_card_id` ON `link` (`from_card_id`)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_link_to_card_id` ON `link` (`to_card_id`)")

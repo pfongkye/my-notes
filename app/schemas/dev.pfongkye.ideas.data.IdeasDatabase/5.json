@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 5,
-    "identityHash": "2a12be2c3aee85e650986ad82ef965e5",
+    "identityHash": "173e70aaf899d33fcb47d85a85bce6b4",
     "entities": [
       {
         "tableName": "capture",
@@ -664,7 +664,7 @@
       },
       {
         "tableName": "link",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `from_card_id` TEXT NOT NULL, `to_card_id` TEXT NOT NULL, `kind` TEXT NOT NULL, `state` TEXT NOT NULL, FOREIGN KEY(`from_card_id`) REFERENCES `card`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`to_card_id`) REFERENCES `card`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `from_card_id` TEXT NOT NULL, `to_card_id` TEXT NOT NULL, `kind` TEXT NOT NULL, `state` TEXT NOT NULL, FOREIGN KEY(`from_card_id`) REFERENCES `card`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -745,24 +745,13 @@
             "referencedColumns": [
               "id"
             ]
-          },
-          {
-            "table": "card",
-            "onDelete": "CASCADE",
-            "onUpdate": "NO ACTION",
-            "columns": [
-              "to_card_id"
-            ],
-            "referencedColumns": [
-              "id"
-            ]
           }
         ]
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '2a12be2c3aee85e650986ad82ef965e5')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '173e70aaf899d33fcb47d85a85bce6b4')"
     ]
   }
 }

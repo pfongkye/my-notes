@@ -54,7 +54,7 @@ M3 status: R3.1 (audio, images, PDFs and text), R3.2 and R3.3 are built. R3.4 is
 - R3.17 On-device image reading counts as ready in Settings only when an installed model can read images. A PDF read keeps the pages that were read and adds a line saying that page N could not be read, and fails only when no page could be read. "No diagram could be built" shows for drawings made in the app, and for other images only when the page looked like a diagram (two or more short label lines) and the diagram pass failed.
 
 ### R4 Idea card
-M2 status: R4.1 to R4.3 are built. R4.4 (merge and split) is not built. Cards have no `updated` display yet beyond storage.
+M2 status: R4.1 to R4.3 are built. R4.4 (merge and split) is built, see docs/decisions.md "Related ideas, merge and split"; split works on whole captures, not inside one capture. Cards have no `updated` display yet beyond storage.
 
 - R4.1 A card has: title, summary, structured body, tags, open questions, source captures, status (inbox, kept, archived), created and updated times.
 - R4.2 The card shows the raw transcript or extracted text next to the structured version.

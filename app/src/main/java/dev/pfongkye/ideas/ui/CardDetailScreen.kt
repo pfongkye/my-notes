@@ -20,6 +20,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -27,6 +31,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -38,6 +44,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.pfongkye.ideas.R
 import dev.pfongkye.ideas.data.CardStatus
+import dev.pfongkye.ideas.data.LinkAction
+import dev.pfongkye.ideas.data.MergePlan
+import dev.pfongkye.ideas.data.MergeSnapshot
+import dev.pfongkye.ideas.data.RelatedState
 
 /** Which text of the card is shown. R4.2: the raw transcript stays one tap away. */
 enum class CardView { STRUCTURED, RAW }
@@ -59,12 +69,43 @@ fun CardDetailScreen(
     extras: CardExtras = CardExtras(),
     onEditDrawing: (mediaId: String) -> Unit = {},
     onReread: () -> Unit = {},
+    related: RelatedState = RelatedState(emptyList(), emptyList()),
+    captures: List<SourceCapture> = emptyList(),
+    mergePreview: MergePlan? = null,
+    undoableMerge: MergeSnapshot? = null,
+    message: Int? = null,
+    onOpenCard: (String) -> Unit = {},
+    onLink: (String, LinkAction) -> Unit = { _, _ -> },
+    onRequestMerge: (String) -> Unit = {},
+    onConfirmMerge: () -> Unit = {},
+    onCancelMerge: () -> Unit = {},
+    onUndoMerge: () -> Unit = {},
+    onMergeWindowEnded: (MergeSnapshot) -> Unit = {},
+    onSplit: (String) -> Unit = {},
+    onMessageShown: () -> Unit = {},
 ) {
+    val snackbars = remember { SnackbarHostState() }
+    // The undo window: the standard Long snackbar, about 10 seconds. When it ends the merge is final.
+    val mergedMessage = stringResource(R.string.merge_done)
+    val undoLabel = stringResource(R.string.merge_undo)
+    LaunchedEffect(undoableMerge) {
+        val snapshot = undoableMerge ?: return@LaunchedEffect
+        val result = snackbars.showSnackbar(mergedMessage, actionLabel = undoLabel, duration = SnackbarDuration.Long)
+        if (result == SnackbarResult.ActionPerformed) onUndoMerge() else onMergeWindowEnded(snapshot)
+    }
+    val shown = message?.let { stringResource(it) }
+    LaunchedEffect(shown) {
+        if (shown != null) {
+            snackbars.showSnackbar(shown, duration = SnackbarDuration.Short)
+            onMessageShown()
+        }
+    }
     var view by rememberSaveable { mutableStateOf(initialView) }
     var editing by rememberSaveable { mutableStateOf(initialEditing) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbars) },
         topBar = {
             TopAppBar(
                 // The structured view and the edit form already show the full title, so the bar
@@ -104,6 +145,7 @@ fun CardDetailScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             StatusSelector(card.card.status, onSetStatus)
+            RelatedBadge(related.count)
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                 CardView.entries.forEachIndexed { index, option ->
                     SegmentedButton(
@@ -132,6 +174,10 @@ fun CardDetailScreen(
                 else -> StructuredView(card, shownDiagrams = extras.diagrams)
             }
             if (view == CardView.STRUCTURED && !editing) DiagramSection(extras.diagrams)
+            if (view == CardView.STRUCTURED && !editing) {
+                RelatedSection(related, onOpenCard, onLink, onRequestMerge)
+                SourcesSection(captures, onSplit)
+            }
             SourceSection(source, playingId, onPlay)
             SourceImages(source, onEditDrawing, onReread)
             OutlinedButton(onClick = { confirmDelete = true }, modifier = Modifier.fillMaxWidth()) {
@@ -139,6 +185,8 @@ fun CardDetailScreen(
             }
         }
     }
+
+    if (mergePreview != null) MergeDialog(mergePreview, onConfirmMerge, onCancelMerge)
 
     if (confirmDelete) {
         AlertDialog(
