@@ -68,7 +68,7 @@ M2 status: R4.1 to R4.3 are built. R4.4 (merge and split) is built, see docs/dec
 - R5.1c Search works offline and needs no provider key.
 - R5.2 Semantic search: a query matches by meaning. Built, device test pending: the query is embedded and compared with the stored vectors (cosine, brute force), added to the keyword results after a pause, with a similarity threshold. Cards found only by meaning say "Found by meaning". Without usable embeddings search stays on keywords with a one-line hint.
 - R5.3 Results combine both, and can be filtered by tag, status, date and source type. Built for the keyword part, device test pending: filter chips for status, tags (a card must have all chosen tags), source (voice, photo, PDF, drawing, text, mixed; a drawing is told from a photo), and date (today, 7 days, 30 days, this year, custom range). Filters work with or without a query and "Clear all" resets them. Semantic results are fused with the keyword ranking (reciprocal rank fusion) and the same filters apply to both.
-- R5.4 "Ask my ideas": a natural-language question is answered from the user's cards, with links to the cards used.
+- R5.4 "Ask my ideas": a natural-language question is answered from the user's cards, with links to the cards used. Built, device test pending (answer quality is untested: no model can run in the build environment). One question, one answer, no chat history. Only the question and the text of the few retrieved cards reach a model, never the whole library, and in the cloud the user sees that text before the first use.
 
 ### R6 Related ideas
 - R6.1 When a card is created, the app suggests up to 5 related cards.

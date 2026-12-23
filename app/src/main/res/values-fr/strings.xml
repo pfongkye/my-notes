@@ -764,4 +764,41 @@
     <string name="split_limit">Séparer agit sur des captures entières. Cela ne découpe pas le texte d\u2019une même capture en plusieurs fiches.</string>
     <string name="split_started">Capture séparée. Une nouvelle fiche est en cours de création.</string>
     <string name="split_failed">Cette capture ne peut pas être séparée.</string>
+
+    <!-- Demander à mes idées (R5.4) -->
+    <string name="settings_capability_answering">Demander à mes idées (réponses)</string>
+    <string name="settings_disclosure_answering">Les réponses dans le cloud envoient votre question et le texte des quelques fiches trouvées pour elle (12 au plus) au fournisseur choisi, jamais toute la bibliothèque. Vous voyez le texte exact avant la première utilisation.</string>
+    <string name="settings_on_device_answering_ready">Les réponses sont rédigées sur ce téléphone par un modèle installé, à partir de vos fiches les plus proches. Rien n\'est envoyé à cette étape.</string>
+    <string name="settings_on_device_answering_missing">Aucun modèle n\'est installé, donc « Demander à mes idées » ne peut pas fonctionner. Installez Gemma 4 E2B dans Modèles d\'IA, ou choisissez un fournisseur cloud. Rien n\'est envoyé au cloud en attendant.</string>
+    <string name="ask_entry">Demander à mes idées</string>
+    <string name="ask_chip">Poser cette question à mes idées</string>
+    <string name="ask_title">Demander à mes idées</string>
+    <string name="ask_intro">Posez une question. La réponse est rédigée uniquement à partir de vos fiches les plus proches, qui sont listées sous la réponse. Chaque question est indépendante : rien n\'est gardé comme conversation.</string>
+    <string name="ask_question_label">Votre question</string>
+    <string name="ask_submit">Demander</string>
+    <string name="ask_stop">Arrêter</string>
+    <string name="ask_dictate">Dicter</string>
+    <string name="ask_dictation_title">Dictez votre question</string>
+    <string name="ask_dictation_hint">Touchez le micro, parlez 30 secondes au plus, puis touchez à nouveau pour arrêter. Le texte est ajouté à votre question.</string>
+    <string name="ask_retrieving">Recherche de vos fiches…</string>
+    <string name="ask_generating">Rédaction de la réponse à partir de %1$d fiches. Sur un téléphone, cela peut prendre une minute. Vous pouvez arrêter à tout moment.</string>
+    <string name="ask_stopped">Arrêté. Rien n\'a été gardé.</string>
+    <string name="ask_refusal">Je n\'ai rien trouvé dans vos notes à ce sujet.</string>
+    <string name="ask_sources_title">Fiches utilisées</string>
+    <string name="ask_consulted_title">Fiches consultées</string>
+    <string name="ask_not_cited">Cette réponse ne cite aucune fiche : vérifiez-la avec les fiches consultées ci-dessous.</string>
+    <string name="ask_failed">La réponse n\'a pas pu être rédigée. Réessayez.</string>
+    <string name="ask_problem_needs_choice">À choisir avant la première utilisation : installez un modèle dans Modèles d\'IA, ou passez cette étape sur un fournisseur cloud. Rien n\'est envoyé tant que vous n\'avez pas choisi.</string>
+    <string name="ask_problem_model_missing">Aucun modèle n\'est installé pour cette étape. Installez-en un dans Modèles d\'IA, ou choisissez un fournisseur cloud. Rien n\'a été envoyé.</string>
+    <string name="ask_problem_privacy">« Confidentialité : sur l\'appareil uniquement » est activé, donc cette étape ne peut pas utiliser le cloud. Rien n\'a été envoyé.</string>
+    <string name="ask_problem_key">Cette étape utilise un fournisseur cloud sans clé d\'API. Ajoutez-en une dans les réglages des fournisseurs. Rien n\'a été envoyé.</string>
+    <string name="ask_open_models">Ouvrir Modèles d\'IA</string>
+    <string name="ask_open_providers">Ouvrir les fournisseurs</string>
+    <string name="ask_preview_title">Ce qui sera envoyé</string>
+    <string name="ask_preview_intro">Votre question et le texte de ces fiches seront envoyés à %1$s (modèle %2$s). Rien d\'autre n\'est envoyé, et pas le reste de votre bibliothèque.</string>
+    <string name="ask_preview_question">Question</string>
+    <string name="ask_preview_cards">Fiches (%1$d)</string>
+    <string name="ask_preview_note">Cet aperçu s\'affiche une fois pour ce fournisseur et ce modèle. Changer l\'un des deux le réaffiche.</string>
+    <string name="ask_preview_send">Envoyer et répondre</string>
+    <string name="ask_preview_cancel">Annuler</string>
 </resources>

@@ -75,7 +75,7 @@ object ModelFilter {
     fun forSpeech(models: List<CloudModel>) = models.filter { "transcription" in it.outputModalities }
 
     fun forCapability(capability: Capability, models: List<CloudModel>) = when (capability) {
-        Capability.STRUCTURING, Capability.FORM_FILLING -> forStructuring(models)
+        Capability.STRUCTURING, Capability.FORM_FILLING, Capability.ANSWERING -> forStructuring(models)
         Capability.IMAGE_READING -> forImageReading(models)
         Capability.SPEECH_TO_TEXT -> forSpeech(models)
         Capability.EMBEDDINGS -> models.filter { "embeddings" in it.outputModalities }

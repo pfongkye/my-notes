@@ -48,6 +48,8 @@ object ModelKnowledge {
             if ("image" !in model.inputModalities) ModelWarning.NO_IMAGE_INPUT else null
         Capability.SPEECH_TO_TEXT ->
             if ("transcription" !in model.outputModalities) ModelWarning.NOT_A_SPEECH_MODEL else null
+        Capability.ANSWERING ->
+            if ("text" !in model.inputModalities || "text" !in model.outputModalities) ModelWarning.NOT_A_TEXT_MODEL else null
         Capability.EMBEDDINGS ->
             if ("embeddings" !in model.outputModalities) ModelWarning.NOT_AN_EMBEDDING_MODEL else null
     }
@@ -58,7 +60,7 @@ object ModelKnowledge {
         return when (capability) {
             Capability.SPEECH_TO_TEXT -> null
             Capability.EMBEDDINGS -> if (embedding.containsMatchIn(id)) null else ModelWarning.NOT_AN_EMBEDDING_MODEL
-            Capability.STRUCTURING, Capability.IMAGE_READING, Capability.FORM_FILLING ->
+            Capability.STRUCTURING, Capability.IMAGE_READING, Capability.FORM_FILLING, Capability.ANSWERING ->
                 if (speechOnly.containsMatchIn(id)) ModelWarning.SPEECH_ONLY_MODEL
                 else if (nonText.containsMatchIn(id)) ModelWarning.NOT_A_TEXT_MODEL
                 else null

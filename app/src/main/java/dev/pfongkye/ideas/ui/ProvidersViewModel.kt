@@ -248,7 +248,7 @@ class ProvidersViewModel(application: Application) : AndroidViewModel(applicatio
                 options = ProvidersPresentation.pickerOptions(recommended, listOf(settings.defaultModel(capability, provider))),
                 warning = ProvidersPresentation.warning(capability, model, catalogue),
                 needsChoice = when (capability) {
-                    Capability.FORM_FILLING -> !settings.hasChosenMode(capability) && !container.onDeviceModelReady()
+                    Capability.FORM_FILLING, Capability.ANSWERING -> !settings.hasChosenMode(capability) && !container.onDeviceModelReady()
                     Capability.EMBEDDINGS -> !EmbeddingConsent.isConfirmed(settings, settings.embeddingConsent)
                     else -> false
                 },

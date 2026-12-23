@@ -229,6 +229,7 @@ class AppContainer(app: Application) {
             override suspend fun <T> run(block: suspend () -> T): T = onDeviceRuntime.withExclusive(block)
         },
     ).also { client -> onDeviceRuntime.addBeforeLoadHook(client::release) }
+    private val onDeviceAnswerer = dev.pfongkye.ideas.ai.ondevice.OnDeviceAnswerer(modelCatalogue, modelStore, onDeviceRuntime)
     private val registry = SettingsProviderRegistry(
         config = settings,
         gateway = gateway,
@@ -239,6 +240,7 @@ class AppContainer(app: Application) {
         audioDecoder = MediaCodecAudioDecoder(),
         onDeviceFormFiller = onDeviceFormFiller,
         onDeviceEmbeddingClient = onDeviceEmbeddingClient,
+        onDeviceAnswerer = onDeviceAnswerer,
     )
     private val cacheRoot = app.cacheDir
 
@@ -314,6 +316,25 @@ class AppContainer(app: Application) {
         readiness = ::embeddingReadiness,
         modelId = ::embeddingModelId,
         client = ::embeddingClient,
+    )
+
+    /** Whether Ask my ideas can run now, in the cloud or on the device. Nothing is sent by asking. */
+    fun askPlan(): dev.pfongkye.ideas.ai.AskPlan = dev.pfongkye.ideas.ai.AskPlan.of(
+        config = settings,
+        chosen = settings.hasChosenMode(dev.pfongkye.ideas.ai.Capability.ANSWERING),
+        confirmed = settings.answeringConsent,
+        onDeviceInstalled = onDeviceModelReady(),
+        hasKey = secrets::has,
+    )
+
+    fun answerer() = registry.answerer()
+
+    val answerPrompt: String get() = prompts.load(dev.pfongkye.ideas.ai.PromptNames.ANSWER).text
+
+    val answerRetriever = dev.pfongkye.ideas.data.AnswerRetriever(
+        keyword = { word -> search.search(word) },
+        semantic = { question, keyword -> semanticSearch.fuse(question, dev.pfongkye.ideas.data.SearchFilters(), keyword) },
+        load = { id -> database.cardDao().getCard(id)?.let(dev.pfongkye.ideas.data.AnswerRetriever::sourceOf) },
     )
 
     private val embeddingScheduler = dev.pfongkye.ideas.embedding.EmbeddingScheduler(app)

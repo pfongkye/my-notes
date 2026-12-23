@@ -185,6 +185,7 @@ private fun capabilityTitle(capability: Capability): Int = when (capability) {
     Capability.IMAGE_READING -> R.string.settings_capability_image_reading
     Capability.FORM_FILLING -> R.string.settings_capability_form_filling
     Capability.EMBEDDINGS -> R.string.settings_capability_embeddings
+    Capability.ANSWERING -> R.string.settings_capability_answering
 }
 
 private fun capabilityDisclosure(capability: Capability): Int = when (capability) {
@@ -193,6 +194,7 @@ private fun capabilityDisclosure(capability: Capability): Int = when (capability
     Capability.IMAGE_READING -> R.string.settings_disclosure_image_reading
     Capability.FORM_FILLING -> R.string.settings_disclosure_form_filling
     Capability.EMBEDDINGS -> R.string.settings_disclosure_embeddings
+    Capability.ANSWERING -> R.string.settings_disclosure_answering
 }
 
 private fun warningText(warning: ModelWarning): Int = when (warning) {

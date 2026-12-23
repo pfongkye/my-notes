@@ -76,6 +76,8 @@ class SearchUi(
     /** Scroll position of the results, kept so Back from a card returns to the same place. */
     val scroll: Pair<Int, Int> = 0 to 0,
     val onScroll: (Int, Int) -> Unit = { _, _ -> },
+    /** Opens Ask my ideas with the query as the question. Null hides the chip. */
+    val onAsk: ((String) -> Unit)? = null,
 )
 
 /** The query field that replaces the title in the top bar. */

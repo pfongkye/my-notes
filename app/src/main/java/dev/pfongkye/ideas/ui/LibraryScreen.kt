@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -78,6 +79,8 @@ fun LibraryScreen(
     recoveryNotice: RecoveryOutcome? = null,
     onDismissRecoveryNotice: () -> Unit = {},
     search: SearchUi? = null,
+    /** Opens Ask my ideas. Null hides the entry. */
+    onAsk: (() -> Unit)? = null,
 ) {
     // The search icon expands into a field in the top bar: the home screen keeps its title and layout until the user asks for search.
     var searchOpen by rememberSaveable { mutableStateOf(false) }
@@ -122,6 +125,13 @@ fun LibraryScreen(
             if (recoveryNotice != null) item { RecoveryNoticeCard(recoveryNotice, onDismissRecoveryNotice) }
             item { RecordCard(recording, elapsedMs, recorderError, onToggleRecord) }
             item { ImportCard(attach, onCompose) }
+            if (onAsk != null && cards.isNotEmpty()) {
+                item {
+                    OutlinedButton(onClick = onAsk, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.ask_entry), textAlign = TextAlign.Center)
+                    }
+                }
+            }
             if (cards.isEmpty() && pending.isEmpty()) {
                 item {
                     Text(stringResource(R.string.captures_empty), style = MaterialTheme.typography.bodyMedium)
@@ -222,6 +232,14 @@ private fun SearchContent(search: SearchUi, cards: List<CardListItem>, hasPendin
     val list = rememberResultsScroll(search)
     LazyColumn(modifier = modifier, state = list, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item(key = "filters") { FilterChips(search) }
+        if (search.onAsk != null && looksLikeQuestion(state.query)) {
+            item(key = "ask") {
+                AssistChip(
+                    onClick = { search.onAsk.invoke(state.query) },
+                    label = { Text(stringResource(R.string.ask_chip), maxLines = 2) },
+                )
+            }
+        }
         if (state.active && state.semantic != SemanticPhase.IDLE && state.semantic != SemanticPhase.DONE) {
             item(key = "semantic") { SemanticStatus(state.semantic) }
         }

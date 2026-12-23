@@ -72,15 +72,19 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
 
     var route by rememberSaveable(stateSaver = RouteSaver) { mutableStateOf<Route>(Route.Library) }
     BackHandler(enabled = route != Route.Library) {
-        route = when (route) {
+        val current = route
+        route = when (current) {
             Route.Providers -> Route.Settings
             Route.Models -> Route.Settings
             Route.Modules -> Route.Settings
             Route.Backup -> Route.Settings
+            is Route.CardDetail -> if (current.fromAsk) Route.Ask else Route.Library
             else -> Route.Library
         }
     }
 
+    // The query of the search field, handed to Ask my ideas once.
+    var askSeed by rememberSaveable { mutableStateOf<String?>(null) }
     var enabledModules by remember { mutableStateOf(viewModel.settings.enabledModuleIds) }
     var selectedModuleId by rememberSaveable { mutableStateOf(AppModule.default.id) }
     var openPdfId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -187,6 +191,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                 withMicPermission { RecordingService.send(context, RecordingService.ACTION_TOGGLE) }
             },
             onOpenCard = { route = Route.CardDetail(it) },
+            onAsk = { askSeed = null; route = Route.Ask },
             onOpenSettings = { route = Route.Settings },
             onPlay = viewModel::togglePlayback,
             onRetry = viewModel::retry,
@@ -200,6 +205,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                 onClearAll = searchViewModel.controller::clearAll,
                 scroll = searchViewModel.controller.scroll,
                 onScroll = searchViewModel.controller::setScroll,
+                onAsk = { question -> askSeed = question; route = Route.Ask },
             ),
             recoveryNotice = recoveryNotice,
             onDismissRecoveryNotice = { (context.applicationContext as IdeasApp).container.recoveryNotice.value = null },
@@ -296,6 +302,38 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
             )
         }
 
+        Route.Ask -> {
+            val askViewModel: AskViewModel = viewModel()
+            val askState by askViewModel.state.collectAsStateWithLifecycle()
+            val seed = askSeed
+            LaunchedEffect(seed) {
+                if (seed != null) {
+                    askViewModel.controller.begin(seed)
+                    askSeed = null
+                }
+            }
+            AskScreen(
+                state = askState,
+                dictation = askViewModel.dictation,
+                dictationOpen = askViewModel.dictationOpen,
+                actions = AskActions(
+                    onBack = { route = Route.Library },
+                    onQuestion = askViewModel.controller::setQuestion,
+                    onAsk = askViewModel.controller::ask,
+                    onStop = askViewModel.controller::stop,
+                    onConfirm = askViewModel.controller::confirm,
+                    onCancelConfirm = askViewModel.controller::cancelConfirm,
+                    onOpenCard = { route = Route.CardDetail(it, fromAsk = true) },
+                    onOpenSettings = { route = Route.Providers },
+                    onOpenModels = { route = Route.Models },
+                    onDictate = { withMicPermission { askViewModel.openDictation() } },
+                    onDictationStart = askViewModel::dictationStart,
+                    onDictationStop = askViewModel::dictationStop,
+                    onDictationCancel = askViewModel::dictationCancel,
+                ),
+            )
+        }
+
         Route.Composer -> {
             val composer: ComposerViewModel = viewModel()
             val composerState by composer.state.collectAsStateWithLifecycle()
@@ -351,7 +389,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                 source = source,
                 extras = extras,
                 playingId = detailPlayingId,
-                onBack = { route = Route.Library },
+                onBack = { route = if (current.fromAsk) Route.Ask else Route.Library },
                 onSetStatus = detailViewModel::setStatus,
                 onSave = { form, onDone -> detailViewModel.save(form, onDone) },
                 onPlay = detailViewModel::togglePlayback,

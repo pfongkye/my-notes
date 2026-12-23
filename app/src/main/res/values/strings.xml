@@ -763,4 +763,41 @@
     <string name="split_limit">Split works on whole captures only. It cannot cut the text inside one capture into several cards.</string>
     <string name="split_started">Capture split off. A new card is being made.</string>
     <string name="split_failed">This capture cannot be split off.</string>
+
+    <!-- Ask my ideas (R5.4) -->
+    <string name="settings_capability_answering">Ask my ideas (answers)</string>
+    <string name="settings_disclosure_answering">Cloud answers send your question and the text of the few cards found for it (up to 12) to the selected provider, never the whole library. You see the exact text before the first use.</string>
+    <string name="settings_on_device_answering_ready">Answers are written on this phone by an installed model, from your best matching cards. Nothing is sent in this step.</string>
+    <string name="settings_on_device_answering_missing">No model is installed, so Ask my ideas cannot run. Install Gemma 4 E2B in AI models, or choose a cloud provider. Nothing is sent to the cloud meanwhile.</string>
+    <string name="ask_entry">Ask my ideas</string>
+    <string name="ask_chip">Ask my ideas about this question</string>
+    <string name="ask_title">Ask my ideas</string>
+    <string name="ask_intro">Ask a question. The answer is written only from your best matching cards, with those cards listed below it. Each question is separate: nothing is kept as a conversation.</string>
+    <string name="ask_question_label">Your question</string>
+    <string name="ask_submit">Ask</string>
+    <string name="ask_stop">Stop</string>
+    <string name="ask_dictate">Dictate</string>
+    <string name="ask_dictation_title">Dictate your question</string>
+    <string name="ask_dictation_hint">Tap the microphone, speak for 30 seconds at most, then tap again to stop. The text is added to your question.</string>
+    <string name="ask_retrieving">Looking for your cards…</string>
+    <string name="ask_generating">Writing the answer from %1$d cards. On a phone this can take a minute. You can stop at any time.</string>
+    <string name="ask_stopped">Stopped. Nothing was kept.</string>
+    <string name="ask_refusal">I found nothing in your notes on this subject.</string>
+    <string name="ask_sources_title">Cards used</string>
+    <string name="ask_consulted_title">Cards consulted</string>
+    <string name="ask_not_cited">This answer does not cite any card, so check it against the cards consulted below.</string>
+    <string name="ask_failed">The answer could not be written. Try again.</string>
+    <string name="ask_problem_needs_choice">Choose before first use: install a model in AI models, or set this step to a cloud provider. Nothing is sent until you choose.</string>
+    <string name="ask_problem_model_missing">No model is installed for this step. Install one in AI models, or choose a cloud provider. Nothing was sent.</string>
+    <string name="ask_problem_privacy">\"Privacy: on-device only\" is on, so this step cannot use the cloud. Nothing was sent.</string>
+    <string name="ask_problem_key">This step uses a cloud provider that has no API key. Add one in the provider settings. Nothing was sent.</string>
+    <string name="ask_open_models">Open AI models</string>
+    <string name="ask_open_providers">Open providers</string>
+    <string name="ask_preview_title">What will be sent</string>
+    <string name="ask_preview_intro">Your question and the text of these cards will be sent to %1$s (model %2$s). Nothing else is sent, and not the rest of your library.</string>
+    <string name="ask_preview_question">Question</string>
+    <string name="ask_preview_cards">Cards (%1$d)</string>
+    <string name="ask_preview_note">This is shown once for this provider and model. Changing either shows it again.</string>
+    <string name="ask_preview_send">Send and answer</string>
+    <string name="ask_preview_cancel">Cancel</string>
 </resources>

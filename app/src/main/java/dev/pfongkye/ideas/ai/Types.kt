@@ -30,6 +30,12 @@ enum class Capability {
      * (see [EmbeddingConsent]).
      */
     EMBEDDINGS,
+
+    /**
+     * Answers a question from a few cards (Ask my ideas). Not a step of a capture. In the cloud it sends the question
+     * and the text of the retrieved cards, never the whole library, and nothing is sent before the user saw that.
+     */
+    ANSWERING,
     ;
 
     companion object {

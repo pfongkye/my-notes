@@ -242,6 +242,7 @@ class OpenRouterTest {
                     Capability.FORM_FILLING -> OpenRouterFormFiller(gateway, config, FakePromptLoader(), base(server))
                         .fill("x", listOf(dev.pfongkye.ideas.pdf.voice.FillTarget("p1t1", 0, dev.pfongkye.ideas.pdf.voice.TargetKind.TEXT, "NOM")), null)
                     Capability.EMBEDDINGS -> OpenRouterEmbeddingClient(gateway, config, base(server)).embed(listOf("x"))
+                    Capability.ANSWERING -> dev.pfongkye.ideas.ai.openrouter.OpenRouterAnswerer(gateway, config, base(server)).answer("s", "u")
                 }
                 fail("expected a refusal")
             } catch (e: AiException) {
