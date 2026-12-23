@@ -115,6 +115,7 @@ dependencies {
     // litertlm-android pulls Fragment 1.1.0 onto the compile classpath (through Play services), which
     // trips the InvalidFragmentVersionForActivityResult lint error. Pin a current version.
     implementation(libs.androidx.fragment)
+    implementation(libs.androidx.biometric)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
