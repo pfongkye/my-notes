@@ -31,9 +31,15 @@ class VoiceFillReviewSourceTest {
     private val spoken = ReviewItem(textTarget("p1t3", "PRÉNOM"), "Alicia", null, "alicia", false, true)
     private val both = ReviewItem(textTarget("p1t4", "NOM"), "Lambert", null, "", false, true, ProfileSource("Alice", "Last name"), spoken.copy(value = "Lambart"))
 
+    private var swaps = 0
+    private var speaks = 0
+
     private fun show(run: ProfileRun? = null) = compose.setContent {
         IdeasTheme {
-            VoiceFillReviewSheet(ReviewState(listOf(birth, school, spoken, both)), { calls += it }, {}, {}, {}, run)
+            VoiceFillReviewSheet(
+                ReviewState(listOf(birth, school, spoken, both)), { calls += it }, {}, {}, {}, run,
+                onSwapParents = { swaps++ }, onSpeakTheRest = { speaks++ },
+            )
         }
     }
 
@@ -66,5 +72,28 @@ class VoiceFillReviewSourceTest {
         show(ProfileRun("Paul", listOf("Alice", "Bruno"), cloudStep = true))
         compose.onNodeWithText("Your saved details are not used with a cloud provider").assertIsDisplayed()
         compose.onNodeWithText("Parents, in this order: Alice, Bruno").assertIsDisplayed()
+    }
+
+    @Test
+    fun withTwoParentsTheSheetOffersToSwapThemAndToSpeakTheRest() {
+        show(ProfileRun("Paul", listOf("Alice", "Bruno")))
+        compose.onNodeWithText("Swap the parents").performClick()
+        compose.onNodeWithText("Complete by voice").performClick()
+        assertEquals(1, swaps)
+        assertEquals(1, speaks)
+    }
+
+    @Test
+    fun withOneParentThereIsNothingToSwap() {
+        show(ProfileRun("Paul", listOf("Alice")))
+        compose.onNodeWithText("Swap the parents").assertDoesNotExist()
+        compose.onNodeWithText("Complete by voice").assertIsDisplayed()
+    }
+
+    @Test
+    fun aSpokenOnlyReviewHasNeitherButton() {
+        show(null)
+        compose.onNodeWithText("Swap the parents").assertDoesNotExist()
+        compose.onNodeWithText("Complete by voice").assertDoesNotExist()
     }
 }

@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.SecureFlagPolicy
 import dev.pfongkye.ideas.R
 import dev.pfongkye.ideas.pdf.voice.ProfileRun
 import dev.pfongkye.ideas.pdf.voice.ReviewAction
@@ -55,9 +56,19 @@ fun VoiceFillReviewSheet(
     onApplyAll: () -> Unit,
     onCancel: () -> Unit,
     profile: ProfileRun? = null,
+    onSwapParents: () -> Unit = {},
+    onSpeakTheRest: () -> Unit = {},
 ) {
     var editing by remember { mutableStateOf<String?>(null) }
-    Dialog(onDismissRequest = onCancel, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
+    Dialog(
+        onDismissRequest = onCancel,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnClickOutside = false,
+            // Values copied from the saved details must not end up in a screenshot or the recent-apps picture.
+            securePolicy = if (profile != null) SecureFlagPolicy.SecureOn else SecureFlagPolicy.Inherit,
+        ),
+    ) {
         Surface(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 16.dp),
             shape = MaterialTheme.shapes.extraLarge,
@@ -66,6 +77,21 @@ fun VoiceFillReviewSheet(
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.vf_review_title), style = MaterialTheme.typography.titleLarge)
                 LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Saved details: who fills which column, and the two ways to change the run. At the top of the list, so
+                    // the list keeps its room at font scale 1.3 and in landscape.
+                    if (profile != null) {
+                        item(key = "profile-run") {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                if (profile.parents.isNotEmpty()) {
+                                    Text(stringResource(R.string.vf_review_parents, profile.parents.joinToString(", ")), style = MaterialTheme.typography.bodyMedium)
+                                }
+                                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    if (profile.parents.size >= 2) OutlinedButton(onClick = onSwapParents) { Text(stringResource(R.string.vf_review_swap)) }
+                                    OutlinedButton(onClick = onSpeakTheRest) { Text(stringResource(R.string.vf_review_speak)) }
+                                }
+                            }
+                        }
+                    }
                     review.byPage.forEach { (page, items) ->
                         item(key = "page-$page") {
                             Text(
@@ -76,9 +102,6 @@ fun VoiceFillReviewSheet(
                         }
                         items(items, key = { it.id }) { item -> ReviewRow(item, onAction, onEdit = { editing = item.id }) }
                     }
-                }
-                if (profile != null && profile.parents.isNotEmpty()) {
-                    Text(stringResource(R.string.vf_review_parents, profile.parents.joinToString(", ")), style = MaterialTheme.typography.bodySmall)
                 }
                 if (profile?.cloudStep == true) {
                     Text(stringResource(R.string.vf_profile_not_cloud), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)

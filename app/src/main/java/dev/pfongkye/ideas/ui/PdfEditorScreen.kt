@@ -178,6 +178,8 @@ class EditorUi(
     /** "Remplir en parlant": where the flow is, and what the microphone of its recording sheet is doing. */
     val voiceFill: VoiceFillState = VoiceFillState.Idle,
     val voiceDictation: DictationState = DictationState.Idle,
+    /** "Pour qui ?" is open for "Remplir avec mes informations". */
+    val profileWho: ProfileWho? = null,
 )
 
 class EditorActions(
@@ -224,6 +226,11 @@ class EditorActions(
     val onDictatedTextTaken: () -> Unit = {},
     /** The menu entry and the rail button "Remplir en parlant". */
     val onVoiceFill: () -> Unit = {},
+    /** The menu entry and the rail button "Remplir avec mes informations", and the answers of "Pour qui ?". */
+    val onProfileFill: () -> Unit = {},
+    val onProfileChosen: (dev.pfongkye.ideas.profile.ProfileChoice) -> Unit = {},
+    val onProfileCancel: () -> Unit = {},
+    val onOpenProfile: () -> Unit = {},
     /** What the sheets of the voice filling flow can ask for. */
     val voice: VoiceFillActions = VoiceFillActions(),
 )
@@ -236,8 +243,11 @@ fun PdfEditorScreen(
     /** Opens the screen to install a model, and the screen to choose a provider. Both are in the Notes module. */
     onOpenModels: () -> Unit = {},
     onOpenProviders: () -> Unit = {},
+    /** Opens "Mes informations" (a screen over the editor, so nothing of the open form is lost). */
+    onOpenProfile: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val profileAuth = rememberProfileAuthenticator()
     val vm: PdfEditorViewModel = viewModel(
         key = "pdf-$documentId",
         factory = PdfEditorViewModel.Factory(context.applicationContext as Application, documentId),
@@ -270,7 +280,7 @@ fun PdfEditorScreen(
         canRedo = canRedo, busy = vm.busy, status = vm.status, statusDetail = vm.statusDetail, editingTextId = vm.editingTextId, immersive = vm.immersive,
         signatures = vm.signatures, signatureScreen = vm.signatureScreen, pen = vm.pen, draft = vm.draft, penHint = vm.penHint,
         dictationOpen = vm.dictationTarget != null, dictation = dictationState, dictatedText = vm.dictatedText,
-        voiceFill = voiceState, voiceDictation = voiceDictation,
+        voiceFill = voiceState, voiceDictation = voiceDictation, profileWho = vm.profileWho,
     )
     val actions = EditorActions(
         render = vm::render,
@@ -318,6 +328,10 @@ fun PdfEditorScreen(
         onDictateField = vm::dictateIntoField,
         onDictatedTextTaken = vm::dictatedTextTaken,
         onVoiceFill = vm::beginVoiceFill,
+        onProfileFill = { vm.requestProfileFill(profileAuth) },
+        onProfileChosen = { vm.chooseProfile(it, profileAuth) },
+        onProfileCancel = vm::cancelProfileChoice,
+        onOpenProfile = { vm.cancelProfileChoice(); onOpenProfile() },
         voice = VoiceFillActions(
             onStart = {
                 val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
@@ -336,6 +350,8 @@ fun PdfEditorScreen(
             onChooseProvider = { vm.voiceFill.cancel(); onOpenProviders() },
             onDictate = vm::voiceFillDictate,
             onUndo = vm::voiceFillUndo,
+            onSwapParents = vm.voiceFill::swapParents,
+            onSpeakTheRest = vm.voiceFill::speakTheRest,
         ),
     )
     PdfEditorContent(ui, actions)
@@ -449,6 +465,9 @@ fun PdfEditorContent(
         SignatureScreens(ui, actions, signaturePad)
         if (ui.dictationOpen) DictationSheet(ui.dictation, actions.onDictationStart, actions.onDictationStop, actions.onDictationCancel)
         VoiceFillHost(ui.voiceFill, ui.voiceDictation, actions.voice)
+        ui.profileWho?.let { who ->
+            ProfileWhoDialog(who.people, who.initial, actions.onProfileChosen, actions.onOpenProfile, actions.onProfileCancel)
+        }
     }
 
     val textId = ui.editingTextId
@@ -599,6 +618,7 @@ private fun EditorTopBar(ui: EditorUi, actions: EditorActions, controller: Viewe
                 DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                     val close = { open = false }
                     MenuEntry(R.string.vf_entry, !ui.busy && ui.voiceFill == VoiceFillState.Idle, close, actions.onVoiceFill)
+                    MenuEntry(R.string.profile_fill_entry, !ui.busy && ui.voiceFill == VoiceFillState.Idle, close, actions.onProfileFill)
                     HorizontalDivider()
                     MenuEntry(R.string.pdf_save_copy, !ui.busy, close, actions.onSaveCopy)
                     MenuEntry(R.string.pdf_share, !ui.busy, close, actions.onShare)
@@ -637,7 +657,7 @@ private fun ToolStrip(ui: EditorUi, actions: EditorActions) {
 @Composable
 private fun ToolRail(ui: EditorUi, actions: EditorActions, fontScale: Float, availableHeightDp: Float) {
     // The extra button is taller than a tool: it has up to three lines of label.
-    val columns = railColumns(availableHeightDp, fontScale, TOOLS.size + 2)
+    val columns = railColumns(availableHeightDp, fontScale, TOOLS.size + 4)
     Surface(tonalElevation = 3.dp) {
         Row(
             Modifier.width((railWidthDp(fontScale) * columns).dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(vertical = 4.dp),
@@ -647,26 +667,29 @@ private fun ToolRail(ui: EditorUi, actions: EditorActions, fontScale: Float, ava
             chunks.forEachIndexed { i, column ->
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     column.forEach { (tool, label, icon) -> ToolButton(ui, actions, tool, label, icon) }
-                    if (i == chunks.lastIndex) VoiceFillRailButton(ui, actions)
+                    if (i == chunks.lastIndex) {
+                        VoiceFillRailButton(ui, actions, R.string.vf_entry, PdfIcons.Mic, actions.onVoiceFill)
+                        VoiceFillRailButton(ui, actions, R.string.profile_fill_entry, PdfIcons.Person, actions.onProfileFill)
+                    }
                 }
             }
         }
     }
 }
 
-/** "Remplir en parlant" in the rail. Its label is longer than a tool's, so it wraps on up to three lines. */
+/** "Remplir en parlant" and "Remplir avec mes informations" in the rail. A label is longer than a tool's, so it wraps on up to three lines. */
 @Composable
-private fun VoiceFillRailButton(ui: EditorUi, actions: EditorActions) {
+private fun VoiceFillRailButton(ui: EditorUi, actions: EditorActions, label: Int, icon: ImageVector, onClick: () -> Unit) {
     val enabled = !ui.busy && ui.voiceFill == VoiceFillState.Idle
     Column(
         Modifier.defaultMinSize(minWidth = 52.dp, minHeight = 48.dp)
             .clip(RoundedCornerShape(12.dp))
-            .clickable(enabled = enabled, role = Role.Button, onClick = actions.onVoiceFill)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 4.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(PdfIcons.Mic, null, Modifier.size(24.dp), tint = if (enabled) LocalContentColor.current else LocalContentColor.current.copy(alpha = 0.4f))
-        Text(stringResource(R.string.vf_entry), style = MaterialTheme.typography.labelSmall, maxLines = 3, textAlign = TextAlign.Center)
+        Icon(icon, null, Modifier.size(24.dp), tint = if (enabled) LocalContentColor.current else LocalContentColor.current.copy(alpha = 0.4f))
+        Text(stringResource(label), style = MaterialTheme.typography.labelSmall, maxLines = 3, textAlign = TextAlign.Center)
     }
 }
 

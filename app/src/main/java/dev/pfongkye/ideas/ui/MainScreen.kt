@@ -44,7 +44,7 @@ import dev.pfongkye.ideas.modules.AppModule
 import dev.pfongkye.ideas.modules.ModuleTabs
 import kotlinx.coroutines.delay
 
-private tailrec fun Context.findActivity(): Activity? = when (this) {
+internal tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null

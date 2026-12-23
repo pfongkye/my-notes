@@ -6,6 +6,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -38,6 +41,8 @@ fun PdfModule(
             }
         }
     }
+    // "Mes informations" is drawn over the open form, so nothing of the form is lost when the user goes there and back.
+    var profileOpen by rememberSaveable { mutableStateOf(false) }
     if (openId != null && state.documents.any { it.id == openId }) {
         BackHandler { onOpenChange(null); home.refresh() }
         PdfEditorScreen(
@@ -45,6 +50,7 @@ fun PdfModule(
             onClose = { onOpenChange(null); home.refresh() },
             onOpenModels = onOpenModels,
             onOpenProviders = onOpenProviders,
+            onOpenProfile = { profileOpen = true },
         )
     } else {
         PdfHomeScreen(
@@ -53,6 +59,8 @@ fun PdfModule(
             onPickPdf = { picker.launch(PDF_PICKER_TYPES) },
             onOpen = { onOpenChange(it) },
             onDelete = home::delete,
+            onOpenProfile = { profileOpen = true },
         )
     }
+    if (profileOpen) ProfileHost(onClose = { profileOpen = false })
 }

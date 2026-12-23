@@ -136,6 +136,10 @@ class AppContainer(app: Application) {
         dev.pfongkye.ideas.profile.KeystoreProfileCrypto(),
     )
 
+    /** The optional lock of the saved details (device code or biometrics), and the catalogue of standard fields. */
+    val profileLock = dev.pfongkye.ideas.profile.ProfileLockGate(dev.pfongkye.ideas.profile.PrefsProfileLockSetting(app))
+    val standardFields by lazy { dev.pfongkye.ideas.profile.StandardFields.load(app) }
+
     /** PDFs of the forms module. In the no-backup folder like the models: they are never uploaded. */
     val pdfStore = PdfStore(File(app.noBackupFilesDir, "pdf"))
 

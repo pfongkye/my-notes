@@ -19,6 +19,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -53,6 +54,7 @@ fun PdfHomeScreen(
     onPickPdf: () -> Unit = {},
     onOpen: (String) -> Unit = {},
     onDelete: (String) -> Unit = {},
+    onOpenProfile: () -> Unit = {},
 ) {
     var toDelete by rememberSaveable { mutableStateOf<String?>(null) }
     Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.module_pdf_title)) }) }) { padding ->
@@ -68,6 +70,7 @@ fun PdfHomeScreen(
                     Text(stringResource(R.string.pdf_home_open))
                 }
             }
+            OutlinedButton(onClick = onOpenProfile, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.profile_title)) }
             if (state.documents.isEmpty()) {
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(stringResource(R.string.pdf_home_empty_title), style = MaterialTheme.typography.titleLarge)
