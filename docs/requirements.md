@@ -138,7 +138,7 @@ M3 status: R8.2 and R8.4 are built, and R8.1 for speech-to-text, image reading, 
 - R11.7 When a single PDF is shared to the app and the module is on, the app asks "Notes or Forms". The answer is not remembered. With the module off, or for other shares, import into Notes is unchanged.
 - R11.8 Settings > Modules has "Delete all PDF module data" with a confirmation that shows the size, and reports the size freed. Switching the module off keeps the data.
 - R11.9 The bottom bar shows on the PDF home only, not in the editor.
-- R11.10 Not included: voice filling, "My details" profile.
+- R11.10 Not included in step 2: voice filling (R13) and "My details" (R14), built later.
 - R11.11 One-handed navigation: a one-finger drag that does not start on the selected item scrolls the document, in every mode and tool except the armed Pen (R11.17: one finger draws, two fingers scroll and zoom). Pinch zooms (1x to 4x) and pans, a double tap zooms in on that spot and a second one fits the width. A page indicator ("Page 2/3"), previous and next buttons and a slider move through the document. Zoom and position survive rotation and process death.
 - R11.12 A tap places an item only when a tool is armed, and the tool returns to Move after one placement unless it was armed with a long press. A tap on an item selects it, dragging the selected item moves it without scrolling the page. Items are drawn small but can be hit anywhere in a 48 dp square. Arrow buttons nudge the selected item by 1 pt (hold to repeat).
 - R11.13 New text is 9 pt, or the size last chosen.
@@ -174,7 +174,20 @@ Built, device test pending: only JVM tests and Robolectric screenshots ran. Noth
 - R13.8 Privacy: the audio file lives in the cache folder and is deleted when the transcription ends, fails or is cancelled. The statements, targets and values stay in memory and are dropped on cancel or apply. They are not saved, logged, or put in a backup. With "Privacy: on-device only" on, or no key, a cloud request is refused before any network I/O (N4).
 - R13.9 With a cloud provider, the transcript and, per target, an id, its kind, its label and its option labels are sent. The PDF, the page image, rectangles and existing values are not. With the device model, nothing leaves the phone. The speech step has its own mode: audio leaves the phone only when speech-to-text is set to Cloud.
 - R13.10 All texts are in English and French and hold at 360 dp, font scale 1.3 and in landscape.
-- R13.11 Not built: a profile of the user's own details ("My details") to fill forms, and a vision pass over a rendered scanned page.
+- R13.11 Not built: a vision pass over a rendered scanned page. The saved details of R14 are used by voice filling as names only (R14.9).
+
+### R14 Saved details ("Mes informations") and their privacy rules
+Built, device test pending: only JVM tests and Robolectric screenshots ran. The Android Keystore, the biometric prompt, the device credential and FLAG_SECURE on a real screen cannot run on the JVM. Screenshots in `docs/pr-screenshots/form-profile/`.
+
+- R14.1 "Mes informations" ("My details") is in the PDF forms module, reachable from the PDF home and from "Pour qui ?" in the editor. It lists people (me, partner, child, other adult) with an add button.
+- R14.2 The editor of a person has the sections Identité, Contact, École, Santé and Administratif with the standard fields of the catalogue (`assets/profile/standard-fields.json`, 40 fields). "Ajouter un champ" adds any other standard field of the section or a field of the user's own. A field and a person can be deleted. "Copier depuis une autre personne" copies the address and home phone (and optionally the health and administrative details) without replacing what is filled. A new child starts with the address of the first adult.
+- R14.3 Gentle checks, never blocking: phone (10 digits, or +33, shown in groups of two), postal code (5 digits), email, date (day/month/year, stored ISO), name, and a social security number of 15 digits with a soft warning when it is not.
+- R14.4 "Supprimer toutes mes informations" asks for confirmation and erases the file and its safety copy.
+- R14.5 Storage: one encrypted file on the phone, outside Room and outside every backup. The screen says that the details are not restored on a new phone and must be entered again.
+- R14.6 The screens of the details, their dialogs, "Pour qui ?" and a review sheet with saved values use FLAG_SECURE: no screenshot, no screen recording, blank picture in recent apps.
+- R14.7 Optional lock, off by default: "Verrouiller avec le code ou l'empreinte de l'appareil". When on, the whole profile is behind the device code, fingerprint or face, both when the details are opened and when they are used to fill a form, with a 2 minute window. Turning the lock on or off asks first. A phone with no screen lock cannot turn it on.
+- R14.8 "Remplir avec mes informations" is next to "Remplir en parlant" (overflow menu, landscape rail). "Pour qui ?" lets the user choose one or several people in order (the child, then parent 1 and parent 2). The labels of the form are matched on the phone, with no model and no network, and the values go to the review sheet with their source (`Mes informations › Léa › Nom`). Weak matches and an empty allergies field are "À vérifier" and start unticked. The sheet offers "Inverser les parents" (swap the columns) and "Compléter en parlant" (voice for what is left).
+- R14.9 No cloud use: the saved values are never sent to a provider. With an on-device form filling step, the model may be told the names and roles of the chosen people (`Léa (child)`), never a value or a field name. A cloud step gets nothing from the profile, and the review sheet says so.
 
 ## Non-functional requirements
 - N1 Time from trigger to recording: under 2 seconds on a mid-range phone.

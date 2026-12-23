@@ -377,7 +377,7 @@ A two-minute voice note adds one thirtieth of the hourly speech cost, about $0.0
 
 **No vision pass.** A scanned PDF is not read by an image model: the user is told at once and can dictate into text items. A vision step over a rendered page would send the page to a provider or need an on-device multimodal run on a large image. It was left out until the text path is tested on a phone.
 
-**Why no profile.** A stored "My details" profile would keep names, addresses and numbers of the user, and perhaps of their children, in the app, and would need its own place in the backup rules, the cloud disclosure and the delete-all action. Speaking the values each time keeps nothing after the form is done. The profile stays open in `tasks.md`.
+**Why no profile (at the time).** A stored "My details" profile would keep names, addresses and numbers of the user, and perhaps of their children, in the app, and would need its own place in the backup rules, the cloud disclosure and the delete-all action. It was built later with those rules, see "Saved details for forms (R14)".
 
 **What leaves the phone, per mode.**
 - Everything on the device (speech-to-text and form filling On-device): nothing.
@@ -523,3 +523,23 @@ Everything below is built and covered by JVM tests with fake clients and a mock 
 ## Semantic search: privacy rules in one place
 
 1. Embedding the library in the cloud needs an explicit choice (cards, tokens, recipient, cost), void when the mode, provider or model changes. 2. Nothing is sent while the privacy switch is on or the key is missing. 3. A query goes only to the embeddings provider and a question with at most 12 cards only to the answering provider, after a preview on first use. 4. Vectors are stored in the database and so in the backup; the backup is plain and unencrypted, as stated in the backup docs. 5. On-device steps send nothing. 6. Nothing is logged or kept as history.
+
+## Saved details for forms (R14)
+
+**An encrypted file outside Room and outside backups.** The details are one AES-GCM file in `noBackupFilesDir/profile/`, sealed with a key of the AndroidKeyStore that cannot leave the phone. Not in Room: the database is in the backup ZIP, which is plain and unencrypted. Not in the allow-list of the app backup either, and Android never copies `noBackupFilesDir` in its own cloud backup or device-to-device transfer. The consequence is that a new phone, or a restore, starts with no details: they have to be typed again. The screen and the README say so. A backup with the details would need its own encryption and a secret the user keeps, which is more than this feature needs.
+
+**Deterministic matching over an AI call.** Labels are compared with the synonyms of the catalogue on the phone. It is instant, works offline, can be tested with real form labels, and cannot invent a value: what it copies is what the user typed. A model would see the values (on the device at best) and could put a right value in a wrong field. Weak matches are shown "À vérifier" and start unticked, so the review sheet stays the safety net. The cost is that a label with words not in the synonyms is left empty; the user can complete by voice.
+
+**No cloud use of the profile.** No saved value is ever sent to a provider, whatever the settings. A cloud form filling step gets nothing from the profile and the review sheet says "Your saved details are not used with a cloud provider". A test scans the requests sent to Gemini, OpenAI and OpenRouter during a run with a profile present.
+
+**What the on-device hint holds.** With the on-device step and a profile run, the model is told the names and roles of the chosen people (`Léa (child)`, `Camille (me)`, `Alex (adult)`) so that "elle" or "le papa" can be resolved. No value and no field name. It never leaves the phone.
+
+**Lock: androidx.biometric, app gate, whole profile, off by default.** `androidx.biometric` 1.4.0 is the latest stable release on Google Maven (checked in the maven metadata: later entries are alpha). It shows the system prompt with fingerprint, face or the device code (`BIOMETRIC_WEAK or DEVICE_CREDENTIAL`), and on API 34 it is the documented way to ask for both. The lock is a gate in the app with a 2 minute window: the profile is opened, and used to fill a form, only after the prompt. The Keystore key is not tied to the prompt (`setUserAuthenticationRequired`): such a key is invalidated when the screen lock is removed or a new fingerprint is enrolled, and the file would then be lost with no backup to restore from. What the lock protects: someone who picks up the unlocked phone and opens the app. What it does not protect: the file from code running inside the app (root, debugger) or a phone already compromised; that protection is the encryption and the phone's own lock. The whole profile is covered, not only Santé and Administratif: the names and dates of birth of children are as sensitive as a social security number, the matcher reads every section of the chosen people, and one rule is easier to understand than a split. It is off by default so that the first use is not blocked on phones with no screen lock; turning it on or off asks for the prompt first.
+
+**FLAG_SECURE.** The screens of the details, their dialogs, "Pour qui ?" and a review sheet holding saved values set FLAG_SECURE: no screenshot, no screen recording, a blank picture in recent apps. The rest of the app keeps normal screenshots. The editor of the PDF stays capturable, so once values are on the form they can be captured like any other content.
+
+**Phone keys.** `phone` is the mobile number, because forms ask for "portable" first and most people give it; `home_phone` and `work_phone` are separate keys. A child's copy from a parent takes `home_phone`, not the mobile.
+
+**Empty allergies.** A yes/no allergies question with no saved allergies proposes NON, marked "À vérifier" and unticked: an empty field may mean "none" or "not typed yet", and a wrong NON on a health form matters. A saved value gives OUI. A child's social security scheme falls back to the first adult's, also flagged.
+
+**Not tested without a device.** The Keystore cipher, the biometric prompt and device credential, the effect of FLAG_SECURE on real screenshots and recent apps, process death with the screens open. Robolectric checks the window flag and the gate is tested with a fake authenticator. Under Robolectric a text field in a dialog window never gets idle, so typing in the add-person and custom-field dialogs is covered by the editor state machine tests, not by UI tests.
