@@ -64,7 +64,7 @@ android {
                 it.systemProperty("screenshots", providers.gradleProperty("screenshots").isPresent.toString())
                 it.systemProperty("roborazzi.test.record", providers.gradleProperty("screenshots").isPresent.toString())
                 it.systemProperty("screenshotDir", rootProject.file(providers.gradleProperty("screenshotDir").getOrElse("docs/pr-screenshots/m2-cloud-processing")).path)
-                if (!providers.gradleProperty("screenshots").isPresent) it.exclude("**/ScreenshotTest*")
+                if (!providers.gradleProperty("screenshots").isPresent) it.exclude("**/*ScreenshotTest*")
                 // Robolectric downloads its Android jar through Maven, so it needs the proxy settings.
                 System.getenv("HOME")?.let { home -> it.systemProperty("user.home", home) }
                 listOf("https.proxyHost", "https.proxyPort", "http.proxyHost", "http.proxyPort").forEach { key ->
