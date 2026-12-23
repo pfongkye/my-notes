@@ -8,11 +8,13 @@
    "section": "Identité",
    "kind": "name",
    "synonyms": [
-    "nom de famille",
     "nom",
+    "nom de famille",
     "nom patronymique",
     "surname",
-    "family name"
+    "family name",
+    "last name",
+    "lastname"
    ],
    "formatHint": "Majuscules acceptées"
   },
@@ -39,7 +41,9 @@
    "synonyms": [
     "prénom",
     "prénoms",
-    "given name"
+    "given name",
+    "first name",
+    "firstname"
    ],
    "formatHint": ""
   },
@@ -51,10 +55,15 @@
    "kind": "date",
    "synonyms": [
     "né(e) le",
+    "né le",
+    "née le",
     "date de naissance",
+    "date naissance",
     "naissance",
     "birth date",
-    "dob"
+    "date of birth",
+    "dob",
+    "birthday"
    ],
    "formatHint": "JJ/MM/AAAA"
   },
@@ -66,9 +75,26 @@
    "kind": "text",
    "synonyms": [
     "né(e) à",
+    "né à",
+    "née à",
     "lieu de naissance",
     "commune de naissance",
-    "birth place"
+    "ville de naissance",
+    "birth place",
+    "place of birth"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "birth_country",
+   "labelFr": "Pays de naissance",
+   "labelEn": "Country of birth",
+   "section": "Identité",
+   "kind": "text",
+   "synonyms": [
+    "pays de naissance",
+    "né(e) en",
+    "country of birth"
    ],
    "formatHint": ""
   },
@@ -79,7 +105,8 @@
    "section": "Identité",
    "kind": "text",
    "synonyms": [
-    "nationalité"
+    "nationalité",
+    "nationality"
    ],
    "formatHint": ""
   },
@@ -92,7 +119,9 @@
    "synonyms": [
     "sexe",
     "genre",
-    "civilité"
+    "civilité",
+    "sex",
+    "gender"
    ],
    "formatHint": ""
   },
@@ -105,9 +134,14 @@
    "synonyms": [
     "adresse",
     "adresse postale",
+    "adresse domicile",
+    "adresse du domicile",
+    "adresse personnelle",
     "rue",
     "domicile",
-    "street"
+    "street",
+    "address",
+    "home address"
    ],
    "formatHint": ""
   },
@@ -120,7 +154,9 @@
    "synonyms": [
     "code postal",
     "cp",
-    "zip"
+    "zip",
+    "zip code",
+    "postal code"
    ],
    "formatHint": "5 chiffres"
   },
@@ -133,25 +169,70 @@
    "synonyms": [
     "ville",
     "commune",
-    "localité"
+    "localité",
+    "city",
+    "town"
    ],
    "formatHint": ""
   },
   {
    "key": "phone",
-   "labelFr": "Téléphone",
-   "labelEn": "Phone",
+   "labelFr": "Téléphone portable",
+   "labelEn": "Mobile phone",
    "section": "Contact",
    "kind": "phone",
    "synonyms": [
     "téléphone",
     "tél",
     "tel",
+    "téléphone portable",
+    "tél portable",
     "portable",
     "mobile",
-    "numéro de téléphone"
+    "téléphone mobile",
+    "tél mobile",
+    "gsm",
+    "numéro de téléphone",
+    "phone",
+    "cell phone",
+    "mobile phone"
    ],
    "formatHint": "06 12 34 56 78"
+  },
+  {
+   "key": "home_phone",
+   "labelFr": "Téléphone domicile",
+   "labelEn": "Home phone",
+   "section": "Contact",
+   "kind": "phone",
+   "synonyms": [
+    "téléphone domicile",
+    "tél domicile",
+    "téléphone fixe",
+    "tél fixe",
+    "fixe",
+    "home phone",
+    "landline"
+   ],
+   "formatHint": "06 12 34 56 78"
+  },
+  {
+   "key": "work_phone",
+   "labelFr": "Téléphone professionnel",
+   "labelEn": "Work phone",
+   "section": "Contact",
+   "kind": "phone",
+   "synonyms": [
+    "téléphone professionnel",
+    "tél professionnel",
+    "tél travail",
+    "téléphone travail",
+    "tél bureau",
+    "téléphone bureau",
+    "work phone",
+    "office phone"
+   ],
+   "formatHint": ""
   },
   {
    "key": "email",
@@ -165,7 +246,10 @@
     "mail",
     "courriel",
     "adresse électronique",
-    "adresse mail"
+    "adresse mail",
+    "adresse email",
+    "adresse e-mail",
+    "email address"
    ],
    "formatHint": ""
   },
@@ -179,6 +263,8 @@
     "école",
     "établissement",
     "établissement scolaire",
+    "nom de l'école",
+    "nom de l'établissement",
     "school"
    ],
    "formatHint": ""
@@ -192,8 +278,9 @@
    "synonyms": [
     "classe",
     "niveau",
-    "section",
-    "grade"
+    "niveau scolaire",
+    "grade",
+    "class"
    ],
    "formatHint": ""
   },
@@ -205,10 +292,16 @@
    "kind": "text",
    "synonyms": [
     "enseignant",
+    "enseignante",
     "professeur",
+    "professeur des écoles",
     "maître",
     "maîtresse",
-    "instituteur"
+    "instituteur",
+    "institutrice",
+    "nom de l'enseignant",
+    "nom du professeur",
+    "teacher"
    ],
    "formatHint": ""
   },
@@ -225,6 +318,37 @@
    "formatHint": "2025-2026"
   },
   {
+   "key": "canteen",
+   "labelFr": "Cantine",
+   "labelEn": "Canteen",
+   "section": "École",
+   "kind": "text",
+   "synonyms": [
+    "cantine",
+    "restauration scolaire",
+    "canteen",
+    "school lunch"
+   ],
+   "formatHint": "Oui, Non ou jours"
+  },
+  {
+   "key": "after_school",
+   "labelFr": "Périscolaire",
+   "labelEn": "After-school care",
+   "section": "École",
+   "kind": "text",
+   "synonyms": [
+    "périscolaire",
+    "garderie",
+    "accueil périscolaire",
+    "étude",
+    "centre de loisirs",
+    "after school",
+    "after-school"
+   ],
+   "formatHint": "Oui, Non ou jours"
+  },
+  {
    "key": "social_security",
    "labelFr": "Numéro de sécurité sociale",
    "labelEn": "Social security number",
@@ -233,23 +357,63 @@
    "synonyms": [
     "sécurité sociale",
     "numéro de sécurité sociale",
+    "numéro sécurité sociale",
     "n° sécu",
+    "sécu",
     "nir",
     "numéro d'assuré",
-    "n° ss"
+    "n° ss",
+    "n° d'assuré",
+    "social security number"
    ],
    "formatHint": "15 chiffres"
   },
   {
+   "key": "social_security_regime",
+   "labelFr": "Régime de sécurité sociale",
+   "labelEn": "Social security scheme",
+   "section": "Santé",
+   "kind": "text",
+   "synonyms": [
+    "régime sécurité sociale",
+    "régime de sécurité sociale",
+    "régime",
+    "régime social",
+    "social security scheme"
+   ],
+   "formatHint": "Général, Maritime, MSA ou Autres"
+  },
+  {
    "key": "health_insurance",
-   "labelFr": "Mutuelle",
-   "labelEn": "Health insurance",
+   "labelFr": "Mutuelle (nom)",
+   "labelEn": "Health insurance (name)",
    "section": "Santé",
    "kind": "text",
    "synonyms": [
     "mutuelle",
+    "nom de la mutuelle",
+    "mutuelle complémentaire",
     "complémentaire santé",
-    "assurance maladie"
+    "assurance complémentaire",
+    "assurance maladie",
+    "health insurance"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "health_insurance_number",
+   "labelFr": "Numéro de mutuelle",
+   "labelEn": "Health insurance number",
+   "section": "Santé",
+   "kind": "text",
+   "synonyms": [
+    "numéro de mutuelle",
+    "n° de mutuelle",
+    "numéro adhérent",
+    "n° adhérent",
+    "numéro d'adhérent",
+    "numéro de contrat mutuelle",
+    "member number"
    ],
    "formatHint": ""
   },
@@ -262,7 +426,10 @@
    "synonyms": [
     "médecin traitant",
     "médecin",
-    "docteur"
+    "docteur",
+    "nom du médecin",
+    "doctor",
+    "gp"
    ],
    "formatHint": ""
   },
@@ -275,7 +442,42 @@
    "synonyms": [
     "allergies",
     "allergie",
-    "allergies connues"
+    "allergies connues",
+    "allergies alimentaires",
+    "allergies ou intolérances",
+    "allergy"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "treatments",
+   "labelFr": "Traitements en cours",
+   "labelEn": "Current treatments",
+   "section": "Santé",
+   "kind": "text",
+   "synonyms": [
+    "traitements",
+    "traitement en cours",
+    "traitement médical",
+    "traitements en cours",
+    "medication",
+    "treatments"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "vaccinations",
+   "labelFr": "Vaccinations (remarque)",
+   "labelEn": "Vaccinations note",
+   "section": "Santé",
+   "kind": "text",
+   "synonyms": [
+    "vaccinations",
+    "vaccins",
+    "vaccination",
+    "remarque vaccins",
+    "vaccinations à jour",
+    "vaccinations note"
    ],
    "formatHint": ""
   },
@@ -286,7 +488,9 @@
    "section": "Santé",
    "kind": "text",
    "synonyms": [
-    "groupe sanguin"
+    "groupe sanguin",
+    "blood group",
+    "blood type"
    ],
    "formatHint": ""
   },
@@ -299,7 +503,10 @@
    "synonyms": [
     "personne à prévenir",
     "en cas d'urgence",
-    "contact d'urgence"
+    "contact d'urgence",
+    "personne à contacter",
+    "personne à contacter en cas d'urgence",
+    "emergency contact"
    ],
    "formatHint": ""
   },
@@ -317,14 +524,18 @@
   },
   {
    "key": "insurance_company",
-   "labelFr": "Assurance",
+   "labelFr": "Assurance (nom)",
    "labelEn": "Insurance company",
    "section": "Administratif",
    "kind": "text",
    "synonyms": [
     "assurance",
     "assureur",
-    "compagnie d'assurance"
+    "compagnie d'assurance",
+    "nom de l'assurance",
+    "nom de l'assureur",
+    "insurer",
+    "insurance company"
    ],
    "formatHint": ""
   },
@@ -337,7 +548,13 @@
    "synonyms": [
     "numéro de contrat",
     "n° de contrat",
-    "police d'assurance"
+    "numéro de police",
+    "n° de police",
+    "police d'assurance",
+    "numéro d'assurance",
+    "n° d'assurance",
+    "contrat d'assurance",
+    "policy number"
    ],
    "formatHint": ""
   },
@@ -349,8 +566,14 @@
    "kind": "text",
    "synonyms": [
     "numéro d'allocataire",
+    "n° d'allocataire",
+    "n° allocataire",
+    "numéro allocataire",
     "allocataire",
-    "caf"
+    "numéro caf",
+    "n° caf",
+    "caf",
+    "caf number"
    ],
    "formatHint": ""
   },
@@ -377,7 +600,9 @@
     "profession",
     "métier",
     "emploi",
-    "situation professionnelle"
+    "situation professionnelle",
+    "occupation",
+    "job"
    ],
    "formatHint": ""
   },
@@ -389,8 +614,32 @@
    "kind": "text",
    "synonyms": [
     "employeur",
+    "nom de l'employeur",
+    "nom employeur",
     "entreprise",
-    "société"
+    "société",
+    "nom de l'entreprise",
+    "lieu de travail",
+    "employer",
+    "company"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "employer_address",
+   "labelFr": "Adresse de l'employeur",
+   "labelEn": "Employer address",
+   "section": "Administratif",
+   "kind": "text",
+   "synonyms": [
+    "adresse employeur",
+    "adresse de l'employeur",
+    "adresse professionnelle",
+    "adresse du lieu de travail",
+    "adresse de l'entreprise",
+    "adresse entreprise",
+    "employer address",
+    "work address"
    ],
    "formatHint": ""
   },
