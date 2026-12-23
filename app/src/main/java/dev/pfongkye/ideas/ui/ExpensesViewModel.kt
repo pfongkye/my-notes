@@ -1,6 +1,7 @@
 package dev.pfongkye.ideas.ui
 
 import android.app.Application
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.pfongkye.ideas.IdeasApp
@@ -10,16 +11,22 @@ import dev.pfongkye.ideas.data.DayTotal
 import dev.pfongkye.ideas.data.ExpenseCategoryEntity
 import dev.pfongkye.ideas.data.ExpenseEntity
 import dev.pfongkye.ideas.data.ExpenseSource
+import dev.pfongkye.ideas.data.MediaFiles
+import dev.pfongkye.ideas.data.MediaKind
 import dev.pfongkye.ideas.data.PurchasedItemEntity
 import dev.pfongkye.ideas.expenses.BudgetAlertEvent
 import dev.pfongkye.ideas.expenses.BudgetStatus
+import dev.pfongkye.ideas.expenses.BarcodeScanner
 import dev.pfongkye.ideas.expenses.ChartData
+import dev.pfongkye.ideas.expenses.ExpenseCapture
 import dev.pfongkye.ideas.expenses.ExpenseNotifier
 import dev.pfongkye.ideas.expenses.ExpenseRepository
 import dev.pfongkye.ideas.expenses.HistoryItem
 import dev.pfongkye.ideas.expenses.MonthRange
+import dev.pfongkye.ideas.expenses.SpeechInput
 import dev.pfongkye.ideas.expenses.categoryLabel
 import dev.pfongkye.ideas.expenses.effectiveBudgets
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -29,6 +36,8 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 import java.time.LocalDate
 
 /** What the expenses screens show for the selected month. Amounts are minor units. */
@@ -94,7 +103,10 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ExpensesState(currency = currency.value))
 
     init {
-        viewModelScope.launch { repository.ensureSeeded() }
+        viewModelScope.launch {
+            repository.ensureSeeded()
+            repository.sweepReceipts()
+        }
     }
 
     fun previousMonth() = month.update { it.previous() }
@@ -122,6 +134,34 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
     fun delete(expense: ExpenseEntity) {
         viewModelScope.launch { repository.delete(expense) }
     }
+
+    /** The undo time is over: deletes the receipt file of the expense. */
+    fun finalizeDelete(expense: ExpenseEntity) {
+        viewModelScope.launch(Dispatchers.IO) { repository.finalizeDelete(expense) }
+    }
+
+    /** Copies the image at [uri] to the receipts folder and returns the file name, or null when it is not a usable image. */
+    suspend fun importReceipt(uri: Uri): String? = withContext(Dispatchers.IO) {
+        val app = getApplication<Application>()
+        val store = repository.receipts ?: return@withContext null
+        try {
+            val mime = MediaFiles.resolveMime(app, uri)
+            if (MediaFiles.kindOf(mime) != MediaKind.IMAGE) return@withContext null
+            val ext = MediaFiles.extensionOf(mime!!) ?: return@withContext null
+            app.contentResolver.openInputStream(uri)?.use { store.import(it, ext) }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /** Deletes a receipt that was added in a sheet that was then closed without saving. */
+    fun discardReceipt(name: String) {
+        viewModelScope.launch(Dispatchers.IO) { repository.receipts?.delete(name) }
+    }
+
+    fun receiptFile(name: String?): File? = repository.receipts?.file(name)
+
+    fun capture(speech: SpeechInput, scanner: BarcodeScanner) = ExpenseCapture(speech, scanner, repository::itemByBarcode)
 
     fun undoDelete(expense: ExpenseEntity) {
         viewModelScope.launch { repository.restore(expense) }

@@ -83,6 +83,9 @@ fun ExpensesHome(
     onSave: (ExpenseEntity) -> Unit = {},
     onDelete: (ExpenseEntity) -> Unit = {},
     onUndoDelete: (ExpenseEntity) -> Unit = {},
+    onFinalizeDelete: (ExpenseEntity) -> Unit = {},
+    /** Gives the add sheet receipts, voice and barcode. Null in previews and screenshots: the sheet then offers text entry only. */
+    viewModel: ExpensesViewModel? = null,
     onBuyAgain: (dev.pfongkye.ideas.data.PurchasedItemEntity) -> Unit = {},
     onDismissAlert: (BudgetAlertEvent) -> Unit = {},
     onOpenBudgets: () -> Unit = {},
@@ -161,7 +164,7 @@ fun ExpensesHome(
                             scope.launch {
                                 snackbar.currentSnackbarData?.dismiss()
                                 val result = snackbar.showSnackbar(deletedMessage, undoLabel, duration = SnackbarDuration.Long)
-                                if (result == SnackbarResult.ActionPerformed) onUndoDelete(expense)
+                                if (result == SnackbarResult.ActionPerformed) onUndoDelete(expense) else onFinalizeDelete(expense)
                             }
                         },
                     )
@@ -174,6 +177,7 @@ fun ExpensesHome(
         AddExpenseSheet(
             state = state,
             editing = editing,
+            viewModel = viewModel,
             onSave = { onSave(it); sheetOpen = false; editingId = null },
             onDismiss = { sheetOpen = false; editingId = null },
         )
@@ -256,7 +260,8 @@ private fun ExpenseRow(expense: ExpenseEntity, category: ExpenseCategoryEntity?,
         Column(Modifier.weight(1f)) {
             Text(expense.title, style = MaterialTheme.typography.bodyLarge)
             Text(
-                categoryName(category) + if (expense.quantity > 1) " · ×${expense.quantity}" else "",
+                categoryName(category) + (if (expense.quantity > 1) " · ×${expense.quantity}" else "") +
+                    (if (expense.receiptPath != null) " · " + stringResource(R.string.expense_receipt) else ""),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

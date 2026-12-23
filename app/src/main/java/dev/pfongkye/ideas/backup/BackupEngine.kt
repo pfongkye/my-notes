@@ -13,6 +13,8 @@ class BackupSource(
     val databaseFile: File,
     val mediaDir: File,
     val pdfDir: File,
+    /** Receipt images of the expenses module (`files/expenses/receipts`). */
+    val receiptsDir: File,
     val settings: SettingsBackup,
     val workDir: File,
     val appVersionName: String,
@@ -70,6 +72,7 @@ class BackupEngine(private val source: BackupSource) {
             add(BackupPaths.SETTINGS, settingsFile)
             collect(source.mediaDir, BackupPaths.MEDIA_PREFIX).forEach { (p, f) -> add(p, f) }
             collect(source.pdfDir, BackupPaths.PDF_PREFIX).forEach { (p, f) -> add(p, f) }
+            collect(source.receiptsDir, BackupPaths.RECEIPTS_PREFIX).forEach { (p, f) -> add(p, f) }
 
             val manifest = BackupManifest(
                 formatVersion = BackupManifest.FORMAT_VERSION,

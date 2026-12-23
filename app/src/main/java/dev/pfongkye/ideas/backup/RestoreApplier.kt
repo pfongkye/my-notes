@@ -10,6 +10,7 @@ class RestoreTargets(
     val databaseFile: File,
     val mediaDir: File,
     val pdfDir: File,
+    val receiptsDir: File,
     val workDir: File,
     val settings: SettingsBackup,
     val appSchemaVersion: Int,
@@ -98,6 +99,7 @@ class RestoreApplier(private val targets: RestoreTargets) {
                 File(targets.databaseFile.path + "-journal") to null,
                 targets.mediaDir to File(staging, "files/media"),
                 targets.pdfDir to File(staging, "noBackupFilesDir/pdf"),
+                targets.receiptsDir to File(staging, "files/expenses/receipts"),
             )
             // The plan is written before the first move, so that a process that dies half way can be repaired
             // at the next start (see RestoreRecovery).
@@ -196,7 +198,7 @@ object LibraryStamp {
         }
         add(targets.databaseFile)
         add(File(targets.databaseFile.path + "-wal"))
-        for (dir in listOf(targets.mediaDir, targets.pdfDir)) {
+        for (dir in listOf(targets.mediaDir, targets.pdfDir, targets.receiptsDir)) {
             dir.walkTopDown().filter { it.isFile }.sortedBy { it.path }.forEach(::add)
         }
         return h

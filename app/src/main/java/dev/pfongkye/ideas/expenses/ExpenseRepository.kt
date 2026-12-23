@@ -15,6 +15,7 @@ data class BudgetAlertEvent(val budget: BudgetEntity, val month: String, val lev
 /** Stores expenses, keeps the items bought before and the budgets, and says which budgets just crossed a threshold. */
 class ExpenseRepository(
     val dao: ExpenseDao,
+    val receipts: ReceiptStore? = null,
     /** The currency code new expenses use. */
     val currency: () -> String = { defaultCurrency() },
 ) {
@@ -38,6 +39,8 @@ class ExpenseRepository(
         val before = scopes.associateWith { statuses(it.first, it.second) }
         val id = dao.upsertExpense(expense)
         if (old == null) rememberItem(expense.copy(id = id))
+        // A receipt that was replaced or removed in the edit is no longer needed.
+        if (old?.receiptPath != null && old.receiptPath != expense.receiptPath) receipts?.delete(old.receiptPath)
         val events = mutableListOf<BudgetAlertEvent>()
         for (scope in scopes) {
             val after = statuses(scope.first, scope.second)
@@ -53,7 +56,17 @@ class ExpenseRepository(
         return events
     }
 
+    /** Deletes the row. The receipt file stays until [finalizeDelete], so that undo can bring the expense back whole. */
     suspend fun delete(expense: ExpenseEntity) = dao.deleteExpense(expense)
+
+    /** The undo time of a deleted expense is over: deletes its receipt file. */
+    fun finalizeDelete(expense: ExpenseEntity) = receipts?.delete(expense.receiptPath)
+
+    /** What was bought with this barcode, or null. */
+    suspend fun itemByBarcode(code: String): PurchasedItemEntity? = dao.purchasedItem(code)
+
+    /** Deletes the receipt files no expense refers to. */
+    suspend fun sweepReceipts() = receipts?.sweep(dao.receiptPaths().toSet())
 
     /** Puts back a deleted expense with its id (undo). Does not alert. */
     suspend fun restore(expense: ExpenseEntity) {
@@ -105,6 +118,7 @@ class ExpenseRepository(
     /** Deletes every expense, budget, item and custom category, then restores the default categories. */
     suspend fun deleteAll() {
         dao.clearAll()
+        receipts?.clear()
         ensureSeeded()
     }
 

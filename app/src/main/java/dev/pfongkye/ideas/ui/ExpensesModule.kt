@@ -43,6 +43,8 @@ fun ExpensesModule(viewModel: ExpensesViewModel) {
             onSave = save,
             onDelete = viewModel::delete,
             onUndoDelete = viewModel::undoDelete,
+            onFinalizeDelete = viewModel::finalizeDelete,
+            viewModel = viewModel,
             onBuyAgain = viewModel::buyAgain,
             onDismissAlert = viewModel::dismissAlert,
             onOpenBudgets = { budgetsOpen = true },

@@ -159,6 +159,17 @@ Built, device test pending: only JVM tests and Robolectric screenshots ran. (R12
 - [x] Docs: requirements R12, design, decisions (provider matrix, Bedrock dropped, recommendations and costs).
 - [ ] Device test: a real key per provider, the key test with a bad key and offline, one capture per provider, OpenRouter speech on a recording over 5 minutes, the browser offline and with "on-device only" on, a model with no endpoint under `deny`.
 
+## Expenses (M9, feat/expenses-module)
+Built, device test pending: only JVM tests and Robolectric screenshots ran. (R15) Screenshots in `docs/pr-screenshots/expenses/`.
+- [x] Module switch, Room v6 with migration, text parser (English and French), categories, budgets, alerts (banner and notification).
+- [x] Overview charts: category donut, budget bars, daily line, six month bars, top items.
+- [x] Voice entry through the system recogniser behind an interface, with an editable preview.
+- [x] Receipt images: attach, thumbnail, full screen, delete with the expense, included in backup and restore.
+- [x] Barcode scan with the Google code scanner behind an interface, remembered items, no network lookup.
+- [x] Docs: README, requirements R15, design.
+- [ ] Not built: reading a receipt photo to prefill total, merchant and date (it needs the image reading pipeline, which is tied to notes).
+- [ ] Device test: camera and photo picker for receipts, the microphone permission and the recogniser (on-device and fallback screen) in English and French, the Google code scanner (first use downloads the module through Play services; EAN-13, QR), the budget notification and the POST_NOTIFICATIONS prompt, the date picker and bottom sheet, backup then restore on another phone with receipts, TalkBack on the charts and the add sheet.
+
 ## Open questions
 1. Is a Markdown spec enough for "prototype" in v1 (A1)? Assumed yes until told otherwise.
 2. Which Android version does the Pixel 8 run? Assumed 14 or newer.
