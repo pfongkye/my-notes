@@ -44,6 +44,11 @@ class Settings(context: Context) : AiConfig, ModelPrefs, LoadMarker {
         enabledModuleIds = if (enabled) enabledModuleIds + id else enabledModuleIds - id
     }
 
+    /** ISO 4217 code of the currency of the expenses, or null for the one of the phone's region. */
+    var expenseCurrency: String?
+        get() = prefs.getString(KEY_EXPENSE_CURRENCY, null)
+        set(value) = prefs.edit { if (value == null) remove(KEY_EXPENSE_CURRENCY) else putString(KEY_EXPENSE_CURRENCY, value) }
+
     /** Language the speech-to-text step should expect. Stored now, used from M2. */
     var speechLanguage: LanguageChoice
         get() = LanguageChoice.fromName(prefs.getString(KEY_SPEECH_LANGUAGE, null))
@@ -191,6 +196,7 @@ class Settings(context: Context) : AiConfig, ModelPrefs, LoadMarker {
         const val KEY_EMBEDDING_CONSENT = "embeddings_consent"
         const val KEY_EMBEDDING_PAUSED = "embeddings_paused"
         const val KEY_MODULES = "enabled_modules"
+        const val KEY_EXPENSE_CURRENCY = "expense_currency"
         const val KEY_HEADSET_TRIGGER = "headset_trigger_enabled"
     }
 }

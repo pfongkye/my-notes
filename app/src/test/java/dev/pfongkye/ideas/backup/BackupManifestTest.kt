@@ -41,6 +41,8 @@ class BackupManifestTest {
         assertTrue(BackupPaths.isAllowed("settings.json"))
         assertTrue(BackupPaths.isAllowed("files/media/c1/a.jpg"))
         assertTrue(BackupPaths.isAllowed("noBackupFilesDir/pdf/d1/original.pdf"))
+        assertTrue(BackupPaths.isAllowed("files/expenses/receipts/7.jpg"))
+        assertFalse(BackupPaths.isAllowed("files/expenses/receipts/"))
         assertFalse(BackupPaths.isAllowed("noBackupFilesDir/models/gemma.litertlm"))
         assertFalse(BackupPaths.isAllowed("cache/x"))
         assertFalse(BackupPaths.isAllowed("shared_prefs/secrets.xml"))

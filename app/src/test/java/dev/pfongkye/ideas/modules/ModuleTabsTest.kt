@@ -50,6 +50,16 @@ class ModuleTabsTest {
     }
 
     @Test
+    fun expensesTabComesAfterPdfAndKeepsTheBar() {
+        val tabs = ModuleTabs.visible(setOf(AppModule.EXPENSES.id, AppModule.PDF_FORMS.id))
+        assertEquals(listOf(AppModule.NOTES, AppModule.PDF_FORMS, AppModule.EXPENSES), tabs)
+        assertEquals(listOf(AppModule.NOTES, AppModule.EXPENSES), ModuleTabs.visible(setOf(AppModule.EXPENSES.id)))
+        assertTrue(ModuleTabs.showBar(tabs, AppModule.EXPENSES, notesAtTopLevel = false, pdfAtHome = false))
+        assertEquals(AppModule.EXPENSES, ModuleTabs.resolveSelected("expenses", tabs))
+        assertEquals(AppModule.NOTES, ModuleTabs.backTarget(AppModule.EXPENSES))
+    }
+
+    @Test
     fun noBarWithoutModules() {
         assertFalse(ModuleTabs.showBar(emptyList(), AppModule.NOTES, notesAtTopLevel = true))
     }

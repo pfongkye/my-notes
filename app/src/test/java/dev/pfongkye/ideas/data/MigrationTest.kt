@@ -241,4 +241,37 @@ class MigrationTest {
             db.close()
         }
     }
+
+    @Test
+    fun migrate5To6_keepsEveryRow_andAddsTheEmptyExpenseTables() = runBlocking {
+        val file = context.getDatabasePath("migration-test-v5.db").apply { parentFile!!.mkdirs() }
+        createDatabase(file, 5) {
+            it.execSQL("INSERT INTO card (id, title, summary, bodyMd, status, createdAt, updatedAt, userEditedFields, promptVersion) VALUES ('card1', 'Réunion', 'S', 'B', 'INBOX', 4, 5, 'title', 'v')")
+            it.execSQL("INSERT INTO tag (id, name) VALUES (1, 'solaire')")
+            it.execSQL("INSERT INTO card_tag (cardId, tagId) VALUES ('card1', 1)")
+        }
+        val db = Room.databaseBuilder(context, IdeasDatabase::class.java, file.path)
+            .addMigrations(*IdeasDatabase.MIGRATIONS).allowMainThreadQueries().build()
+        try {
+            // Opening runs the migration and Room checks the tables against the version 6 schema.
+            assertEquals("Réunion", db.cardDao().getCard("card1")?.title)
+            val dao = db.expenseDao()
+            // Nothing is seeded by the migration.
+            assertEquals(0, dao.categoryCount())
+            assertEquals(0, dao.expenseCount())
+            val category = dao.insertCategory(ExpenseCategoryEntity(name = "Water", iconKey = "water", color = 1, sort = 0, builtin = true))
+            dao.upsertExpense(ExpenseEntity(amountMinor = 150, currency = "EUR", categoryId = category, title = "Water", dateDay = 20000, createdAt = 1))
+            assertEquals(150, dao.sumRange(19990, 20010))
+            val budget = dao.insertBudget(BudgetEntity(categoryId = category, month = null, limitMinor = 1000))
+            assertEquals(80, dao.budgets().single().warnPercent)
+            dao.putAlertState(BudgetAlertStateEntity(budget, "2024-10", 1))
+            // Deleting a category keeps its expenses and drops its budget.
+            dao.clearCategories()
+            assertEquals(1, dao.expenseCount())
+            assertTrue(dao.budgets().isEmpty())
+            assertEquals(null, dao.expense(1)?.categoryId)
+        } finally {
+            db.close()
+        }
+    }
 }

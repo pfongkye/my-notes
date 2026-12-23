@@ -52,12 +52,14 @@ object BackupPaths {
     const val SETTINGS = "settings.json"
     const val MEDIA_PREFIX = "files/media/"
     const val PDF_PREFIX = "noBackupFilesDir/pdf/"
+    const val RECEIPTS_PREFIX = "files/expenses/receipts/"
 
     /** True for a path that is one of the fixed entries or lies under an allowed folder. */
     fun isAllowed(path: String): Boolean =
         path == BackupManifest.NAME || path == DATABASE || path == SETTINGS ||
             (path.startsWith(MEDIA_PREFIX) && path.length > MEDIA_PREFIX.length) ||
-            (path.startsWith(PDF_PREFIX) && path.length > PDF_PREFIX.length)
+            (path.startsWith(PDF_PREFIX) && path.length > PDF_PREFIX.length) ||
+            (path.startsWith(RECEIPTS_PREFIX) && path.length > RECEIPTS_PREFIX.length)
 
     /**
      * True when [path] is a plain relative path: no absolute start, backslash, drive colon, NUL,

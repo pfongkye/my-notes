@@ -14,6 +14,7 @@ class Library(val context: Context, val root: File) {
     val dbFile = File(root, "databases/ideas.db")
     val mediaDir = File(root, "files/media")
     val pdfDir = File(root, "noBackupFilesDir/pdf")
+    val receiptsDir = File(root, "files/expenses/receipts")
     val modelsDir = File(root, "noBackupFilesDir/models")
     val cacheDir = File(root, "cache")
     val workDir = File(root, "noBackupFilesDir/backup-work")
@@ -35,6 +36,7 @@ class Library(val context: Context, val root: File) {
         write(mediaDir, "c1/page.ink", "ink sidecar")
         write(pdfDir, "doc-1/original.pdf", "%PDF-1.4 original")
         write(pdfDir, "doc-1/overlay.json", "{}")
+        write(receiptsDir, "7.jpg", "receipt bytes")
         write(modelsDir, "gemma.litertlm", "HUGE MODEL")
         write(cacheDir, "tmp.bin", "cache")
         prefs.edit()
@@ -51,18 +53,18 @@ class Library(val context: Context, val root: File) {
     }
 
     fun targets(closeDatabase: () -> Unit = {}, settings: SettingsBackup = this.settings) = RestoreTargets(
-        databaseFile = dbFile, mediaDir = mediaDir, pdfDir = pdfDir, workDir = workDir,
+        databaseFile = dbFile, mediaDir = mediaDir, pdfDir = pdfDir, receiptsDir = receiptsDir, workDir = workDir,
         settings = settings, appSchemaVersion = 3, closeDatabase = closeDatabase,
     )
 
     fun source(settings: SettingsBackup = this.settings) = BackupSource(
-        databaseFile = dbFile, mediaDir = mediaDir, pdfDir = pdfDir, settings = settings, workDir = workDir,
+        databaseFile = dbFile, mediaDir = mediaDir, pdfDir = pdfDir, receiptsDir = receiptsDir, settings = settings, workDir = workDir,
         appVersionName = "0.1.0", appVersionCode = 1,
     )
 
     /** Every file under the library data (not models and cache), as relative path to text. */
     fun dataTree(): Map<String, String> =
-        (tree(mediaDir, "files/media") + tree(pdfDir, "noBackupFilesDir/pdf") + mapOf("db" to dbFile.takeIf { it.exists() }?.readBytes()?.contentHashCode().toString()))
+        (tree(mediaDir, "files/media") + tree(pdfDir, "noBackupFilesDir/pdf") + tree(receiptsDir, "files/expenses/receipts") + mapOf("db" to dbFile.takeIf { it.exists() }?.readBytes()?.contentHashCode().toString()))
 
     private fun tree(dir: File, prefix: String): Map<String, String> =
         dir.walkTopDown().filter { it.isFile }.associate { "$prefix/${it.relativeTo(dir).invariantSeparatorsPath}" to it.readText() }

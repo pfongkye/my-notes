@@ -48,6 +48,7 @@ class BackupEngineTest {
             setOf(
                 "manifest.json", "database/ideas.db", "settings.json", "files/media/c1/audio.m4a", "files/media/c1/page.ink",
                 "noBackupFilesDir/pdf/doc-1/original.pdf", "noBackupFilesDir/pdf/doc-1/overlay.json",
+                "files/expenses/receipts/7.jpg",
             ),
             zipEntries(zip).keys,
         )
@@ -55,8 +56,8 @@ class BackupEngineTest {
         assertEquals(ManifestCounts(captures = 1, cards = 1, media = 1), result.manifest.counts)
         assertEquals(3, result.manifest.schemaVersion)
         assertEquals(zip.length(), result.zipBytes)
-        assertEquals(6, progress.size)
-        assertEquals(BackupProgress(6, 6, result.manifest.totalBytes, result.manifest.totalBytes), progress.last())
+        assertEquals(7, progress.size)
+        assertEquals(BackupProgress(7, 7, result.manifest.totalBytes, result.manifest.totalBytes), progress.last())
         assertTrue(progress.zipWithNext().all { (a, b) -> b.bytesDone >= a.bytesDone && b.filesDone == a.filesDone + 1 })
         assertTrue(ValidationResultOk(RestoreValidator(3).validate(zip)))
         assertNotNull(BackupVerifier.verifyStructure(zip))

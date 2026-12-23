@@ -21,6 +21,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SearchIndexEntity::class,
         EmbeddingEntity::class,
         LinkEntity::class,
+        ExpenseCategoryEntity::class,
+        ExpenseEntity::class,
+        BudgetEntity::class,
+        BudgetAlertStateEntity::class,
+        PurchasedItemEntity::class,
     ],
     version = IdeasDatabase.VERSION,
     exportSchema = true,
@@ -38,9 +43,11 @@ abstract class IdeasDatabase : RoomDatabase() {
 
     abstract fun linkDao(): LinkDao
 
+    abstract fun expenseDao(): ExpenseDao
+
     companion object {
         /** Schema version. A backup made by a newer version is refused, an older one is migrated. */
-        const val VERSION = 5
+        const val VERSION = 6
 
         /**
          * Adds the search index and fills it for the cards already stored. Written by hand: an
@@ -79,8 +86,37 @@ abstract class IdeasDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Adds the expenses module: categories, expenses, budgets, the alert state of each budget and the items bought
+         * before (the same statements as `schemas/.../6.json`). It only creates tables and indices. The default
+         * categories are added in Kotlin the first time the module is used, so nothing is seeded here.
+         */
+        val MIGRATION_5_6: Migration = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `expense_category` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `icon_key` TEXT NOT NULL, `color` INTEGER NOT NULL, `sort` INTEGER NOT NULL, `builtin` INTEGER NOT NULL)",
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `expense` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `amount_minor` INTEGER NOT NULL, `currency` TEXT NOT NULL, `category_id` INTEGER, `title` TEXT NOT NULL, `note` TEXT NOT NULL, `date_day` INTEGER NOT NULL, `source` TEXT NOT NULL, `receipt_path` TEXT, `barcode` TEXT, `quantity` INTEGER NOT NULL, `created_at` INTEGER NOT NULL, FOREIGN KEY(`category_id`) REFERENCES `expense_category`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_expense_date_day` ON `expense` (`date_day`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_expense_category_id` ON `expense` (`category_id`)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `budget` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `category_id` INTEGER, `month` TEXT, `limit_minor` INTEGER NOT NULL, `warn_percent` INTEGER NOT NULL DEFAULT 80, FOREIGN KEY(`category_id`) REFERENCES `expense_category`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_budget_category_id` ON `budget` (`category_id`)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `budget_alert_state` (`budget_id` INTEGER NOT NULL, `month` TEXT NOT NULL, `level` INTEGER NOT NULL, PRIMARY KEY(`budget_id`, `month`), FOREIGN KEY(`budget_id`) REFERENCES `budget`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `purchased_item` (`key` TEXT NOT NULL, `name` TEXT NOT NULL, `last_unit_price` INTEGER NOT NULL, `category_id` INTEGER, `times_bought` INTEGER NOT NULL, `last_bought_at` INTEGER NOT NULL, `barcode` TEXT, PRIMARY KEY(`key`), FOREIGN KEY(`category_id`) REFERENCES `expense_category`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_purchased_item_category_id` ON `purchased_item` (`category_id`)")
+            }
+        }
+
         /** Every migration that is not automatic. Register all of them wherever Room builds the database. */
-        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_3_4, MIGRATION_4_5)
+        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
     }
 }
 
@@ -120,6 +156,12 @@ class Converters {
 
     @TypeConverter
     fun stringToLinkState(value: String): LinkState = LinkState.valueOf(value)
+
+    @TypeConverter
+    fun expenseSourceToString(value: ExpenseSource): String = value.name
+
+    @TypeConverter
+    fun stringToExpenseSource(value: String): ExpenseSource = ExpenseSource.valueOf(value)
 
     @TypeConverter
     fun cardStatusToString(value: CardStatus): String = value.name

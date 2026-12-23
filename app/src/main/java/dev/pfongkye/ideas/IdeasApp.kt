@@ -102,6 +102,10 @@ class AppContainer(app: Application) {
     private val database: IdeasDatabase =
         Room.databaseBuilder(app, IdeasDatabase::class.java, "ideas.db").addMigrations(*IdeasDatabase.MIGRATIONS).build()
 
+    val receipts = dev.pfongkye.ideas.expenses.ReceiptStore(File(app.filesDir, "expenses/receipts"))
+
+    val expenses = dev.pfongkye.ideas.expenses.ExpenseRepository(database.expenseDao(), receipts) { settings.expenseCurrency ?: dev.pfongkye.ideas.expenses.ExpenseRepository.defaultCurrency() }
+
     /** Closes Room for a restore. The process restarts afterwards, so the container is never used again. */
     fun closeDatabase() = database.close()
 

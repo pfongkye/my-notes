@@ -145,6 +145,8 @@ class RestoreTest {
         // Change the library after the backup.
         File(lib.mediaDir, "c1/audio.m4a").writeText("changed")
         File(lib.mediaDir, "c2/new.jpg").apply { parentFile!!.mkdirs() }.writeText("new")
+        File(lib.receiptsDir, "7.jpg").writeText("changed receipt")
+        File(lib.receiptsDir, "8.jpg").writeText("new receipt")
         File(lib.pdfDir, "doc-1/original.pdf").delete()
         lib.prefs.edit().putBoolean("on_device_only", false).putString("ai_provider_structuring", "OPENAI").commit()
         var closed = 0
@@ -164,7 +166,31 @@ class RestoreTest {
         val safety = (result as RestoreResult.Success).safetyDir
         assertEquals("changed", File(safety, "4-media/c1/audio.m4a").readText())
         assertTrue(File(safety, "4-media/c2/new.jpg").exists())
+        // Receipts come back with the backup, and the ones added since are kept in the safety copy.
+        assertEquals("receipt bytes", File(lib.receiptsDir, "7.jpg").readText())
+        assertFalse(File(lib.receiptsDir, "8.jpg").exists())
+        assertEquals("new receipt", File(safety, "6-receipts/8.jpg").readText())
         assertFalse(File(lib.workDir, "staging").exists())
+    }
+
+    @Test
+    fun restoreFromBackupWithoutReceipts_emptiesLiveFolder_andKeepsReceiptsInSafetyCopy() {
+        // A backup made before the Expenses module has no receipts folder.
+        val older = Library(context, tmp.newFolder("older"))
+        older.fill()
+        older.receiptsDir.deleteRecursively()
+        val dir = tmp.newFolder("older-dest")
+        val olderZip = File(dir, BackupEngine(older.source()).run(DirectoryBackupDestination(dir), now = 1741064767000L).name)
+        assertTrue(zipEntries(olderZip).keys.none { it.startsWith("files/expenses/receipts/") })
+
+        File(lib.receiptsDir, "9.jpg").writeText("live receipt")
+        val result = RestoreApplier(lib.targets()).apply(olderZip, now = 100)
+
+        assertTrue("$result", result is RestoreResult.Success)
+        assertTrue(lib.receiptsDir.walkTopDown().none { it.isFile })
+        val safety = (result as RestoreResult.Success).safetyDir
+        assertEquals("live receipt", File(safety, "6-receipts/9.jpg").readText())
+        assertEquals("receipt bytes", File(safety, "6-receipts/7.jpg").readText())
     }
 
     @Test

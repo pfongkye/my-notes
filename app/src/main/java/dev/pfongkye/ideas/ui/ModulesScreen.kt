@@ -43,8 +43,10 @@ fun ModulesScreen(
     /** Bytes stored by the PDF forms module. */
     pdfBytes: Long = 0,
     onDeleteAllPdf: () -> Unit = {},
+    onDeleteAllExpenses: () -> Unit = {},
 ) {
     var confirmDeleteAll by rememberSaveable { mutableStateOf(false) }
+    var confirmDeleteExpenses by rememberSaveable { mutableStateOf(false) }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -71,9 +73,25 @@ fun ModulesScreen(
                             Text(stringResource(R.string.pdf_delete_all_button))
                         }
                     }
+                    if (module == AppModule.EXPENSES) {
+                        OutlinedButton(onClick = { confirmDeleteExpenses = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.expense_delete_all_button))
+                        }
+                    }
                 }
             }
         }
+    }
+    if (confirmDeleteExpenses) {
+        AlertDialog(
+            onDismissRequest = { confirmDeleteExpenses = false },
+            title = { Text(stringResource(R.string.expense_delete_all_title)) },
+            text = { Text(stringResource(R.string.expense_delete_all_body)) },
+            confirmButton = {
+                TextButton(onClick = { confirmDeleteExpenses = false; onDeleteAllExpenses() }) { Text(stringResource(R.string.action_delete)) }
+            },
+            dismissButton = { TextButton(onClick = { confirmDeleteExpenses = false }) { Text(stringResource(R.string.action_cancel)) } },
+        )
     }
     if (confirmDeleteAll) {
         AlertDialog(

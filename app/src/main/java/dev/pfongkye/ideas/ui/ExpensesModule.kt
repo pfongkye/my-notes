@@ -1,0 +1,53 @@
+package dev.pfongkye.ideas.ui
+
+import android.Manifest
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.pfongkye.ideas.data.ExpenseEntity
+
+/** The expenses module: the month overview, or the budgets screen. */
+@Composable
+fun ExpensesModule(viewModel: ExpensesViewModel) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    var budgetsOpen by rememberSaveable { mutableStateOf(false) }
+    // Alerts come as notifications. Ask for the permission once, the in-app banner works without it.
+    var askedForNotifications by rememberSaveable { mutableStateOf(false) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val save: (ExpenseEntity) -> Unit = { expense ->
+        if (!state.notificationsGranted && !askedForNotifications && state.budgets.isNotEmpty()) {
+            askedForNotifications = true
+            permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        viewModel.save(expense)
+    }
+    if (budgetsOpen) {
+        BackHandler { budgetsOpen = false }
+        BudgetsScreen(
+            state = state,
+            onSetBudget = viewModel::setBudget,
+            onSetCurrency = viewModel::setCurrency,
+            onBack = { budgetsOpen = false },
+        )
+    } else {
+        ExpensesHome(
+            state = state,
+            onPreviousMonth = viewModel::previousMonth,
+            onNextMonth = viewModel::nextMonth,
+            onSave = save,
+            onDelete = viewModel::delete,
+            onUndoDelete = viewModel::undoDelete,
+            onFinalizeDelete = viewModel::finalizeDelete,
+            viewModel = viewModel,
+            onBuyAgain = viewModel::buyAgain,
+            onDismissAlert = viewModel::dismissAlert,
+            onOpenBudgets = { budgetsOpen = true },
+        )
+    }
+}
