@@ -298,23 +298,25 @@ class RestoreTest {
         val oldZip = File(dir, made.name)
         assertEquals(2, made.manifest.schemaVersion)
 
-        // Restore into a fresh app folder whose app version is 3.
+        // Restore into a fresh app folder whose schema is the current one.
         val fresh = Library(context, tmp.newFolder("fresh"))
         val result = RestoreApplier(fresh.targets()).apply(oldZip)
         assertTrue("$result", result is RestoreResult.Success)
         assertEquals(2, DatabaseSnapshot.userVersion(fresh.dbFile))
 
-        val db = Room.databaseBuilder(context, IdeasDatabase::class.java, fresh.dbFile.path).allowMainThreadQueries().build()
+        val db = Room.databaseBuilder(context, IdeasDatabase::class.java, fresh.dbFile.path).addMigrations(*IdeasDatabase.MIGRATIONS).allowMainThreadQueries().build()
         try {
             assertEquals("DONE", db.captureDao().getCapture("c1")?.status?.name)
             val card = db.cardDao().observeCards().first().single()
             assertEquals("card1", card.card.id)
             assertEquals("hello idea", db.cardDao().getExtraction("c1", dev.pfongkye.ideas.data.ExtractionKind.TRANSCRIPT)?.text)
             assertEquals(1, db.captureDao().listMedia("c1").size)
+            // The migration indexed the restored card for search.
+            assertEquals(listOf("card1"), dev.pfongkye.ideas.data.SearchRepository(db, db.searchDao()).search("hello").map { it.cardId })
         } finally {
             db.close()
         }
-        assertEquals(3, DatabaseSnapshot.userVersion(fresh.dbFile))
+        assertEquals(IdeasDatabase.VERSION, DatabaseSnapshot.userVersion(fresh.dbFile))
     }
 
     @Test

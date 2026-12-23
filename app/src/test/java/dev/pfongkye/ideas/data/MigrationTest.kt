@@ -67,7 +67,7 @@ class MigrationTest {
         val file = context.getDatabasePath("migration-test-v2.db").apply { parentFile!!.mkdirs() }
         createV2Database(file)
 
-        val db = Room.databaseBuilder(context, IdeasDatabase::class.java, file.path).allowMainThreadQueries().build()
+        val db = Room.databaseBuilder(context, IdeasDatabase::class.java, file.path).addMigrations(*IdeasDatabase.MIGRATIONS).allowMainThreadQueries().build()
         try {
             val sqlite = db.openHelper.writableDatabase
             sqlite.query("SELECT type, status FROM capture WHERE id = 'c1'").use {
@@ -121,11 +121,47 @@ class MigrationTest {
     }
 
     @Test
+    fun migrate3To4_createsTheSearchIndex_andFillsItForExistingCards() = runBlocking {
+        val file = context.getDatabasePath("migration-test-v3.db").apply { parentFile!!.mkdirs() }
+        createDatabase(file, 3) {
+            it.execSQL("INSERT INTO capture (id, type, createdAt, updatedAt, status, error) VALUES ('c1', 'VOICE', 1, 2, 'DONE', NULL)")
+            it.execSQL("INSERT INTO media (id, captureId, kind, relativePath, durationMs, sizeBytes, createdAt, updatedAt) VALUES ('m1', 'c1', 'AUDIO', 'a.m4a', 1000, 10, 1, 2)")
+            it.execSQL("INSERT INTO extraction (id, captureId, mediaId, kind, text, provider, model, language, createdAt) VALUES ('e1', 'c1', 'm1', 'TRANSCRIPT', 'la synchronisation', 'GEMINI', 'm', 'en', 3)")
+            it.execSQL("INSERT INTO extraction (id, captureId, mediaId, kind, text, provider, model, language, createdAt) VALUES ('e2', 'c1', 'm1', 'OCR_PREVIOUS', 'ancienne lecture', 'GEMINI', 'm', 'en', 3)")
+            it.execSQL("INSERT INTO card (id, title, summary, bodyMd, status, createdAt, updatedAt, userEditedFields, promptVersion) VALUES ('card1', 'Réunion à l''école', 'S', '**gras** texte', 'INBOX', 4, 5, '', 'v')")
+            it.execSQL("INSERT INTO card (id, title, summary, bodyMd, status, createdAt, updatedAt, userEditedFields, promptVersion) VALUES ('card2', 'Sans capture', 'S', 'B', 'KEPT', 6, 6, '', 'v')")
+            it.execSQL("INSERT INTO card_capture (cardId, captureId) VALUES ('card1', 'c1')")
+            it.execSQL("INSERT INTO tag (id, name) VALUES (1, 'solaire')")
+            it.execSQL("INSERT INTO card_tag (cardId, tagId) VALUES ('card1', 1)")
+            it.execSQL("INSERT INTO question (id, cardId, text, resolved, position) VALUES ('q1', 'card1', 'Quel coût ?', 0, 0)")
+        }
+        val db = Room.databaseBuilder(context, IdeasDatabase::class.java, file.path)
+            .addMigrations(*IdeasDatabase.MIGRATIONS).allowMainThreadQueries().build()
+        try {
+            val search = SearchRepository(db, db.searchDao())
+            assertEquals(listOf("card1"), search.search("ecole").map { it.cardId })
+            assertEquals(listOf("card1"), search.search("synchro").map { it.cardId })
+            assertEquals(listOf("card1"), search.search("gras").map { it.cardId })
+            assertEquals(listOf("card1"), search.search("solaire").map { it.cardId })
+            assertEquals(listOf("card1"), search.search("cout").map { it.cardId })
+            // A previous reading stays searchable until the new one replaces it.
+            assertEquals(listOf("card1"), search.search("ancienne").map { it.cardId })
+            assertEquals(listOf("card2"), search.search("sans").map { it.cardId })
+            assertTrue(SearchIndexSql.isConsistent(db.openHelper.writableDatabase))
+            assertTrue(SearchIndexSql.matchesCards(db.openHelper.writableDatabase))
+            // The rows that were there are untouched.
+            assertEquals("Réunion à l'école", db.cardDao().getCard("card1")?.title)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun migrate1To2_keepsCapturesAndMedia_andCreatesCardTables() = runBlocking {
         val file = context.getDatabasePath("migration-test.db").apply { parentFile!!.mkdirs() }
         createV1Database(file)
 
-        val db = Room.databaseBuilder(context, IdeasDatabase::class.java, file.path).allowMainThreadQueries().build()
+        val db = Room.databaseBuilder(context, IdeasDatabase::class.java, file.path).addMigrations(*IdeasDatabase.MIGRATIONS).allowMainThreadQueries().build()
         try {
             // Opening runs the migration and Room's schema validation.
             val sqlite = db.openHelper.writableDatabase

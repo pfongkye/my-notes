@@ -62,9 +62,12 @@ M2 status: R4.1 to R4.3 are built. R4.4 (merge and split) is not built. Cards ha
 - R4.4 The user can merge two cards and split one card into two.
 
 ### R5 Search
-- R5.1 Keyword search over titles, bodies, transcripts and image text.
+- R5.1 Keyword search over titles, tags, summaries, bodies, open questions, transcripts, image text and diagram text. Built, device test pending. The search icon on the Notes home opens a field; typing lists cards ranked by where the words match (title and tags first). Case, accents and ligatures do not matter ("oeuvre" finds "œuvre", "ete" finds "été"). Words are matched as prefixes and all must be present; a quoted phrase must match as written; search operators typed by the user are treated as plain text and never cause an error. Each result shows a snippet with the matching words in bold and a "Found in" label. Nothing is stored as search history. Pending captures and PDF form data are not searched. An empty query with a filter lists the cards that match the filter, newest first.
+- R5.1a The search index follows every change to a card without user action: new card, edit of any text field, tags, questions, a re-read of an image or drawing, a re-structuring, deletion of a card or capture.
+- R5.1b The index is rebuilt by a schema migration when an older database is opened or an older backup is restored, and checked at app start; a missing or extra row is repaired without the user noticing.
+- R5.1c Search works offline and needs no provider key.
 - R5.2 Semantic search: a query matches by meaning.
-- R5.3 Results combine both, and can be filtered by tag, status, date and source type.
+- R5.3 Results combine both, and can be filtered by tag, status, date and source type. Built for the keyword part, device test pending: filter chips for status, tags (a card must have all chosen tags), source (voice, photo, PDF, drawing, text, mixed; a drawing is told from a photo), and date (today, 7 days, 30 days, this year, custom range). Filters work with or without a query and "Clear all" resets them. Combining with semantic results (R5.2) is not built.
 - R5.4 "Ask my ideas": a natural-language question is answered from the user's cards, with links to the cards used.
 
 ### R6 Related ideas

@@ -312,3 +312,35 @@ No step is unsupported by any provider. `ProviderSupport` still holds the matrix
 | Best | $0.015 | $0.018 |
 
 A two-minute voice note adds one thirtieth of the hourly speech cost, about $0.004 to $0.012. At 30 cards a month even the best tier costs under $1 for structuring, so the choice is about quality and privacy, not price.
+
+## Keyword search engine: FTS4, FTS5 or Kotlin folding (R5.1)
+
+**Decision.** Room FTS4 with the `unicode61 remove_diacritics=2` tokenizer, plus a small Kotlin fold (`SearchText`) applied to indexed text and to queries.
+
+**Evidence.** A probe on Robolectric's SQLite 3.44.3 showed: `unicode61 remove_diacritics=2` folds accents (été matches ete) and case; the `porter` and `simple` tokenizers do not fold accents; `œ`, `æ` and `ß` are not decomposed by any tokenizer, so they need a Kotlin pre-fold (oe, ae, ss, and o, l, d for ø, ł, đ), done on both sides.
+
+**Why not FTS5.** Room generates and validates FTS4 tables natively (`@Fts4`), while FTS5 needs a bundled SQLite and hand-written schema outside Room's checks. FTS5 would add bm25 ranking, but ranking here is done in Kotlin by field so it stays readable. The Android system SQLite on minSdk 34 has FTS5, but Room cannot declare it. **Why not Kotlin folding alone**, scanning all cards in memory: it would load every text on each keystroke, which scales badly toward 5,000 cards, and loses prefix matching by index. Measured with the chosen design: see the index maintenance section below.
+
+**Backup interaction.** The backup snapshot (`VACUUM INTO`) includes `search_index`, so a schema 4 restore brings a ready index. The start check repairs a mismatch. A restore of an older backup goes through migration 3 to 4, which fills the index. Backup code did not change.
+
+## Keyword search index maintenance (R5.1)
+
+**Decision.** The FTS4 table `search_index` is kept in step by Kotlin, not by SQL triggers: `SearchIndexDao.reindexCard(cardId)` rebuilds the whole row of a card from the tables, and every writer of card text, tags, questions or readings (extractions) calls it inside its own transaction. In `CardDao`: `insertDraftAsCard`, `replaceTags`, `replaceQuestions`, `updateCardFields` (covers `refreshFromDraft` and the user's text edit), `deleteCard`, `upsertExtraction`, `deleteExtractionsOfKinds` (covers `replaceImageReading`). In `CaptureDao`: `markMediaReplaced`, `markVisualMediaForReread` and `deleteCapture`. The raw statements behind these (`writeCardFields`, `writeExtraction`, `deleteCardRow`, ...) are `protected`, so no caller can skip the reindex.
+
+**Why not triggers.** The indexed text is Markdown-stripped and folded (œ to oe, accents, case) in Kotlin. SQLite triggers cannot do that, and a trigger on `extraction` would have to repeat the kind filter (OCR_PREVIOUS and DIAGRAM_PREVIOUS are not indexed) and the join to cards. One Kotlin function that rebuilds a row from the tables cannot drift from itself, and is idempotent, so calling it twice is harmless.
+
+**Safety net.** At app start, `SearchRepository.ensureConsistentIndex()` compares the index with the cards (same count, no card missing, no row of a deleted card) and rebuilds on a difference. This is what repairs the index after a restore of a schema 4 backup. A restore of an older backup goes through the hand-written Room migration 3 to 4, which creates the table and fills it. The start check also compares the text (`SearchIndexSql.matchesCards`: it computes the row each card should have, reads the index, writes nothing), so a restored or hand-edited database with stale text is repaired too. The cheap id check (`isConsistent`) runs first.
+
+**Other choices.** Migration 3 to 4 is written by hand, because an auto-migration cannot fill a table. All migrations are in `IdeasDatabase.MIGRATIONS` and every `Room.databaseBuilder` registers them, there is no destructive fallback. PDF module data and pending captures are not indexed. Match locations are found in Kotlin on the folded column texts, not with `matchinfo`, which keeps ranking readable. A drawing is stored as an IMAGE capture and is told from a photo by its `.ink` strokes file at search time (see design.md). Measured on Robolectric (SQLite 3.44.3) with 5,000 cards of about 60 words: rebuilding the index 0.7 s (676 ms), a two-term search 58 to 74 ms, a filtered search 43 ms. The JVM is not a phone: these are indicative, to be re-measured on a device.
+
+## Keyword search review fixes (R5.1)
+
+- **Readings being replaced stay searchable.** `OCR_PREVIOUS` and `DIAGRAM_PREVIOUS` are indexed as image text and diagram. The detail screen shows them until the new reading is saved, and a failed or stopped "Relire" keeps them, so search must find what the screen shows. Saving the new reading deletes them and reindexes.
+- **Snippets in one pass.** `SearchRepository.snippets` reads the original text of all shown hits in a few queries (chunks of 500 ids) instead of four queries per hit.
+- **Re-run trigger.** The search runs again on `SearchDao.observeChanges()`, a count over `search_index` and `card`. It also covers status changes, which touch only `card` but change the status filter. No card relation is loaded any more.
+- **Source filter.** Only the capture types asked for are read (SQL `IN`), and `.ink` files are only looked up for pictures when Photo or Drawing is chosen. A card with no capture counts as Text. A card with several captures matches any source one of them has: it came from all of them.
+- **Tokenizer match.** Kotlin splits words with `SearchText.isTokenChar` (letters, all numbers, private use), like unicode61, so `½`, `x²` and `Ⅳ` are ranked and highlighted. Supplementary-plane characters are not handled (UTF-16 units); the query side would then differ only for rare scripts, and the result is a hit without a snippet, not a wrong one.
+- **Elision.** Dropped only before an apostrophe for the French articles (l, d, j, m, t, s, n, c, qu, jusqu, lorsqu, puisqu, quoiqu), and never inside a quoted phrase. `o'brien` searches `o* brien*`.
+- **Custom date without dates** counts as no date filter.
+- **Tag with no cards left.** Not shown in the picker at zero: the selection is pruned when the list of tags in use changes (`SearchController.retainTags`). A tag with no card cannot match anything, so keeping it selected only produces an empty list the user cannot explain.
+- **Not changed.** The `insertCard`, `insertCardCapture`, `insertTagIgnore` and `insertCardTag` writers stay public: they are used by importers and tests that call `reindexCard` themselves or write rows with no text. The start check now catches a miss. `rebuild` still reads all extraction text into memory (about 0.7 s for 5,000 cards); acceptable for current sizes.

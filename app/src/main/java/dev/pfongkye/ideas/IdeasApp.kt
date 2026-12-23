@@ -49,6 +49,7 @@ import dev.pfongkye.ideas.ai.pipeline.RoomPipelineStore
 import dev.pfongkye.ideas.data.CardRepository
 import dev.pfongkye.ideas.data.CaptureRepository
 import dev.pfongkye.ideas.data.IdeasDatabase
+import dev.pfongkye.ideas.data.SearchRepository
 import dev.pfongkye.ideas.data.Settings
 import dev.pfongkye.ideas.pdf.PdfStore
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -90,7 +91,7 @@ class AppContainer(app: Application) {
     }
 
     private val database: IdeasDatabase =
-        Room.databaseBuilder(app, IdeasDatabase::class.java, "ideas.db").build()
+        Room.databaseBuilder(app, IdeasDatabase::class.java, "ideas.db").addMigrations(*IdeasDatabase.MIGRATIONS).build()
 
     /** Closes Room for a restore. The process restarts afterwards, so the container is never used again. */
     fun closeDatabase() = database.close()
@@ -115,6 +116,7 @@ class AppContainer(app: Application) {
     val scheduler = ProcessingScheduler(app, settings) { id -> database.captureDao().listMedia(id).map { it.kind } }
     val captures = CaptureRepository(app, database.captureDao(), scheduler)
     val cards = CardRepository(database, database.cardDao())
+    val search = SearchRepository(database, database.searchDao(), app.filesDir)
 
     /** PDFs of the forms module. In the no-backup folder like the models: they are never uploaded. */
     val pdfStore = PdfStore(File(app.noBackupFilesDir, "pdf"))
@@ -257,6 +259,14 @@ class IdeasApp : Application() {
             container.modelStore.removeLegacyModels()
             container.captures.failInterruptedRecordings()
             container.captures.enqueuePending()
+        }
+        // After a restore, or any other way the index and the cards could differ, rebuild the search index.
+        appScope.launch {
+            try {
+                container.search.ensureConsistentIndex()
+            } catch (e: Exception) {
+                android.util.Log.w("SearchIndex", "index check failed: ${e.javaClass.simpleName}")
+            }
         }
     }
 }

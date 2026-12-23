@@ -7,7 +7,7 @@ import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 @Dao
-abstract class CaptureDao {
+abstract class CaptureDao : SearchIndexDao() {
 
     @Insert
     abstract suspend fun insertCapture(capture: CaptureEntity)
@@ -32,7 +32,7 @@ abstract class CaptureDao {
 
     /** Forgets what was read from a file, so the next processing run reads it again. */
     @Query("DELETE FROM extraction WHERE mediaId = :mediaId")
-    abstract suspend fun deleteExtractionsForMedia(mediaId: String)
+    protected abstract suspend fun deleteExtractionsForMedia(mediaId: String)
 
     /** The image of a capture changed: its old reading is dropped and the capture waits for processing again. */
     @Transaction
@@ -40,11 +40,12 @@ abstract class CaptureDao {
         updateMediaSize(mediaId, sizeBytes, now)
         deleteExtractionsForMedia(mediaId)
         updateCaptureStatus(captureId, CaptureStatus.QUEUED, null, now)
+        reindexCardsOfCapture(captureId)
     }
 
     /** Renames a kind of extraction of a file. A row already holding the new kind is replaced. */
     @Query("UPDATE OR REPLACE extraction SET kind = :to WHERE mediaId = :mediaId AND kind = :from")
-    abstract suspend fun renameExtractionKind(mediaId: String, from: ExtractionKind, to: ExtractionKind)
+    protected abstract suspend fun renameExtractionKind(mediaId: String, from: ExtractionKind, to: ExtractionKind)
 
     /**
      * Sets the readings (OCR and diagram) of every image, drawing and PDF of a capture aside, as
@@ -60,6 +61,7 @@ abstract class CaptureDao {
             renameExtractionKind(it.id, ExtractionKind.DIAGRAM, ExtractionKind.DIAGRAM_PREVIOUS)
         }
         updateCaptureStatus(captureId, CaptureStatus.QUEUED, null, now)
+        reindexCardsOfCapture(captureId)
         return true
     }
 
@@ -137,8 +139,16 @@ abstract class CaptureDao {
     @Query("SELECT id FROM capture WHERE status IN ('QUEUED', 'PROCESSING')")
     abstract suspend fun pendingCaptureIds(): List<String>
 
+    /** Deletes the capture and, through the cascade, its readings. The cards it fed lose that text from the index. */
+    @Transaction
+    open suspend fun deleteCapture(id: String) {
+        val cardIds = cardIdsOfCapture(id)
+        deleteCaptureRow(id)
+        reindexCards(cardIds)
+    }
+
     @Query("DELETE FROM capture WHERE id = :id")
-    abstract suspend fun deleteCapture(id: String)
+    protected abstract suspend fun deleteCaptureRow(id: String)
 
     @Query(
         "UPDATE capture SET status = :failed, error = :error, updatedAt = :now WHERE status = :recording",

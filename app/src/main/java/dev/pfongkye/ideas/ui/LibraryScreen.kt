@@ -21,6 +21,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -29,6 +31,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -74,15 +77,40 @@ fun LibraryScreen(
     onStop: (CaptureItem) -> Unit = {},
     recoveryNotice: RecoveryOutcome? = null,
     onDismissRecoveryNotice: () -> Unit = {},
+    search: SearchUi? = null,
 ) {
+    // The search icon expands into a field in the top bar: the home screen keeps its title and layout until the user asks for search.
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    val searching = search != null && search.state.active
+    val showSearch = search != null && (searchOpen || searching)
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.app_name)) },
-                actions = { TextButton(onClick = onOpenSettings) { Text(stringResource(R.string.action_settings)) } },
+                title = {
+                    if (showSearch && search != null) SearchField(search.state.query, search.onQuery)
+                    else Text(stringResource(R.string.app_name))
+                },
+                actions = {
+                    if (search != null) {
+                        if (showSearch) {
+                            IconButton(onClick = { search.onClearAll(); searchOpen = false }) {
+                                Icon(SearchIcons.Close, contentDescription = stringResource(R.string.search_close))
+                            }
+                        } else {
+                            IconButton(onClick = { searchOpen = true }) {
+                                Icon(SearchIcons.Search, contentDescription = stringResource(R.string.search_open))
+                            }
+                        }
+                    }
+                    TextButton(onClick = onOpenSettings) { Text(stringResource(R.string.action_settings)) }
+                },
             )
         },
     ) { padding ->
+        if (search != null && showSearch) {
+            SearchContent(search, cards, pending.isNotEmpty(), onOpenCard, Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp))
+            return@Scaffold
+        }
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -182,8 +210,44 @@ private fun ImportCard(attach: AttachActions, onCompose: () -> Unit) {
     }
 }
 
+/**
+ * Filters and results. They replace the whole home list (record, import, ideas, captures), because
+ * results placed under those cards would sit below the first screen.
+ */
 @Composable
-private fun CardRow(card: CardListItem, onClick: () -> Unit) {
+private fun SearchContent(search: SearchUi, cards: List<CardListItem>, hasPending: Boolean, onOpenCard: (String) -> Unit, modifier: Modifier) {
+    val state = search.state
+    val byId = remember(cards) { cards.associateBy { it.id } }
+    val shown = remember(state.results, byId) { state.results.filter { it.hit.cardId in byId } }
+    val list = rememberResultsScroll(search)
+    LazyColumn(modifier = modifier, state = list, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item(key = "filters") { FilterChips(search) }
+        if (state.active) {
+            item(key = "clear") {
+                TextButton(onClick = search.onClearAll) { Text(stringResource(R.string.search_clear_all)) }
+            }
+        }
+        if (state.active && state.loaded) {
+            if (shown.isEmpty()) item(key = "none") { NoResults() }
+            items(shown, key = { "result-${it.hit.cardId}" }) { result ->
+                val card = byId.getValue(result.hit.cardId)
+                CardRow(
+                    card,
+                    onClick = { onOpenCard(card.id) },
+                    snippet = result.snippet?.let { highlighted(it) },
+                    matchedIn = matchedInText(result),
+                )
+            }
+            if (hasPending) {
+                item(key = "pending") { Text(stringResource(R.string.search_pending_hint), style = MaterialTheme.typography.bodySmall) }
+            }
+        }
+        item(key = "end") { Spacer(Modifier.height(12.dp)) }
+    }
+}
+
+@Composable
+private fun CardRow(card: CardListItem, onClick: () -> Unit, snippet: AnnotatedString? = null, matchedIn: String? = null) {
     val context = LocalContext.current
     Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -193,8 +257,13 @@ private fun CardRow(card: CardListItem, onClick: () -> Unit) {
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (card.summary.isNotBlank()) {
+            if (snippet != null) {
+                Text(snippet, style = MaterialTheme.typography.bodyMedium, maxLines = 4, overflow = TextOverflow.Ellipsis)
+            } else if (card.summary.isNotBlank()) {
                 Text(card.summary, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            if (matchedIn != null) {
+                Text(matchedIn, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
             }
             if (card.tags.isNotEmpty()) {
                 Text(

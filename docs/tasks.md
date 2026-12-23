@@ -46,7 +46,8 @@ Legend: [x] built and checked by build and lint. "Device test pending" means it 
 - Known limitation: the composer recorder stops when the app goes to the background (ON_STOP, but not on a configuration change such as rotation, where the recorder in the ViewModel keeps running), keeps what was recorded so far and shows a message. The attach buttons are disabled while recording because the camera and pickers would trigger that stop. It does not use the foreground service.
 
 ## M4 Search
-- [ ] FTS keyword search. (R5.1)
+- [x] FTS keyword search. (R5.1) Device test pending.
+- [x] Search screen with filters by status, tags, source and date. (R5.1) Device test pending.
 - [ ] Embeddings and semantic search, hybrid ranking. (R5.2, R5.3)
 - [ ] Related-idea suggestions, merge and split. (R6, R4.4)
 - [ ] Ask my ideas. (R5.4)
