@@ -4,7 +4,7 @@ import dev.pfongkye.ideas.data.PurchasedItemEntity
 import java.time.LocalDate
 
 /** Why the recogniser gave no text. */
-enum class SpeechFailure { NO_MATCH, NO_PERMISSION, UNAVAILABLE, OTHER }
+enum class SpeechFailure { NO_MATCH, NO_PERMISSION, UNAVAILABLE, NETWORK, LANGUAGE, OTHER }
 
 sealed interface SpeechResult {
     data class Text(val text: String) : SpeechResult
@@ -23,6 +23,9 @@ interface SpeechInput {
     fun start(onResult: (SpeechResult) -> Unit)
 
     fun stop()
+
+    /** Ends the listening and still delivers what was heard so far. Defaults to [stop] for inputs that cannot do it. */
+    fun finish() = stop()
 }
 
 sealed interface ScanResult {
@@ -84,7 +87,11 @@ class ExpenseCapture(
         }
     }
 
+    /** Cancels the listening. Nothing is delivered. */
     fun stopDictation() = speech.stop()
+
+    /** The user is done speaking: the phrase heard so far is delivered through the callback of [dictate]. */
+    fun finishDictation() = speech.finish()
 
     suspend fun scan(): ScanOutcome = when (val result = scanner.scan()) {
         is ScanResult.Code -> itemOf(result.value)?.let { ScanOutcome.Known(result.value, it) } ?: ScanOutcome.Unknown(result.value)

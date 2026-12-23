@@ -46,6 +46,7 @@ import dev.pfongkye.ideas.R
 import dev.pfongkye.ideas.expenses.BarcodeScanner
 import dev.pfongkye.ideas.expenses.ExpenseCapture
 import dev.pfongkye.ideas.expenses.ScanResult
+import dev.pfongkye.ideas.expenses.SpeechErrors
 import dev.pfongkye.ideas.expenses.SpeechFailure
 import dev.pfongkye.ideas.expenses.SpeechInput
 import dev.pfongkye.ideas.expenses.SpeechResult
@@ -60,7 +61,13 @@ import kotlin.coroutines.resume
  * phone, and the default recogniser service otherwise (which may send audio to its provider). It never uses the
  * notes recording service.
  */
-class SystemSpeechInput(private val context: Context, private val languageTag: () -> String? = { null }) : SpeechInput {
+class SystemSpeechInput(
+    private val context: Context,
+    /** The language of the setting, or null for "auto": then the language of the app (not only of the system) is used. */
+    private val languageTag: () -> String? = { null },
+    /** False when the user chose "on-device only": the default recogniser service is then not used as a fallback. */
+    private val allowNetwork: () -> Boolean = { true },
+) : SpeechInput {
     private var recognizer: SpeechRecognizer? = null
 
     override val available: Boolean
@@ -71,10 +78,18 @@ class SystemSpeechInput(private val context: Context, private val languageTag: (
 
     override fun start(onResult: (SpeechResult) -> Unit) {
         stop()
-        val created = when {
-            SpeechRecognizer.isOnDeviceRecognitionAvailable(context) -> SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
-            SpeechRecognizer.isRecognitionAvailable(context) -> SpeechRecognizer.createSpeechRecognizer(context)
-            else -> return onResult(SpeechResult.Failed(SpeechFailure.UNAVAILABLE))
+        val onDeviceFirst = SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+        if (!onDeviceFirst && !SpeechRecognizer.isRecognitionAvailable(context)) {
+            return onResult(SpeechResult.Failed(SpeechFailure.UNAVAILABLE))
+        }
+        listen(onDeviceFirst, onResult)
+    }
+
+    private fun listen(onDevice: Boolean, onResult: (SpeechResult) -> Unit) {
+        val created = try {
+            if (onDevice) SpeechRecognizer.createOnDeviceSpeechRecognizer(context) else SpeechRecognizer.createSpeechRecognizer(context)
+        } catch (e: Exception) {
+            return onResult(SpeechResult.Failed(SpeechFailure.UNAVAILABLE))
         }
         var done = false
         fun finish(result: SpeechResult) {
@@ -99,33 +114,47 @@ class SystemSpeechInput(private val context: Context, private val languageTag: (
                 }
 
                 override fun onError(error: Int) {
-                    finish(
-                        SpeechResult.Failed(
-                            when (error) {
-                                SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> SpeechFailure.NO_MATCH
-                                SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> SpeechFailure.NO_PERMISSION
-                                else -> SpeechFailure.OTHER
-                            },
-                        ),
-                    )
+                    val failure = SpeechErrors.failureOf(error)
+                    // The on-device recogniser often lacks the language pack (French on a phone set to English, for
+                    // example). The default service has it, so try that once, unless the user chose on-device only.
+                    if (onDevice && !done && SpeechErrors.isOnDeviceUnusable(error) && allowNetwork() &&
+                        SpeechRecognizer.isRecognitionAvailable(context)
+                    ) {
+                        done = true
+                        stop()
+                        listen(false, onResult)
+                    } else {
+                        finish(SpeechResult.Failed(failure))
+                    }
                 }
             },
         )
         recognizer = created
-        created.startListening(
-            Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-                .apply { languageTag()?.let { putExtra(RecognizerIntent.EXTRA_LANGUAGE, it) } },
-        )
+        try {
+            created.startListening(
+                Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+                    .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
+                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag() ?: java.util.Locale.getDefault().toLanguageTag()),
+            )
+        } catch (e: Exception) {
+            finish(SpeechResult.Failed(SpeechFailure.OTHER))
+        }
     }
 
+    /** Cancels: nothing is delivered. */
     override fun stop() {
         recognizer?.let {
             it.setRecognitionListener(null)
             it.destroy()
         }
         recognizer = null
+    }
+
+    /** The user is done speaking: the recogniser delivers what it heard to the listener. */
+    override fun finish() {
+        recognizer?.stopListening()
     }
 }
 
@@ -154,10 +183,16 @@ class Dictation(val listening: Boolean, val toggle: () -> Unit)
  * speech screen of the system (RecognizerIntent) when the phone has no recogniser service. [onText] gets the transcript.
  */
 @Composable
-fun rememberDictation(capture: ExpenseCapture?, onText: (String) -> Unit, onFailure: (SpeechFailure) -> Unit): Dictation {
+fun rememberDictation(
+    capture: ExpenseCapture?,
+    onText: (String) -> Unit,
+    onFailure: (SpeechFailure) -> Unit,
+    languageTag: () -> String? = { null },
+): Dictation {
     val context = LocalContext.current
     val text by rememberUpdatedState(onText)
     val failed by rememberUpdatedState(onFailure)
+    val language by rememberUpdatedState(languageTag)
     var listening by remember { mutableStateOf(false) }
     val screen = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val heard = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()
@@ -167,6 +202,7 @@ fun rememberDictation(capture: ExpenseCapture?, onText: (String) -> Unit, onFail
         if (capture == null) return failed(SpeechFailure.UNAVAILABLE)
         if (!capture.canListen) {
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, language() ?: java.util.Locale.getDefault().toLanguageTag())
             try {
                 screen.launch(intent)
             } catch (e: Exception) {
@@ -189,8 +225,8 @@ fun rememberDictation(capture: ExpenseCapture?, onText: (String) -> Unit, onFail
     DisposableEffect(capture) { onDispose { capture?.stopDictation() } }
     return Dictation(listening) {
         if (listening) {
-            capture?.stopDictation()
-            listening = false
+            // Stop means "I have finished speaking": the recogniser still delivers the phrase, through the callback.
+            capture?.finishDictation()
         } else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             begin()
         } else {
@@ -204,6 +240,8 @@ fun speechFailureRes(reason: SpeechFailure): Int = when (reason) {
     SpeechFailure.NO_MATCH -> R.string.expense_voice_no_match
     SpeechFailure.NO_PERMISSION -> R.string.expense_voice_permission
     SpeechFailure.UNAVAILABLE -> R.string.expense_voice_unavailable
+    SpeechFailure.NETWORK -> R.string.expense_voice_network_error
+    SpeechFailure.LANGUAGE -> R.string.expense_voice_language
     SpeechFailure.OTHER -> R.string.expense_voice_failed
 }
 
@@ -246,4 +284,15 @@ fun ReceiptViewer(file: File, onClose: () -> Unit) {
             TextButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd)) { Text(stringResource(R.string.action_close)) }
         }
     }
+}
+
+/** The text for a receipt that could not be read. The form stays as it is and can be filled by hand. */
+fun receiptProblemRes(problem: dev.pfongkye.ideas.expenses.ReceiptProblem): Int = when (problem) {
+    dev.pfongkye.ideas.expenses.ReceiptProblem.NO_KEY -> R.string.expense_receipt_no_key
+    dev.pfongkye.ideas.expenses.ReceiptProblem.BLOCKED -> R.string.expense_receipt_blocked
+    dev.pfongkye.ideas.expenses.ReceiptProblem.NO_MODEL -> R.string.expense_receipt_no_model
+    dev.pfongkye.ideas.expenses.ReceiptProblem.NETWORK -> R.string.expense_receipt_network
+    dev.pfongkye.ideas.expenses.ReceiptProblem.TOO_LARGE -> R.string.expense_receipt_too_large
+    dev.pfongkye.ideas.expenses.ReceiptProblem.UNSUPPORTED -> R.string.expense_receipt_unsupported
+    dev.pfongkye.ideas.expenses.ReceiptProblem.OTHER -> R.string.expense_receipt_unreadable
 }

@@ -147,9 +147,20 @@ class ExpenseCaptureTest {
         assertNotNull(receipts.file(second))
 
         val orphan = receipts.import(ByteArrayInputStream(byteArrayOf(3)), "jpg")
+        // A receipt of an open sheet is young and not saved yet: the default sweep keeps it.
         repo.sweepReceipts()
+        assertNotNull(receipts.file(orphan))
+        repo.sweepReceipts(minAgeMs = 0)
         assertNull(receipts.file(orphan))
         assertNotNull(receipts.file(second))
+    }
+
+    @Test
+    fun finishDictation_asksTheRecogniserToEndAndDeliver() {
+        val speech = FakeSpeech(SpeechResult.Text(""))
+        capture(speech).finishDictation()
+        // The fake keeps the default: finish ends like stop.
+        assertEquals(1, speech.stopped)
     }
 
     @Test

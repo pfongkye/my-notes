@@ -23,6 +23,9 @@ import dev.pfongkye.ideas.expenses.ExpenseNotifier
 import dev.pfongkye.ideas.expenses.ExpenseRepository
 import dev.pfongkye.ideas.expenses.HistoryItem
 import dev.pfongkye.ideas.expenses.MonthRange
+import dev.pfongkye.ideas.expenses.ReceiptAnalyser
+import dev.pfongkye.ideas.expenses.ReceiptOutcome
+import dev.pfongkye.ideas.expenses.ReceiptProblem
 import dev.pfongkye.ideas.expenses.SpeechInput
 import dev.pfongkye.ideas.expenses.categoryLabel
 import dev.pfongkye.ideas.expenses.effectiveBudgets
@@ -163,6 +166,20 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun receiptFile(name: String?): File? = repository.receipts?.file(name)
+
+    private val receiptAnalyser by lazy {
+        val container = (getApplication<Application>() as IdeasApp).container
+        ReceiptAnalyser(reader = container::imageReader, language = { container.settings.speechLanguageTag })
+    }
+
+    /**
+     * Reads the receipt file [name] with the image reader of the providers settings and returns the draft found in it.
+     * Sends the image to a provider only when the settings say so. Nothing is saved.
+     */
+    suspend fun analyseReceipt(name: String?, today: LocalDate, history: List<HistoryItem>, digits: Int): ReceiptOutcome {
+        val file = receiptFile(name) ?: return ReceiptOutcome.Failed(ReceiptProblem.OTHER)
+        return receiptAnalyser.analyse(file, today, history, digits)
+    }
 
     fun capture(speech: SpeechInput, scanner: BarcodeScanner) = ExpenseCapture(speech, scanner, repository::itemByBarcode)
 

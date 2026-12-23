@@ -289,6 +289,9 @@ class AppContainer(app: Application) {
      */
     fun formFiller() = registry.formFiller()
 
+    /** The image reader as the settings say, through the same registry as the capture pipeline (so N4 holds). Used for expense receipts. */
+    fun imageReader() = registry.imageReader()
+
     /** Whether voice filling can start, and if not what the user must choose. Nothing is sent to find out. */
     fun formFillingReadiness(): dev.pfongkye.ideas.ai.FormFillingReadiness = dev.pfongkye.ideas.ai.FormFillingPolicy.readiness(
         config = settings,

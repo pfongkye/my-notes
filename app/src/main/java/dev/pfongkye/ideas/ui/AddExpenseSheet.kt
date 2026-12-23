@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -18,16 +19,23 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import dev.pfongkye.ideas.IdeasApp
+import dev.pfongkye.ideas.expenses.ReceiptOutcome
+import dev.pfongkye.ideas.expenses.ReceiptProblem
 import dev.pfongkye.ideas.expenses.ScanOutcome
 import dev.pfongkye.ideas.expenses.SpeechFailure
 import kotlinx.coroutines.launch
@@ -83,11 +91,19 @@ fun AddExpenseSheet(
     var newCode by rememberSaveable { mutableStateOf(false) }
     var receiptPath by rememberSaveable { mutableStateOf(editing?.receiptPath) }
     var viewingReceipt by rememberSaveable { mutableStateOf(false) }
+    var discarding by rememberSaveable { mutableStateOf(false) }
+    // Not saved: after the activity was recreated the analysis is gone, and the button offers it again.
+    var analysing by remember { mutableStateOf(false) }
+    var receiptNote by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val capture = remember(viewModel) {
         viewModel?.capture(
-            SystemSpeechInput(context) { (context.applicationContext as IdeasApp).container.settings.speechLanguageTag },
+            SystemSpeechInput(
+                context,
+                languageTag = { (context.applicationContext as IdeasApp).container.settings.speechLanguageTag },
+                allowNetwork = { !(context.applicationContext as IdeasApp).container.settings.onDeviceOnly },
+            ),
             GmsBarcodeScannerAdapter(context),
         )
     }
@@ -115,6 +131,7 @@ fun AddExpenseSheet(
             read(heard)
         },
         onFailure = { reason -> showToast(context, voiceMessages.getValue(reason)) },
+        languageTag = { (context.applicationContext as IdeasApp).container.settings.speechLanguageTag },
     )
     val scanFailed = stringResource(R.string.expense_scan_failed)
     fun scan() {
@@ -139,6 +156,45 @@ fun AddExpenseSheet(
         }
     }
     val receiptFailed = stringResource(R.string.expense_receipt_failed)
+    val receiptProblems = ReceiptProblem.entries.associateWith { stringResource(receiptProblemRes(it)) }
+    val receiptRead = stringResource(R.string.expense_receipt_read)
+    val receiptNothing = stringResource(R.string.expense_receipt_nothing)
+
+    /** Reads the receipt and fills the fields the user did not touch (or left empty). Failures leave the form as it is. */
+    fun analyse(name: String) {
+        val vm = viewModel ?: return
+        if (analysing) return
+        analysing = true
+        receiptNote = null
+        scope.launch {
+            val outcome = try {
+                vm.analyseReceipt(name, today, state.history, digits)
+            } finally {
+                analysing = false
+            }
+            when (outcome) {
+                is ReceiptOutcome.Failed -> receiptNote = receiptProblems.getValue(outcome.problem)
+                is ReceiptOutcome.Read -> {
+                    val draft = outcome.draft
+                    var filled = false
+                    if (draft.amountMinor != null && (!amountTouched || amountText.isBlank())) {
+                        amountText = Money.plain(draft.amountMinor, digits); amountTouched = true; understood = true; filled = true
+                    }
+                    if (draft.title != null && (!titleTouched || title.isBlank())) {
+                        title = draft.title; titleTouched = true; filled = true
+                    }
+                    val category = draft.categoryId ?: draft.categoryKey?.let { key -> state.categories.firstOrNull { it.builtin && it.name == key }?.id }
+                    if (category != null && (!categoryTouched || categoryId == null)) {
+                        categoryId = category; categoryTouched = true; filled = true
+                    }
+                    if (draft.date != null && !dateTouched) {
+                        dateDay = draft.date.toEpochDay(); dateTouched = true; filled = true
+                    }
+                    receiptNote = if (filled) receiptRead else receiptNothing
+                }
+            }
+        }
+    }
     val attach = rememberAttachActions { uris ->
         val vm = viewModel ?: return@rememberAttachActions
         scope.launch {
@@ -148,6 +204,7 @@ fun AddExpenseSheet(
             } else {
                 receiptPath?.takeIf { it != editing?.receiptPath }?.let(vm::discardReceipt)
                 receiptPath = name
+                analyse(name)
             }
         }
     }
@@ -157,8 +214,25 @@ fun AddExpenseSheet(
         onDismiss()
     }
 
+    // Data typed or read into the form and not saved. A swipe down, a tap outside or Back then asks first.
+    val dirty = if (editing == null) {
+        line.isNotBlank() || amountText.isNotBlank() || title.isNotBlank() || receiptPath != null || barcode != null || categoryTouched || dateTouched
+    } else {
+        Money.parse(amountText, digits) != editing.amountMinor || title != editing.title || quantityText != editing.quantity.toString() ||
+            categoryId != editing.categoryId || dateDay != editing.dateDay || receiptPath != editing.receiptPath || barcode != editing.barcode
+    }
+    val dirtyNow by rememberUpdatedState(dirty)
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        // A scroll in the form that drags the sheet down must not throw the entry away.
+        confirmValueChange = { target -> target != SheetValue.Hidden || !dirtyNow },
+    )
+    fun requestClose() {
+        if (dirty) discarding = true else close()
+    }
+
     val amount = Money.parse(amountText, digits)
-    ModalBottomSheet(onDismissRequest = ::close) {
+    ModalBottomSheet(onDismissRequest = ::requestClose, sheetState = sheetState) {
         Column(
             Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -173,7 +247,7 @@ fun AddExpenseSheet(
                     onValueChange = { voiced = false; read(it) },
                     label = { Text(stringResource(R.string.expense_line_hint)) },
                     singleLine = true,
-                    isError = !understood,
+                    // A hint, not an error: while the line is typed there is no amount yet.
                     supportingText = { if (!understood) Text(stringResource(R.string.expense_not_understood)) },
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -240,8 +314,18 @@ fun AddExpenseSheet(
                         TextButton(onClick = {
                             receiptPath?.takeIf { it != editing?.receiptPath }?.let(viewModel::discardReceipt)
                             receiptPath = null
+                            receiptNote = null
                         }) { Text(stringResource(R.string.expense_receipt_remove)) }
                     }
+                    if (analysing) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                            Text(stringResource(R.string.expense_receipt_reading), style = MaterialTheme.typography.bodySmall)
+                        }
+                    } else {
+                        OutlinedButton(onClick = { receiptPath?.let(::analyse) }) { Text(stringResource(R.string.expense_receipt_analyse)) }
+                    }
+                    receiptNote?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 } else {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = attach.takePhoto) { Text(stringResource(R.string.expense_receipt_photo)) }
@@ -281,6 +365,15 @@ fun AddExpenseSheet(
                 modifier = Modifier.fillMaxWidth(),
             ) { Text(stringResource(R.string.action_save)) }
         }
+    }
+    if (discarding) {
+        AlertDialog(
+            onDismissRequest = { discarding = false },
+            title = { Text(stringResource(R.string.expense_discard_title)) },
+            text = { Text(stringResource(R.string.expense_discard_message)) },
+            confirmButton = { TextButton(onClick = { discarding = false; close() }) { Text(stringResource(R.string.expense_discard_confirm)) } },
+            dismissButton = { TextButton(onClick = { discarding = false }) { Text(stringResource(R.string.expense_discard_keep)) } },
+        )
     }
     if (viewingReceipt) {
         viewModel?.receiptFile(receiptPath)?.let { ReceiptViewer(it, onClose = { viewingReceipt = false }) }

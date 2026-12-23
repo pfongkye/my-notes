@@ -49,8 +49,12 @@ class ReceiptStore(val dir: File) {
         dir.deleteRecursively()
     }
 
-    /** Deletes every file that no expense refers to (left by a crash, or by an expense deleted without undo). */
-    fun sweep(referenced: Set<String>) {
-        dir.listFiles()?.filter { it.isFile && it.name !in referenced }?.forEach { it.delete() }
+    /**
+     * Deletes every file that no expense refers to (left by a crash, or by an expense deleted without undo). A file
+     * younger than [minAgeMs] is kept: it may belong to a sheet that is still open, for example when the camera app
+     * made Android restart this app and the sheet was restored with its receipt.
+     */
+    fun sweep(referenced: Set<String>, minAgeMs: Long = 0, now: Long = System.currentTimeMillis()) {
+        dir.listFiles()?.filter { it.isFile && it.name !in referenced && now - it.lastModified() >= minAgeMs }?.forEach { it.delete() }
     }
 }

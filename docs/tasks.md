@@ -167,7 +167,9 @@ Built, device test pending: only JVM tests and Robolectric screenshots ran. (R15
 - [x] Receipt images: attach, thumbnail, full screen, delete with the expense, included in backup and restore.
 - [x] Barcode scan with the Google code scanner behind an interface, remembered items, no network lookup.
 - [x] Docs: README, requirements R15, design.
-- [ ] Not built: reading a receipt photo to prefill total, merchant and date (it needs the image reading pipeline, which is tied to notes).
+- [x] Receipt reading (R15.11): `ReceiptAnalyser` with the image reader of the providers settings, `ReceiptTextParser` with tests, automatic after attach plus a button, per-failure messages.
+- [x] Fixes (R15.12, R15.13): Stop delivers the phrase, language and fallback for the speech recogniser, error mapping, discard confirmation and drag protection on the sheet, receipt files younger than 24 hours survive the cleanup.
+- [ ] Device test of the fixes (Galaxy S23, French UI): Speak with the microphone permission granted, refused once and refused for good; Stop after a phrase; French with and without the on-device language pack; a receipt photo read with a Gemini key, with no key, with "on-device only" on and with an on-device image model; the sheet kept after the camera app returns (also with "Don't keep activities" on) and after a swipe down; the date shown on the day of the test.
 - [ ] Device test: camera and photo picker for receipts, the microphone permission and the recogniser (on-device and fallback screen) in English and French, the Google code scanner (first use downloads the module through Play services; EAN-13, QR), the budget notification and the POST_NOTIFICATIONS prompt, the date picker and bottom sheet, backup then restore on another phone with receipts, TalkBack on the charts and the add sheet.
 
 ## Open questions
