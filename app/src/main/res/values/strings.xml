@@ -95,6 +95,10 @@
     <string name="settings_disclosure_image_reading">Cloud image reading sends your images and PDFs to the selected provider.</string>
     <string name="settings_disclosure_stt">Cloud speech-to-text sends the audio of your recording to the selected provider.</string>
     <string name="settings_disclosure_structuring">Cloud structuring sends the transcript text to the selected provider. No audio is sent in this step.</string>
+    <string name="settings_capability_form_filling">Voice filling of forms</string>
+    <string name="settings_disclosure_form_filling">Cloud voice filling sends the transcript of what you said and the labels of the form fields (for example \"Name\" or \"Date of birth\") to the selected provider. The PDF itself, its pages and the values already in it are not sent.</string>
+    <string name="settings_on_device_form_filling_ready">What you say is matched to the form fields on this phone by an installed model. Nothing is sent in this step.</string>
+    <string name="settings_on_device_form_filling_missing">No model is installed, so voice filling of forms cannot run. Install Gemma 4 E2B in AI models, or choose a cloud provider. Nothing is sent to the cloud meanwhile.</string>
     <string name="settings_keys_title">API keys</string>
     <string name="settings_keys_description">Keys are stored encrypted on this device and are never shown again after saving. Create your own key in Google AI Studio (Gemini), the OpenAI platform console or OpenRouter.</string>
     <string name="settings_key_field_label">New key</string>
@@ -529,6 +533,7 @@
     <string name="providers_deny_data_description">OpenRouter then only uses model providers that say they do not store your prompts or train on them. Some models may become unavailable.</string>
     <string name="providers_disclosure_openrouter">With OpenRouter your data goes to OpenRouter and then to the company that runs the model you chose.</string>
     <string name="providers_step_on_device">This step is set to on-device, so no provider is used. Change it in Settings.</string>
+    <string name="providers_form_filling_choice">Choose before first use: install a model in AI models, or switch this step to a cloud provider in Settings. Nothing is sent to the cloud until you choose.</string>
     <string name="providers_not_available">%1$s cannot do this step. Pick another provider.</string>
     <string name="providers_model_current">Model: %1$s</string>
     <string name="providers_choose_model">Choose a model</string>

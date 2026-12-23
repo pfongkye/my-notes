@@ -2,6 +2,7 @@ package dev.pfongkye.ideas.ai
 
 import dev.pfongkye.ideas.ai.ondevice.AudioDecoder
 import dev.pfongkye.ideas.ai.ondevice.PcmAudio
+import dev.pfongkye.ideas.ai.openrouter.OpenRouterFormFiller
 import dev.pfongkye.ideas.ai.openrouter.OpenRouterImageReader
 import dev.pfongkye.ideas.ai.openrouter.OpenRouterSpeechToText
 import dev.pfongkye.ideas.ai.openrouter.OpenRouterStructurer
@@ -237,6 +238,8 @@ class OpenRouterTest {
                     Capability.STRUCTURING -> OpenRouterStructurer(gateway, config, FakePromptLoader(), base(server)).structure(CaptureContent("x", null))
                     Capability.IMAGE_READING -> OpenRouterImageReader(gateway, config, FakePromptLoader(), base(server)).read(image(), "image/png", null)
                     Capability.SPEECH_TO_TEXT -> OpenRouterSpeechToText(gateway, config, ToneDecoder(2), base(server)).transcribe(File("a"), null)
+                    Capability.FORM_FILLING -> OpenRouterFormFiller(gateway, config, FakePromptLoader(), base(server))
+                        .fill("x", listOf(dev.pfongkye.ideas.pdf.voice.FillTarget("p1t1", 0, dev.pfongkye.ideas.pdf.voice.TargetKind.TEXT, "NOM")), null)
                 }
                 fail("expected a refusal")
             } catch (e: AiException) {

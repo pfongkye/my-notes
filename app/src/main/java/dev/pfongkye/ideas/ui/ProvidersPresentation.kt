@@ -23,6 +23,8 @@ data class StepProviderState(
     val supported: Boolean,
     val options: List<PickerOption>,
     val warning: ModelWarning?,
+    /** Voice filling only: no mode was chosen and no on-device model is installed, so the user must install one or pick a provider. */
+    val needsChoice: Boolean = false,
 )
 
 enum class BrowserError { BLOCKED, FAILED }

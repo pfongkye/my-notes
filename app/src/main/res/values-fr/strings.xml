@@ -95,6 +95,10 @@
     <string name="settings_disclosure_image_reading">La lecture d\'images dans le cloud envoie vos images et PDF au fournisseur choisi.</string>
     <string name="settings_disclosure_stt">La transcription vocale dans le cloud envoie l\'audio de votre enregistrement au fournisseur choisi.</string>
     <string name="settings_disclosure_structuring">La structuration dans le cloud envoie le texte de la transcription au fournisseur choisi. Aucun audio n\'est envoyé à cette étape.</string>
+    <string name="settings_capability_form_filling">Remplissage vocal des formulaires</string>
+    <string name="settings_disclosure_form_filling">Le remplissage vocal dans le cloud envoie la transcription de ce que vous avez dit et les libellés des champs du formulaire (par exemple « Nom » ou « Date de naissance ») au fournisseur choisi. Le PDF lui-même, ses pages et les valeurs déjà saisies ne sont pas envoyés.</string>
+    <string name="settings_on_device_form_filling_ready">Ce que vous dites est associé aux champs du formulaire sur ce téléphone par un modèle installé. Rien n\'est envoyé à cette étape.</string>
+    <string name="settings_on_device_form_filling_missing">Aucun modèle n\'est installé, donc le remplissage vocal ne peut pas fonctionner. Installez Gemma 4 E2B dans Modèles d\'IA, ou choisissez un fournisseur cloud. Rien n\'est envoyé au cloud en attendant.</string>
     <string name="settings_keys_title">Clés d\'API</string>
     <string name="settings_keys_description">Les clés sont stockées chiffrées sur cet appareil et ne sont plus jamais affichées après l\'enregistrement. Créez votre propre clé dans Google AI Studio (Gemini), dans la console de la plateforme OpenAI ou sur OpenRouter.</string>
     <string name="settings_key_field_label">Nouvelle clé</string>
@@ -526,6 +530,7 @@
     <string name="providers_deny_data_description">OpenRouter n\'utilise alors que des fournisseurs de modèles qui disent ne pas stocker vos requêtes ni s\'en servir pour s\'entraîner. Certains modèles peuvent devenir indisponibles.</string>
     <string name="providers_disclosure_openrouter">Avec OpenRouter, vos données vont à OpenRouter puis à l\'entreprise qui fait tourner le modèle choisi.</string>
     <string name="providers_step_on_device">Cette étape est réglée sur l\'appareil, donc aucun fournisseur n\'est utilisé. Changez-la dans les réglages.</string>
+    <string name="providers_form_filling_choice">À choisir avant la première utilisation : installez un modèle dans Modèles d\'IA, ou passez cette étape sur un fournisseur cloud dans les réglages. Rien n\'est envoyé au cloud tant que vous n\'avez pas choisi.</string>
     <string name="providers_not_available">%1$s ne peut pas faire cette étape. Choisissez un autre fournisseur.</string>
     <string name="providers_model_current">Modèle : %1$s</string>
     <string name="providers_choose_model">Choisir un modèle</string>

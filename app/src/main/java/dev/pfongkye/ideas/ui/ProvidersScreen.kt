@@ -180,12 +180,14 @@ private fun capabilityTitle(capability: Capability): Int = when (capability) {
     Capability.SPEECH_TO_TEXT -> R.string.settings_capability_stt
     Capability.STRUCTURING -> R.string.settings_capability_structuring
     Capability.IMAGE_READING -> R.string.settings_capability_image_reading
+    Capability.FORM_FILLING -> R.string.settings_capability_form_filling
 }
 
 private fun capabilityDisclosure(capability: Capability): Int = when (capability) {
     Capability.SPEECH_TO_TEXT -> R.string.settings_disclosure_stt
     Capability.STRUCTURING -> R.string.settings_disclosure_structuring
     Capability.IMAGE_READING -> R.string.settings_disclosure_image_reading
+    Capability.FORM_FILLING -> R.string.settings_disclosure_form_filling
 }
 
 private fun warningText(warning: ModelWarning): Int = when (warning) {
@@ -210,6 +212,7 @@ private fun StepCard(step: StepProviderState, onDeviceOnly: Boolean, actions: Pr
             Text(stringResource(capabilityTitle(capability)), style = MaterialTheme.typography.titleSmall)
             if (step.mode == ProcessingMode.ON_DEVICE) {
                 Text(stringResource(R.string.providers_step_on_device), style = MaterialTheme.typography.bodySmall)
+                if (step.needsChoice) Text(stringResource(R.string.providers_form_filling_choice), style = MaterialTheme.typography.bodySmall)
                 return@Column
             }
             Text(stringResource(R.string.settings_provider_label), style = MaterialTheme.typography.labelMedium)

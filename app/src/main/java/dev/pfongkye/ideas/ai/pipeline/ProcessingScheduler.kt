@@ -53,7 +53,7 @@ object ProcessingConstraints {
      * With no media known, every step is assumed so the answer is the cautious one.
      */
     fun requiredCapabilities(kinds: Collection<MediaKind>): Set<Capability> {
-        if (kinds.isEmpty()) return Capability.entries.toSet()
+        if (kinds.isEmpty()) return Capability.captureSteps
         return buildSet {
             add(Capability.STRUCTURING)
             if (MediaKind.AUDIO in kinds) add(Capability.SPEECH_TO_TEXT)

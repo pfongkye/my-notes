@@ -121,6 +121,46 @@
       "provider": "OPENAI",
       "reason": "balanced",
       "checked": "2026-12-22"
+    },
+    {
+      "id": "google/gemini-3.8-flash",
+      "name": "Gemini 3.8 Flash",
+      "step": "FORM_FILLING",
+      "provider": "OPENROUTER",
+      "reason": "balanced",
+      "checked": "2026-12-22"
+    },
+    {
+      "id": "google/gemini-3.1-flash-lite",
+      "name": "Gemini 3.1 Flash Lite",
+      "step": "FORM_FILLING",
+      "provider": "OPENROUTER",
+      "reason": "cheap",
+      "checked": "2026-12-22"
+    },
+    {
+      "id": "anthropic/claude-sonnet-5.5",
+      "name": "Claude Sonnet 5.5",
+      "step": "FORM_FILLING",
+      "provider": "OPENROUTER",
+      "reason": "best",
+      "checked": "2026-12-22"
+    },
+    {
+      "id": "gemini-3.8-flash",
+      "name": "Gemini 3.8 Flash",
+      "step": "FORM_FILLING",
+      "provider": "GEMINI",
+      "reason": "balanced",
+      "checked": "2026-12-22"
+    },
+    {
+      "id": "gpt-5.4-mini",
+      "name": "GPT-5.4 mini",
+      "step": "FORM_FILLING",
+      "provider": "OPENAI",
+      "reason": "balanced",
+      "checked": "2026-12-22"
     }
   ]
 }

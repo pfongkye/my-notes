@@ -61,9 +61,17 @@ class Settings(context: Context) : AiConfig, ModelPrefs, LoadMarker {
         get() = prefs.getBoolean(KEY_OPENROUTER_DENY_DATA, true)
         set(value) = prefs.edit { putBoolean(KEY_OPENROUTER_DENY_DATA, value) }
 
+    /**
+     * The mode of [capability]. A step the user never set is CLOUD, as before, except voice filling of forms: it sends
+     * the transcript and the field labels, so nothing is sent until the user chooses (see [hasChosenMode]). Nothing is
+     * written for a new step, so the other steps keep exactly what they have.
+     */
     override fun mode(capability: Capability): ProcessingMode =
         ProcessingMode.entries.firstOrNull { it.name == prefs.getString(modeKey(capability), null) }
-            ?: ProcessingMode.CLOUD
+            ?: if (capability == Capability.FORM_FILLING) ProcessingMode.ON_DEVICE else ProcessingMode.CLOUD
+
+    /** True once the user picked a mode for [capability], on the settings screen or by restoring a backup. */
+    fun hasChosenMode(capability: Capability): Boolean = prefs.contains(modeKey(capability))
 
     fun setMode(capability: Capability, mode: ProcessingMode) =
         prefs.edit { putString(modeKey(capability), mode.name) }
@@ -130,16 +138,19 @@ class Settings(context: Context) : AiConfig, ModelPrefs, LoadMarker {
             Capability.SPEECH_TO_TEXT -> R.string.ai_default_model_gemini_speech_to_text
             Capability.STRUCTURING -> R.string.ai_default_model_gemini_structuring
             Capability.IMAGE_READING -> R.string.ai_default_model_gemini_image_reading
+            Capability.FORM_FILLING -> R.string.ai_default_model_gemini_form_filling
         }
         Provider.OPENAI -> when (capability) {
             Capability.SPEECH_TO_TEXT -> R.string.ai_default_model_openai_speech_to_text
             Capability.STRUCTURING -> R.string.ai_default_model_openai_structuring
             Capability.IMAGE_READING -> R.string.ai_default_model_openai_image_reading
+            Capability.FORM_FILLING -> R.string.ai_default_model_openai_form_filling
         }
         Provider.OPENROUTER -> when (capability) {
             Capability.SPEECH_TO_TEXT -> R.string.ai_default_model_openrouter_speech_to_text
             Capability.STRUCTURING -> R.string.ai_default_model_openrouter_structuring
             Capability.IMAGE_READING -> R.string.ai_default_model_openrouter_image_reading
+            Capability.FORM_FILLING -> R.string.ai_default_model_openrouter_form_filling
         }
     }
 

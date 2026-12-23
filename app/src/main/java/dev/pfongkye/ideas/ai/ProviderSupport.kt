@@ -38,7 +38,7 @@ object ModelKnowledge {
 
     /** A warning from a catalogue entry (OpenRouter), which is exact, or null when the model fits. */
     fun warning(capability: Capability, model: CloudModel): ModelWarning? = when (capability) {
-        Capability.STRUCTURING ->
+        Capability.STRUCTURING, Capability.FORM_FILLING ->
             if ("text" !in model.inputModalities || "text" !in model.outputModalities) ModelWarning.NOT_A_TEXT_MODEL else null
         Capability.IMAGE_READING ->
             if ("image" !in model.inputModalities) ModelWarning.NO_IMAGE_INPUT else null
@@ -51,7 +51,7 @@ object ModelKnowledge {
         val id = modelId.trim()
         return when (capability) {
             Capability.SPEECH_TO_TEXT -> null
-            Capability.STRUCTURING, Capability.IMAGE_READING ->
+            Capability.STRUCTURING, Capability.IMAGE_READING, Capability.FORM_FILLING ->
                 if (speechOnly.containsMatchIn(id)) ModelWarning.SPEECH_ONLY_MODEL
                 else if (nonText.containsMatchIn(id)) ModelWarning.NOT_A_TEXT_MODEL
                 else null

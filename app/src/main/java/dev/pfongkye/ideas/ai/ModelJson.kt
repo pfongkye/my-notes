@@ -34,15 +34,15 @@ internal object ModelJson {
      * braces of its own) before the object. Of the objects that have a title or a body, the last one wins, because
      * the card comes after any echoed input. Null when there is no such object.
      */
-    fun extractObjectLenient(raw: String): Lenient? {
+    fun extractObjectLenient(raw: String, accept: (JsonObject) -> Boolean = ::hasCardText): Lenient? {
         val text = raw.trim()
-        decode(text)?.let { if (hasCardText(it)) return Lenient(it, false) }
+        decode(text)?.let { if (accept(it)) return Lenient(it, false) }
         var best: Lenient? = null
         var from = text.indexOf('{')
         while (from >= 0) {
             val repaired = repair(text, from)
             val obj = repaired?.let { decode(it.json) }
-            if (obj != null && hasCardText(obj)) {
+            if (obj != null && accept(obj)) {
                 best = Lenient(obj, repaired.truncated)
                 from = text.indexOf('{', repaired.end)
             } else {

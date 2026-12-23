@@ -69,6 +69,8 @@ private class ScriptedProviders(
         override suspend fun structureRetry(input: CaptureContent) = structure()
     }
 
+    override fun formFiller(): dev.pfongkye.ideas.ai.FormFiller = error("not used")
+
     override fun imageReader() = object : ImageReader {
         override suspend fun read(file: File, mimeType: String, lang: String?) = ImageContent("text", null, "p", "m")
     }
