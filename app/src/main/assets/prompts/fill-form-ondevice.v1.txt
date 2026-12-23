@@ -3,7 +3,7 @@ Fill in a form from what a person said. Reply with one JSON object and nothing e
 FIELDS, one per line: id | kind | label (a choice also lists options: a; b; c):
 {{targets}}
 
-Rules:
+{{people}}Rules:
 - Only fields the person talked about. Leave the others out. If nothing fits, reply {"fills":[]}.
 - Use only words from the TRANSCRIPT. Never invent or guess.
 - "quote": the exact words from the TRANSCRIPT.
