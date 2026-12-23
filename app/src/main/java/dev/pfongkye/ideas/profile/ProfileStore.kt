@@ -37,6 +37,19 @@ class ProfileStore(private val dir: File, private val crypto: ProfileCrypto) {
     @Synchronized
     fun loadBackup(): ProfileLoad = read(backup)
 
+    /** True when the `.bak` copy exists and can be read. */
+    @Synchronized
+    fun hasReadableBackup(): Boolean = read(backup) is ProfileLoad.Loaded
+
+    /** Puts the readable `.bak` copy in place of the current file. The unreadable file is kept as `.unreadable`. False when there is nothing to restore. */
+    @Synchronized
+    fun restoreBackup(): Boolean {
+        if (read(backup) !is ProfileLoad.Loaded) return false
+        if (file.exists()) file.copyTo(File(dir, "$FILE_NAME.unreadable"), overwrite = true)
+        backup.copyTo(file, overwrite = true)
+        return true
+    }
+
     /** Replaces the profile. Writes a temporary file first, so a crash leaves the previous file intact. */
     @Synchronized
     fun save(profile: Profile) {
@@ -44,18 +57,20 @@ class ProfileStore(private val dir: File, private val crypto: ProfileCrypto) {
         val plain = JSON.encodeToString(Envelope.serializer(), Envelope(CURRENT_VERSION, profile)).toByteArray(Charsets.UTF_8)
         val tmp = File(dir, "$FILE_NAME.tmp")
         tmp.writeBytes(crypto.encrypt(plain))
-        if (file.exists()) file.copyTo(backup, overwrite = true)
+        // Only a copy that can be read replaces the previous safety copy: an unreadable file must not erase the good one.
+        if (file.exists() && read(file) is ProfileLoad.Loaded) file.copyTo(backup, overwrite = true)
         if (!tmp.renameTo(file)) {
             tmp.copyTo(file, overwrite = true)
             tmp.delete()
         }
     }
 
-    /** Deletes the profile and its copy. */
+    /** Deletes the profile and its copies. */
     @Synchronized
     fun deleteAll() {
         file.delete()
         backup.delete()
+        File(dir, "$FILE_NAME.unreadable").delete()
         File(dir, "$FILE_NAME.tmp").delete()
     }
 

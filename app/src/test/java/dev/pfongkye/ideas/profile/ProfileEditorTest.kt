@@ -239,4 +239,52 @@ class ProfileEditorTest {
         assertFalse(e.ui().toString().contains("SecretVille"))
         assertFalse(e.ui().toString().contains("Camille"))
     }
+
+    @Test
+    fun withNoScreenLockLeftTheLockCanBeTurnedOffAndTheDetailsOpen() = runTest {
+        store.save(Profile(listOf(Person("p", PersonType.ME, "Camille"))))
+        setting.enabled = true
+        val e = editor()
+        val gone = Auth(AuthResult.UNAVAILABLE)
+        e.open(gone)
+        assertEquals(ProfilePhase.LOCK_UNAVAILABLE, e.ui().phase)
+        e.turnOffLockAndOpen(gone)
+        assertFalse(setting.enabled)
+        assertEquals(ProfilePhase.READY, e.ui().phase)
+        assertEquals("Camille", e.ui().profile.people.single().displayName)
+    }
+
+    @Test
+    fun withNoScreenLockLeftDeleteAllIsPossible() = runTest {
+        store.save(Profile(listOf(Person("p", PersonType.ME, "Camille"))))
+        setting.enabled = true
+        val e = editor()
+        e.open(Auth(AuthResult.UNAVAILABLE))
+        e.deleteAll()
+        assertEquals(ProfileLoad.Empty, store.load())
+        assertEquals(ProfilePhase.LOCK_UNAVAILABLE, e.ui().phase)
+    }
+
+    @Test
+    fun anUnreadableFileOffersTheSafetyCopyAndRestoringOpensIt() = runTest {
+        store.save(Profile(listOf(Person("p", PersonType.ME, "Camille"))))
+        store.save(Profile(listOf(Person("p", PersonType.ME, "Camille"), Person("q", PersonType.CHILD, "Léa"))))
+        File(tmp.root, "profile/profile.enc").writeText("garbage")
+        val e = ready()
+        assertEquals(ProfilePhase.UNREADABLE, e.ui().phase)
+        assertTrue(e.ui().backupAvailable)
+        e.restoreBackup()
+        assertEquals(ProfilePhase.READY, e.ui().phase)
+        assertEquals(listOf("Camille"), e.ui().profile.people.map { it.displayName })
+    }
+
+    @Test
+    fun noSafetyCopyMeansNothingToRestore() = runTest {
+        File(tmp.root, "profile").mkdirs()
+        File(tmp.root, "profile/profile.enc").writeText("garbage")
+        val e = ready()
+        assertFalse(e.ui().backupAvailable)
+        e.restoreBackup()
+        assertEquals(ProfilePhase.UNREADABLE, e.ui().phase)
+    }
 }

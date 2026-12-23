@@ -19,6 +19,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -138,7 +139,7 @@ class ProfileFillFlowTest {
     }
 
     @Test
-    fun speakingCompletesAndASpokenValueOnlyReplacesWhenChosen() = runTest {
+    fun speakingCompletesAndASpokenValueWinsOverASavedOne() = runTest {
         val filler = Filler().apply { answer = { listOf(RawFill("p1t3", "Test", "test"), RawFill("p1t1", "Alicia", "alicia")) } }
         val r = rig(filler, texts = listOf("l'école c'est Test, Alicia"))
         r.flow.beginProfile()
@@ -152,21 +153,22 @@ class ProfileFillFlowTest {
         runCurrent()
         val items = r.review().review.items
         assertEquals(listOf("p1t1", "p1t2", "p1t3"), items.map { it.id })
-        // Saved value stays, with the spoken one next to it.
-        assertEquals("Alice", items[0].value)
-        assertEquals("Alicia", items[0].other!!.value)
+        // The spoken value is proposed, with the saved one next to it.
+        assertEquals("Alicia", items[0].value)
+        assertNull(items[0].source)
+        assertEquals("Alice", items[0].other!!.value)
         assertEquals("Test", items[2].value)
         assertNull(items[2].source)
         r.flow.review(ReviewAction.UseOther("p1t1"))
         val swapped = r.review().review.items[0]
-        assertEquals("Alicia", swapped.value)
-        assertNull(swapped.source)
-        assertEquals("Alice", swapped.other!!.value)
+        assertEquals("Alice", swapped.value)
+        assertNotNull(swapped.source)
+        assertEquals("Alicia", swapped.other!!.value)
         r.flow.review(ReviewAction.UseOther("p1t1"))
-        assertEquals("Alice", r.review().review.items[0].value)
+        assertEquals("Alicia", r.review().review.items[0].value)
         r.flow.applyReview()
         runCurrent()
-        assertEquals(listOf("Alice", "Bruno", "Test"), r.applied.single().map { it.value })
+        assertEquals(listOf("Alicia", "Bruno", "Test"), r.applied.single().map { it.value })
     }
 
     @Test

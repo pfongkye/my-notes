@@ -128,4 +128,28 @@ class ProfileStoreTest {
         assertTrue(FieldSection.entries.all { fields.inSection(it).isNotEmpty() })
         assertEquals(fields.fields.size, fields.fields.map { it.key }.toSet().size)
     }
+
+    @Test
+    fun anUnreadableCurrentFileNeverReplacesTheGoodSafetyCopy() {
+        val s = store()
+        s.save(sample)
+        s.save(sample.copy(people = sample.people.take(1)))
+        File(tmp.root, "profile/profile.enc").writeText("garbage")
+        s.save(sample.copy(people = emptyList()))
+        assertEquals(ProfileLoad.Loaded(sample), s.loadBackup())
+    }
+
+    @Test
+    fun restoreBackupPutsTheCopyInPlaceAndKeepsTheUnreadableFile() {
+        val s = store()
+        s.save(sample)
+        s.save(sample.copy(people = sample.people.take(1)))
+        File(tmp.root, "profile/profile.enc").writeText("garbage")
+        assertTrue(s.hasReadableBackup())
+        assertTrue(s.restoreBackup())
+        assertEquals(ProfileLoad.Loaded(sample), s.load())
+        assertEquals("garbage", File(tmp.root, "profile/profile.enc.unreadable").readText())
+        s.deleteAll()
+        assertFalse(File(tmp.root, "profile/profile.enc.unreadable").exists())
+    }
 }

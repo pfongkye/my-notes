@@ -65,7 +65,7 @@ class ProfileMatch(val proposals: List<ProfileProposal>, val unmatched: List<Fil
 class ProfileMatcher(private val catalogue: StandardFields, private val english: Boolean = false) {
     private enum class Who { CHILD, COVERING, PARENT, PARENT_1, PARENT_2, ADULT, NONE }
 
-    private class Candidate(val target: FillTarget, val field: StandardField, val score: Double, var who: Who, val section: Int, var index: Int = 0)
+    private class Candidate(val target: FillTarget, val field: StandardField, val score: Double, var who: Who, val section: Int, var index: Int = 0, val gendered: Boolean = false)
 
     fun match(targets: List<FillTarget>, headings: List<SectionHeading>, profile: Profile, choice: ProfileChoice): ProfileMatch {
         val ordered = headings.sortedWith(compareBy({ it.page }, { it.top }))
@@ -90,7 +90,7 @@ class ProfileMatcher(private val catalogue: StandardFields, private val english:
             val best = best(parsed.tokens)
             if (best == null) { unmatched += t; continue }
             val who = parsed.who.takeIf { it != Who.NONE } ?: sectionWho
-            candidates += Candidate(t, best.first, best.second, who, section)
+            candidates += Candidate(t, best.first, best.second, who, section, gendered = parsed.gendered && who == Who.PARENT)
         }
 
         // Adults: the n-th time a field comes in the same block, in reading order, is the n-th adult.
@@ -123,7 +123,8 @@ class ProfileMatcher(private val catalogue: StandardFields, private val english:
     private fun propose(c: Candidate, person: Person): ProfileProposal? {
         val raw = person.fields[c.field.key]?.takeIf { it.isNotBlank() } ?: return null
         val formatted = format(c.field.kind, raw)
-        val weak = c.score < STRONG
+        // "Père" / "mère" are read by order of the adults, not by who is the father: always "À vérifier".
+        val weak = c.score < STRONG || c.gendered
         val source = ProfileSource(nameOf(person), label(c.field))
         if (c.target.kind == TargetKind.CHOICE) {
             val index = c.target.options.indexOfFirst { normalize(it.label) == normalize(formatted) }
@@ -230,7 +231,7 @@ class ProfileMatcher(private val catalogue: StandardFields, private val english:
 
     // ---- the label ----
 
-    private class Parsed(val tokens: Set<String>, val who: Who)
+    private class Parsed(val tokens: Set<String>, val who: Who, val gendered: Boolean = false)
 
     private fun parseLabel(text: String): Parsed {
         var s = normalize(text)
@@ -240,7 +241,7 @@ class ProfileMatcher(private val catalogue: StandardFields, private val english:
             if (who == Who.NONE) who = w
             s = s.removeRange(m.range).trim()
         }
-        return Parsed(tokensOf(s), who)
+        return Parsed(tokensOf(s), who, GENDERED.containsMatchIn(normalize(text)))
     }
 
     private fun best(tokens: Set<String>): Pair<StandardField, Double>? {
@@ -301,6 +302,8 @@ class ProfileMatcher(private val catalogue: StandardFields, private val english:
         const val WEAK = 0.6
 
         private const val ROW = 6
+
+        private val GENDERED = Regex("""\b(pere|mere|father|mother)\b""")
 
         /** Fields that are about the child when the form says nothing else and a child was chosen. */
         private val CHILD_FIELDS = setOf(

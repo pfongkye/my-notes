@@ -851,8 +851,10 @@
     <string name="profile_locked_title">Your details are locked</string>
     <string name="profile_locked_body">Use the code or fingerprint of the phone to open them.</string>
     <string name="profile_unlock">Unlock</string>
-    <string name="profile_lock_gone_body">The lock is on, but this phone has no screen lock any more. Set one in the phone settings to open your details.</string>
-    <string name="profile_unreadable">Your details cannot be read: the file is damaged or comes from a newer version of the app. Nothing was changed. You can delete everything and start again.</string>
+    <string name="profile_lock_gone_body">The lock is on, but this phone has no screen lock any more. Turn the lock off to open your details, or set a screen lock in the phone settings.</string>
+    <string name="profile_restore_backup">Restore the previous copy</string>
+    <string name="profile_lock_turn_off">Turn the lock off</string>
+    <string name="profile_unreadable">Your details cannot be read: the file is damaged or comes from a newer version of the app. Nothing was changed. You can restore the previous copy when there is one, or delete everything and start again.</string>
     <string name="profile_auth_title">My details</string>
     <string name="profile_auth_subtitle">Confirm that it is you</string>
     <string name="profile_warn_phone">To check: 10 digits, or +33 and 9 digits</string>

@@ -79,6 +79,8 @@ class ProfileActions(
     val onRemoveCustom: (id: String, index: Int) -> Unit = { _, _ -> },
     val onCopyFrom: (to: String, from: String, keys: Set<String>) -> Unit = { _, _, _ -> },
     val onDeleteAll: () -> Unit = {},
+    val onRestoreBackup: () -> Unit = {},
+    val onTurnOffLock: () -> Unit = {},
     val onToggleLock: (Boolean) -> Unit = {},
 )
 
@@ -135,8 +137,8 @@ fun ProfileScreen(ui: ProfileUi, fields: StandardFields, actions: ProfileActions
             when (ui.phase) {
                 ProfilePhase.LOADING -> Unit
                 ProfilePhase.LOCKED -> Message(R.string.profile_locked_title, R.string.profile_locked_body, R.string.profile_unlock, actions.onUnlock)
-                ProfilePhase.LOCK_UNAVAILABLE -> Message(R.string.profile_locked_title, R.string.profile_lock_gone_body, null, {})
-                ProfilePhase.UNREADABLE -> Unreadable(actions)
+                ProfilePhase.LOCK_UNAVAILABLE -> LockGone(actions)
+                ProfilePhase.UNREADABLE -> Unreadable(ui, actions)
                 ProfilePhase.READY -> if (person == null) PeopleList(ui, actions) else PersonEditor(person, ui, fields, actions)
             }
         }
@@ -153,10 +155,25 @@ private fun Message(title: Int, body: Int, button: Int?, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Unreadable(actions: ProfileActions) {
+private fun LockGone(actions: ProfileActions) {
+    var confirm by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(stringResource(R.string.profile_locked_title), style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.profile_lock_gone_body), style = MaterialTheme.typography.bodyLarge)
+        Button(onClick = actions.onTurnOffLock, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.profile_lock_turn_off)) }
+        OutlinedButton(onClick = { confirm = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.profile_delete_all)) }
+    }
+    if (confirm) DeleteAllDialog(onConfirm = { confirm = false; actions.onDeleteAll() }, onDismiss = { confirm = false })
+}
+
+@Composable
+private fun Unreadable(ui: ProfileUi, actions: ProfileActions) {
     var confirm by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.profile_unreadable), style = MaterialTheme.typography.bodyLarge)
+        if (ui.backupAvailable) {
+            Button(onClick = actions.onRestoreBackup, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.profile_restore_backup)) }
+        }
         OutlinedButton(onClick = { confirm = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.profile_delete_all)) }
     }
     if (confirm) DeleteAllDialog(onConfirm = { confirm = false; actions.onDeleteAll() }, onDismiss = { confirm = false })

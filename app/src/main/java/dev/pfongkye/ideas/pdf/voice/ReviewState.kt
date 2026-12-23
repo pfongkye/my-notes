@@ -73,12 +73,20 @@ data class ReviewState(val items: List<ReviewItem>) {
 
     companion object {
         /**
-         * Saved-detail proposals ([saved]) and spoken ones together. A target proposed by both keeps the saved value, with the
-         * spoken one as the competing proposal: the spoken value replaces it only when the user chooses it in the review.
+         * Saved-detail proposals ([saved]) and spoken ones together. A target proposed by both takes the spoken value, which the
+         * user said on purpose (a correction), with the saved one as the competing proposal ([ReviewAction.UseOther]). A spoken
+         * value flagged "À vérifier" does not replace a saved one: it would start skipped and leave the field empty.
          */
         fun merge(saved: List<ReviewItem>, spoken: List<ReviewItem>): ReviewState {
             val byTarget = spoken.associateBy { it.id }
-            val kept = saved.map { s -> byTarget[s.id]?.let { s.copy(other = it) } ?: s }
+            val kept = saved.map { s ->
+                val said = byTarget[s.id]
+                when {
+                    said == null -> s
+                    said.flagged -> s.copy(other = said)
+                    else -> said.copy(other = s)
+                }
+            }
             val savedIds = saved.map { it.id }.toSet()
             return ReviewState(kept + spoken.filter { it.id !in savedIds })
         }

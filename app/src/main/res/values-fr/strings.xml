@@ -852,8 +852,10 @@
     <string name="profile_locked_title">Vos informations sont verrouillées</string>
     <string name="profile_locked_body">Utilisez le code ou l\'empreinte du téléphone pour les ouvrir.</string>
     <string name="profile_unlock">Déverrouiller</string>
-    <string name="profile_lock_gone_body">Le verrouillage est activé, mais ce téléphone n\'a plus de verrouillage d\'écran. Réglez-en un dans les réglages du téléphone pour ouvrir vos informations.</string>
-    <string name="profile_unreadable">Vos informations ne peuvent pas être lues : le fichier est abîmé ou vient d\'une version plus récente de l\'application. Rien n\'a été modifié. Vous pouvez tout supprimer et recommencer.</string>
+    <string name="profile_lock_gone_body">Le verrouillage est activé, mais ce téléphone n\'a plus de verrouillage d\'écran. Désactivez le verrouillage pour ouvrir vos informations, ou réglez un verrouillage d\'écran dans les réglages du téléphone.</string>
+    <string name="profile_restore_backup">Restaurer la copie précédente</string>
+    <string name="profile_lock_turn_off">Désactiver le verrouillage</string>
+    <string name="profile_unreadable">Vos informations ne peuvent pas être lues : le fichier est abîmé ou vient d\'une version plus récente de l\'application. Rien n\'a été modifié. Vous pouvez restaurer la copie précédente si elle existe, ou tout supprimer et recommencer.</string>
     <string name="profile_auth_title">Mes informations</string>
     <string name="profile_auth_subtitle">Confirmez que c\'est bien vous</string>
     <string name="profile_warn_phone">À vérifier : 10 chiffres, ou +33 et 9 chiffres</string>

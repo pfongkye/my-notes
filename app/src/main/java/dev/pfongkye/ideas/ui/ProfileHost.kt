@@ -62,6 +62,8 @@ fun ProfileHost(onClose: () -> Unit, vm: ProfileViewModel = viewModel()) {
             onRemoveCustom = vm::removeCustom,
             onCopyFrom = vm::copyFrom,
             onDeleteAll = vm::deleteAll,
+            onRestoreBackup = vm::restoreBackup,
+            onTurnOffLock = { vm.turnOffLock(auth) },
             onToggleLock = { vm.setLock(it, auth) },
         ),
     )

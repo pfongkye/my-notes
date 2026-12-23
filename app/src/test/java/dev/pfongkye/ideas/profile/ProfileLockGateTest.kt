@@ -92,4 +92,13 @@ class ProfileLockGateTest {
         assertEquals(AuthResult.OK, g.setEnabled(false, FakeAuth()))
         assertFalse(setting.enabled)
     }
+
+    @Test
+    fun theLockCanBeTurnedOffWhenThePhoneLostItsScreenLock() = runTest {
+        val setting = MemorySetting(true)
+        val g = gate(setting)
+        assertEquals(AuthResult.OK, g.setEnabled(false, FakeAuth(present = false)))
+        assertFalse(setting.enabled)
+        assertTrue(g.isOpen())
+    }
 }

@@ -28,16 +28,16 @@ class ReviewStateProfileTest {
     }
 
     @Test
-    fun mergeKeepsTheSavedValueAndOffersTheSpokenOne() {
+    fun mergeTakesTheSpokenValueAndOffersTheSavedOne() {
         val spoken = ReviewItem(t1, "Alicia", null, "alicia", flagged = false, accepted = true)
         val other = ReviewItem(textTarget("p1t3", "Nom"), "Lambert", null, "lambert", flagged = false, accepted = true)
         val merged = ReviewState.merge(listOf(saved, weak), listOf(spoken, other))
         assertEquals(listOf("p1t1", "p1t2", "p1t3"), merged.items.map { it.id })
-        assertEquals("Alice", merged.items[0].value)
-        assertEquals("Alicia", merged.items[0].other!!.value)
+        assertEquals("Alicia", merged.items[0].value)
+        assertEquals("Alice", merged.items[0].other!!.value)
         assertNull(merged.items[1].other)
         assertEquals("Lambert", merged.items[2].value)
-        assertEquals(listOf("Alice", "Lambert"), merged.accepted.map { it.value })
+        assertEquals(listOf("Alicia", "Lambert"), merged.accepted.map { it.value })
     }
 
     @Test
@@ -45,10 +45,22 @@ class ReviewStateProfileTest {
         val spoken = ReviewItem(t1, "Alicia", null, "alicia", flagged = false, accepted = true)
         val merged = ReviewState.merge(listOf(saved), listOf(spoken))
         val once = merged.reduce(ReviewAction.UseOther("p1t1"))
-        assertEquals("Alicia", once.items.single().value)
-        assertEquals("Alice", once.items.single().other!!.value)
-        assertEquals("Alice", once.reduce(ReviewAction.UseOther("p1t1")).items.single().value)
+        assertEquals("Alice", once.items.single().value)
+        assertEquals("Alicia", once.items.single().other!!.value)
+        assertEquals("Alicia", once.reduce(ReviewAction.UseOther("p1t1")).items.single().value)
         // Nothing to swap with: unchanged.
         assertEquals(listOf(saved), ReviewState(listOf(saved)).reduce(ReviewAction.UseOther("p1t1")).items)
+    }
+
+    @Test
+    fun aSpokenValueWinsOverASavedOneAndAFlaggedSpokenOneDoesNot() {
+        val spoken = ReviewItem(t1, "Alicia", null, "alicia", flagged = false, accepted = true)
+        val won = ReviewState.merge(listOf(saved), listOf(spoken)).items.single()
+        assertEquals("Alicia", won.value)
+        assertEquals("Alice", won.other!!.value)
+        val doubtful = spoken.copy(flagged = true, accepted = false)
+        val kept = ReviewState.merge(listOf(saved), listOf(doubtful)).items.single()
+        assertEquals("Alice", kept.value)
+        assertEquals("Alicia", kept.other!!.value)
     }
 }

@@ -22,15 +22,22 @@ interface ProfileLockSetting {
     var enabled: Boolean
 }
 
-class PrefsProfileLockSetting(context: Context) : ProfileLockSetting {
+/**
+ * Until the user chooses, the lock is on when the phone has a screen lock ([defaultOn]) and off otherwise. The choice, once
+ * made, is stored and kept. A phone whose screen lock is removed before any choice falls back to off.
+ */
+class PrefsProfileLockSetting(context: Context, private val defaultOn: () -> Boolean = { deviceIsSecure(context) }) : ProfileLockSetting {
     private val prefs = context.applicationContext.getSharedPreferences("profile_lock", Context.MODE_PRIVATE)
 
     override var enabled: Boolean
-        get() = prefs.getBoolean(KEY, false)
+        get() = if (prefs.contains(KEY)) prefs.getBoolean(KEY, false) else defaultOn()
         set(value) = prefs.edit { putBoolean(KEY, value) }
 
     private companion object {
         const val KEY = "enabled"
+
+        fun deviceIsSecure(context: Context): Boolean =
+            (context.applicationContext.getSystemService(Context.KEYGUARD_SERVICE) as? android.app.KeyguardManager)?.isDeviceSecure == true
     }
 }
 
@@ -68,12 +75,18 @@ class ProfileLockGate(
     }
 
     /**
-     * Switches the lock on or off. Both ask the user first, so a person who finds the phone unlocked cannot remove the lock,
-     * and a phone with no screen lock cannot be locked out of its own details.
+     * Switches the lock on or off. Both ask the user first, so a person who finds the phone unlocked cannot remove the lock.
+     * A phone with no screen lock cannot ask: turning the lock on is refused, turning it off is allowed (nobody can be asked,
+     * and the lock would otherwise lock the user out of their own details after the phone code was removed).
      */
     suspend fun setEnabled(on: Boolean, auth: ProfileAuthenticator): AuthResult {
         if (on == setting.enabled) return AuthResult.OK
-        if (!auth.available()) return AuthResult.UNAVAILABLE
+        if (!auth.available()) {
+            if (on) return AuthResult.UNAVAILABLE
+            setting.enabled = false
+            unlockedAt = null
+            return AuthResult.OK
+        }
         if (!isOpen()) {
             val result = auth.authenticate()
             if (result != AuthResult.OK) return result

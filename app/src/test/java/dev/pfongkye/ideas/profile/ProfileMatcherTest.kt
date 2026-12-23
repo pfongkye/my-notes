@@ -329,4 +329,13 @@ class ProfileMatcherTest {
         assertTrue(m.proposals.isEmpty())
         assertEquals(form.size, m.unmatched.size)
     }
+
+    @Test
+    fun fatherAndMotherLabelsAreAssignedByOrderSoTheyAreFlagged() {
+        val father = one("Nom du père :")!!
+        assertEquals("alice", father.personId)
+        assertTrue(father.weak)
+        assertTrue(one("Nom de la mère :")!!.weak)
+        assertFalse(one("NOM :")!!.weak)
+    }
 }

@@ -49,6 +49,11 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
     fun copyFrom(toId: String, fromId: String, keys: Set<String>) = editor.copyFrom(toId, fromId, keys)
     fun check(key: String, typed: String) = editor.check(key, typed)
     fun deleteAll() = editor.deleteAll()
+    fun restoreBackup() = editor.restoreBackup()
+
+    fun turnOffLock(auth: ProfileAuthenticator) {
+        viewModelScope.launch { editor.turnOffLockAndOpen(auth) }
+    }
     fun flush() = editor.flush()
 
     fun setLock(on: Boolean, auth: ProfileAuthenticator) {

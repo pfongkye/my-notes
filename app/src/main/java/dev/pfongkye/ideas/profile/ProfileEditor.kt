@@ -32,6 +32,8 @@ data class ProfileUi(
     val reason: ProfileLoad.Reason? = null,
     /** The last change of the lock setting was refused (no screen lock on the phone). */
     val lockUnavailable: Boolean = false,
+    /** In UNREADABLE: the safety copy can be read, so "Restore the previous copy" is offered. */
+    val backupAvailable: Boolean = false,
 ) {
     val openPerson: Person? get() = openPersonId?.let { profile.person(it) }
 
@@ -70,8 +72,10 @@ class ProfileEditor(
     private fun load() {
         when (val loaded = store.load()) {
             ProfileLoad.Empty -> update { it.copy(phase = ProfilePhase.READY, profile = Profile.EMPTY, dirty = false, reason = null) }
-            is ProfileLoad.Loaded -> update { it.copy(phase = ProfilePhase.READY, profile = loaded.profile, dirty = false, reason = null) }
-            is ProfileLoad.Unreadable -> update { it.copy(phase = ProfilePhase.UNREADABLE, profile = Profile.EMPTY, reason = loaded.reason) }
+            is ProfileLoad.Loaded -> update { it.copy(phase = ProfilePhase.READY, profile = loaded.profile, dirty = false, reason = null, backupAvailable = false) }
+            is ProfileLoad.Unreadable -> update {
+                it.copy(phase = ProfilePhase.UNREADABLE, profile = Profile.EMPTY, reason = loaded.reason, backupAvailable = store.hasReadableBackup())
+            }
         }
     }
 
@@ -187,7 +191,21 @@ class ProfileEditor(
     /** "Supprimer toutes mes informations": the file, its copy and the screen state. The lock setting stays. */
     fun deleteAll() {
         store.deleteAll()
-        update { it.copy(phase = ProfilePhase.READY, profile = Profile.EMPTY, openPersonId = null, dirty = false, reason = null) }
+        // With the lock stuck (no screen lock any more) the user stays on that screen and turns the lock off from there.
+        val phase = if (_state.value.phase == ProfilePhase.LOCK_UNAVAILABLE) ProfilePhase.LOCK_UNAVAILABLE else ProfilePhase.READY
+        update { it.copy(phase = phase, backupAvailable = false, profile = Profile.EMPTY, openPersonId = null, dirty = false, reason = null) }
+    }
+
+    /** "Restaurer la copie précédente": the readable `.bak` replaces the unreadable file, then the profile opens. */
+    fun restoreBackup() {
+        if (_state.value.phase != ProfilePhase.UNREADABLE) return
+        if (store.restoreBackup()) load()
+    }
+
+    /** From the screen shown when the phone lost its screen lock: switches the lock off, then opens the details. */
+    suspend fun turnOffLockAndOpen(auth: ProfileAuthenticator) {
+        gate.setEnabled(false, auth)
+        open(auth)
     }
 
     /** Turns the lock on or off. Asks the user first (see [ProfileLockGate.setEnabled]). */
