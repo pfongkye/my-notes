@@ -637,7 +637,7 @@
     <string name="vf_choose_install">Install a model</string>
     <string name="vf_choose_provider">Choose a provider</string>
     <string name="vf_disclosure_title">Send to %1$s?</string>
-    <string name="vf_disclosure_body">To fill the form, the text of what you say (personal data) and the names of the form fields are sent to %1$s. The pages and the recordings stay on this phone. This notice is shown once.</string>
+    <string name="vf_disclosure_body">To fill the form, the text of what you say (personal data) and the names of the form fields are sent to %1$s. The pages stay on this phone. Your voice is turned into text by the speech step chosen in Settings, on this phone or by its cloud provider. This notice is shown once.</string>
     <string name="vf_disclosure_continue">Continue</string>
     <string name="vf_preparing">Reading the form…</string>
     <string name="vf_scanned_title">Dictation only</string>
@@ -663,7 +663,7 @@
     <string name="vf_review_edit_title">Edit: %1$s</string>
     <string name="vf_review_apply">Apply (%1$d)</string>
     <string name="vf_review_apply_all">Apply all</string>
-    <string name="vf_review_all_note">Apply all also applies the values marked to check.</string>
+    <string name="vf_review_all_note">Apply all leaves out the values marked to check, unless you accepted them.</string>
     <string name="vf_done_title">Form filled</string>
     <plurals name="vf_done_applied">
         <item quantity="one">%1$d value filled in.</item>
@@ -680,6 +680,7 @@
         <item quantity="other">%1$d values are tight. Check they do not cover other text.</item>
     </plurals>
     <string name="vf_done_move_hint">Texts and ticks can be moved and edited like the others. Save a copy when you are done.</string>
+    <string name="vf_done_fields_hint">Undo all does not take back the values written in form fields. Edit those fields by hand.</string>
     <string name="vf_done_undo">Undo all</string>
     <string name="vf_err_blocked">Voice filling is set to a cloud provider, but on-device only is on. Nothing was sent.</string>
     <string name="vf_err_key">No API key is set for voice filling. Add one in the providers screen. Nothing was sent.</string>

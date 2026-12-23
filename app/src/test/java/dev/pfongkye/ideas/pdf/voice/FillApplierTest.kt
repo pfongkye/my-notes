@@ -174,7 +174,7 @@ class FillApplierTest {
         val overlay = OverlayEditor()
         val report = applier(engine, overlay).apply(listOf(item(target, "Martin")), listOf(target))
         assertEquals(listOf(Triple(0, 1, FormChange.SetText("Martin") as FormChange)), engine.applied)
-        assertEquals(ApplyReport(applied = 1), report)
+        assertEquals(ApplyReport(applied = 1, fieldEdits = 1), report)
         assertFalse("no flat item and no undo step for a form edit", overlay.canUndo.value)
     }
 
@@ -200,6 +200,7 @@ class FillApplierTest {
         val report = applier(engine, OverlayEditor()).apply(listOf(item(group, "Garçon", 0)), listOf(group))
         assertEquals(listOf(Triple(0, 3, FormChange.Toggle as FormChange)), engine.applied)
         assertEquals(1, report.applied)
+        assertEquals(1, report.fieldEdits)
         engine.applied.clear()
         applier(engine, OverlayEditor()).apply(listOf(item(group, "Fille", 1)), listOf(group))
         assertTrue("already checked: nothing toggled", engine.applied.isEmpty())

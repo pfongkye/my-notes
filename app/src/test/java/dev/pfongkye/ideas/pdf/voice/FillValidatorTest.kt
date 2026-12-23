@@ -155,9 +155,16 @@ class FillValidatorTest {
     fun anOptionNotSaidIsDroppedUnlessTheQuoteIsThere() {
         val said = "c'est un petit gars"
         assertEquals(emptyList<FillValidator.Fill>(), validate(fill("p1t4", "GARÇON"), said = said).fills)
-        val checked = validate(fill("p1t4", "GARÇON", "un petit gars"), said = said)
+        val checked = validate(fill("p1t5", "MARITIME", "marin"), said = "il est marin")
         assertEquals(Status.NEEDS_CHECK, checked.fills.single().status)
-        assertEquals(0, checked.fills.single().option)
+        assertEquals(1, checked.fills.single().option)
+    }
+
+    @Test
+    fun aQuoteUnrelatedToTheOptionDoesNotKeepAChoice() {
+        val r = validate(fill("p1t4", "GARÇON", "un petit gars"), said = "c'est un petit gars")
+        assertEquals(emptyList<FillValidator.Fill>(), r.fills)
+        assertEquals(Reason.NOT_IN_TRANSCRIPT, r.rejected.single().reason)
     }
 
     @Test

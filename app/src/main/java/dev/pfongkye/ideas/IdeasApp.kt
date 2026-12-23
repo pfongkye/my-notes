@@ -232,12 +232,12 @@ class AppContainer(app: Application) {
     /**
      * A dictation for the PDF editor: records with the microphone and transcribes with the speech step as set in
      * Settings, through the same registry as the capture pipeline (so N4 holds). The temporary audio goes to the cache
-     * folder, which no backup reads.
+     * folder [folder], which no backup reads. Each runner has its own folder, as each sweeps its files when it starts.
      */
-    fun newDictationRunner(scope: kotlinx.coroutines.CoroutineScope, recorder: VoiceRecorder): DictationRunner = DictationRunner(
+    fun newDictationRunner(scope: kotlinx.coroutines.CoroutineScope, recorder: VoiceRecorder, folder: String = "dictation"): DictationRunner = DictationRunner(
         recorder = VoiceDictationRecorder(recorder),
         speech = registry::speechToText,
-        tempDir = File(cacheRoot, "dictation"),
+        tempDir = File(cacheRoot, folder),
         language = { settings.speechLanguageTag },
         scope = scope,
     )

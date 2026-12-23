@@ -634,7 +634,7 @@
     <string name="vf_choose_install">Installer un modèle</string>
     <string name="vf_choose_provider">Choisir un fournisseur</string>
     <string name="vf_disclosure_title">Envoyer à %1$s ?</string>
-    <string name="vf_disclosure_body">Pour remplir le formulaire, le texte de ce que vous dites (des données personnelles) et les noms des champs du formulaire sont envoyés à %1$s. Les pages et les enregistrements restent sur ce téléphone. Cet avis n\'apparaît qu\'une fois.</string>
+    <string name="vf_disclosure_body">Pour remplir le formulaire, le texte de ce que vous dites (des données personnelles) et les noms des champs du formulaire sont envoyés à %1$s. Les pages restent sur ce téléphone. Votre voix est transcrite par l\'étape de reconnaissance vocale choisie dans les réglages, sur ce téléphone ou par son fournisseur cloud. Cet avis n\'apparaît qu\'une fois.</string>
     <string name="vf_disclosure_continue">Continuer</string>
     <string name="vf_preparing">Lecture du formulaire…</string>
     <string name="vf_scanned_title">Dictée seulement</string>
@@ -660,7 +660,7 @@
     <string name="vf_review_edit_title">Modifier : %1$s</string>
     <string name="vf_review_apply">Appliquer (%1$d)</string>
     <string name="vf_review_apply_all">Tout appliquer</string>
-    <string name="vf_review_all_note">Tout appliquer applique aussi les valeurs à vérifier.</string>
+    <string name="vf_review_all_note">Tout appliquer laisse de côté les valeurs à vérifier, sauf si vous les avez acceptées.</string>
     <string name="vf_done_title">Formulaire rempli</string>
     <plurals name="vf_done_applied">
         <item quantity="one">%1$d valeur remplie.</item>
@@ -680,6 +680,7 @@
         <item quantity="other">%1$d valeurs sont serrées. Vérifiez qu\'elles ne couvrent pas d\'autre texte.</item>
     </plurals>
     <string name="vf_done_move_hint">Les textes et les coches se déplacent et se modifient comme les autres. Enregistrez une copie à la fin.</string>
+    <string name="vf_done_fields_hint">« Tout annuler » ne retire pas les valeurs écrites dans les champs du formulaire. Modifiez ces champs à la main.</string>
     <string name="vf_done_undo">Tout annuler</string>
     <string name="vf_err_blocked">Remplir en parlant est réglé sur un fournisseur dans le cloud, mais « sur l\'appareil uniquement » est activé. Rien n\'a été envoyé.</string>
     <string name="vf_err_key">Aucune clé API n\'est définie pour remplir en parlant. Ajoutez-en une dans l\'écran des fournisseurs. Rien n\'a été envoyé.</string>

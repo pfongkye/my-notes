@@ -46,6 +46,7 @@ import dev.pfongkye.ideas.capture.RecorderState
 import dev.pfongkye.ideas.capture.VoiceRecorder
 import dev.pfongkye.ideas.pdf.voice.ApplyReport
 import dev.pfongkye.ideas.pdf.voice.DictationPlacement
+import dev.pfongkye.ideas.ai.Provider
 import dev.pfongkye.ideas.pdf.voice.DisclosureStore
 import dev.pfongkye.ideas.pdf.voice.FillApplier
 import dev.pfongkye.ideas.pdf.voice.FillTarget
@@ -200,11 +201,11 @@ class PdfEditorViewModel(
      */
     val voiceFill = VoiceFillFlow(
         scope = viewModelScope,
-        dictation = container.newDictationRunner(viewModelScope, VoiceRecorder(application)),
+        dictation = container.newDictationRunner(viewModelScope, VoiceRecorder(application), folder = "dictation-voicefill"),
         readiness = container::formFillingReadiness,
         disclosure = object : DisclosureStore {
-            override fun seen() = prefs.getBoolean(KEY_VOICE_NOTICE_SEEN, false)
-            override fun markSeen() = prefs.edit().putBoolean(KEY_VOICE_NOTICE_SEEN, true).apply()
+            override fun seen(provider: Provider) = prefs.getBoolean(KEY_VOICE_NOTICE_SEEN + "_" + provider.name, false)
+            override fun markSeen(provider: Provider) = prefs.edit().putBoolean(KEY_VOICE_NOTICE_SEEN + "_" + provider.name, true).apply()
         },
         extract = { withContext(Dispatchers.IO) { TargetExtractor.extract(checkNotNull(session).engine) } },
         filler = container::formFiller,
@@ -235,7 +236,7 @@ class PdfEditorViewModel(
         toggleTool(PdfTool.DICTATE)
     }
 
-    /** One undo takes away every text and tick that the voice filling put on the page. */
+    /** One undo takes away every text and tick that the voice filling put on the page. Edits of form fields are not undone: the result sheet says so. */
     fun voiceFillUndo() {
         undo()
         voiceFill.dismiss()

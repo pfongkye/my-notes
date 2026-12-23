@@ -117,6 +117,17 @@ class DictationRunnerTest {
     }
 
     @Test
+    fun aRunnerWithItsOwnFolderLeavesTheAudioOfAnotherAlone() = runTest {
+        val (first, firstDir) = runner(FakeRecorder(), FakeSpeech("x"))
+        val otherDir = File(tmp.root, "dictation-voicefill").apply { mkdirs() }
+        val inFlight = File(otherDir, "dictation-busy.m4a").apply { writeText("audio") }
+        first.start()
+        assertTrue("another folder is not swept", inFlight.exists())
+        first.cancel()
+        assertTrue(firstDir.leftovers().isEmpty())
+    }
+
+    @Test
     fun timerAndLevelAreReportedWhileRecording() = runTest {
         val recorder = FakeRecorder().apply { level = 0.8f }
         val (runner, _) = runner(recorder, FakeSpeech("x"))

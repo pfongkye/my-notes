@@ -25,7 +25,7 @@ sealed interface ReviewAction {
     /** The user changed the value. For a choice, [option] is the index of the picked option. An edited item is accepted and no longer flagged. */
     data class Edit(val id: String, val value: String, val option: Int? = null) : ReviewAction
 
-    /** "Tout appliquer": every item, flagged ones included, is accepted. */
+    /** "Tout appliquer": every unflagged item is accepted. A flagged item stays as the user left it: only a tap or an edit accepts it. */
     data object AcceptAll : ReviewAction
 }
 
@@ -43,7 +43,7 @@ data class ReviewState(val items: List<ReviewItem>) {
     fun reduce(action: ReviewAction): ReviewState = when (action) {
         is ReviewAction.Toggle -> update(action.id) { it.copy(accepted = !it.accepted) }
         is ReviewAction.Edit -> update(action.id) { edit(it, action) }
-        ReviewAction.AcceptAll -> copy(items = items.map { it.copy(accepted = true) })
+        ReviewAction.AcceptAll -> copy(items = items.map { it.copy(accepted = it.accepted || !it.flagged) })
     }
 
     private fun edit(item: ReviewItem, action: ReviewAction.Edit): ReviewItem {

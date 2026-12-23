@@ -178,6 +178,7 @@ private fun ResultBody(report: ApplyReport) {
     if (report.refused > 0) Text(pluralStringResource(R.plurals.vf_done_refused, report.refused, report.refused), color = MaterialTheme.colorScheme.error)
     if (report.tight > 0) Text(pluralStringResource(R.plurals.vf_done_tight, report.tight, report.tight))
     if (report.overlayItems > 0) Text(stringResource(R.string.vf_done_move_hint), style = MaterialTheme.typography.bodySmall)
+    if (report.fieldEdits > 0) Text(stringResource(R.string.vf_done_fields_hint), style = MaterialTheme.typography.bodySmall)
 }
 
 /** A dialog that wraps its text, scrolls when it is taller than the window (font scale 1.3, landscape) and keeps its buttons in view. */

@@ -2,6 +2,7 @@ package dev.pfongkye.ideas.pdf.voice
 
 import dev.pfongkye.ideas.ai.FormFiller
 import dev.pfongkye.ideas.ai.RawFill
+import dev.pfongkye.ideas.ai.Provider
 import dev.pfongkye.ideas.ai.SpeechToText
 import dev.pfongkye.ideas.ai.Transcript
 import java.io.File
@@ -45,11 +46,22 @@ class VfFiller(
     }
 }
 
-class VfDisclosure(var seen: Boolean = false) : DisclosureStore {
+class VfDisclosure(seen: Boolean = false, initial: Set<Provider> = emptySet()) : DisclosureStore {
+    val providers = initial.toMutableSet()
     var marked = 0
-    override fun seen() = seen
-    override fun markSeen() {
-        seen = true
+    var seen: Boolean
+        get() = providers.isNotEmpty()
+        set(value) {
+            if (value) providers += Provider.entries else providers.clear()
+        }
+
+    init {
+        if (seen) this.seen = true
+    }
+
+    override fun seen(provider: Provider) = provider in providers
+    override fun markSeen(provider: Provider) {
+        providers += provider
         marked++
     }
 }

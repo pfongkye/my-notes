@@ -69,8 +69,15 @@ class ReviewStateTest {
     }
 
     @Test
-    fun acceptAllTurnsEverythingOn() {
-        assertEquals(3, review.reduce(ReviewAction.AcceptAll).acceptedCount)
+    fun acceptAllLeavesFlaggedValuesOff() {
+        val all = review.reduce(ReviewAction.AcceptAll)
+        assertEquals(listOf(true, true, false), all.items.map { it.accepted })
+    }
+
+    @Test
+    fun acceptAllKeepsAFlaggedValueTheUserAccepted() {
+        val all = review.reduce(ReviewAction.Toggle("p2t1")).reduce(ReviewAction.AcceptAll)
+        assertEquals(3, all.acceptedCount)
     }
 
     @Test

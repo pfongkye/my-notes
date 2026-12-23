@@ -86,8 +86,8 @@ sealed interface VoiceFillState {
 
 /** Remembers that the user saw the first-run notice for sending text to a cloud provider. */
 interface DisclosureStore {
-    fun seen(): Boolean
-    fun markSeen()
+    fun seen(provider: Provider): Boolean
+    fun markSeen(provider: Provider)
 }
 
 /**
@@ -142,7 +142,7 @@ class VoiceFillFlow(
         when (val ready = readiness()) {
             FormFillingReadiness.ReadyOnDevice -> prepare()
             is FormFillingReadiness.ReadyCloud ->
-                if (disclosure.seen()) prepare() else _state.value = VoiceFillState.Disclosure(ready.provider)
+                if (disclosure.seen(ready.provider)) prepare() else _state.value = VoiceFillState.Disclosure(ready.provider)
             FormFillingReadiness.NeedsChoice -> _state.value = VoiceFillState.Choose(FillPrompt.NeedsChoice)
             FormFillingReadiness.ModelMissing -> _state.value = VoiceFillState.Choose(FillPrompt.ModelMissing)
             FormFillingReadiness.PrivacyBlocked -> _state.value = VoiceFillState.Choose(FillPrompt.PrivacyBlocked)
@@ -151,8 +151,8 @@ class VoiceFillFlow(
     }
 
     fun acceptDisclosure() {
-        if (_state.value !is VoiceFillState.Disclosure) return
-        disclosure.markSeen()
+        val shown = _state.value as? VoiceFillState.Disclosure ?: return
+        disclosure.markSeen(shown.provider)
         prepare()
     }
 

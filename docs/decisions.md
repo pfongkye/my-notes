@@ -381,7 +381,7 @@ A two-minute voice note adds one thirtieth of the hourly speech cost, about $0.0
 
 **What leaves the phone, per mode.**
 - Everything on the device (speech-to-text and form filling On-device): nothing.
-- Speech-to-text in the cloud: the recording of the statement goes to that provider, as for any voice note. This is the speech step's own mode.
+- Speech-to-text in the cloud: the recording of the statement goes to that provider, as for any voice note. This is the speech step's own mode, which still defaults to the cloud as for captures; reusing that capture-time choice was kept, so the form filling notice says the voice is transcribed by the speech step chosen in Settings, on the phone or by its provider, and does not claim the recordings stay on the phone.
 - Form filling in the cloud: the transcript and, per target, an id, the kind, the label and the option labels. Not the PDF, the page, rectangles or current values. A disclosure names the provider the first time.
 - "Privacy: on-device only" on, or a missing key: nothing, the request is refused before any I/O and the flow says so.
 The step is on-device until the user chooses otherwise, and a model that is not installed leads to a choice prompt, not to a cloud call.

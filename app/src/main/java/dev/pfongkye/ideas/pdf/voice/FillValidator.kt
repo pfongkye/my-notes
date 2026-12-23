@@ -90,8 +90,14 @@ object FillValidator {
         if (index < 0) return Verdict.Rejected(Reason.NOT_AN_OPTION)
         val label = target.options[index].label
         if (evidence.mentionsOption(label)) return Verdict.Accepted(label, quote, Status.OK, index)
-        if (quote.isNotEmpty() && fold(quote).length >= 3) return Verdict.Accepted(label, quote, Status.NEEDS_CHECK, index)
+        if (quote.isNotEmpty() && quoteRelates(quote, label)) return Verdict.Accepted(label, quote, Status.NEEDS_CHECK, index)
         return Verdict.Rejected(Reason.NOT_IN_TRANSCRIPT)
+    }
+
+    /** The quote shares a word, or the first four letters of a word, with the option label: it can be what the option was taken from. */
+    private fun quoteRelates(quote: String, label: String): Boolean {
+        val said = words(quote)
+        return words(label).any { p -> said.any { w -> w == p || (p.length >= 4 && w.length >= 4 && w.take(4) == p.take(4)) } }
     }
 
     /** What the user said, in the forms a value may be compared with. */

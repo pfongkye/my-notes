@@ -145,6 +145,18 @@ class VoiceFillSheetsTest {
     }
 
     @Test
+    fun fieldEditsAreSaidToStayAfterUndo() {
+        show(VoiceFillState.Done(ApplyReport(applied = 2, overlayItems = 1, fieldEdits = 1)))
+        compose.onNodeWithText("Undo all does not take back the values written in form fields. Edit those fields by hand.").assertIsDisplayed()
+    }
+
+    @Test
+    fun noFieldHintWithoutFieldEdits() {
+        show(VoiceFillState.Done(ApplyReport(applied = 2, overlayItems = 2)))
+        compose.onNodeWithText("Undo all does not take back the values written in form fields. Edit those fields by hand.").assertDoesNotExist()
+    }
+
+    @Test
     fun everyFailureHasAMessage() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         for (failure in FillFailure.entries) {

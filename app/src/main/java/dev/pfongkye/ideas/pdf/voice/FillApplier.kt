@@ -105,7 +105,7 @@ object FillGeometry {
  *   selectable, draggable and editable like any other item. A tick whose box was not found (or only guessed) is not placed
  *   and is named in the report. A text with no writing area is listed in the report, not placed.
  *
- * All the items go in with one [OverlayEditor.addAll], so one undo takes them all away and one redo brings them back.
+ * All the items go in with one [OverlayEditor.addAll], so one undo takes them all away and one redo brings them back. AcroForm values are not in that step: they go through the session, and the report counts them in [ApplyReport.fieldEdits].
  * Nothing here logs or keeps a value: the report is for the result sheet.
  */
 class FillApplier(
@@ -124,6 +124,7 @@ class FillApplier(
         var applied = 0
         var refused = 0
         var tight = 0
+        var fieldEdits = 0
         val cache = mutableMapOf<Int, List<FormField>>()
         suspend fun fieldAt(page: Int, index: Int?): FormField? =
             if (index == null) null else cache.getOrPut(page) { fields(page) }.firstOrNull { it.index == index }
@@ -136,7 +137,7 @@ class FillApplier(
                     val limit = field?.maxLength ?: 0
                     val text = if (limit > 0) item.value.take(limit) else item.value
                     if (limit > 0 && item.value.length > limit) tight++
-                    if (field != null && applyField(field, FormChange.SetText(text))) applied++ else refused++
+                    if (field != null && applyField(field, FormChange.SetText(text))) { applied++; fieldEdits++ } else refused++
                 } else {
                     val others = allTargets.filter { it.page == target.page && it.id != target.id }.mapNotNull { it.labelRect }
                     val at = FillGeometry.placeText(target, item.value, textSize(), pageSize(target.page), others)
@@ -151,7 +152,7 @@ class FillApplier(
                 TargetKind.CHOICE -> {
                     val field = fieldAt(target.page, target.fieldIndex)
                     val index = item.option ?: target.options.indexOfFirst { it.label == item.value }
-                    if (field != null && index >= 0 && applyField(field, FormChange.SetChoice(listOf(index)))) applied++ else refused++
+                    if (field != null && index >= 0 && applyField(field, FormChange.SetChoice(listOf(index)))) { applied++; fieldEdits++ } else refused++
                 }
                 TargetKind.CHECK_GROUP -> {
                     val option = item.option?.let { target.options.getOrNull(it) }
@@ -159,7 +160,7 @@ class FillApplier(
                         refused++
                     } else if (option.fieldIndex != null) {
                         val field = fieldAt(target.page, option.fieldIndex)
-                        if (field == null) refused++ else if (field.checked || applyField(field, FormChange.Toggle)) applied++ else refused++
+                        if (field == null) refused++ else if (field.checked) applied++ else if (applyField(field, FormChange.Toggle)) { applied++; fieldEdits++ } else refused++
                     } else if (option.box != null && target.source != TargetSource.APPROXIMATE) {
                         val at = FillGeometry.placeTick(option.box, pageSize(target.page))
                         created += MarkItem(newId(), target.page, at.x, at.y, at.size, MarkKind.TICK)
@@ -171,6 +172,6 @@ class FillApplier(
             }
         }
         overlay.addAll(created)
-        return ApplyReport(applied, skipped, notPlaced, refused, tight, created.size)
+        return ApplyReport(applied, skipped, notPlaced, refused, tight, created.size, fieldEdits)
     }
 }

@@ -187,6 +187,17 @@ class VoiceFillFlowTest {
     }
 
     @Test
+    fun aNoticeSeenForOneProviderIsDueAgainForAnother() = runTest {
+        val f = fixture(readiness = FormFillingReadiness.ReadyCloud(Provider.OPENROUTER), disclosure = VfDisclosure(initial = setOf(Provider.GEMINI)))
+        f.flow.begin()
+        runCurrent()
+        assertEquals(VoiceFillState.Disclosure(Provider.OPENROUTER), f.state)
+        assertEquals(0, f.extractCalls[0])
+        f.flow.acceptDisclosure()
+        assertEquals(setOf(Provider.GEMINI, Provider.OPENROUTER), f.disclosure.providers)
+    }
+
+    @Test
     fun theCloudBlockedAtTheStepIsAFailureAndNothingIsRetried() = runTest {
         val f = fixture(filler = VfFiller(error = AiException.CloudBlocked("on-device only")))
         f.flow.begin()
@@ -343,7 +354,7 @@ class VoiceFillFlowTest {
     }
 
     @Test
-    fun applyAllAppliesEverythingIncludingFlagged() = runTest {
+    fun applyAllAppliesOnlyTheUnflagged() = runTest {
         val filler = VfFiller(answer = { listOf(RawFill("p1t1", "Léa Martin", "martin léa"), RawFill("p1t2", "Fille", "fille")) })
         val f = fixture(texts = listOf("martin léa fille"), filler = filler)
         f.flow.begin()
@@ -354,7 +365,7 @@ class VoiceFillFlowTest {
         f.flow.review(ReviewAction.AcceptAll)
         f.flow.applyReview()
         runCurrent()
-        assertEquals(2, f.applied.single().first.size)
+        assertEquals(listOf("p1t2"), f.applied.single().first.map { it.id })
     }
 
     @Test
