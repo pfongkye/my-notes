@@ -1,0 +1,411 @@
+{
+ "version": 1,
+ "fields": [
+  {
+   "key": "last_name",
+   "labelFr": "Nom",
+   "labelEn": "Last name",
+   "section": "Identité",
+   "kind": "name",
+   "synonyms": [
+    "nom de famille",
+    "nom",
+    "nom patronymique",
+    "surname",
+    "family name"
+   ],
+   "formatHint": "Majuscules acceptées"
+  },
+  {
+   "key": "maiden_name",
+   "labelFr": "Nom de naissance",
+   "labelEn": "Birth name",
+   "section": "Identité",
+   "kind": "name",
+   "synonyms": [
+    "nom de jeune fille",
+    "nom d'usage",
+    "nom de naissance",
+    "maiden name"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "first_name",
+   "labelFr": "Prénom",
+   "labelEn": "First name",
+   "section": "Identité",
+   "kind": "name",
+   "synonyms": [
+    "prénom",
+    "prénoms",
+    "given name"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "birth_date",
+   "labelFr": "Date de naissance",
+   "labelEn": "Date of birth",
+   "section": "Identité",
+   "kind": "date",
+   "synonyms": [
+    "né(e) le",
+    "date de naissance",
+    "naissance",
+    "birth date",
+    "dob"
+   ],
+   "formatHint": "JJ/MM/AAAA"
+  },
+  {
+   "key": "birth_place",
+   "labelFr": "Lieu de naissance",
+   "labelEn": "Place of birth",
+   "section": "Identité",
+   "kind": "text",
+   "synonyms": [
+    "né(e) à",
+    "lieu de naissance",
+    "commune de naissance",
+    "birth place"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "nationality",
+   "labelFr": "Nationalité",
+   "labelEn": "Nationality",
+   "section": "Identité",
+   "kind": "text",
+   "synonyms": [
+    "nationalité"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "gender",
+   "labelFr": "Sexe",
+   "labelEn": "Sex",
+   "section": "Identité",
+   "kind": "text",
+   "synonyms": [
+    "sexe",
+    "genre",
+    "civilité"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "address",
+   "labelFr": "Adresse",
+   "labelEn": "Address",
+   "section": "Contact",
+   "kind": "text",
+   "synonyms": [
+    "adresse",
+    "adresse postale",
+    "rue",
+    "domicile",
+    "street"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "postal_code",
+   "labelFr": "Code postal",
+   "labelEn": "Postal code",
+   "section": "Contact",
+   "kind": "postal_code",
+   "synonyms": [
+    "code postal",
+    "cp",
+    "zip"
+   ],
+   "formatHint": "5 chiffres"
+  },
+  {
+   "key": "city",
+   "labelFr": "Ville",
+   "labelEn": "City",
+   "section": "Contact",
+   "kind": "text",
+   "synonyms": [
+    "ville",
+    "commune",
+    "localité"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "phone",
+   "labelFr": "Téléphone",
+   "labelEn": "Phone",
+   "section": "Contact",
+   "kind": "phone",
+   "synonyms": [
+    "téléphone",
+    "tél",
+    "tel",
+    "portable",
+    "mobile",
+    "numéro de téléphone"
+   ],
+   "formatHint": "06 12 34 56 78"
+  },
+  {
+   "key": "email",
+   "labelFr": "Courriel",
+   "labelEn": "Email",
+   "section": "Contact",
+   "kind": "email",
+   "synonyms": [
+    "email",
+    "e-mail",
+    "mail",
+    "courriel",
+    "adresse électronique",
+    "adresse mail"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "school",
+   "labelFr": "École",
+   "labelEn": "School",
+   "section": "École",
+   "kind": "text",
+   "synonyms": [
+    "école",
+    "établissement",
+    "établissement scolaire",
+    "school"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "class",
+   "labelFr": "Classe",
+   "labelEn": "Class",
+   "section": "École",
+   "kind": "text",
+   "synonyms": [
+    "classe",
+    "niveau",
+    "section",
+    "grade"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "teacher",
+   "labelFr": "Enseignant",
+   "labelEn": "Teacher",
+   "section": "École",
+   "kind": "text",
+   "synonyms": [
+    "enseignant",
+    "professeur",
+    "maître",
+    "maîtresse",
+    "instituteur"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "school_year",
+   "labelFr": "Année scolaire",
+   "labelEn": "School year",
+   "section": "École",
+   "kind": "text",
+   "synonyms": [
+    "année scolaire",
+    "année"
+   ],
+   "formatHint": "2025-2026"
+  },
+  {
+   "key": "social_security",
+   "labelFr": "Numéro de sécurité sociale",
+   "labelEn": "Social security number",
+   "section": "Santé",
+   "kind": "social_security",
+   "synonyms": [
+    "sécurité sociale",
+    "numéro de sécurité sociale",
+    "n° sécu",
+    "nir",
+    "numéro d'assuré",
+    "n° ss"
+   ],
+   "formatHint": "15 chiffres"
+  },
+  {
+   "key": "health_insurance",
+   "labelFr": "Mutuelle",
+   "labelEn": "Health insurance",
+   "section": "Santé",
+   "kind": "text",
+   "synonyms": [
+    "mutuelle",
+    "complémentaire santé",
+    "assurance maladie"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "doctor",
+   "labelFr": "Médecin traitant",
+   "labelEn": "Family doctor",
+   "section": "Santé",
+   "kind": "text",
+   "synonyms": [
+    "médecin traitant",
+    "médecin",
+    "docteur"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "allergies",
+   "labelFr": "Allergies",
+   "labelEn": "Allergies",
+   "section": "Santé",
+   "kind": "text",
+   "synonyms": [
+    "allergies",
+    "allergie",
+    "allergies connues"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "blood_type",
+   "labelFr": "Groupe sanguin",
+   "labelEn": "Blood type",
+   "section": "Santé",
+   "kind": "text",
+   "synonyms": [
+    "groupe sanguin"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "emergency_contact",
+   "labelFr": "Personne à prévenir",
+   "labelEn": "Emergency contact",
+   "section": "Santé",
+   "kind": "text",
+   "synonyms": [
+    "personne à prévenir",
+    "en cas d'urgence",
+    "contact d'urgence"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "emergency_phone",
+   "labelFr": "Téléphone d'urgence",
+   "labelEn": "Emergency phone",
+   "section": "Santé",
+   "kind": "phone",
+   "synonyms": [
+    "téléphone en cas d'urgence",
+    "tél urgence"
+   ],
+   "formatHint": "06 12 34 56 78"
+  },
+  {
+   "key": "insurance_company",
+   "labelFr": "Assurance",
+   "labelEn": "Insurance company",
+   "section": "Administratif",
+   "kind": "text",
+   "synonyms": [
+    "assurance",
+    "assureur",
+    "compagnie d'assurance"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "insurance_number",
+   "labelFr": "Numéro de contrat d'assurance",
+   "labelEn": "Insurance policy number",
+   "section": "Administratif",
+   "kind": "text",
+   "synonyms": [
+    "numéro de contrat",
+    "n° de contrat",
+    "police d'assurance"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "caf_number",
+   "labelFr": "Numéro d'allocataire CAF",
+   "labelEn": "CAF number",
+   "section": "Administratif",
+   "kind": "text",
+   "synonyms": [
+    "numéro d'allocataire",
+    "allocataire",
+    "caf"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "tax_number",
+   "labelFr": "Numéro fiscal",
+   "labelEn": "Tax number",
+   "section": "Administratif",
+   "kind": "text",
+   "synonyms": [
+    "numéro fiscal",
+    "n° fiscal",
+    "numéro fiscal de référence"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "profession",
+   "labelFr": "Profession",
+   "labelEn": "Profession",
+   "section": "Administratif",
+   "kind": "text",
+   "synonyms": [
+    "profession",
+    "métier",
+    "emploi",
+    "situation professionnelle"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "employer",
+   "labelFr": "Employeur",
+   "labelEn": "Employer",
+   "section": "Administratif",
+   "kind": "text",
+   "synonyms": [
+    "employeur",
+    "entreprise",
+    "société"
+   ],
+   "formatHint": ""
+  },
+  {
+   "key": "iban",
+   "labelFr": "IBAN",
+   "labelEn": "IBAN",
+   "section": "Administratif",
+   "kind": "text",
+   "synonyms": [
+    "iban",
+    "rib",
+    "coordonnées bancaires"
+   ],
+   "formatHint": ""
+  }
+ ]
+}
