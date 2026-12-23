@@ -14,12 +14,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.pfongkye.ideas.data.ExpenseEntity
 import dev.pfongkye.ideas.data.PendingReceiptState
 
-/** The expenses module: the month overview, or the budgets screen. */
+/** The expenses module: the month overview, the budgets screen or the categories screen. */
 @Composable
 fun ExpensesModule(viewModel: ExpensesViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val openRequest by viewModel.openPendingRequest.collectAsStateWithLifecycle()
     var budgetsOpen by rememberSaveable { mutableStateOf(false) }
+    var categoriesOpen by rememberSaveable { mutableStateOf(false) }
     // Alerts come as notifications. Ask for the permission once, the in-app banner works without it.
     var askedForNotifications by rememberSaveable { mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -39,8 +40,20 @@ fun ExpensesModule(viewModel: ExpensesViewModel) {
         viewModel.save(expense)
     }
     // A notification asked for a draft: show the overview that lists it.
-    if (openRequest != null && budgetsOpen) budgetsOpen = false
-    if (budgetsOpen) {
+    if (openRequest != null && (budgetsOpen || categoriesOpen)) {
+        budgetsOpen = false
+        categoriesOpen = false
+    }
+    if (categoriesOpen) {
+        BackHandler { categoriesOpen = false }
+        CategoriesScreen(
+            state = state,
+            onAdd = viewModel::addCategory,
+            onRename = viewModel::renameCategory,
+            onRemove = viewModel::removeCategory,
+            onBack = { categoriesOpen = false },
+        )
+    } else if (budgetsOpen) {
         BackHandler { budgetsOpen = false }
         BudgetsScreen(
             state = state,
@@ -61,6 +74,7 @@ fun ExpensesModule(viewModel: ExpensesViewModel) {
             onBuyAgain = viewModel::buyAgain,
             onDismissAlert = viewModel::dismissAlert,
             onOpenBudgets = { budgetsOpen = true },
+            onOpenCategories = { categoriesOpen = true },
             openPendingRequest = openRequest,
             onCompletePending = viewModel::completePending,
         )

@@ -5,10 +5,10 @@ import androidx.annotation.StringRes
 import dev.pfongkye.ideas.R
 import dev.pfongkye.ideas.data.ExpenseCategoryEntity
 
-/** Translated names of the default categories. A custom category shows the name the user typed. */
+/** Translated names of the default categories. A custom or renamed category shows the name the user typed. */
 @StringRes
 fun categoryLabelRes(category: ExpenseCategoryEntity): Int? =
-    if (!category.builtin) null else when (category.name) {
+    if (!category.builtin) null else when (category.key ?: category.name) {
         "Food" -> R.string.expense_cat_food
         "Groceries" -> R.string.expense_cat_groceries
         "Water" -> R.string.expense_cat_water

@@ -29,7 +29,7 @@ class ReceiptAnalysisRunner(
             ReceiptOutcome.Failed(ReceiptProblem.OTHER)
         } else {
             try {
-                analyser.analyse(file, today(), repository.history(), Money.digitsOf(repository.currency()))
+                analyser.analyse(file, today(), repository.history(), Money.digitsOf(repository.currency()), repository.parserCategories())
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

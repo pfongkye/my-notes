@@ -50,7 +50,7 @@ data class PrefilledForm(
 
 /**
  * The form values of a read receipt. A category id of an item bought before wins over the key of a default category,
- * [categoryIdOfKey] finds the id of the default category with that key (null when it does not exist).
+ * [categoryIdOfKey] finds the id of the active category with that key (null when it does not exist or was removed).
  */
 fun PendingReceipt.toPrefilledForm(categoryIdOfKey: (String) -> Long? = { null }): PrefilledForm {
     val d = draft ?: ExpenseDraft()

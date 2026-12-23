@@ -9,9 +9,9 @@ data class ExpenseDraft(
     val amountMinor: Long? = null,
     val title: String? = null,
     val quantity: Int? = null,
-    /** Key of a default category found from keywords, for example "Water". */
+    /** Key of a default category found from keywords, for example "Food". Set only when no category list was given. */
     val categoryKey: String? = null,
-    /** Category id of an item bought before with the same name. Wins over [categoryKey]. */
+    /** Category id of an item bought before with the same name, or of the active category the words point to. */
     val categoryId: Long? = null,
     val date: LocalDate? = null,
 )
@@ -20,7 +20,7 @@ data class ExpenseDraft(
 data class HistoryItem(val name: String, val categoryId: Long?)
 
 /**
- * Turns free text in English or French into an [ExpenseDraft]: "water 1.50", "12,40 lunch at Lidl",
+ * Turns free text in English or French into an [ExpenseDraft]: "coffee 1.50", "12,40 lunch at Lidl",
  * "3 x bread 1.20 each", "yesterday taxi 18", "hier pain 1,10". No AI and no network. Pure JVM.
  */
 object ExpenseTextParser {
@@ -50,7 +50,7 @@ object ExpenseTextParser {
             .replace(Regex("\\p{M}+"), "")
             .replace(Regex("\\s+"), " ")
 
-    fun parse(text: String, today: LocalDate, history: List<HistoryItem> = emptyList(), digits: Int = 2): ExpenseDraft {
+    fun parse(text: String, today: LocalDate, history: List<HistoryItem> = emptyList(), digits: Int = 2, categories: List<ParserCategory>? = null): ExpenseDraft {
         var rest = text.trim()
         if (rest.isEmpty()) return ExpenseDraft()
 
@@ -98,14 +98,16 @@ object ExpenseTextParser {
         val key = title?.let { normalize(it) }
         val fromHistory = key?.let { k -> history.firstOrNull { normalize(it.name) == k } ?: history.firstOrNull { normalize(it.name).let { n -> n.isNotEmpty() && (k.contains(n) || n.contains(k)) } } }
         val words = Regex("[\\p{L}'’-]+").findAll(text.lowercase()).map { it.value }.toList()
-        val categoryKey = words.firstNotNullOfOrNull { ExpenseCategories.keyFor(it) }
+        // With a category list, the user's labels win, then the keywords of the default categories still active.
+        val matched = categories?.let { CategoryMatcher.byLabel(text, it) ?: CategoryMatcher.byKeyword(words, it) }
+        val categoryKey = if (categories == null) words.firstNotNullOfOrNull { ExpenseCategories.keyFor(it) } else null
 
         return ExpenseDraft(
             amountMinor = amount,
             title = title,
             quantity = quantity,
             categoryKey = categoryKey,
-            categoryId = fromHistory?.categoryId,
+            categoryId = fromHistory?.categoryId ?: matched?.id,
             date = date,
         )
     }

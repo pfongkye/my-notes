@@ -63,7 +63,7 @@ fun BudgetsScreen(
                 status = state.overall,
                 onSet = onSetBudget,
             )
-            state.categories.forEach { category ->
+            state.activeCategories.forEach { category ->
                 BudgetCard(
                     key = "cat-${category.id}",
                     title = categoryName(category),

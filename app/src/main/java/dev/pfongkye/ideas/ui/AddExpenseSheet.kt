@@ -123,13 +123,13 @@ fun AddExpenseSheet(
 
     fun read(text: String) {
         line = text
-        val draft = ExpenseTextParser.parse(text, today, state.history, digits)
+        val draft = ExpenseTextParser.parse(text, today, state.history, digits, state.parserCategories)
         understood = text.isBlank() || draft.amountMinor != null
         if (!amountTouched) amountText = draft.amountMinor?.let { Money.plain(it, digits) } ?: ""
         if (!titleTouched) title = draft.title ?: ""
         if (draft.quantity != null) quantityText = draft.quantity.toString() else if (!amountTouched) quantityText = "1"
         if (!categoryTouched) {
-            categoryId = draft.categoryId ?: draft.categoryKey?.let { key -> state.categories.firstOrNull { it.builtin && it.name == key }?.id }
+            categoryId = draft.categoryId ?: draft.categoryKey?.let { key -> state.activeCategories.firstOrNull { it.key == key }?.id }
         }
         if (!dateTouched) dateDay = (draft.date ?: today).toEpochDay()
     }
@@ -182,7 +182,7 @@ fun AddExpenseSheet(
         if (draft.title != null && (!titleTouched || title.isBlank())) {
             title = draft.title; titleTouched = true; filled = true
         }
-        val category = draft.categoryId ?: draft.categoryKey?.let { key -> state.categories.firstOrNull { it.builtin && it.name == key }?.id }
+        val category = draft.categoryId ?: draft.categoryKey?.let { key -> state.activeCategories.firstOrNull { it.key == key }?.id }
         if (category != null && (!categoryTouched || categoryId == null)) {
             categoryId = category; categoryTouched = true; filled = true
         }
@@ -207,7 +207,7 @@ fun AddExpenseSheet(
         receiptNote = null
         scope.launch {
             val outcome = try {
-                vm.analyseReceipt(name, today, state.history, digits)
+                vm.analyseReceipt(name, today, state.history, digits, state.parserCategories)
             } finally {
                 analysing = false
             }
@@ -324,7 +324,7 @@ fun AddExpenseSheet(
                 modifier = Modifier.fillMaxWidth(),
             )
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(state.categories, key = { it.id }) { category ->
+                items(state.categories.filter { !it.archived || it.id == categoryId }, key = { it.id }) { category ->
                     FilterChip(
                         selected = categoryId == category.id,
                         onClick = { categoryId = category.id; categoryTouched = true },

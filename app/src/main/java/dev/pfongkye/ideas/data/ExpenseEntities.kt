@@ -10,8 +10,10 @@ import androidx.room.PrimaryKey
 enum class ExpenseSource { TEXT, VOICE, RECEIPT, BARCODE }
 
 /**
- * A spending category. [builtin] ones are seeded in Kotlin on first use and their [name] is a stable key
- * ("Food", "Water"...) that the screens translate. A custom category keeps the name the user typed.
+ * A spending category. A [builtin] one is a default seeded in Kotlin on first use: its label is the translation of
+ * [key] ("Food", "Groceries"...). A custom or renamed one shows its [name], the text the user typed. A renamed default
+ * keeps its [key] so the default keywords still point to it. A removed category is [archived], never deleted, so the
+ * expenses that use it keep their label.
  */
 @Entity(tableName = "expense_category")
 data class ExpenseCategoryEntity(
@@ -22,6 +24,10 @@ data class ExpenseCategoryEntity(
     val color: Int,
     val sort: Int,
     val builtin: Boolean,
+    /** Key of the default category this one comes from, null for one the user made. */
+    val key: String? = null,
+    /** Removed by the user: hidden from the choices but still shown on the expenses that use it. */
+    @ColumnInfo(defaultValue = "0") val archived: Boolean = false,
 )
 
 /**

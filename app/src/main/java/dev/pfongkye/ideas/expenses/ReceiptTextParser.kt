@@ -41,17 +41,18 @@ object ReceiptTextParser {
     private val wordDate = Regex("(?<!\\d)(\\d{1,2})(?:er)?\\s+([\\p{L}]{3,10})\\.?,?\\s+(\\d{4})(?!\\d)")
     private val wordDateUs = Regex("([\\p{L}]{3,10})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?,?\\s+(\\d{4})(?!\\d)")
 
-    fun parse(text: String, today: LocalDate, history: List<HistoryItem> = emptyList(), digits: Int = 2): ExpenseDraft {
+    fun parse(text: String, today: LocalDate, history: List<HistoryItem> = emptyList(), digits: Int = 2, categories: List<ParserCategory>? = null): ExpenseDraft {
         val lines = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
         if (lines.isEmpty()) return ExpenseDraft()
         val title = merchant(lines)
         val key = title?.let { ExpenseTextParser.normalize(it) }
         val fromHistory = key?.let { k -> history.firstOrNull { ExpenseTextParser.normalize(it.name) == k } }
+        val matched = categories?.let { category(title, text, it) }
         return ExpenseDraft(
             amountMinor = total(lines, digits),
             title = title,
-            categoryKey = category(title, text),
-            categoryId = fromHistory?.categoryId,
+            categoryKey = if (categories == null) category(title, text) else null,
+            categoryId = fromHistory?.categoryId ?: matched?.id,
             date = date(text, today),
         )
     }
@@ -140,5 +141,12 @@ object ReceiptTextParser {
         fun wordsOf(s: String) = Regex("[\\p{L}'’-]+").findAll(s.lowercase()).map { it.value }.toList()
         title?.let { t -> wordsOf(t).firstNotNullOfOrNull { ExpenseCategories.keyFor(it) } }?.let { return it }
         return wordsOf(text).mapNotNull { ExpenseCategories.keyFor(it) }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
+    }
+
+    /** Same as above for the active categories: the label the user typed, then the default keywords still active. */
+    private fun category(title: String?, text: String, categories: List<ParserCategory>): ParserCategory? {
+        fun wordsOf(s: String) = Regex("[\\p{L}'’-]+").findAll(s.lowercase()).map { it.value }.toList()
+        title?.let { t -> CategoryMatcher.byLabel(t, categories) ?: CategoryMatcher.byKeyword(wordsOf(t), categories) }?.let { return it }
+        return CategoryMatcher.byLabel(text, categories) ?: CategoryMatcher.mostFrequentKeyword(wordsOf(text), categories)
     }
 }

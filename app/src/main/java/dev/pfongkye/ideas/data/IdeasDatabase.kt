@@ -48,7 +48,7 @@ abstract class IdeasDatabase : RoomDatabase() {
 
     companion object {
         /** Schema version. A backup made by a newer version is refused, an older one is migrated. */
-        const val VERSION = 7
+        const val VERSION = 8
 
         /**
          * Adds the search index and fills it for the cards already stored. Written by hand: an
@@ -116,8 +116,23 @@ abstract class IdeasDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Makes expense categories editable. Adds `key` (the default category a row comes from) and `archived`. The
+         * default rows get their name as key. "Water" is no longer a default: it is archived but stays a default row, so
+         * the expenses that use it keep showing "Water" or "Eau". No expense, item or budget is changed.
+         */
+        val MIGRATION_7_8: Migration = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `expense_category` ADD COLUMN `key` TEXT")
+                db.execSQL("ALTER TABLE `expense_category` ADD COLUMN `archived` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("UPDATE `expense_category` SET `key` = `name` WHERE `builtin` = 1")
+                db.execSQL("UPDATE `expense_category` SET `archived` = 1 WHERE `builtin` = 1 AND `name` = 'Water'")
+                db.execSQL("DELETE FROM `budget` WHERE `category_id` IN (SELECT `id` FROM `expense_category` WHERE `archived` = 1)")
+            }
+        }
+
         /** Every migration that is not automatic. Register all of them wherever Room builds the database. */
-        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_7_8)
     }
 }
 
