@@ -191,6 +191,16 @@ Built, device test pending.
 - [x] Step 3 (R18): "Add to calendar" with the system insert intent (no calendar permission, snackbar when no calendar app), library chips All, Ideas, To-dos, Notes and Due soon, EN and FR strings, tests, screenshots in `docs/pr-screenshots/todo-notes/`.
 - [ ] Device test (step 3): the calendar app opens prefilled from a timed task, a day-only task and a card event (also all-day with an end date); save and cancel there; a phone with no calendar app shows the snackbar; the calendar button is readable with TalkBack; the filters with a few kept and archived cards, after a rotation, and Due soon with a late task.
 
+- [x] Step 4 (R19): reminders for task due dates with WorkManager (inexact, no exact-alarm permission), planner, worker with re-check, notifier, notification permission hint, tap opens the card, reschedule on every change, reconcile at app start, EN and FR strings, tests, screenshots `reminders-permission-off` and `reminders-inbox-hint`.
+- [ ] Device test (step 4): a reminder arrives for a timed task and for a date-only task (09:00); delivery in Doze and with battery saver (late is expected); after a reboot; after a force stop (WorkManager work is cancelled until the app is opened again, then it is planned again); with the notification permission denied (hint and settings button) and then allowed; tapping the notification opens the card, also with the app closed and open; completing or deleting the task removes the notification; Samsung and other vendor battery optimisation; French UI.
+
+### Not verified without a device (whole to-do and notes work)
+- Notification delivery, timing, Doze, reboot, force stop, vendor battery limits, permission prompt and settings screen.
+- The calendar app hand-off and the no-calendar-app message.
+- Date and time picker dialogs, the inline edit flow, TalkBack, 12 and 24 hour clocks.
+- Real Gemini, OpenAI and OpenRouter calls with the v3 prompts, and the accuracy of an on-device 2B model on tasks and dates.
+- An upgrade of a real v9 install and a restore on another phone.
+
 ## Open questions
 1. Is a Markdown spec enough for "prototype" in v1 (A1)? Assumed yes until told otherwise.
 2. Which Android version does the Pixel 8 run? Assumed 14 or newer.
