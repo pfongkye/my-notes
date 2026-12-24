@@ -233,6 +233,10 @@ Built, device test pending: only JVM tests and Robolectric screenshots ran. Noth
   - R17.3 Nothing about tasks or event can fail a capture. A reply with no tasks, malformed tasks or a malformed event gives a normal card. Small on-device models may answer with plain strings, one object instead of a list, or a cut-off reply: the parser reads what it can.
   - R17.4 The card stays in the Inbox. Tasks and dates are suggestions the user can edit, and the card detail says "Suggested by AI. Check the tasks and dates, then set the status to Kept." Reminders are only for kept cards, so nothing notifies before the user confirms.
   - R17.5 Privacy is unchanged. The same provider and mode as for ideas are used, "Privacy: on-device only" blocks the cloud as before, and the only extra data sent is the capture date, time and time zone of the phone.
+- R18 Add to calendar and library filters (step 3 of to-dos, notes and calendar).
+  - R18.1 A task with a due date has an "Add to calendar" button, and so does the event date of a card. It opens the phone's calendar app on a new event with the title, start, end and a description (card title and summary, at most 500 characters). The user saves it there. A task with a time lasts one hour, a day-only task or an all-day event is an all-day event.
+  - R18.2 The app asks for no calendar permission and never reads or writes the calendar data. It cannot know whether the user saved the event, so it stores nothing about the hand-off. With no calendar app the app shows "No calendar app found" and does not crash.
+  - R18.3 The home list has chips All, Ideas, To-dos and Notes (one choice) and a "Due soon" toggle (an open task due within 7 days or already late, archived cards left out). They combine, each combination has its own empty message, they survive a rotation, and they do not change the search filters or the card status.
   - Status: built and unit tested with fake providers. Not run against a real Gemini, OpenAI or OpenRouter account, and the accuracy of an on-device 2B model on tasks and dates is not known.
 
 ## Non-functional requirements
