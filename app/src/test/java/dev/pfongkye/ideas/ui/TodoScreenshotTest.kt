@@ -7,10 +7,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
+import dev.pfongkye.ideas.R
 import dev.pfongkye.ideas.data.CardEntity
 import dev.pfongkye.ideas.data.CardKind
 import dev.pfongkye.ideas.data.CardStatus
@@ -65,7 +68,7 @@ class TodoScreenshotTest {
         tasks = tasks,
     )
 
-    private fun shoot(name: String, height: Int, width: Int = 360, fontScale: Float = 1.0f, content: @Composable () -> Unit) {
+    private fun shoot(name: String, height: Int, width: Int = 360, fontScale: Float = 1.0f, before: () -> Unit = {}, content: @Composable () -> Unit) {
         assumeTrue(System.getProperty("screenshots") == "true")
         val dir = File(System.getProperty("screenshotDir")!!).apply { mkdirs() }
         for (lang in listOf("en", "fr")) {
@@ -78,6 +81,7 @@ class TodoScreenshotTest {
                     }
                 }
             }
+            before()
             compose.onRoot().captureRoboImage(File(dir, "$name-$lang.png").path)
         }
     }
@@ -106,13 +110,42 @@ class TodoScreenshotTest {
         )
     }
 
-    @Test
-    fun libraryWithKindBadges() = shoot("library-badges", 700) {
-        val cards = listOf(
-            CardListItem("1", "Weekend trip to Lyon", "Things to sort out before leaving on Friday.", listOf("trip"), now, CardStatus.KEPT, CardKind.TODO, 1, 4),
-            CardListItem("2", "Meeting notes, product review", "Decisions and open points.", listOf("work"), now - 86_400_000, CardStatus.KEPT, CardKind.NOTE),
-            CardListItem("3", "Offline-first sync for the notes app", "Use a local queue and replay it.", listOf("sync"), now - 2 * 86_400_000, CardStatus.INBOX),
+    private val libraryCards = listOf(
+        CardListItem("1", "Weekend trip to Lyon", "Things to sort out before leaving on Friday.", listOf("trip"), now, CardStatus.KEPT, CardKind.TODO, 1, 4),
+        CardListItem("2", "Meeting notes, product review", "Decisions and open points.", listOf("work"), now - 86_400_000, CardStatus.KEPT, CardKind.NOTE),
+        CardListItem("3", "Offline-first sync for the notes app", "Use a local queue and replay it.", listOf("sync"), now - 2 * 86_400_000, CardStatus.INBOX),
+        CardListItem("4", "Renew the passport", "Appointment to book at the town hall.", listOf("admin"), now - 3 * 86_400_000, CardStatus.KEPT, CardKind.TODO, 0, 2),
+    )
+
+    private fun library(dueSoonIds: Set<String>) = @Composable {
+        LibraryScreen(
+            false, 0, null, libraryCards, emptyList(), null, { QueuedReason.WAITING }, attach, {}, {}, {}, {}, {}, {}, {},
+            dueSoonIds = dueSoonIds,
         )
-        LibraryScreen(false, 0, null, cards, emptyList(), null, { QueuedReason.WAITING }, attach, {}, {}, {}, {}, {}, {}, {})
     }
+
+    private fun tap(label: Int) {
+        compose.onNodeWithText(RuntimeEnvironment.getApplication().getString(label)).performClick()
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun libraryWithKindBadges() = shoot("library-badges", 700, content = library(setOf("1")))
+
+    @Test
+    fun libraryFilterTodos() = shoot("library-filter-todos", 760, before = { tap(R.string.library_filter_todos) }, content = library(setOf("1")))
+
+    @Test
+    fun libraryFilterTodosDueSoon() = shoot(
+        "library-filter-due-soon", 760,
+        before = { tap(R.string.library_filter_todos); tap(R.string.library_filter_due_soon) },
+        content = library(setOf("1")),
+    )
+
+    @Test
+    fun libraryFilterEmpty() = shoot(
+        "library-filter-empty", 760,
+        before = { tap(R.string.library_filter_notes); tap(R.string.library_filter_due_soon) },
+        content = library(setOf("1")),
+    )
 }

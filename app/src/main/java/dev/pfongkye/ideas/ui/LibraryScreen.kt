@@ -6,6 +6,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,6 +23,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -82,11 +84,18 @@ fun LibraryScreen(
     search: SearchUi? = null,
     /** Opens Ask my ideas. Null hides the entry. */
     onAsk: (() -> Unit)? = null,
+    /** Cards with an open task due within 7 days or overdue, for the Due soon filter. */
+    dueSoonIds: Set<String> = emptySet(),
 ) {
     // The search icon expands into a field in the top bar: the home screen keeps its title and layout until the user asks for search.
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     val searching = search != null && search.state.active
     val showSearch = search != null && (searchOpen || searching)
+    // Kept across rotation and process death. Independent of the search filters.
+    var kindName by rememberSaveable { mutableStateOf<String?>(null) }
+    var dueSoon by rememberSaveable { mutableStateOf(false) }
+    val filter = LibraryFilter(kindName?.let { name -> CardKind.entries.firstOrNull { it.name == name } }, dueSoon)
+    val shownCards = remember(cards, filter, dueSoonIds) { filterCards(cards, filter, dueSoonIds) }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -140,7 +149,15 @@ fun LibraryScreen(
             }
             if (cards.isNotEmpty()) {
                 item { Text(stringResource(R.string.library_ideas_title), style = MaterialTheme.typography.titleMedium) }
-                items(cards, key = { "card-${it.id}" }) { card -> CardRow(card, onClick = { onOpenCard(card.id) }) }
+                item(key = "library-filters") {
+                    LibraryFilterChips(filter, onKind = { kindName = it?.name }, onDueSoon = { dueSoon = it })
+                }
+                if (shownCards.isEmpty()) {
+                    item(key = "library-filter-empty") {
+                        Text(stringResource(libraryFilterEmptyText(filter)), style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+                items(shownCards, key = { "card-${it.id}" }) { card -> CardRow(card, onClick = { onOpenCard(card.id) }) }
             }
             if (pending.isNotEmpty()) {
                 item { Text(stringResource(R.string.captures_title), style = MaterialTheme.typography.titleMedium) }
@@ -159,6 +176,45 @@ fun LibraryScreen(
             }
             item { Spacer(Modifier.height(12.dp)) }
         }
+    }
+}
+
+/** Kind chips (single choice) and the Due soon toggle. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LibraryFilterChips(filter: LibraryFilter, onKind: (CardKind?) -> Unit, onDueSoon: (Boolean) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
+        FilterChip(selected = filter.kind == null, onClick = { onKind(null) }, label = { Text(stringResource(R.string.library_filter_all)) })
+        for (kind in CardKind.entries) {
+            FilterChip(
+                selected = filter.kind == kind,
+                onClick = { onKind(kind) },
+                label = { Text(stringResource(libraryKindFilterLabel(kind))) },
+            )
+        }
+        FilterChip(
+            selected = filter.dueSoon,
+            onClick = { onDueSoon(!filter.dueSoon) },
+            label = { Text(stringResource(R.string.library_filter_due_soon)) },
+        )
+    }
+}
+
+internal fun libraryKindFilterLabel(kind: CardKind): Int = when (kind) {
+    CardKind.IDEA -> R.string.library_filter_ideas
+    CardKind.TODO -> R.string.library_filter_todos
+    CardKind.NOTE -> R.string.library_filter_notes
+}
+
+/** The message under the chips when the active filters match no card. */
+internal fun libraryFilterEmptyText(filter: LibraryFilter): Int = when {
+    filter.kind != null && filter.dueSoon -> R.string.library_empty_filters
+    filter.dueSoon -> R.string.library_empty_due_soon
+    else -> when (filter.kind) {
+        CardKind.IDEA -> R.string.library_empty_ideas
+        CardKind.TODO -> R.string.library_empty_todos
+        CardKind.NOTE -> R.string.library_empty_notes
+        null -> R.string.library_empty_filters
     }
 }
 

@@ -69,6 +69,7 @@ fun MainScreen(
     val recorder by RecorderState.state.collectAsStateWithLifecycle()
     val cards by viewModel.cards.collectAsStateWithLifecycle()
     val pending by viewModel.pendingCaptures.collectAsStateWithLifecycle()
+    val dueSoonIds by viewModel.dueSoonCardIds.collectAsStateWithLifecycle()
     val searchViewModel: SearchViewModel = viewModel()
     val searchState by searchViewModel.state.collectAsStateWithLifecycle()
     val tagCounts by searchViewModel.tagCounts.collectAsStateWithLifecycle()
@@ -194,6 +195,7 @@ fun MainScreen(
             elapsedMs = now - recorder.startedAtElapsedMs,
             recorderError = recorder.error,
             cards = cards,
+            dueSoonIds = dueSoonIds,
             pending = pending,
             playingId = playingId,
             progress = progress,

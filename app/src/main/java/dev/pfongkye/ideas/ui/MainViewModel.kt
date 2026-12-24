@@ -20,6 +20,10 @@ import dev.pfongkye.ideas.data.importCandidates
 import dev.pfongkye.ideas.data.planImport
 import dev.pfongkye.ideas.draw.PendingDrawing
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -53,6 +57,8 @@ data class CardListItem(
     val tasksTotal: Int = 0,
 )
 
+private const val DUE_SOON_REFRESH_MS = 5L * 60 * 1000
+
 /** State of the library screen: idea cards and the captures that have no card yet. */
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val container = (application as IdeasApp).container
@@ -64,6 +70,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val cards: StateFlow<List<CardListItem>> = container.cards.observeCards()
         .map { list -> list.map { it.toListItem() } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /**
+     * Cards with an open task due within 7 days or overdue (archived cards and done tasks left out). The window is
+     * re-read every few minutes, so a long-lived process does not keep a stale "now".
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val dueSoonCardIds: StateFlow<Set<String>> = flow {
+        while (true) {
+            emit(System.currentTimeMillis())
+            delay(DUE_SOON_REFRESH_MS)
+        }
+    }.flatMapLatest { now -> container.cards.observeDueSoonCardIds(now) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
     /** Captures that have not produced a card: queued, processing, failed or still recording. */
     val pendingCaptures: StateFlow<List<CaptureItem>> = container.captures.observeCaptures()
