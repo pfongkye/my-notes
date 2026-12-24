@@ -7,7 +7,9 @@ import dev.pfongkye.ideas.IdeasApp
 import dev.pfongkye.ideas.data.CaptureStatus
 import dev.pfongkye.ideas.data.CardEntity
 import dev.pfongkye.ideas.data.CardField
+import dev.pfongkye.ideas.data.CardKind
 import dev.pfongkye.ideas.data.CardStatus
+import dev.pfongkye.ideas.data.CardTaskEntity
 import dev.pfongkye.ideas.data.CardWithDetails
 import dev.pfongkye.ideas.data.CaptureType
 import dev.pfongkye.ideas.data.LinkAction
@@ -36,6 +38,8 @@ data class CardDetail(
     val tags: List<String>,
     val questions: List<String>,
     val edited: Set<String>,
+    /** Checklist items, in the order the user set. */
+    val tasks: List<CardTaskEntity> = emptyList(),
 ) {
     fun toForm() = CardEditForm(
         title = card.title,
@@ -247,6 +251,24 @@ class CardDetailViewModel(application: Application, private val cardId: String) 
         viewModelScope.launch { container.captures.rereadImages(source.captureId) }
     }
 
+    fun setKind(kind: CardKind) {
+        viewModelScope.launch { container.cards.setKind(cardId, kind) }
+    }
+
+    fun setEvent(start: Long?, end: Long?, allDay: Boolean) {
+        viewModelScope.launch { container.cards.setEvent(cardId, start, end, allDay) }
+    }
+
+    /** The checklist actions of this card. The repository refuses blank text and unknown ids. */
+    val checklist = ChecklistActions(
+        onAdd = { text -> viewModelScope.launch { container.cards.addTask(cardId, text) } },
+        onEditText = { id, text -> viewModelScope.launch { container.cards.editTaskText(id, text) } },
+        onToggle = { id, done -> viewModelScope.launch { container.cards.setTaskDone(id, done) } },
+        onDelete = { id -> viewModelScope.launch { container.cards.deleteTask(id) } },
+        onMove = { id, delta -> viewModelScope.launch { container.cards.moveTask(id, delta) } },
+        onSetDue = { id, dueAt, hasTime -> viewModelScope.launch { container.cards.setTaskDue(id, dueAt, hasTime) } },
+    )
+
     fun setStatus(status: CardStatus) {
         viewModelScope.launch { container.cards.setStatus(cardId, status) }
     }
@@ -291,6 +313,7 @@ class CardDetailViewModel(application: Application, private val cardId: String) 
         tags = tags.map { it.name }.sorted(),
         questions = questions.sortedBy { it.position }.map { it.text },
         edited = card.userEditedFields.split(',').filter { it.isNotBlank() }.toSet(),
+        tasks = tasks.sortedWith(compareBy({ it.position }, { it.createdAt })),
     )
 }
 

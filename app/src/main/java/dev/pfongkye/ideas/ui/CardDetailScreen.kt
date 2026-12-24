@@ -43,6 +43,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.pfongkye.ideas.R
+import dev.pfongkye.ideas.data.CardKind
 import dev.pfongkye.ideas.data.CardStatus
 import dev.pfongkye.ideas.data.LinkAction
 import dev.pfongkye.ideas.data.MergePlan
@@ -83,6 +84,11 @@ fun CardDetailScreen(
     onMergeWindowEnded: (MergeSnapshot) -> Unit = {},
     onSplit: (String) -> Unit = {},
     onMessageShown: () -> Unit = {},
+    onSetKind: (CardKind) -> Unit = {},
+    checklist: ChecklistActions = ChecklistActions(),
+    onSetEvent: (start: Long?, end: Long?, allDay: Boolean) -> Unit = { _, _, _ -> },
+    nowMillis: Long = System.currentTimeMillis(),
+    zone: java.time.ZoneId = java.time.ZoneId.systemDefault(),
 ) {
     val snackbars = remember { SnackbarHostState() }
     // The undo window: the standard Long snackbar, about 10 seconds. When it ends the merge is final.
@@ -145,6 +151,7 @@ fun CardDetailScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             StatusSelector(card.card.status, onSetStatus)
+            KindSection(card.card.kind, onSetKind)
             RelatedBadge(related.count)
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                 CardView.entries.forEachIndexed { index, option ->
@@ -174,6 +181,10 @@ fun CardDetailScreen(
                 else -> StructuredView(card, shownDiagrams = extras.diagrams)
             }
             if (view == CardView.STRUCTURED && !editing) DiagramSection(extras.diagrams)
+            if (view == CardView.STRUCTURED && !editing) {
+                ChecklistSection(card.tasks, card.card.kind, card.card.status, checklist, nowMillis, zone)
+                EventSection(card.card.eventStartAt, card.card.eventEndAt, card.card.eventAllDay, onSetEvent, zone)
+            }
             if (view == CardView.STRUCTURED && !editing) {
                 RelatedSection(related, onOpenCard, onLink, onRequestMerge)
                 SourcesSection(captures, onSplit)
@@ -220,6 +231,14 @@ private fun StatusSelector(selected: CardStatus, onSelect: (CardStatus) -> Unit)
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun KindSection(selected: CardKind, onSelect: (CardKind) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(R.string.card_field_kind), style = MaterialTheme.typography.labelMedium)
+        KindChips(selected, onSelect)
     }
 }
 

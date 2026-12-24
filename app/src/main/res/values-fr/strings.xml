@@ -1080,4 +1080,32 @@
     <string name="inventory_barcode_label">Code-barres</string>
     <string name="inventory_category_follow_expense">Suivre la catégorie de la dépense</string>
     <string name="inventory_merge_into">Fusionner %1$s dans</string>
+
+    <!-- To-dos and notes -->
+    <string name="kind_idea">Idée</string>
+    <string name="kind_todo">À faire</string>
+    <string name="kind_note">Note</string>
+    <string name="composer_kind_hint">Choisissez ce que devient cette capture. Un élément « À faire » ouvre sa liste, où vous ajoutez les éléments à la main.</string>
+    <string name="card_field_kind">Type</string>
+    <string name="checklist_title">Liste de tâches</string>
+    <string name="checklist_add">Ajouter une liste</string>
+    <string name="checklist_empty">Aucun élément pour l\'instant.</string>
+    <string name="checklist_new_item">Nouvel élément</string>
+    <string name="checklist_add_item">Ajouter</string>
+    <string name="checklist_move_up">Monter l\'élément</string>
+    <string name="checklist_move_down">Descendre l\'élément</string>
+    <string name="checklist_delete">Supprimer l\'élément</string>
+    <string name="checklist_reminder_hint">Les échéances deviennent des rappels une fois cette fiche conservée.</string>
+    <string name="due_add">Échéance</string>
+    <string name="due_overdue">En retard : %1$s</string>
+    <string name="due_remove">Retirer la date</string>
+    <string name="due_no_time">Sans heure</string>
+    <string name="due_pick_time">Choisir une heure</string>
+    <string name="event_title">Date de l\'événement</string>
+    <string name="event_add">Ajouter une date d\'événement</string>
+    <string name="event_all_day">Toute la journée</string>
+    <string name="event_start">Début</string>
+    <string name="event_end">Fin</string>
+    <string name="event_no_end">Sans fin</string>
+    <string name="event_remove">Retirer la date d\'événement</string>
 </resources>

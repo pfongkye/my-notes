@@ -53,6 +53,7 @@ import dev.pfongkye.ideas.backup.RecoveryOutcome
 import dev.pfongkye.ideas.backup.RecoveryStatus
 import dev.pfongkye.ideas.data.CaptureStatus
 import dev.pfongkye.ideas.data.CaptureType
+import dev.pfongkye.ideas.data.CardKind
 import dev.pfongkye.ideas.data.CardStatus
 
 /** Home screen: the Record button, idea cards, and captures that are not cards yet. */
@@ -296,12 +297,21 @@ private fun CardRow(card: CardListItem, onClick: () -> Unit, snippet: AnnotatedS
                 )
             }
             Text(
-                "${formatDate(context, card.createdAt)} · ${stringResource(cardStatusLabel(card.status))}",
+                cardMetaLine(
+                    formatDate(context, card.createdAt),
+                    stringResource(cardStatusLabel(card.status)),
+                    kind = card.kind.takeIf { it != CardKind.IDEA }?.let { stringResource(kindLabel(it)) },
+                    progress = DueDates.progress(card.tasksDone, card.tasksTotal).takeIf { card.tasksTotal > 0 },
+                ),
                 style = MaterialTheme.typography.labelSmall,
             )
         }
     }
 }
+
+/** Date, status, then the kind badge of a to-do or note and the "2/5" checklist progress. An idea shows neither. */
+internal fun cardMetaLine(date: String, status: String, kind: String? = null, progress: String? = null): String =
+    listOfNotNull(date, status, kind, progress).joinToString(" · ")
 
 @Composable
 private fun CaptureRow(

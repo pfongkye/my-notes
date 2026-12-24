@@ -12,6 +12,7 @@ import dev.pfongkye.ideas.capture.CameraFiles
 import dev.pfongkye.ideas.data.CaptureStatus
 import dev.pfongkye.ideas.data.CaptureType
 import dev.pfongkye.ideas.data.CaptureWithMedia
+import dev.pfongkye.ideas.data.CardKind
 import dev.pfongkye.ideas.data.CardStatus
 import dev.pfongkye.ideas.data.CardWithDetails
 import dev.pfongkye.ideas.data.MediaKind
@@ -47,6 +48,9 @@ data class CardListItem(
     val tags: List<String>,
     val createdAt: Long,
     val status: CardStatus,
+    val kind: CardKind = CardKind.IDEA,
+    val tasksDone: Int = 0,
+    val tasksTotal: Int = 0,
 )
 
 /** State of the library screen: idea cards and the captures that have no card yet. */
@@ -157,6 +161,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         tags = tags.map { it.name }.sorted(),
         createdAt = card.createdAt,
         status = card.status,
+        kind = card.kind,
+        tasksDone = tasks.count { it.done },
+        tasksTotal = tasks.size,
     )
 
     private fun CaptureWithMedia.toItem(): CaptureItem {

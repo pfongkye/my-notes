@@ -375,6 +375,7 @@ fun MainScreen(
                 onSave = { composer.save { route = Route.Library } },
                 onStop = { composer.stopVoiceForBackground(context.findActivity()?.isChangingConfigurations == true) },
                 onEditDrawing = { id -> route = Route.Draw(DrawTarget.Composer(id)) },
+                onKindChange = composer::setKind,
                 onBack = {
                     composer.discardAll()
                     route = Route.Library
@@ -428,6 +429,9 @@ fun MainScreen(
                 onMergeWindowEnded = detailViewModel::mergeWindowEnded,
                 onSplit = detailViewModel::split,
                 onMessageShown = detailViewModel::messageShown,
+                onSetKind = detailViewModel::setKind,
+                checklist = detailViewModel.checklist,
+                onSetEvent = detailViewModel::setEvent,
             )
         }
 
