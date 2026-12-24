@@ -2,8 +2,6 @@ package dev.pfongkye.ideas.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -99,7 +97,6 @@ fun ChecklistSection(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TaskRow(
     task: CardTaskEntity,
@@ -143,9 +140,9 @@ private fun TaskRow(
                 TextButton(onClick = { editing = true }) { Text(stringResource(R.string.action_edit)) }
             }
         }
-        FlowRow(
+        Row(
             modifier = Modifier.padding(start = 48.dp),
-            verticalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             DueChip(task, nowMillis, zone, onClick = { picking = true })
@@ -154,6 +151,12 @@ private fun TaskRow(
                     Icon(SearchIcons.Calendar, contentDescription = stringResource(R.string.calendar_add))
                 }
             }
+        }
+        Row(
+            modifier = Modifier.padding(start = 48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             val moveUp = stringResource(R.string.checklist_move_up)
             val moveDown = stringResource(R.string.checklist_move_down)
             val delete = stringResource(R.string.checklist_delete)

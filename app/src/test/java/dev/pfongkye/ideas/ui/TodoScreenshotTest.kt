@@ -7,6 +7,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -125,7 +127,9 @@ class TodoScreenshotTest {
     }
 
     private fun tap(label: Int) {
-        compose.onNodeWithText(RuntimeEnvironment.getApplication().getString(label)).performClick()
+        // The saved state of the English pass can come back in the French pass, so only tap a chip that is not selected.
+        val node = compose.onNodeWithText(RuntimeEnvironment.getApplication().getString(label))
+        if (node.fetchSemanticsNode().config.getOrNull(SemanticsProperties.Selected) != true) node.performClick()
         compose.waitForIdle()
     }
 
