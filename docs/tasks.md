@@ -182,6 +182,11 @@ Built, device test pending: only JVM tests and Robolectric screenshots ran. (R15
 - [ ] Device test of the fixes (Galaxy S23, French UI): Speak with the microphone permission granted, refused once and refused for good; Stop after a phrase; French with and without the on-device language pack; a receipt photo read with a Gemini key, with no key, with "on-device only" on and with an on-device image model; the sheet kept after the camera app returns (also with "Don't keep activities" on) and after a swipe down; the date shown on the day of the test.
 - [ ] Device test: camera and photo picker for receipts, the microphone permission and the recogniser (on-device and fallback screen) in English and French, the Google code scanner (first use downloads the module through Play services; EAN-13, QR), the budget notification and the POST_NOTIFICATIONS prompt, the date picker and bottom sheet, backup then restore on another phone with receipts, TalkBack on the charts and the add sheet.
 
+## To-dos and notes (feat/todo-notes-calendar)
+Built, device test pending.
+- [x] Step 1 (R16): card kind (Idea, To-do, Note), checklist tasks with due dates, event dates, Room v10 with migration 9 to 10, kind selector in the composer and on the card, manual checklist UI, kind badge and progress in the library, search, merge and undo, backup of a v9 file, EN and FR strings, tests and screenshots in `docs/pr-screenshots/todo-notes/`.
+- [ ] Device test: choose To-do in the composer with a voice note and with a photo, keep the card, add, tick, edit, reorder (also with TalkBack) and delete items, set a due date with and without a time (12 and 24 hour clocks), a late item in red, the event date row, change the kind on a card, update an install with existing cards (all stay Ideas), merge two cards with items and undo, search for an item text, backup then restore on another phone, French UI and font size 1.3.
+
 ## Open questions
 1. Is a Markdown spec enough for "prototype" in v1 (A1)? Assumed yes until told otherwise.
 2. Which Android version does the Pixel 8 run? Assumed 14 or newer.
