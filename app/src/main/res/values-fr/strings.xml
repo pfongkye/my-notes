@@ -778,7 +778,7 @@
 
     <!-- Demander à mes idées (R5.4) -->
     <string name="settings_capability_answering">Demander à mes idées (réponses)</string>
-    <string name="settings_disclosure_answering">Les réponses dans le cloud envoient votre question et le texte des quelques fiches trouvées pour elle (12 au plus) au fournisseur choisi, jamais toute la bibliothèque. Vous voyez le texte exact avant la première utilisation.</string>
+    <string name="settings_disclosure_answering">Les réponses dans le cloud envoient votre question et le texte des quelques fiches trouvées pour elle (12 au plus) au fournisseur choisi, jamais toute la bibliothèque. Vous voyez le texte exact avant la première utilisation. Avec un mode choisi ici, le texte d\'un ticket dans Dépenses est aussi envoyé à ce fournisseur pour lire ses lignes de produits.</string>
     <string name="settings_on_device_answering_ready">Les réponses sont rédigées sur ce téléphone par un modèle installé, à partir de vos fiches les plus proches. Rien n\'est envoyé à cette étape.</string>
     <string name="settings_on_device_answering_missing">Aucun modèle n\'est installé, donc « Demander à mes idées » ne peut pas fonctionner. Installez Gemma 4 E2B dans Modèles d\'IA, ou choisissez un fournisseur cloud. Rien n\'est envoyé au cloud en attendant.</string>
     <string name="ask_entry">Demander à mes idées</string>
@@ -908,6 +908,7 @@
     <string name="expense_quantity">Qté</string>
     <string name="expense_title">De quoi s\'agit-il</string>
     <string name="expense_untitled">Dépense</string>
+    <string name="expense_lines_invalid">%d ligne(s) de produit illisible(s). Corrigez-les ou supprimez-les pour enregistrer.</string>
     <string name="expense_voice">Parler</string>
     <string name="expense_voice_stop">Arrêter</string>
     <string name="expense_voice_no_match">Rien n\'a été compris. Réessayez ou saisissez-le.</string>

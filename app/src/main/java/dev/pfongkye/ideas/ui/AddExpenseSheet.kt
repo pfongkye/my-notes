@@ -118,6 +118,8 @@ fun AddExpenseSheet(
     // The products of the receipt. Not saved: they come back from the pending draft or the stored expense after a recreation.
     val lineForms = remember { mutableStateListOf<ReceiptLineForm>() }
     var linesTouched by remember { mutableStateOf(false) }
+    // The stored lines of an expense being edited are read asynchronously: saving before that would replace them with nothing.
+    var linesLoaded by remember(editing?.id) { mutableStateOf(editing == null || viewModel == null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val capture = remember(viewModel) {
@@ -207,6 +209,7 @@ fun AddExpenseSheet(
     LaunchedEffect(editing?.id) {
         val id = editing?.id ?: return@LaunchedEffect
         if (!linesTouched && lineForms.isEmpty()) viewModel?.linesOf(id)?.let { stored -> lineForms.addAll(stored.map { ReceiptLineForm.of(it, digits) }) }
+        linesLoaded = true
     }
     LaunchedEffect(live?.id, live?.state) {
         val done = live?.takeIf { it.state == PendingReceiptState.DONE } ?: return@LaunchedEffect
@@ -274,7 +277,7 @@ fun AddExpenseSheet(
         line.isNotBlank() || amountText.isNotBlank() || title.isNotBlank() || (receiptPath != null && pendingId == null) || barcode != null || categoryTouched || dateTouched || lineForms.isNotEmpty()
     } else {
         Money.parse(amountText, digits) != editing.amountMinor || title != editing.title || quantityText != editing.quantity.toString() ||
-            categoryId != editing.categoryId || dateDay != editing.dateDay || receiptPath != editing.receiptPath || barcode != editing.barcode
+            categoryId != editing.categoryId || dateDay != editing.dateDay || receiptPath != editing.receiptPath || barcode != editing.barcode || linesTouched
     }
     val dirtyNow by rememberUpdatedState(dirty)
     val sheetState = rememberModalBottomSheetState(
@@ -422,8 +425,12 @@ fun AddExpenseSheet(
                 }
             }
             val untitled = stringResource(R.string.expense_untitled)
+            val invalidLines = ReceiptLineForm.invalidCount(lineForms, digits)
+            if (invalidLines > 0) {
+                Text(stringResource(R.string.expense_lines_invalid, invalidLines), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
             Button(
-                enabled = amount != null && amount > 0,
+                enabled = amount != null && amount > 0 && linesLoaded && invalidLines == 0,
                 onClick = {
                     val quantity = quantityText.toIntOrNull()?.coerceAtLeast(1) ?: 1
                     val owner = pendingId?.takeIf { live != null }

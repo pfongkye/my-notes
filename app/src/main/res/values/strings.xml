@@ -777,7 +777,7 @@
 
     <!-- Ask my ideas (R5.4) -->
     <string name="settings_capability_answering">Ask my ideas (answers)</string>
-    <string name="settings_disclosure_answering">Cloud answers send your question and the text of the few cards found for it (up to 12) to the selected provider, never the whole library. You see the exact text before the first use.</string>
+    <string name="settings_disclosure_answering">Cloud answers send your question and the text of the few cards found for it (up to 12) to the selected provider, never the whole library. You see the exact text before the first use. With a mode chosen here, the text of a receipt in Expenses is also sent to this provider to read its product lines.</string>
     <string name="settings_on_device_answering_ready">Answers are written on this phone by an installed model, from your best matching cards. Nothing is sent in this step.</string>
     <string name="settings_on_device_answering_missing">No model is installed, so Ask my ideas cannot run. Install Gemma 4 E2B in AI models, or choose a cloud provider. Nothing is sent to the cloud meanwhile.</string>
     <string name="ask_entry">Ask my ideas</string>
@@ -907,6 +907,7 @@
     <string name="expense_quantity">Qty</string>
     <string name="expense_title">What was it</string>
     <string name="expense_untitled">Expense</string>
+    <string name="expense_lines_invalid">%d product line(s) cannot be read. Fix or delete them to save.</string>
     <string name="expense_voice">Speak</string>
     <string name="expense_voice_stop">Stop</string>
     <string name="expense_voice_no_match">Nothing was understood. Try again or type it.</string>

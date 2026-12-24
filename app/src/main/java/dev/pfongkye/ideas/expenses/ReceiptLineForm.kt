@@ -43,7 +43,13 @@ data class ReceiptLineForm(
             return value.movePointRight(3).setScale(0, java.math.RoundingMode.HALF_UP).toLong()
         }
 
-        /** The valid lines of [forms]. Lines with an invalid field are left out. */
+        /** How many rows of [forms] have content but cannot be read as a line. Empty rows do not count: they are ignored. */
+        fun invalidCount(forms: List<ReceiptLineForm>, digits: Int): Int = forms.count {
+            val empty = it.name.isBlank() && it.unitPrice.isBlank() && it.total.isBlank() && it.discount.isBlank()
+            !empty && it.toLine(digits) == null
+        }
+
+        /** The valid lines of [forms]. Lines with an invalid field are left out: check [invalidCount] first. */
         fun linesOf(forms: List<ReceiptLineForm>, digits: Int): List<ReceiptLine> = forms.mapNotNull { it.toLine(digits) }
     }
 }

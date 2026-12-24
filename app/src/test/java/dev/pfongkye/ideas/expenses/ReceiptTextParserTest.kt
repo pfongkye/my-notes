@@ -129,4 +129,20 @@ class ReceiptTextParserTest {
         assertNull(ReceiptTextParser.parse("Lidl\nbread\nmilk\nTotal 5,00", today, categories = cats).categoryId)
         assertEquals(1L, ReceiptTextParser.parse("Pizza Roma\nTotal 12,00", today, categories = cats).categoryId)
     }
+
+    @Test
+    fun totalTvaLineWithoutMontantDuIsNotTheTotal() {
+        val text = "Shop\nPain 3,00\nLait 1,20\nTOTAL TVA 0,23\nTOTAL 4,20"
+        assertEquals(420L, ReceiptTextParser.parse(text, today).amountMinor)
+        // With only a VAT line and no total, the VAT is still not returned as the total.
+        assertEquals(300L, ReceiptTextParser.parse("Shop\nPain 3,00\nTOTAL TVA 0,20", today).amountMinor)
+    }
+
+    @Test
+    fun splitPaymentGivesTheReceiptTotalNotTheCardPart() {
+        val text = "Shop\nArticle 50,00\nTOTAL 50,00\nCB EMV 30,00\nBON ACHAT 20,00"
+        assertEquals(5000L, ReceiptTextParser.parse(text, today).amountMinor)
+        val du = "Shop\nArticle 50,00\nMONTANT DU 50,00\nCARTE BANCAIRE 30,00\nBON ACHAT 20,00"
+        assertEquals(5000L, ReceiptTextParser.parse(du, today).amountMinor)
+    }
 }

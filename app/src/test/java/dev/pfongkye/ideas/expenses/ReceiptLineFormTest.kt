@@ -23,4 +23,12 @@ class ReceiptLineFormTest {
         assertNull(form.copy(total = "").toLine(2))
         assertNull(form.copy(quantity = "0").toLine(2))
     }
+
+    @Test
+    fun invalidCountIgnoresEmptyRowsAndCountsUnreadableOnes() {
+        val ok = ReceiptLineForm(name = "Milk", unitPrice = "1,20", total = "1,20")
+        val forms = listOf(ok, ReceiptLineForm(), ok.copy(total = "x"), ok.copy(name = ""))
+        assertEquals(2, ReceiptLineForm.invalidCount(forms, 2))
+        assertEquals(0, ReceiptLineForm.invalidCount(listOf(ok, ReceiptLineForm()), 2))
+    }
 }

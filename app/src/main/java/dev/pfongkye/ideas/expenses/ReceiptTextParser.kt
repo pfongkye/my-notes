@@ -12,7 +12,7 @@ object ReceiptTextParser {
     /** Total keywords from the most to the least specific, compared on text without accents and in lower case. */
     private val totalKeywords = listOf(
         "net a payer", "montant du", "total ttc", "total a payer", "montant a payer", "montant total", "total amount", "amount due",
-        "grand total", "balance due", "total due", "a payer", "total tva", "cb emv", "carte bancaire", "total", "montant", "ttc",
+        "grand total", "balance due", "total due", "a payer", "total", "montant", "ttc", "cb emv", "carte bancaire",
     )
 
     /** A line with one of these is not the total, even when it says "total". */
