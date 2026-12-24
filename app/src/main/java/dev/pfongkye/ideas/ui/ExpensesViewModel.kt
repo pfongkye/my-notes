@@ -26,6 +26,7 @@ import dev.pfongkye.ideas.expenses.MonthRange
 import dev.pfongkye.ideas.expenses.PendingReceipt
 import dev.pfongkye.ideas.expenses.ReceiptAnalyser
 import dev.pfongkye.ideas.expenses.ReceiptImport
+import dev.pfongkye.ideas.expenses.ReceiptLine
 import dev.pfongkye.ideas.expenses.ReceiptOutcome
 import dev.pfongkye.ideas.expenses.ReceiptProblem
 import dev.pfongkye.ideas.expenses.ReceiptTypes
@@ -142,9 +143,12 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
     fun goToMonth(day: Long) = month.update { MonthRange.ofEpochDay(day) }
 
     /** Saves a new or edited expense, then alerts for the budgets it pushed over a threshold. */
-    fun save(expense: ExpenseEntity) {
-        viewModelScope.launch { notifyBudgetEvents(repository.save(expense)) }
+    fun save(expense: ExpenseEntity, lines: List<ReceiptLine>? = null) {
+        viewModelScope.launch { notifyBudgetEvents(repository.save(expense, lines)) }
     }
+
+    /** The product lines of a saved expense, for the edit sheet. */
+    suspend fun linesOf(expenseId: Long): List<ReceiptLine> = repository.linesOf(expenseId)
 
     private suspend fun notifyBudgetEvents(events: List<BudgetAlertEvent>) {
         if (events.isEmpty()) return
@@ -157,12 +161,16 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
         alerts.update { it.filter { old -> events.none { e -> e.budget.id == old.budget.id } } + events }
     }
 
+    /** Product lines of the expenses just deleted, so that undo brings them back. */
+    private val deletedLines = mutableMapOf<Long, List<ReceiptLine>>()
+
     fun delete(expense: ExpenseEntity) {
-        viewModelScope.launch { repository.delete(expense) }
+        viewModelScope.launch { deletedLines[expense.id] = repository.delete(expense) }
     }
 
     /** The undo time is over: deletes the receipt file of the expense. */
     fun finalizeDelete(expense: ExpenseEntity) {
+        deletedLines.remove(expense.id)
         viewModelScope.launch(Dispatchers.IO) { repository.finalizeDelete(expense) }
     }
 
@@ -199,7 +207,7 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
 
     private val receiptAnalyser by lazy {
         val container = (getApplication<Application>() as IdeasApp).container
-        ReceiptAnalyser(reader = container::imageReader, language = { container.settings.speechLanguageTag }, tempDir = getApplication<Application>().cacheDir)
+        ReceiptAnalyser(reader = container::imageReader, language = { container.settings.speechLanguageTag }, lineExtractor = container::receiptLineExtractor, tempDir = getApplication<Application>().cacheDir)
     }
 
     /**
@@ -249,11 +257,11 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
     }
 
     /** Saves the checked draft as an expense and removes it from the receipts to check. */
-    fun completePending(id: String, expense: ExpenseEntity) {
+    fun completePending(id: String, expense: ExpenseEntity, lines: List<ReceiptLine>? = null) {
         scheduler.cancel(id)
         notifier.cancelReceipt(id)
         viewModelScope.launch {
-            val events = repository.completePending(id, expense)
+            val events = repository.completePending(id, expense, lines)
             notifyBudgetEvents(events)
         }
     }
@@ -261,7 +269,7 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
     fun capture(speech: SpeechInput, scanner: BarcodeScanner) = ExpenseCapture(speech, scanner, repository::itemByBarcode)
 
     fun undoDelete(expense: ExpenseEntity) {
-        viewModelScope.launch { repository.restore(expense) }
+        viewModelScope.launch { repository.restore(expense, deletedLines.remove(expense.id).orEmpty()) }
     }
 
     /** Adds the item again today at its last unit price. */

@@ -38,7 +38,7 @@ class ReceiptAnalysisRunner(
         }
         return when (outcome) {
             is ReceiptOutcome.Read -> {
-                repository.markDone(id, outcome.draft)?.let(onDone)
+                repository.markDone(id, outcome.draft, outcome.lines)?.let(onDone)
                 Result.DONE
             }
             is ReceiptOutcome.Failed -> {

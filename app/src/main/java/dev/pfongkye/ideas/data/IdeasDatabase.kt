@@ -27,6 +27,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         BudgetAlertStateEntity::class,
         PurchasedItemEntity::class,
         PendingReceiptEntity::class,
+        ReceiptLineEntity::class,
+        PendingReceiptLineEntity::class,
     ],
     version = IdeasDatabase.VERSION,
     exportSchema = true,
@@ -48,7 +50,7 @@ abstract class IdeasDatabase : RoomDatabase() {
 
     companion object {
         /** Schema version. A backup made by a newer version is refused, an older one is migrated. */
-        const val VERSION = 8
+        const val VERSION = 9
 
         /**
          * Adds the search index and fills it for the cards already stored. Written by hand: an
@@ -131,8 +133,25 @@ abstract class IdeasDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Adds the product lines of a receipt, one table for saved expenses and one for drafts that wait for the user (the
+         * same statements as `schemas/.../9.json`). It only creates tables and indices, no existing row is touched.
+         */
+        val MIGRATION_8_9: Migration = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `receipt_line` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `expense_id` INTEGER NOT NULL, `position` INTEGER NOT NULL, `name` TEXT NOT NULL, `quantity_milli` INTEGER NOT NULL, `unit` TEXT, `unit_price_minor` INTEGER NOT NULL, `total_minor` INTEGER NOT NULL, `discount_minor` INTEGER NOT NULL DEFAULT 0, `discount_percent` INTEGER, FOREIGN KEY(`expense_id`) REFERENCES `expense`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_receipt_line_expense_id` ON `receipt_line` (`expense_id`)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `pending_receipt_line` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `pending_id` TEXT NOT NULL, `position` INTEGER NOT NULL, `name` TEXT NOT NULL, `quantity_milli` INTEGER NOT NULL, `unit` TEXT, `unit_price_minor` INTEGER NOT NULL, `total_minor` INTEGER NOT NULL, `discount_minor` INTEGER NOT NULL DEFAULT 0, `discount_percent` INTEGER, FOREIGN KEY(`pending_id`) REFERENCES `pending_receipt`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_pending_receipt_line_pending_id` ON `pending_receipt_line` (`pending_id`)")
+            }
+        }
+
         /** Every migration that is not automatic. Register all of them wherever Room builds the database. */
-        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_7_8)
+        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_7_8, MIGRATION_8_9)
     }
 }
 

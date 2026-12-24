@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.pfongkye.ideas.data.ExpenseEntity
 import dev.pfongkye.ideas.data.PendingReceiptState
+import dev.pfongkye.ideas.expenses.ReceiptLine
 
 /** The expenses module: the month overview, the budgets screen or the categories screen. */
 @Composable
@@ -32,12 +33,12 @@ fun ExpensesModule(viewModel: ExpensesViewModel) {
             permission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
-    val save: (ExpenseEntity) -> Unit = { expense ->
+    val save: (ExpenseEntity, List<ReceiptLine>) -> Unit = { expense, lines ->
         if (!state.notificationsGranted && !askedForNotifications && state.budgets.isNotEmpty()) {
             askedForNotifications = true
             permission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-        viewModel.save(expense)
+        viewModel.save(expense, lines)
     }
     // A notification asked for a draft: show the overview that lists it.
     if (openRequest != null && (budgetsOpen || categoriesOpen)) {

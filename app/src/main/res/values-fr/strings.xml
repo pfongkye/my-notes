@@ -778,7 +778,7 @@
 
     <!-- Demander à mes idées (R5.4) -->
     <string name="settings_capability_answering">Demander à mes idées (réponses)</string>
-    <string name="settings_disclosure_answering">Les réponses dans le cloud envoient votre question et le texte des quelques fiches trouvées pour elle (12 au plus) au fournisseur choisi, jamais toute la bibliothèque. Vous voyez le texte exact avant la première utilisation.</string>
+    <string name="settings_disclosure_answering">Les réponses dans le cloud envoient votre question et le texte des quelques fiches trouvées pour elle (12 au plus) au fournisseur choisi, jamais toute la bibliothèque. Vous voyez le texte exact avant la première utilisation. Avec un mode choisi ici, le texte d\'un ticket dans Dépenses est aussi envoyé à ce fournisseur pour lire ses lignes de produits.</string>
     <string name="settings_on_device_answering_ready">Les réponses sont rédigées sur ce téléphone par un modèle installé, à partir de vos fiches les plus proches. Rien n\'est envoyé à cette étape.</string>
     <string name="settings_on_device_answering_missing">Aucun modèle n\'est installé, donc « Demander à mes idées » ne peut pas fonctionner. Installez Gemma 4 E2B dans Modèles d\'IA, ou choisissez un fournisseur cloud. Rien n\'est envoyé au cloud en attendant.</string>
     <string name="ask_entry">Demander à mes idées</string>
@@ -908,6 +908,7 @@
     <string name="expense_quantity">Qté</string>
     <string name="expense_title">De quoi s\'agit-il</string>
     <string name="expense_untitled">Dépense</string>
+    <string name="expense_lines_invalid">%d ligne(s) de produit illisible(s). Corrigez-les ou supprimez-les pour enregistrer.</string>
     <string name="expense_voice">Parler</string>
     <string name="expense_voice_stop">Arrêter</string>
     <string name="expense_voice_no_match">Rien n\'a été compris. Réessayez ou saisissez-le.</string>
@@ -979,6 +980,18 @@
     <string name="expense_pending_discard_title">Supprimer ce reçu ?</string>
     <string name="expense_pending_discard_message">Le reçu et ce qui en a été lu seront supprimés. Aucune dépense n\'est ajoutée.</string>
     <string name="expense_receipt_background_hint">Vous pouvez quitter l\'application. Vous serez prévenu quand le reçu sera lu.</string>
+    <string name="expense_lines_title">Articles</string>
+    <string name="expense_line_name">Article</string>
+    <string name="expense_line_unit_price">Prix unitaire</string>
+    <string name="expense_line_total">Total</string>
+    <string name="expense_line_discount">Remise</string>
+    <string name="expense_line_discount_percent">Remise (-%1$d %%)</string>
+    <string name="expense_line_remove">Retirer l\'article</string>
+    <string name="expense_line_add">Ajouter un article</string>
+    <string name="expense_lines_check_ok">Les articles correspondent au montant.</string>
+    <string name="expense_lines_over">Les articles dépassent le montant de %1$s. Vérifiez les quantités et les prix.</string>
+    <string name="expense_lines_under">Il manque %1$s aux articles pour atteindre le montant. Un article manque peut-être.</string>
+    <string name="expense_lines_check_other">Les articles correspondent au montant, mais une quantité, un prix ou une remise semble faux.</string>
     <string name="expense_discard_message_pending">Vos modifications seront perdues. Le reçu reste dans Reçus à vérifier.</string>
     <string name="expense_cat_food">Restauration</string>
     <string name="expense_cat_groceries">Courses</string>

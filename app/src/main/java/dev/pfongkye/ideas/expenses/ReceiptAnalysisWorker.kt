@@ -30,7 +30,7 @@ class ReceiptAnalysisWorker(context: Context, params: WorkerParameters) : Corout
         val notifier = ExpenseNotifier(applicationContext)
         val runner = ReceiptAnalysisRunner(
             repository = repository,
-            analyser = ReceiptAnalyser(reader = container::imageReader, language = { container.settings.speechLanguageTag }, tempDir = applicationContext.cacheDir),
+            analyser = ReceiptAnalyser(reader = container::imageReader, language = { container.settings.speechLanguageTag }, lineExtractor = container::receiptLineExtractor, tempDir = applicationContext.cacheDir),
             onDone = { done ->
                 val d = done.draft
                 val summary = listOfNotNull(d?.title, d?.amountMinor?.let { Money.format(it, repository.currency(), Locale.getDefault()) })

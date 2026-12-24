@@ -5,6 +5,7 @@ import dev.pfongkye.ideas.ai.ImageReader
 import kotlinx.coroutines.CancellationException
 import java.io.File
 import java.time.LocalDate
+import kotlin.math.abs
 
 /** Why a receipt could not be read. The sheet shows one text per reason and leaves the form to the user. */
 enum class ReceiptProblem {
@@ -35,8 +36,15 @@ enum class ReceiptProblem {
 }
 
 sealed interface ReceiptOutcome {
-    /** The text of the receipt was read. [draft] has the fields found, it may have none. */
-    data class Read(val draft: ExpenseDraft) : ReceiptOutcome
+    /** The text of the receipt was read. [draft] has the fields found, it may have none. [lines] are the products found, by a text model when one may be used, else offline. */
+    data class Read(
+        val draft: ExpenseDraft,
+        val lines: List<ReceiptLine> = emptyList(),
+        /** The sum check of [lines] against the total, or null when there was no total. The sheet shows the same check live. */
+        val check: ReceiptCheckResult? = null,
+        /** True when [lines] were read by a text model, false when by the offline parser. */
+        val byAi: Boolean = false,
+    ) : ReceiptOutcome
 
     data class Failed(val problem: ReceiptProblem) : ReceiptOutcome
 }
@@ -52,6 +60,11 @@ class ReceiptAnalyser(
     /** Where the rendered pages of a scanned PDF are written for the reader. They are deleted after the reading. */
     private val tempDir: File = File(System.getProperty("java.io.tmpdir") ?: "."),
     private val openPdf: (File) -> ReceiptPdf = ::PlatformReceiptPdf,
+    /**
+     * Reads the products with a text model. Null when the user has not chosen a model for this step: nothing leaves the
+     * device then. A model that cannot run (no key, "on-device only", no model installed) leaves the offline lines.
+     */
+    private val lineExtractor: () -> ReceiptAiExtractor? = { null },
 ) {
     /**
      * A text file and a PDF with a text layer are parsed on the device without the image reader. Only a PDF without
@@ -73,7 +86,27 @@ class ReceiptAnalyser(
         } catch (e: Exception) {
             return ReceiptOutcome.Failed(ReceiptProblem.OTHER)
         }
-        return ReceiptOutcome.Read(ReceiptTextParser.parse(text, today, history, digits, categories))
+        val draft = ReceiptTextParser.parse(text, today, history, digits, categories)
+        val offline = ReceiptLineItems.parse(text, digits)
+        val offlineCheck = draft.amountMinor?.let { ReceiptCheck.check(offline, it, text, digits) }
+        val ai = try {
+            lineExtractor()?.extract(text, digits, draft.amountMinor)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        } ?: return ReceiptOutcome.Read(draft, offline, offlineCheck)
+        val aiOk = ai.check?.ok != false
+        // An offline reading that adds up beats a model reading that does not, or that is further off.
+        if (!aiOk && offline.isNotEmpty() && offlineCheck != null && (offlineCheck.ok || (abs(offlineCheck.differenceMinor) <= abs(ai.check!!.differenceMinor) && offlineCheck.findings.size <= ai.check.findings.size))) {
+            return ReceiptOutcome.Read(draft, offline, offlineCheck)
+        }
+        val filled = draft.copy(
+            amountMinor = draft.amountMinor ?: ai.receipt.totalMinor,
+            title = draft.title ?: ai.receipt.merchant,
+            date = draft.date ?: ai.receipt.date,
+        )
+        return ReceiptOutcome.Read(filled, ai.receipt.lines, ai.check, byAi = true)
     }
 
     private suspend fun readImage(imageReader: ImageReader, file: File, mime: String): String {

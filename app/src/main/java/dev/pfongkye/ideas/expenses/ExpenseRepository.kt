@@ -9,7 +9,7 @@ import dev.pfongkye.ideas.data.PendingReceiptEntity
 import dev.pfongkye.ideas.data.PendingReceiptState
 import dev.pfongkye.ideas.data.PurchasedItemEntity
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import java.util.UUID
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -97,14 +97,14 @@ class ExpenseRepository(
     private fun same(label: String) = CategoryMatcher.comparable(label)
 
     /**
-     * Inserts a new expense (id 0) or replaces an existing one, updates the items bought before for a new one, and returns
+     * Inserts a new expense (id 0) or replaces an existing one together with its product [lines] (null keeps the lines it has), updates the items bought before for a new one, and returns
      * the budgets that crossed a threshold for the first time this month.
      */
-    suspend fun save(expense: ExpenseEntity): List<BudgetAlertEvent> = saveLock.withLock {
+    suspend fun save(expense: ExpenseEntity, lines: List<ReceiptLine>? = null): List<BudgetAlertEvent> = saveLock.withLock {
         val old = if (expense.id != 0L) dao.expense(expense.id) else null
         val scopes = listOfNotNull(MonthRange.ofEpochDay(expense.dateDay) to expense.categoryId, old?.let { MonthRange.ofEpochDay(it.dateDay) to it.categoryId }).distinct()
         val before = scopes.associateWith { statuses(it.first, it.second) }
-        val id = dao.upsertExpense(expense)
+        val id = dao.saveExpense(expense, lines?.toEntities(expense.id))
         if (old == null) rememberItem(expense.copy(id = id))
         // A receipt that was replaced or removed in the edit is no longer needed.
         if (old?.receiptPath != null && old.receiptPath != expense.receiptPath) receipts?.delete(old.receiptPath)
@@ -123,8 +123,18 @@ class ExpenseRepository(
         events
     }
 
-    /** Deletes the row. The receipt file stays until [finalizeDelete], so that undo can bring the expense back whole. */
-    suspend fun delete(expense: ExpenseEntity) = dao.deleteExpense(expense)
+    /**
+     * Deletes the row, and its product lines with it. The receipt file stays until [finalizeDelete], so that undo can bring
+     * the expense back whole. Returns the lines that went, to hand back to [restore].
+     */
+    suspend fun delete(expense: ExpenseEntity): List<ReceiptLine> {
+        val lines = linesOf(expense.id)
+        dao.deleteExpense(expense)
+        return lines
+    }
+
+    /** The product lines of an expense, in receipt order. */
+    suspend fun linesOf(expenseId: Long): List<ReceiptLine> = dao.receiptLines(expenseId).map { it.toLine() }
 
     /** The undo time of a deleted expense is over: deletes its receipt file. */
     fun finalizeDelete(expense: ExpenseEntity) = receipts?.delete(expense.receiptPath)
@@ -140,9 +150,12 @@ class ExpenseRepository(
     // Receipts read in the background
 
     /** Receipts being read or waiting for the user, newest first. */
-    fun observePending(): Flow<List<PendingReceipt>> = dao.observePendingReceipts().map { list -> list.map(PendingReceipt::of) }
+    fun observePending(): Flow<List<PendingReceipt>> = combine(dao.observePendingReceipts(), dao.observePendingLines()) { list, lines ->
+        val byId = lines.groupBy { it.pendingId }
+        list.map { row -> PendingReceipt.of(row, byId[row.id].orEmpty().map { it.toLine() }) }
+    }
 
-    suspend fun pending(id: String): PendingReceipt? = dao.pendingReceipt(id)?.let(PendingReceipt::of)
+    suspend fun pending(id: String): PendingReceipt? = dao.pendingReceipt(id)?.let { PendingReceipt.of(it, dao.pendingLines(id).map { l -> l.toLine() }) }
 
     /** Records that the receipt file [receiptPath] is being read. The file is then kept until the draft is saved or discarded. */
     suspend fun createPending(receiptPath: String, now: Long = System.currentTimeMillis()): PendingReceipt {
@@ -157,8 +170,8 @@ class ExpenseRepository(
         return PendingReceipt.of(entity)
     }
 
-    /** Stores what the reading found. Returns the updated draft, or null when it was discarded meanwhile. */
-    suspend fun markDone(id: String, draft: ExpenseDraft, now: Long = System.currentTimeMillis()): PendingReceipt? {
+    /** Stores what the reading found, with the product [lines]. Returns the updated draft, or null when it was discarded meanwhile. */
+    suspend fun markDone(id: String, draft: ExpenseDraft, lines: List<ReceiptLine> = emptyList(), now: Long = System.currentTimeMillis()): PendingReceipt? {
         val row = dao.pendingReceipt(id) ?: return null
         val done = row.copy(
             state = PendingReceiptState.DONE,
@@ -171,7 +184,7 @@ class ExpenseRepository(
             quantity = draft.quantity,
             updatedAt = now,
         )
-        return if (dao.updatePendingReceipt(done) > 0) PendingReceipt.of(done) else null
+        return if (dao.updatePendingWithLines(done, lines.toPendingEntities(id)) > 0) PendingReceipt.of(done, lines) else null
     }
 
     suspend fun markFailed(id: String, problem: ReceiptProblem, now: Long = System.currentTimeMillis()): PendingReceipt? {
@@ -187,7 +200,7 @@ class ExpenseRepository(
             state = PendingReceiptState.RUNNING, problem = null, amountMinor = null, title = null, categoryId = null,
             categoryKey = null, dateDay = null, quantity = null, updatedAt = now,
         )
-        return dao.updatePendingReceipt(reset) > 0
+        return dao.updatePendingWithLines(reset, emptyList()) > 0
     }
 
     /** The ids of the drafts that are still RUNNING. After a restart or a restore their work may be gone. */
@@ -204,16 +217,16 @@ class ExpenseRepository(
      * Saves [expense] (which must carry the receipt file of the draft) and then removes the draft row. The expense row
      * is written first, so the file is always referenced by one of the two and never orphaned.
      */
-    suspend fun completePending(id: String, expense: ExpenseEntity): List<BudgetAlertEvent> {
+    suspend fun completePending(id: String, expense: ExpenseEntity, lines: List<ReceiptLine>? = null): List<BudgetAlertEvent> {
         val row = dao.pendingReceipt(id)
-        val events = save(if (row != null && expense.receiptPath == null) expense.copy(receiptPath = row.receiptPath) else expense)
+        val events = save(if (row != null && expense.receiptPath == null) expense.copy(receiptPath = row.receiptPath) else expense, lines)
         dao.deletePendingReceipt(id)
         return events
     }
 
-    /** Puts back a deleted expense with its id (undo). Does not alert. */
-    suspend fun restore(expense: ExpenseEntity) {
-        dao.upsertExpense(expense)
+    /** Puts back a deleted expense with its id and its product [lines] (undo). Does not alert. */
+    suspend fun restore(expense: ExpenseEntity, lines: List<ReceiptLine> = emptyList()) {
+        dao.saveExpense(expense, lines.toEntities(expense.id))
     }
 
     /** Spent against each budget that applies to [month] and [categoryId] (the overall budget and the category one). */

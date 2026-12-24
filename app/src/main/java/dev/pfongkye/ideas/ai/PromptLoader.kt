@@ -32,6 +32,7 @@ object PromptNames {
     const val STRUCTURE = "structure.v2"
     const val READ_IMAGE = "read-image.v1"
     const val ANSWER = "answer.v1"
+    const val RECEIPT_LINES = "receipt-lines.v1"
     const val FILL_FORM = "fill-form.v1"
     const val FILL_FORM_ON_DEVICE = "fill-form-ondevice.v1"
     const val STRUCTURE_ON_DEVICE = "structure-ondevice.v2"

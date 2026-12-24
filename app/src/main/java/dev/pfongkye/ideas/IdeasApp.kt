@@ -351,6 +351,21 @@ class AppContainer(app: Application) {
 
     fun answerer() = registry.answerer()
 
+    /**
+     * The text model that reads the products of an expense receipt, or null. It is the "Answering" step of the providers
+     * settings, so its provider, "on-device only" and the missing key work as for any step and never fall back to the cloud.
+     * It is used only after the user chose a mode for that step; without a choice nothing leaves the device and the
+     * offline parser keeps the lines.
+     */
+    fun receiptLineExtractor(): dev.pfongkye.ideas.expenses.ReceiptAiExtractor? {
+        if (!settings.hasChosenMode(dev.pfongkye.ideas.ai.Capability.ANSWERING)) return null
+        val answerer = registry.answerer()
+        return dev.pfongkye.ideas.expenses.ReceiptAiExtractor(
+            model = { system, user -> answerer.answer(system, user) },
+            system = prompts.load(dev.pfongkye.ideas.ai.PromptNames.RECEIPT_LINES).text,
+        )
+    }
+
     val answerPrompt: String get() = prompts.load(dev.pfongkye.ideas.ai.PromptNames.ANSWER).text
 
     val answerRetriever = dev.pfongkye.ideas.data.AnswerRetriever(

@@ -11,14 +11,15 @@ import java.time.Month
 object ReceiptTextParser {
     /** Total keywords from the most to the least specific, compared on text without accents and in lower case. */
     private val totalKeywords = listOf(
-        "net a payer", "total ttc", "total a payer", "montant a payer", "montant total", "total amount", "amount due",
-        "grand total", "balance due", "total due", "a payer", "total", "montant", "ttc",
+        "net a payer", "montant du", "total ttc", "total a payer", "montant a payer", "montant total", "total amount", "amount due",
+        "grand total", "balance due", "total due", "a payer", "total", "montant", "ttc", "cb emv", "carte bancaire",
     )
 
     /** A line with one of these is not the total, even when it says "total". */
     private val notTotal = listOf(
         "sous-total", "sous total", "subtotal", "sub total", "tva", "vat", "tax", "hors taxe", "total ht", "ht ", "rendu", "change",
         "especes", "cash", "points", "remise", "discount", "economie", "saving", "articles", "items", "nombre",
+        "solde", "avantage", "eligible", "a rendre", "fidelite", "loyalty",
     )
 
     private val skipForTitle = listOf(

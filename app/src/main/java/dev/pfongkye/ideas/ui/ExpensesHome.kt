@@ -86,7 +86,7 @@ fun ExpensesHome(
     state: ExpensesState,
     onPreviousMonth: () -> Unit = {},
     onNextMonth: () -> Unit = {},
-    onSave: (ExpenseEntity) -> Unit = {},
+    onSave: (ExpenseEntity, List<dev.pfongkye.ideas.expenses.ReceiptLine>) -> Unit = { _, _ -> },
     onDelete: (ExpenseEntity) -> Unit = {},
     onUndoDelete: (ExpenseEntity) -> Unit = {},
     onFinalizeDelete: (ExpenseEntity) -> Unit = {},
@@ -98,7 +98,7 @@ fun ExpensesHome(
     onOpenCategories: () -> Unit = {},
     /** The id of a pending receipt a notification asked to open. */
     openPendingRequest: String? = null,
-    onCompletePending: (String, ExpenseEntity) -> Unit = { _, _ -> },
+    onCompletePending: (String, ExpenseEntity, List<dev.pfongkye.ideas.expenses.ReceiptLine>) -> Unit = { _, _, _ -> },
 ) {
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -218,8 +218,8 @@ fun ExpensesHome(
             editing = editing,
             viewModel = viewModel,
             fromPendingId = openPendingId,
-            onSave = { onSave(it); sheetOpen = false; editingId = null },
-            onSavePending = { id, expense -> onCompletePending(id, expense); sheetOpen = false; openPendingId = null },
+            onSave = { expense, lines -> onSave(expense, lines); sheetOpen = false; editingId = null },
+            onSavePending = { id, expense, lines -> onCompletePending(id, expense, lines); sheetOpen = false; openPendingId = null },
             onDismiss = { sheetOpen = false; editingId = null; openPendingId = null },
         )
     }
