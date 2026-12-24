@@ -6,7 +6,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 
-/** Icons of the search, drawn as 24 x 24 vectors because the app does not depend on material-icons. */
+/** Icons of the search and the calendar button, drawn as 24 x 24 vectors because the app does not depend on material-icons. */
 object SearchIcons {
     private fun filled(name: String, path: String): ImageVector =
         ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply { addPath(addPathNodes(path), fill = SolidColor(Color.Black)) }.build()
@@ -18,5 +18,9 @@ object SearchIcons {
     val Close = filled(
         "close",
         "M19,6.41L17.59,5 12,10.59 6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 12,13.41 17.59,19 19,17.59 13.41,12z",
+    )
+    val Calendar = filled(
+        "calendar",
+        "M17,12h-5v5h5v-5zM16,1v2H8V1H6v2H5c-1.11,0 -1.99,0.9 -1.99,2L3,19c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2V5c0,-1.1 -0.9,-2 -2,-2h-1V1h-2zM19,19H5V8h14v11z",
     )
 }

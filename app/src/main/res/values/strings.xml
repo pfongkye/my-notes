@@ -1108,4 +1108,16 @@
     <string name="event_end">End</string>
     <string name="event_no_end">No end</string>
     <string name="event_remove">Remove event date</string>
+    <string name="calendar_add">Add to calendar</string>
+    <string name="calendar_none">No calendar app found</string>
+    <string name="library_filter_all">All</string>
+    <string name="library_filter_ideas">Ideas</string>
+    <string name="library_filter_todos">To-dos</string>
+    <string name="library_filter_notes">Notes</string>
+    <string name="library_filter_due_soon">Due soon</string>
+    <string name="library_empty_ideas">No ideas yet.</string>
+    <string name="library_empty_todos">No to-dos yet.</string>
+    <string name="library_empty_notes">No notes yet.</string>
+    <string name="library_empty_due_soon">Nothing is due in the next 7 days and nothing is overdue.</string>
+    <string name="library_empty_filters">No card matches these filters.</string>
 </resources>

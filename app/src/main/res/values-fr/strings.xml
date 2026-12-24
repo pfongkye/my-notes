@@ -1109,4 +1109,16 @@
     <string name="event_end">Fin</string>
     <string name="event_no_end">Sans fin</string>
     <string name="event_remove">Retirer la date d\'événement</string>
+    <string name="calendar_add">Ajouter au calendrier</string>
+    <string name="calendar_none">Aucune application de calendrier trouvée</string>
+    <string name="library_filter_all">Toutes</string>
+    <string name="library_filter_ideas">Idées</string>
+    <string name="library_filter_todos">À faire</string>
+    <string name="library_filter_notes">Notes</string>
+    <string name="library_filter_due_soon">Bientôt dues</string>
+    <string name="library_empty_ideas">Aucune idée pour l\'instant.</string>
+    <string name="library_empty_todos">Aucune liste « À faire » pour l\'instant.</string>
+    <string name="library_empty_notes">Aucune note pour l\'instant.</string>
+    <string name="library_empty_due_soon">Rien n\'est dû dans les 7 prochains jours et rien n\'est en retard.</string>
+    <string name="library_empty_filters">Aucune fiche ne correspond à ces filtres.</string>
 </resources>

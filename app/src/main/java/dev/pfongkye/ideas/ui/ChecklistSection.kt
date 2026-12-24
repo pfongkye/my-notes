@@ -2,10 +2,14 @@ package dev.pfongkye.ideas.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.KeyboardActions
@@ -14,6 +18,8 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -63,6 +69,8 @@ fun ChecklistSection(
     nowMillis: Long,
     zone: ZoneId,
     modifier: Modifier = Modifier,
+    /** Hands a task with a due date to the calendar app. */
+    onAddToCalendar: (CardTaskEntity) -> Unit = {},
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val open = kind == CardKind.TODO || tasks.isNotEmpty() || expanded
@@ -82,7 +90,7 @@ fun ChecklistSection(
         }
         if (tasks.isEmpty()) Text(stringResource(R.string.checklist_empty), style = MaterialTheme.typography.bodySmall)
         tasks.forEachIndexed { index, task ->
-            TaskRow(task, isFirst = index == 0, isLast = index == tasks.lastIndex, actions, nowMillis, zone)
+            TaskRow(task, isFirst = index == 0, isLast = index == tasks.lastIndex, actions, nowMillis, zone, onAddToCalendar)
         }
         AddTaskField(actions.onAdd)
         if (tasks.any { it.dueAt != null && !it.done } && status != CardStatus.KEPT) {
@@ -91,6 +99,7 @@ fun ChecklistSection(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TaskRow(
     task: CardTaskEntity,
@@ -99,6 +108,7 @@ private fun TaskRow(
     actions: ChecklistActions,
     nowMillis: Long,
     zone: ZoneId,
+    onAddToCalendar: (CardTaskEntity) -> Unit,
 ) {
     var editing by rememberSaveable(task.id) { mutableStateOf(false) }
     var picking by rememberSaveable(task.id) { mutableStateOf(false) }
@@ -133,12 +143,17 @@ private fun TaskRow(
                 TextButton(onClick = { editing = true }) { Text(stringResource(R.string.action_edit)) }
             }
         }
-        Row(
+        FlowRow(
             modifier = Modifier.padding(start = 48.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.Center,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             DueChip(task, nowMillis, zone, onClick = { picking = true })
+            if (task.dueAt != null) {
+                IconButton(onClick = { onAddToCalendar(task) }, modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp)) {
+                    Icon(SearchIcons.Calendar, contentDescription = stringResource(R.string.calendar_add))
+                }
+            }
             val moveUp = stringResource(R.string.checklist_move_up)
             val moveDown = stringResource(R.string.checklist_move_down)
             val delete = stringResource(R.string.checklist_delete)
@@ -240,6 +255,8 @@ fun EventSection(
     onSet: (start: Long?, end: Long?, allDay: Boolean) -> Unit,
     zone: ZoneId,
     modifier: Modifier = Modifier,
+    /** Hands the event dates to the calendar app. Null hides the button. */
+    onAddToCalendar: (() -> Unit)? = null,
 ) {
     var picking by rememberSaveable { mutableStateOf<String?>(null) }
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -261,6 +278,13 @@ fun EventSection(
                     onClick = { picking = PICK_END },
                     label = { Text(end?.let { DueDates.format(it, !allDay, zone) } ?: stringResource(R.string.event_no_end)) },
                 )
+            }
+            if (onAddToCalendar != null) {
+                OutlinedButton(onClick = onAddToCalendar, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Icon(SearchIcons.Calendar, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.calendar_add))
+                }
             }
             TextButton(onClick = { onSet(null, null, false) }) { Text(stringResource(R.string.event_remove)) }
         }

@@ -33,6 +33,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -43,6 +44,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.pfongkye.ideas.R
+import dev.pfongkye.ideas.tasks.CalendarEventSpec
+import dev.pfongkye.ideas.tasks.CalendarIntents
+import kotlinx.coroutines.launch
 import dev.pfongkye.ideas.data.CardKind
 import dev.pfongkye.ideas.data.CardStatus
 import dev.pfongkye.ideas.data.LinkAction
@@ -105,6 +109,14 @@ fun CardDetailScreen(
             snackbars.showSnackbar(shown, duration = SnackbarDuration.Short)
             onMessageShown()
         }
+    }
+    // The calendar app saves the event, so nothing is stored here. With no calendar app a snackbar says so.
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val noCalendar = stringResource(R.string.calendar_none)
+    val openCalendar = { spec: CalendarEventSpec ->
+        if (!CalendarIntents.start(context, spec)) scope.launch { snackbars.showSnackbar(noCalendar, duration = SnackbarDuration.Short) }
+        Unit
     }
     var view by rememberSaveable { mutableStateOf(initialView) }
     var editing by rememberSaveable { mutableStateOf(initialEditing) }
@@ -182,8 +194,14 @@ fun CardDetailScreen(
             }
             if (view == CardView.STRUCTURED && !editing) DiagramSection(extras.diagrams)
             if (view == CardView.STRUCTURED && !editing) {
-                ChecklistSection(card.tasks, card.card.kind, card.card.status, checklist, nowMillis, zone)
-                EventSection(card.card.eventStartAt, card.card.eventEndAt, card.card.eventAllDay, onSetEvent, zone)
+                ChecklistSection(
+                    card.tasks, card.card.kind, card.card.status, checklist, nowMillis, zone,
+                    onAddToCalendar = { task -> CalendarIntents.forTask(card.card, task, zone)?.let { openCalendar(it) } },
+                )
+                EventSection(
+                    card.card.eventStartAt, card.card.eventEndAt, card.card.eventAllDay, onSetEvent, zone,
+                    onAddToCalendar = CalendarIntents.forCard(card.card, zone)?.let { spec -> { openCalendar(spec) } },
+                )
             }
             if (view == CardView.STRUCTURED && !editing) {
                 RelatedSection(related, onOpenCard, onLink, onRequestMerge)
