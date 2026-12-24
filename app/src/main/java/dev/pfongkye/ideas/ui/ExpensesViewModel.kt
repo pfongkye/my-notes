@@ -207,7 +207,7 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
 
     private val receiptAnalyser by lazy {
         val container = (getApplication<Application>() as IdeasApp).container
-        ReceiptAnalyser(reader = container::imageReader, language = { container.settings.speechLanguageTag }, tempDir = getApplication<Application>().cacheDir)
+        ReceiptAnalyser(reader = container::imageReader, language = { container.settings.speechLanguageTag }, lineExtractor = container::receiptLineExtractor, tempDir = getApplication<Application>().cacheDir)
     }
 
     /**
