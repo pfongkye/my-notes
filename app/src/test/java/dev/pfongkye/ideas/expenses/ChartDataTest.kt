@@ -3,6 +3,7 @@ package dev.pfongkye.ideas.expenses
 import dev.pfongkye.ideas.data.CategoryTotal
 import dev.pfongkye.ideas.data.DayTotal
 import dev.pfongkye.ideas.data.ExpenseEntity
+import dev.pfongkye.ideas.data.ProductMonthRow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -79,5 +80,48 @@ class ChartDataTest {
         // Shares are by category id: removing (archiving) a category does not drop or merge what was spent in it.
         val s = ChartData.categoryShares(listOf(CategoryTotal(1, 300), CategoryTotal(9, 100)))
         assertEquals(listOf<Long?>(1, 9), s.map { it.categoryId })
+    }
+
+    private fun productRow(month: String, qty: Long, spent: Long, unit: String = "", product: Long = 1L) =
+        ProductMonthRow(product, month, unit, null, qty, 1, spent, 0)
+
+    @Test
+    fun productTrendFillsMonthsWithoutPurchaseWithZero() {
+        val rows = listOf(productRow("2025-01", 2000, 400), productRow("2025-03", 1000, 250), productRow("2025-03", 5000, 999, unit = "kg"))
+        val t = ChartData.productTrend(rows, 1, "", march, count = 4)
+        assertEquals(listOf(YearMonth.of(2024, 12), YearMonth.of(2025, 1), YearMonth.of(2025, 2), YearMonth.of(2025, 3)), t.map { it.month })
+        assertEquals(listOf(0L, 2000L, 0L, 1000L), t.map { it.quantityMilli })
+        assertEquals(listOf(0L, 400L, 0L, 250L), t.map { it.spentMinor })
+    }
+
+    @Test
+    fun productTrendOfUnknownProductIsAllZero() {
+        assertTrue(ChartData.productTrend(emptyList(), 9, "", march).all { it.quantityMilli == 0L && it.spentMinor == 0L })
+    }
+
+    @Test
+    fun priceHistoryIsUnitPricePerMonthAndSkipsEmptyMonths() {
+        val rows = listOf(
+            productRow("2025-01", 2000, 400), // 2.00 per piece
+            productRow("2025-03", 1000, 250), // 2.50
+            productRow("2025-04", 1000, 300), // after the selected month
+            productRow("2025-02", 0, 0),
+        )
+        val h = ChartData.priceHistory(rows, 1, "", march)
+        assertEquals(listOf(200L, 250L), h.map { it.priceMinor })
+        assertEquals(YearMonth.of(2025, 3), h.last().month)
+    }
+
+    @Test
+    fun priceHistoryKeepsTheLastMonthsOnly() {
+        val rows = (1..5).map { productRow("2025-0$it", 1000, 100L * it) }
+        assertEquals(listOf(200L, 300L), ChartData.priceHistory(rows, 1, "", march, count = 2).map { it.priceMinor })
+    }
+
+    @Test
+    fun mainUnitIsTheOneWithTheHighestSpend() {
+        val rows = listOf(productRow("2025-01", 1000, 100), productRow("2025-01", 1500, 900, unit = "kg"))
+        assertEquals("kg", ChartData.mainUnit(rows, 1))
+        assertEquals("", ChartData.mainUnit(rows, 7))
     }
 }

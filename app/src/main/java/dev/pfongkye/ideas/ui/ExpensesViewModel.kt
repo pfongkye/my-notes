@@ -22,6 +22,7 @@ import dev.pfongkye.ideas.expenses.ExpenseCapture
 import dev.pfongkye.ideas.expenses.ExpenseNotifier
 import dev.pfongkye.ideas.expenses.ExpenseRepository
 import dev.pfongkye.ideas.expenses.HistoryItem
+import dev.pfongkye.ideas.expenses.InventoryState
 import dev.pfongkye.ideas.expenses.MonthRange
 import dev.pfongkye.ideas.expenses.PendingReceipt
 import dev.pfongkye.ideas.expenses.ReceiptAnalyser
@@ -128,6 +129,27 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ExpensesState(currency = currency.value))
+
+    /**
+     * The product inventory of the selected month and the forecast for the next one. Follows [month], like [state].
+     * The top lists are read with the queries of the DAO each time the month rows change.
+     */
+    val inventory: StateFlow<InventoryState> = month.flatMapLatest { m ->
+        combine(dao.observeProductMonths(InventoryState.firstDay(m), m.endDay), dao.observeProducts(), dao.observeBudgets(), dao.observeCategories(), currency) { rows, products, budgets, categories, cur ->
+            val units = rows.filter { it.month == m.key }.map { it.unit }.distinct().sorted()
+            InventoryState.build(
+                month = m,
+                currency = cur,
+                categories = categories,
+                products = products,
+                rows = rows,
+                lastPrices = dao.lastPrices(),
+                topSpend = dao.topBySpend(m.startDay, m.endDay, TOP_PRODUCTS),
+                topQuantity = units.associateWith { dao.topByQuantity(m.startDay, m.endDay, it, TOP_PRODUCTS) },
+                budgets = budgets,
+            )
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), InventoryState(month = month.value, currency = currency.value))
 
     init {
         viewModelScope.launch {
@@ -319,6 +341,24 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
         currency.value = code
     }
 
+    /** Gives a product a new name. The screen shows the outcome through the [inventory] flow, a blank name changes nothing. */
+    fun renameProduct(id: Long, name: String) {
+        viewModelScope.launch { repository.renameProduct(id, name) }
+    }
+
+    /** Merges [sourceId] into [targetId]: past and later purchases of the source count for the target. */
+    fun mergeProducts(sourceId: Long, targetId: Long) {
+        viewModelScope.launch { repository.mergeProducts(sourceId, targetId) }
+    }
+
+    fun setProductCategory(id: Long, categoryId: Long?) {
+        viewModelScope.launch { repository.setProductCategory(id, categoryId) }
+    }
+
+    fun setProductBarcode(id: Long, barcode: String?) {
+        viewModelScope.launch { repository.setProductBarcode(id, barcode) }
+    }
+
     /** Deletes all the data of the module (Settings > Modules). */
     fun deleteAll(onDone: () -> Unit) {
         viewModelScope.launch {
@@ -328,3 +368,5 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
         }
     }
 }
+
+private const val TOP_PRODUCTS = 5
