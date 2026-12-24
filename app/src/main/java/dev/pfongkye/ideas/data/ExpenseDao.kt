@@ -223,6 +223,10 @@ interface ExpenseDao {
     @Query("UPDATE receipt_line SET product_id = :target WHERE product_id = :source")
     suspend fun repointLines(source: Long, target: Long)
 
+    /** Removes those of [ids] that no receipt line refers to (their aliases go with them). */
+    @Query("DELETE FROM product WHERE id IN (:ids) AND id NOT IN (SELECT product_id FROM receipt_line WHERE product_id IS NOT NULL)")
+    suspend fun deleteUnusedProducts(ids: List<Long>)
+
     @Query("DELETE FROM product WHERE id = :id")
     suspend fun deleteProduct(id: Long)
 

@@ -102,4 +102,14 @@ class ProductForecastTest {
         assertEquals(listOf("2025-03" to 200L, "2025-04" to 0L, "2025-05" to 250L), InventoryStats.monthlySpend(rows, 1))
         assertNotNull(rows)
     }
+
+    @Test
+    fun aRunningMonthIsLeftOutAndWeightsCountBackFromTheLastCompleteOne() {
+        // Selected month June is running, target July: only months up to May count, May weighs 6.
+        val rows = listOf(row("2025-04", 300), row("2025-05", 600), row("2025-06", 50))
+        val p = InventoryStats.forecast(rows, target, lastComplete = YearMonth.of(2025, 5)).products.single()
+        // (300*5 + 600*6) / 11
+        assertEquals(464L, p.expectedSpendMinor)
+        assertEquals(2, p.monthsConsidered)
+    }
 }

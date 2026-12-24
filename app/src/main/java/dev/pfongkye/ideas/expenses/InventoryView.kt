@@ -7,6 +7,7 @@ import dev.pfongkye.ideas.data.ProductLastPrice
 import dev.pfongkye.ideas.data.ProductMonthRow
 import dev.pfongkye.ideas.data.ProductRank
 import java.time.LocalDate
+import java.time.YearMonth
 import java.util.Locale
 
 /**
@@ -70,6 +71,7 @@ data class InventoryState(
             topSpend: List<ProductRank>,
             topQuantity: Map<String, List<ProductRank>>,
             budgets: List<BudgetEntity>,
+            today: LocalDate = LocalDate.now(),
         ): InventoryState {
             val byId = products.associateBy { it.id }
             val last = lastPrices.associate { (it.productId to it.unit) to it.unitPriceMinor }
@@ -104,7 +106,7 @@ data class InventoryState(
                 rows = rows,
                 topSpend = bars(topSpend) { it.spentMinor },
                 topQuantity = topQuantity.mapValues { (_, ranks) -> bars(ranks) { it.quantityMilli } }.filterValues { it.isNotEmpty() },
-                forecast = InventoryStats.forecast(rows, month.next(), budgets),
+                forecast = InventoryStats.forecast(rows, month.next(), budgets, minOf(month.yearMonth, YearMonth.from(today).minusMonths(1))),
             )
         }
 

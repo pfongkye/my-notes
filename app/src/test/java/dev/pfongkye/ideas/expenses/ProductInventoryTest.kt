@@ -119,6 +119,31 @@ class ProductInventoryTest {
     }
 
     @Test
+    fun barcodeDoesNotStealAnAliasOfAnotherProduct() = runBlocking {
+        repo.save(expense(LocalDate.of(2025, 3, 2), barcode = "111"), listOf(line("NUTELLA", total = 400)))
+        repo.save(expense(LocalDate.of(2025, 3, 3)), listOf(line("PATE MAISON", total = 300)))
+        val maison = dao.products().first { it.normalisedKey == "pate maison" }
+        repo.save(expense(LocalDate.of(2025, 4, 2), barcode = "111"), listOf(line("PATE MAISON", total = 420)))
+        assertEquals(maison.id, dao.aliasTarget("pate maison"))
+    }
+
+    @Test
+    fun editingAReceiptDropsProductsNoLineUsesAnymore() = runBlocking {
+        repo.save(expense(LocalDate.of(2025, 3, 2)), listOf(line("KIWI", total = 100), line("LIME", total = 50)))
+        val saved = db.openHelper.readableDatabase.query("SELECT id FROM expense").use { it.moveToFirst(); dao.expense(it.getLong(0))!! }
+        repo.save(saved, listOf(line("KIWI", total = 100)))
+        assertEquals(listOf("kiwi"), dao.products().map { it.normalisedKey })
+        assertNull(dao.aliasTarget("lime"))
+    }
+
+    @Test
+    fun aFailedSaveLeavesNoProductBehind() = runBlocking {
+        val bad = expense(LocalDate.of(2025, 3, 2), category = 9999)
+        runCatching { repo.save(bad, listOf(line("KIWI", total = 100))) }
+        assertTrue(dao.products().isEmpty())
+    }
+
+    @Test
     fun productsSurviveABackupSnapshot() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val file = context.getDatabasePath("inventory-src.db").apply { parentFile!!.mkdirs(); delete() }

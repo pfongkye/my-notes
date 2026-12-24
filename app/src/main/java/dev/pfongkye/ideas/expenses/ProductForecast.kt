@@ -74,16 +74,24 @@ object InventoryStats {
      * Forecast for [target] from the [rows] before it. For each product and unit, the quantity and the spend are the
      * weighted average of the up to [WINDOW] months before [target], the latest month weighing most (6, 5, 4, 3, 2, 1). The
      * window starts at the first purchase, so a month without purchase counts as zero only after the product was first
-     * bought. A product first bought in or after [target] is left out. [budgets] are the ones that apply to [target].
+     * bought. A product first bought in or after [target] is left out. Only months up to [lastComplete] count, the weights
+     * counting back from the month after it, so a month still running is not taken for a short complete one. [budgets] are the ones that apply to [target].
      */
-    fun forecast(rows: List<ProductMonthRow>, target: MonthRange, budgets: List<BudgetEntity> = emptyList()): InventoryForecast {
-        val products = rows.filter { YearMonth.parse(it.month) < target.yearMonth }
+    fun forecast(
+        rows: List<ProductMonthRow>,
+        target: MonthRange,
+        budgets: List<BudgetEntity> = emptyList(),
+        lastComplete: YearMonth = target.yearMonth.minusMonths(1),
+    ): InventoryForecast {
+        // Months after [lastComplete] (a month still running) are left out, so a part month does not weigh as a whole one.
+        val end = minOf(lastComplete, target.yearMonth.minusMonths(1)).plusMonths(1)
+        val products = rows.filter { YearMonth.parse(it.month) < end }
             .groupBy { it.productId to it.unit }
-            .mapNotNull { (key, list) -> forecastOf(key.first, key.second, list, target.yearMonth) }
+            .mapNotNull { (key, list) -> forecastOf(key.first, key.second, list, end) }
             .sortedWith(compareByDescending<ProductForecast> { it.expectedSpendMinor }.thenBy { it.productId }.thenBy { it.unit })
         val categories = products.groupBy { it.categoryId }.map { (categoryId, list) ->
             val spend = list.sumOf { it.expectedSpendMinor }
-            val months = rows.filter { r -> list.any { it.productId == r.productId } && YearMonth.parse(r.month) < target.yearMonth }.map { it.month }.distinct()
+            val months = rows.filter { r -> list.any { it.productId == r.productId } && YearMonth.parse(r.month) < end }.map { it.month }.distinct()
             val budget = effectiveBudgets(budgets, target.key).firstOrNull { it.categoryId != null && it.categoryId == categoryId }
             CategoryForecast(categoryId, spend, months.size < MIN_MONTHS, budget?.let { BudgetStatus(it.limitMinor, spend, it.warnPercent) })
         }.sortedWith(compareByDescending<CategoryForecast> { it.expectedSpendMinor }.thenBy { it.categoryId ?: Long.MAX_VALUE })

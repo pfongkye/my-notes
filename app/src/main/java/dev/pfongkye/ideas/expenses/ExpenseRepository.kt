@@ -11,11 +11,13 @@ import dev.pfongkye.ideas.data.ProductAliasEntity
 import dev.pfongkye.ideas.data.ProductEntity
 import dev.pfongkye.ideas.data.PurchasedItemEntity
 import dev.pfongkye.ideas.data.ReceiptLineEntity
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import java.util.UUID
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.util.Currency
 import java.util.Locale
 
@@ -110,7 +112,7 @@ class ExpenseRepository(
         val old = if (expense.id != 0L) dao.expense(expense.id) else null
         val scopes = listOfNotNull(MonthRange.ofEpochDay(expense.dateDay) to expense.categoryId, old?.let { MonthRange.ofEpochDay(it.dateDay) to it.categoryId }).distinct()
         val before = scopes.associateWith { statuses(it.first, it.second) }
-        val id = dao.saveExpense(expense, lines?.toEntities(expense.id)?.withProducts(expense.barcode))
+        val id = saveWithProducts(expense, lines, old)
         if (old == null) rememberItem(expense.copy(id = id))
         // A receipt that was replaced or removed in the edit is no longer needed.
         if (old?.receiptPath != null && old.receiptPath != expense.receiptPath) receipts?.delete(old.receiptPath)
@@ -232,24 +234,41 @@ class ExpenseRepository(
 
     /** Puts back a deleted expense with its id and its product [lines] (undo). Does not alert. */
     suspend fun restore(expense: ExpenseEntity, lines: List<ReceiptLine> = emptyList()) {
-        dao.saveExpense(expense, lines.toEntities(expense.id).withProducts(expense.barcode))
+        saveWithProducts(expense, lines, null)
     }
 
     // Product inventory
 
     /**
-     * Gives each line the product its name stands for: the one an alias points to, else a new one. With one line and a
-     * [barcode] the product with that barcode wins, and a product without barcode gets it.
+     * Saves the expense with its product [lines] (null keeps the stored ones). Products made for the save, and those the
+     * [old] lines had, go again when no line refers to them, so a failed save or an edit leaves none behind.
      */
-    private suspend fun List<ReceiptLineEntity>.withProducts(barcode: String?): List<ReceiptLineEntity> = productLock.withLock {
+    private suspend fun saveWithProducts(expense: ExpenseEntity, lines: List<ReceiptLine>?, old: ExpenseEntity?): Long = productLock.withLock {
+        val created = mutableListOf<Long>()
+        val replaced = if (lines != null && old != null) dao.receiptLines(old.id).mapNotNull { it.productId } else emptyList()
+        try {
+            dao.saveExpense(expense, lines?.toEntities(expense.id)?.withProducts(expense.barcode, created))
+        } finally {
+            val candidates = (created + replaced).distinct()
+            if (candidates.isNotEmpty()) withContext(NonCancellable) { dao.deleteUnusedProducts(candidates) }
+        }
+    }
+
+    /**
+     * Gives each line the product its name stands for: the one an alias points to, else a new one (its id added to
+     * [created]). With one line and a [barcode] the product with that barcode wins, and a product without barcode gets
+     * it. A name that already belongs to another product keeps that alias.
+     */
+    private suspend fun List<ReceiptLineEntity>.withProducts(barcode: String?, created: MutableList<Long>): List<ReceiptLineEntity> {
         val code = barcode?.trim()?.takeIf { it.isNotEmpty() && size == 1 }
-        map { line ->
+        return map { line ->
             val key = ProductNormaliser.key(line.name)
             if (key.isEmpty()) return@map line
             val byCode = code?.let { dao.productByBarcode(it) }
-            val id = byCode?.id ?: dao.aliasTarget(key) ?: newProduct(line.name.trim(), key)
+            val alias = dao.aliasTarget(key)
+            val id = byCode?.id ?: alias ?: newProduct(line.name.trim(), key).also { created += it }
             if (code != null && byCode == null) dao.product(id)?.takeIf { it.barcode == null }?.let { dao.updateProduct(it.copy(barcode = code)) }
-            if (byCode != null) dao.putAlias(ProductAliasEntity(key, id))
+            if (byCode != null && alias == null) dao.putAlias(ProductAliasEntity(key, id))
             line.copy(productId = id)
         }
     }
