@@ -11,7 +11,9 @@ import dev.pfongkye.ideas.ai.Capability
 import dev.pfongkye.ideas.ai.SpeechToText
 import dev.pfongkye.ideas.ai.Structurer
 import dev.pfongkye.ideas.ai.Transcript
+import dev.pfongkye.ideas.ai.TaskDraft
 import dev.pfongkye.ideas.data.CaptureStatus
+import dev.pfongkye.ideas.data.CardKind
 import dev.pfongkye.ideas.data.ExtractionKind
 import dev.pfongkye.ideas.data.MediaKind
 import kotlinx.coroutines.test.runTest
@@ -52,6 +54,8 @@ private class FakeStore(var media: List<StoredMedia>) : PipelineStore {
         extractions += StoredExtraction(mediaId, ExtractionKind.OCR, content.text, language)
     }
     override suspend fun hasCard(captureId: String) = card != null
+    var meta = CaptureMeta()
+    override suspend fun captureMeta(captureId: String) = meta
     override suspend fun createCard(captureId: String, draft: IdeaDraft): Boolean {
         if (card != null) return false
         card = draft
@@ -147,6 +151,38 @@ class ProcessingPipelineTest {
         assertEquals(DRAFT, store.card)
         assertEquals(listOf(CaptureStatus.PROCESSING, CaptureStatus.DONE), store.statuses)
         assertTrue(store.audio!!.exists())
+    }
+
+    @Test
+    fun aTodoCaptureCarriesItsKindCaptureTimeAndZoneToTheStructurer() = runTest {
+        val store = FakeStore(audio()).apply { meta = CaptureMeta(CardKind.TODO, 1_750_000_000_000L) }
+        val withTasks = DRAFT.copy(tasks = listOf(TaskDraft("Buy milk", 5_000L, true), TaskDraft("Call", null, false)))
+        val providers = FakeProviders(structureFn = { withTasks })
+        val pipeline = ProcessingPipeline(store, providers, { null }, zone = { java.time.ZoneId.of("Asia/Tokyo") })
+        assertEquals(PipelineOutcome.Done, pipeline.run("c1"))
+        val content = providers.lastContent!!
+        assertEquals(CardKind.TODO, content.kind)
+        assertEquals(1_750_000_000_000L, content.capturedAt)
+        assertEquals("Asia/Tokyo", content.zone)
+        assertEquals(withTasks, store.card)
+    }
+
+    @Test
+    fun aTodoWithNoTasksStillMakesACard() = runTest {
+        val store = FakeStore(audio()).apply { meta = CaptureMeta(CardKind.TODO) }
+        assertEquals(PipelineOutcome.Done, pipeline(store, FakeProviders()).run("c1"))
+        assertEquals(DRAFT, store.card)
+        assertTrue(store.card!!.tasks.isEmpty())
+        assertEquals(CaptureStatus.DONE, store.status)
+    }
+
+    @Test
+    fun anIdeaCaptureIsStructuredWithoutTodoContext() = runTest {
+        val store = FakeStore(audio())
+        val providers = FakeProviders()
+        pipeline(store, providers).run("c1")
+        assertEquals(CardKind.IDEA, providers.lastContent!!.kind)
+        assertEquals("", providers.lastContent!!.contextHeader())
     }
 
     @Test

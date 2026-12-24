@@ -77,6 +77,9 @@ fun ChecklistSection(
                 Text(DueDates.progress(tasks.count { it.done }, tasks.size), style = MaterialTheme.typography.labelMedium)
             }
         }
+        if (status == CardStatus.INBOX && tasks.isNotEmpty()) {
+            Text(stringResource(R.string.checklist_ai_banner), style = MaterialTheme.typography.bodySmall)
+        }
         if (tasks.isEmpty()) Text(stringResource(R.string.checklist_empty), style = MaterialTheme.typography.bodySmall)
         tasks.forEachIndexed { index, task ->
             TaskRow(task, isFirst = index == 0, isLast = index == tasks.lastIndex, actions, nowMillis, zone)

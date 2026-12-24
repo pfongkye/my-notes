@@ -132,6 +132,7 @@ abstract class CardDao : SearchIndexDao() {
         tags: List<String>,
         questions: List<String>,
         onlyWhileProcessing: Boolean = false,
+        tasks: List<CardTaskEntity> = emptyList(),
     ): Boolean {
         if (cardCountForCapture(captureId) > 0) return false
         // A run that was stopped may still reach this point while it unwinds. No card for a stopped capture.
@@ -140,6 +141,7 @@ abstract class CardDao : SearchIndexDao() {
         insertCardCapture(CardCaptureEntity(card.id, captureId))
         replaceTags(card.id, tags)
         replaceQuestions(card.id, questions)
+        if (tasks.isNotEmpty()) insertTasks(tasks)
         reindexCard(card.id)
         return true
     }

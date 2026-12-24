@@ -1085,7 +1085,7 @@
     <string name="kind_idea">Idée</string>
     <string name="kind_todo">À faire</string>
     <string name="kind_note">Note</string>
-    <string name="composer_kind_hint">Choisissez ce que devient cette capture. Un élément « À faire » ouvre sa liste, où vous ajoutez les éléments à la main.</string>
+    <string name="composer_kind_hint">Choisissez ce que devient cette capture. Une liste « À faire » ou une note est lue pour y trouver des tâches et des dates, que vous pouvez vérifier et modifier avant de conserver la fiche.</string>
     <string name="card_field_kind">Type</string>
     <string name="checklist_title">Liste de tâches</string>
     <string name="checklist_add">Ajouter une liste</string>
@@ -1095,6 +1095,7 @@
     <string name="checklist_move_up">Monter l\'élément</string>
     <string name="checklist_move_down">Descendre l\'élément</string>
     <string name="checklist_delete">Supprimer l\'élément</string>
+    <string name="checklist_ai_banner">Suggéré par l\'IA. Vérifiez les tâches et les dates, puis touchez Conserver.</string>
     <string name="checklist_reminder_hint">Les échéances deviennent des rappels une fois cette fiche conservée.</string>
     <string name="due_add">Échéance</string>
     <string name="due_overdue">En retard : %1$s</string>

@@ -1084,7 +1084,7 @@
     <string name="kind_idea">Idea</string>
     <string name="kind_todo">To-do</string>
     <string name="kind_note">Note</string>
-    <string name="composer_kind_hint">Choose what this capture becomes. A to-do opens its checklist, where you add items by hand.</string>
+    <string name="composer_kind_hint">Choose what this capture becomes. A to-do or a note is read for tasks and dates, which you can check and change before you keep the card.</string>
     <string name="card_field_kind">Kind</string>
     <string name="checklist_title">Checklist</string>
     <string name="checklist_add">Add checklist</string>
@@ -1094,6 +1094,7 @@
     <string name="checklist_move_up">Move item up</string>
     <string name="checklist_move_down">Move item down</string>
     <string name="checklist_delete">Delete item</string>
+    <string name="checklist_ai_banner">Suggested by AI. Check the tasks and dates, then tap Keep.</string>
     <string name="checklist_reminder_hint">Due dates become reminders once you keep this card.</string>
     <string name="due_add">Due date</string>
     <string name="due_overdue">Overdue: %1$s</string>

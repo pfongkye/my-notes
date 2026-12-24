@@ -1,6 +1,12 @@
 package dev.pfongkye.ideas.ai
 
+import dev.pfongkye.ideas.data.CardKind
 import java.io.File
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 enum class Provider {
     GEMINI,
@@ -67,15 +73,44 @@ data class ImageContent(
  * What the structuring step reads. [languageHint] is a BCP-47 tag, or null when unknown.
  * [transcript] is empty for captures without voice. [documents] holds the text read from each
  * image or PDF and any shared text. [diagrams] holds Mermaid sources.
+ * [kind] is what the user asked for. For TODO and NOTE the prompt text starts with the capture date, time and time
+ * zone ([capturedAt] is epoch ms, [zone] an id such as `Europe/Paris`) so the model can read "next Tuesday".
  */
 data class CaptureContent(
     val transcript: String,
     val languageHint: String?,
     val documents: List<String> = emptyList(),
     val diagrams: List<String> = emptyList(),
+    val kind: CardKind = CardKind.IDEA,
+    val capturedAt: Long = 0L,
+    val zone: String = "UTC",
 ) {
+    /** The zone of the capture, UTC when [zone] is not a valid id. */
+    fun zoneId(): ZoneId = try {
+        ZoneId.of(zone)
+    } catch (_: Exception) {
+        ZoneId.of("UTC")
+    }
+
+    /**
+     * The line that tells the model when the capture was made, for TODO and NOTE only. Empty for IDEA, so an idea
+     * is structured exactly as before.
+     */
+    fun contextHeader(): String {
+        if (kind == CardKind.IDEA) return ""
+        val at = ZonedDateTime.ofInstant(Instant.ofEpochMilli(capturedAt), zoneId())
+        val day = at.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, Locale.ENGLISH)
+        return "Capture date: ${DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.ROOT).format(at)} ($day), time zone ${zoneId().id}"
+    }
+
     /** The user message for the structuring prompt. A voice-only capture is sent as the bare transcript. */
     fun toPromptText(): String {
+        val header = contextHeader()
+        return if (header.isEmpty()) contentText() else header + "\n\n" + contentText()
+    }
+
+    /** The captured content alone, without the context header. */
+    fun contentText(): String {
         if (documents.isEmpty() && diagrams.isEmpty()) return transcript
         return buildString {
             if (transcript.isNotBlank()) append("## Voice transcript\n").append(transcript.trim()).append("\n\n")
@@ -99,7 +134,17 @@ data class IdeaDraft(
     val truncated: Boolean = false,
     /** True when a long input was summarised in pieces before structuring, so the card is built from notes. */
     val condensed: Boolean = false,
+    /** Tasks the model found, with due dates already resolved. Empty for IDEA and when the reply had none. */
+    val tasks: List<TaskDraft> = emptyList(),
+    /** An event date the model found. Null for IDEA and when the reply had none. */
+    val event: EventDraft? = null,
 )
+
+/** One suggested task. [dueAt] is epoch ms UTC. A date without a time is stored at 09:00 local and has [dueHasTime] false. */
+data class TaskDraft(val text: String, val dueAt: Long?, val dueHasTime: Boolean)
+
+/** A suggested event date, epoch ms UTC. [endAt] is null when the model gave no end. */
+data class EventDraft(val startAt: Long, val endAt: Long?, val allDay: Boolean, val text: String? = null)
 
 interface SpeechToText {
     suspend fun transcribe(audio: File, lang: String?): Transcript

@@ -240,7 +240,7 @@ class CardTaskRepositoryTest {
         repo.setTaskDue(task.id, 5_000, true)
         repo.setEvent("c1", 1_000, null, false)
 
-        assertTrue(dao.refreshFromDraft("capX", IdeaDraft("Fresh", "Fresh S", "Fresh B", listOf("n"), listOf("q?"), "structure.v2"), 9))
+        assertTrue(dao.refreshFromDraft("capX", IdeaDraft("Fresh", "Fresh S", "Fresh B", listOf("n"), listOf("q?"), "structure.v2", tasks = listOf(dev.pfongkye.ideas.ai.TaskDraft("From AI", null, false))), 9))
 
         val card = dao.getCard("c1")!!
         assertEquals("Fresh", card.title)
@@ -248,6 +248,65 @@ class CardTaskRepositoryTest {
         assertEquals(1_000L, card.eventStartAt)
         assertEquals(listOf("Buy milk"), texts("c1"))
         assertEquals(5_000L, dao.getTask(task.id)!!.dueAt)
+    }
+
+    @Test
+    fun pipelineStore_storesTasksAndEventOfATodoDraftInInbox() = runBlocking {
+        db.captureDao().insertCapture(
+            CaptureEntity("todoCap", CaptureType.VOICE, 1, 1, CaptureStatus.PROCESSING, null, requestedKind = CardKind.TODO),
+        )
+        val store = dev.pfongkye.ideas.ai.pipeline.RoomPipelineStore(java.io.File("."), db.captureDao(), dao)
+        val draft = IdeaDraft(
+            "Errands", "S", "B", emptyList(), emptyList(), "structure.v3",
+            tasks = listOf(
+                dev.pfongkye.ideas.ai.TaskDraft("Buy milk", 5_000L, true),
+                dev.pfongkye.ideas.ai.TaskDraft("Call the dentist", null, false),
+            ),
+            event = dev.pfongkye.ideas.ai.EventDraft(9_000L, 9_900L, false, "Meeting"),
+        )
+
+        assertTrue(store.createCard("todoCap", draft))
+
+        val card = dao.observeCardForCapture("todoCap").first()!!
+        assertEquals(CardStatus.INBOX, card.card.status)
+        assertEquals(CardKind.TODO, card.card.kind)
+        assertEquals(9_000L, card.card.eventStartAt)
+        assertEquals(9_900L, card.card.eventEndAt)
+        val tasks = dao.tasksOf(card.card.id)
+        assertEquals(listOf("Buy milk", "Call the dentist"), tasks.map { it.text })
+        assertEquals(listOf(0, 1), tasks.map { it.position })
+        assertEquals(listOf(5_000L, null), tasks.map { it.dueAt })
+        assertEquals(listOf(true, false), tasks.map { it.dueHasTime })
+        assertTrue(tasks.none { it.done })
+        // Inbox cards are not reminded until the user keeps them.
+        assertTrue(dao.remindableTasks().isEmpty())
+    }
+
+    @Test
+    fun pipelineStore_ignoresTasksOfAnIdeaDraft() = runBlocking {
+        db.captureDao().insertCapture(CaptureEntity("ideaCap", CaptureType.VOICE, 1, 1, CaptureStatus.PROCESSING, null))
+        val store = dev.pfongkye.ideas.ai.pipeline.RoomPipelineStore(java.io.File("."), db.captureDao(), dao)
+        val draft = IdeaDraft(
+            "T", "S", "B", emptyList(), emptyList(), "structure.v2",
+            tasks = listOf(dev.pfongkye.ideas.ai.TaskDraft("x", null, false)),
+            event = dev.pfongkye.ideas.ai.EventDraft(1L, null, true),
+        )
+        assertTrue(store.createCard("ideaCap", draft))
+        val card = dao.observeCardForCapture("ideaCap").first()!!
+        assertTrue(dao.tasksOf(card.card.id).isEmpty())
+        assertNull(card.card.eventStartAt)
+    }
+
+    @Test
+    fun pipelineStore_metaCarriesTheRequestedKindAndCreationTime() = runBlocking {
+        db.captureDao().insertCapture(
+            CaptureEntity("c9", CaptureType.VOICE, 123, 123, CaptureStatus.PROCESSING, null, requestedKind = CardKind.NOTE),
+        )
+        val store = dev.pfongkye.ideas.ai.pipeline.RoomPipelineStore(java.io.File("."), db.captureDao(), dao)
+        val meta = store.captureMeta("c9")
+        assertEquals(CardKind.NOTE, meta.kind)
+        assertEquals(123L, meta.createdAt)
+        assertEquals(CardKind.IDEA, store.captureMeta("missing").kind)
     }
 
     @Test

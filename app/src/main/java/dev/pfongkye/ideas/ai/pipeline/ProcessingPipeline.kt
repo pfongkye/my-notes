@@ -8,16 +8,21 @@ import dev.pfongkye.ideas.ai.ImageContent
 import dev.pfongkye.ideas.ai.ProviderRegistry
 import dev.pfongkye.ideas.ai.Transcript
 import dev.pfongkye.ideas.data.CaptureStatus
+import dev.pfongkye.ideas.data.CardKind
 import dev.pfongkye.ideas.data.ExtractionKind
 import dev.pfongkye.ideas.data.MediaKind
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.time.ZoneId
 import kotlin.coroutines.cancellation.CancellationException
 
 /** A media file of a capture, with the MIME type implied by its stored file name. */
 data class StoredMedia(val id: String, val kind: MediaKind, val file: File, val mimeType: String)
+
+/** What the pipeline needs to know about the capture itself: the kind the user asked for and when it was made (epoch ms). */
+data class CaptureMeta(val kind: CardKind = CardKind.IDEA, val createdAt: Long = System.currentTimeMillis())
 
 /** A text extraction saved by an earlier run. [mediaId] is null for extractions not tied to a file. */
 data class StoredExtraction(val mediaId: String?, val kind: ExtractionKind, val text: String, val language: String?)
@@ -38,6 +43,9 @@ interface PipelineStore {
     suspend fun saveImageContent(captureId: String, mediaId: String, content: ImageContent, language: String?)
 
     suspend fun hasCard(captureId: String): Boolean
+
+    /** The requested kind and creation time of the capture. Defaults to an idea made now. */
+    suspend fun captureMeta(captureId: String): CaptureMeta = CaptureMeta()
 
     /** Returns false when the capture already has a card. Must never overwrite one. */
     suspend fun createCard(captureId: String, draft: IdeaDraft): Boolean
@@ -77,6 +85,8 @@ class ProcessingPipeline(
     private val providers: ProviderRegistry,
     private val speechLanguageTag: () -> String?,
     private val progress: ProcessingProgress = ProcessingProgress(),
+    /** The zone dates are read in. Only used for TODO and NOTE captures. */
+    private val zone: () -> ZoneId = { ZoneId.systemDefault() },
     /** True when the step runs on the phone. Only labels the progress shown to the user. */
     private val runsOnDevice: (Capability) -> Boolean = { false },
 ) {
@@ -172,7 +182,9 @@ class ProcessingPipeline(
             }
         }
         if (transcript.isBlank() && documents.isEmpty() && diagrams.isEmpty()) throw AiException.EmptyContent()
-        val draft = structure(CaptureContent(transcript, lang, documents, diagrams))
+        // A refresh of an existing card never reads tasks, so it keeps the idea prompt.
+        val meta = if (hasCard) CaptureMeta(CardKind.IDEA) else store.captureMeta(captureId)
+        val draft = structure(CaptureContent(transcript, lang, documents, diagrams, meta.kind, meta.createdAt, zone().id))
         if (hasCard) store.refreshCard(captureId, draft) else store.createCard(captureId, draft)
     }
 
