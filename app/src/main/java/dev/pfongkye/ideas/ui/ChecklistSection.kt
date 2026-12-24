@@ -69,6 +69,9 @@ fun ChecklistSection(
     modifier: Modifier = Modifier,
     /** Hands a task with a due date to the calendar app. */
     onAddToCalendar: (CardTaskEntity) -> Unit = {},
+    /** False when the notification permission is missing: a hint says reminders are off. */
+    notificationsAllowed: Boolean = true,
+    onOpenNotificationSettings: () -> Unit = {},
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val open = kind == CardKind.TODO || tasks.isNotEmpty() || expanded
@@ -91,8 +94,13 @@ fun ChecklistSection(
             TaskRow(task, isFirst = index == 0, isLast = index == tasks.lastIndex, actions, nowMillis, zone, onAddToCalendar)
         }
         AddTaskField(actions.onAdd)
-        if (tasks.any { it.dueAt != null && !it.done } && status != CardStatus.KEPT) {
+        val hasOpenDue = tasks.any { it.dueAt != null && !it.done }
+        if (hasOpenDue && status != CardStatus.KEPT) {
             Text(stringResource(R.string.checklist_reminder_hint), style = MaterialTheme.typography.bodySmall)
+        }
+        if (hasOpenDue && !notificationsAllowed) {
+            Text(stringResource(R.string.checklist_notifications_off), style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = onOpenNotificationSettings) { Text(stringResource(R.string.checklist_notifications_settings)) }
         }
     }
 }

@@ -152,4 +152,31 @@ class TodoScreenshotTest {
         before = { tap(R.string.library_filter_notes); tap(R.string.library_filter_due_soon) },
         content = library(setOf("1")),
     )
+
+    private fun notifications(granted: Boolean) {
+        val app = RuntimeEnvironment.getApplication()
+        val permission = android.Manifest.permission.POST_NOTIFICATIONS
+        if (granted) org.robolectric.Shadows.shadowOf(app).grantPermissions(permission)
+        else org.robolectric.Shadows.shadowOf(app).denyPermissions(permission)
+    }
+
+    private fun keptCard(status: CardStatus) = card(CardKind.TODO, tasks).let { it.copy(card = it.card.copy(status = status)) }
+
+    /** A Kept card with a due date while the notification permission is missing. */
+    @Test
+    fun remindersOffWithoutNotificationPermission() {
+        notifications(granted = false)
+        shoot("reminders-permission-off", 1500) {
+            CardDetailScreen(keptCard(CardStatus.KEPT), null, null, null, {}, {}, { _, _ -> }, {}, {}, nowMillis = now, zone = zone)
+        }
+    }
+
+    /** An inbox card with a due date and the permission granted: reminders start when the status is Kept. */
+    @Test
+    fun remindersStartWhenTheCardIsKept() {
+        notifications(granted = true)
+        shoot("reminders-inbox-hint", 1500) {
+            CardDetailScreen(keptCard(CardStatus.INBOX), null, null, null, {}, {}, { _, _ -> }, {}, {}, nowMillis = now, zone = zone)
+        }
+    }
 }

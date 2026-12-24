@@ -57,6 +57,9 @@ fun MainScreen(
     /** A pending receipt a notification asked to open: shows the Expenses module with it. */
     openReceiptId: String? = null,
     onReceiptRequested: () -> Unit = {},
+    /** A card a reminder notification asked to open: shows it in the Notes module. */
+    openCardId: String? = null,
+    onCardRequested: () -> Unit = {},
 ) {
     val context = LocalContext.current
     // A restore closed the database: nothing else may run until the process restarts.
@@ -112,6 +115,12 @@ fun MainScreen(
         expensesViewModel.requestOpenPending(id)
         selectedModuleId = AppModule.EXPENSES.id
         onReceiptRequested()
+    }
+    LaunchedEffect(openCardId) {
+        val id = openCardId ?: return@LaunchedEffect
+        selectedModuleId = AppModule.default.id
+        route = Route.CardDetail(id)
+        onCardRequested()
     }
     val tabs = ModuleTabs.visible(enabledModules)
     val selectedModule = ModuleTabs.resolveSelected(selectedModuleId, tabs)

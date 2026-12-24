@@ -3,6 +3,9 @@ package dev.pfongkye.ideas.data
 import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import dev.pfongkye.ideas.tasks.NoReminderScheduler
+import dev.pfongkye.ideas.tasks.ReminderScheduler
+import dev.pfongkye.ideas.tasks.sync
 
 /** The card names used in [CardEntity.userEditedFields]. */
 object CardField {
@@ -37,6 +40,9 @@ class CardRepository(
     /** The id of the embedding model in use, or null when none is chosen. Related ideas need it and nothing else. */
     private val modelId: () -> String? = { null },
     private val zone: () -> java.time.ZoneId = { java.time.ZoneId.systemDefault() },
+    /** Sets and removes the reminders of tasks. Every change of a task, a status or a card goes through it. */
+    private val reminders: ReminderScheduler = NoReminderScheduler,
+    private val clock: () -> Long = { System.currentTimeMillis() },
 ) {
     fun observeCards(): Flow<List<CardWithDetails>> = dao.observeCards()
 
@@ -110,12 +116,16 @@ class CardRepository(
     suspend fun setTaskDue(taskId: String, dueAt: Long?, hasTime: Boolean): Boolean =
         changeTask(taskId) { dao.setTaskDue(taskId, dueAt, dueAt != null && hasTime) }
 
-    suspend fun deleteTask(taskId: String): Boolean = database.withTransaction {
-        val task = dao.getTask(taskId) ?: return@withTransaction false
-        dao.deleteTaskRow(taskId)
-        renumber(task.cardId)
-        afterTaskChange(task.cardId)
-        true
+    suspend fun deleteTask(taskId: String): Boolean {
+        val deleted = database.withTransaction {
+            val task = dao.getTask(taskId) ?: return@withTransaction false
+            dao.deleteTaskRow(taskId)
+            renumber(task.cardId)
+            afterTaskChange(task.cardId)
+            true
+        }
+        if (deleted) reminders.cancel(taskId, dismissNotification = true)
+        return deleted
     }
 
     /** Moves an item up (delta -1) or down (+1). At either end it does nothing. Positions stay 0..n-1. */
@@ -150,11 +160,30 @@ class CardRepository(
     fun observeDueSoonTasks(now: Long, windowMs: Long = DUE_SOON_WINDOW_MS): Flow<List<CardTaskEntity>> =
         dao.observeDueSoon(now + windowMs)
 
-    private suspend fun changeTask(taskId: String, change: suspend () -> Unit): Boolean = database.withTransaction {
-        val task = dao.getTask(taskId) ?: return@withTransaction false
-        change()
-        afterTaskChange(task.cardId)
-        true
+    private suspend fun changeTask(taskId: String, change: suspend () -> Unit): Boolean {
+        val changed = database.withTransaction {
+            val task = dao.getTask(taskId) ?: return@withTransaction false
+            change()
+            afterTaskChange(task.cardId)
+            true
+        }
+        // Only this task changed (text, done, due): the other reminders of the card are still right.
+        if (changed) syncTask(taskId)
+        return changed
+    }
+
+    /** Plans again the reminder of one task, or removes it when the task is gone. */
+    private suspend fun syncTask(taskId: String) {
+        val task = dao.getTask(taskId)
+        if (task == null) reminders.cancel(taskId, dismissNotification = true) else reminders.sync(task, dao.getCard(task.cardId)?.status, clock(), zone())
+    }
+
+    /** Plans again the reminders of every task of the card, after its status changed or tasks moved to it. */
+    private suspend fun syncCard(cardId: String) {
+        val status = dao.getCard(cardId)?.status
+        val now = clock()
+        val zone = zone()
+        dao.tasksOf(cardId).forEach { reminders.sync(it, status, now, zone) }
     }
 
     private suspend fun afterTaskChange(cardId: String) {
@@ -166,10 +195,16 @@ class CardRepository(
         dao.tasksOf(cardId).forEachIndexed { index, t -> if (t.position != index) dao.setTaskPosition(t.id, index) }
     }
 
-    suspend fun setStatus(cardId: String, status: CardStatus) =
+    suspend fun setStatus(cardId: String, status: CardStatus) {
         dao.setStatus(cardId, status, System.currentTimeMillis())
+        syncCard(cardId)
+    }
 
-    suspend fun delete(cardId: String) = dao.deleteCard(cardId)
+    suspend fun delete(cardId: String) {
+        val taskIds = dao.tasksOf(cardId).map { it.id }
+        dao.deleteCard(cardId)
+        taskIds.forEach { reminders.cancel(it, dismissNotification = true) }
+    }
 
     private suspend fun markEdited(cardId: String, field: String) {
         val edited = editedSet(dao.editedFields(cardId)) + field
@@ -226,10 +261,22 @@ class CardRepository(
     }
 
     /** Writes the merge shown by [plan]. Null when the cards changed since, so the caller shows the preview again. */
-    suspend fun merge(plan: MergePlan): MergeSnapshot? = dao.applyMerge(plan, System.currentTimeMillis(), zone())
+    suspend fun merge(plan: MergePlan): MergeSnapshot? {
+        val snapshot = dao.applyMerge(plan, System.currentTimeMillis(), zone()) ?: return null
+        // The tasks of the absorbed card now belong to the kept card, whose status decides.
+        syncCard(plan.keptId)
+        return snapshot
+    }
 
     /** Restores both cards. False when the kept card was edited since the merge. */
-    suspend fun undoMerge(snapshot: MergeSnapshot): Boolean = dao.undoMerge(snapshot)
+    suspend fun undoMerge(snapshot: MergeSnapshot): Boolean {
+        val undone = dao.undoMerge(snapshot)
+        if (undone) {
+            syncCard(snapshot.plan.keptId)
+            syncCard(snapshot.plan.absorbedId)
+        }
+        return undone
+    }
 
     /**
      * Detaches [captureId] from the card and runs the normal pipeline on it, which makes a new card with the current

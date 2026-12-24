@@ -130,7 +130,11 @@ class AppContainer(app: Application) {
     val secrets = KeystoreSecretStore(app)
     val scheduler = ProcessingScheduler(app, settings) { id -> database.captureDao().listMedia(id).map { it.kind } }
     val captures = CaptureRepository(app, database.captureDao(), scheduler)
-    val cards = CardRepository(database, database.cardDao(), queue = scheduler, modelId = { embeddingModelId() })
+    /** The card DAO, for the reminder worker that runs outside any screen. */
+    val cardDao get() = database.cardDao()
+
+    val reminders = dev.pfongkye.ideas.tasks.WorkManagerReminderScheduler(app, database.cardDao())
+    val cards = CardRepository(database, database.cardDao(), queue = scheduler, modelId = { embeddingModelId() }, reminders = reminders)
     val search = SearchRepository(database, database.searchDao(), app.filesDir)
 
     /**
@@ -462,6 +466,16 @@ class IdeasApp : Application() {
                 container.receiptAnalysis.resumeRunning()
             } catch (e: Exception) {
                 android.util.Log.w("ReceiptAnalysis", "resume failed: ${e.javaClass.simpleName}")
+            }
+        }
+        // Reminders: plan again every open dated task of a Kept card. Covers a restore, a force stop (which cancels
+        // WorkManager's work until the next launch) and a change of time zone. WorkManager restores its own work
+        // after a reboot.
+        appScope.launch {
+            try {
+                container.reminders.reconcileAll()
+            } catch (e: Exception) {
+                android.util.Log.w("Reminders", "reconcile failed: ${e.javaClass.simpleName}")
             }
         }
         // After a restore, or any other way the index and the cards could differ, rebuild the search index.

@@ -1095,7 +1095,9 @@
     <string name="checklist_move_down">Move item down</string>
     <string name="checklist_delete">Delete item</string>
     <string name="checklist_ai_banner">Suggested by AI. Check the tasks and dates, then set the status to Kept.</string>
-    <string name="checklist_reminder_hint">Due dates become reminders once you set this card to Kept.</string>
+    <string name="checklist_reminder_hint">Reminders start once you set the status of this card to Kept.</string>
+    <string name="checklist_notifications_off">Reminders are off: notifications are not allowed for this app.</string>
+    <string name="checklist_notifications_settings">Open notification settings</string>
     <string name="due_add">Due date</string>
     <string name="due_overdue">Overdue: %1$s</string>
     <string name="due_remove">Remove date</string>
@@ -1120,4 +1122,6 @@
     <string name="library_empty_notes">No notes yet.</string>
     <string name="library_empty_due_soon">Nothing is due in the next 7 days and nothing is overdue.</string>
     <string name="library_empty_filters">No card matches these filters.</string>
+    <string name="task_channel_name">Task reminders</string>
+    <string name="task_reminder_body">%1$s, due %2$s</string>
 </resources>

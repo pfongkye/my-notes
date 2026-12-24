@@ -194,8 +194,20 @@ fun CardDetailScreen(
             }
             if (view == CardView.STRUCTURED && !editing) DiagramSection(extras.diagrams)
             if (view == CardView.STRUCTURED && !editing) {
+                val reminderPermission = rememberReminderPermission()
+                val checklistWithPermission = remember(checklist, reminderPermission) {
+                    ChecklistActions(
+                        checklist.onAdd, checklist.onEditText, checklist.onToggle, checklist.onDelete, checklist.onMove,
+                        onSetDue = { id, dueAt, hasTime ->
+                            checklist.onSetDue(id, dueAt, hasTime)
+                            if (dueAt != null) reminderPermission.onDueSet()
+                        },
+                    )
+                }
                 ChecklistSection(
-                    card.tasks, card.card.kind, card.card.status, checklist, nowMillis, zone,
+                    card.tasks, card.card.kind, card.card.status, checklistWithPermission, nowMillis, zone,
+                    notificationsAllowed = reminderPermission.allowed,
+                    onOpenNotificationSettings = reminderPermission.openSettings,
                     onAddToCalendar = { task -> CalendarIntents.forTask(card.card, task, zone)?.let { openCalendar(it) } },
                 )
                 EventSection(
