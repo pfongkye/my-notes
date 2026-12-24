@@ -3,6 +3,7 @@ package dev.pfongkye.ideas
 import android.app.Application
 import androidx.room.Room
 import dev.pfongkye.ideas.ai.AssetPromptLoader
+import dev.pfongkye.ideas.tasks.reconcileSafely
 import dev.pfongkye.ideas.ai.CloudGateway
 import dev.pfongkye.ideas.ai.CloudRecommended
 import dev.pfongkye.ideas.ai.KeyTester
@@ -468,15 +469,11 @@ class IdeasApp : Application() {
                 android.util.Log.w("ReceiptAnalysis", "resume failed: ${e.javaClass.simpleName}")
             }
         }
-        // Reminders: plan again every open dated task of a Kept card. Covers a restore, a force stop (which cancels
-        // WorkManager's work until the next launch) and a change of time zone. WorkManager restores its own work
-        // after a reboot.
+        // Reminders: plan again every open dated task of a Kept card. Covers a restore and a force stop (which cancels
+        // WorkManager's work until the next launch). A time zone or clock change is handled by ClockChangeReceiver.
+        // WorkManager restores its own work after a reboot.
         appScope.launch {
-            try {
-                container.reminders.reconcileAll()
-            } catch (e: Exception) {
-                android.util.Log.w("Reminders", "reconcile failed: ${e.javaClass.simpleName}")
-            }
+            container.reminders.reconcileSafely { android.util.Log.w("Reminders", "reconcile failed: $it") }
         }
         // After a restore, or any other way the index and the cards could differ, rebuild the search index.
         appScope.launch {

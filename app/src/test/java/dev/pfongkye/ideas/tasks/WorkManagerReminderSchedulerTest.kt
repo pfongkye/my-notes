@@ -38,6 +38,7 @@ class WorkManagerReminderSchedulerTest {
     private lateinit var work: WorkManager
     private lateinit var scheduler: WorkManagerReminderScheduler
     private val now = 1_800_000_000_000L
+    private var zone: ZoneId = ZoneId.of("UTC")
 
     @Before
     fun setUp() {
@@ -47,7 +48,7 @@ class WorkManagerReminderSchedulerTest {
         )
         work = WorkManager.getInstance(context)
         db = Room.inMemoryDatabaseBuilder(context, IdeasDatabase::class.java).allowMainThreadQueries().build()
-        scheduler = WorkManagerReminderScheduler(context, db.cardDao(), { ZoneId.of("UTC") }, { now })
+        scheduler = WorkManagerReminderScheduler(context, db.cardDao(), { zone }, { now })
     }
 
     @After
@@ -128,5 +129,21 @@ class WorkManagerReminderSchedulerTest {
         assertTrue(active("past").isEmpty())
         assertTrue(active("undated").isEmpty())
         assertTrue(active("inboxTask").isEmpty())
+    }
+
+    @Test
+    fun reconcileAll_afterATimeZoneChange_movesADateOnlyReminderToNineLocal() = runBlocking {
+        val dao = db.cardDao()
+        db.captureDao().insertCapture(CaptureEntity("cap1", CaptureType.VOICE, 1, 1, CaptureStatus.PROCESSING, null))
+        dao.insertDraftAsCard(CardEntity("kept", "T", "S", "B", CardStatus.KEPT, 1, 1, "", "v2"), "cap1", emptyList(), emptyList())
+        val day = 86_400_000L
+        dao.insertTask(CardTaskEntity("dateOnly", "kept", "x", false, now + 3 * day, false, 0, 1))
+        scheduler.reconcileAll()
+        // 09:00 UTC on the due date is 1 hour after the due instant (08:00 UTC).
+        assertEquals(3 * day + 3_600_000L, active("dateOnly").single().initialDelayMillis)
+        zone = ZoneId.of("Asia/Tokyo")
+        scheduler.reconcileAll()
+        // 09:00 in Tokyo on 18 January is 00:00 UTC, 8 hours before the due instant.
+        assertEquals(3 * day - 8 * 3_600_000L, active("dateOnly").single().initialDelayMillis)
     }
 }

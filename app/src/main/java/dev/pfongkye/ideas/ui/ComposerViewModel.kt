@@ -48,7 +48,7 @@ data class ComposerState(
     val voiceDurationMs: Long? = null,
     val saving: Boolean = false,
     val message: ComposerMessage? = null,
-    /** What the saved card will be. The pipeline structures it like an idea; the user fills the checklist by hand. */
+    /** What the saved card will be. For a to-do or a note the structuring step also suggests tasks, due dates and an event; an idea gets none. */
     val kind: CardKind = CardKind.IDEA,
 ) {
     /** Attaching launches the camera or a picker, which backgrounds the app and would cut a running voice note short. */
