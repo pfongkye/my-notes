@@ -143,8 +143,14 @@ data class PurchasedItemEntity(
             childColumns = ["expense_id"],
             onDelete = ForeignKey.CASCADE,
         ),
+        ForeignKey(
+            entity = ProductEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["product_id"],
+            onDelete = ForeignKey.SET_NULL,
+        ),
     ],
-    indices = [Index("expense_id")],
+    indices = [Index("expense_id"), Index("product_id")],
 )
 data class ReceiptLineEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -157,6 +163,55 @@ data class ReceiptLineEntity(
     @ColumnInfo(name = "total_minor") val totalMinor: Long,
     @ColumnInfo(name = "discount_minor", defaultValue = "0") val discountMinor: Long = 0,
     @ColumnInfo(name = "discount_percent") val discountPercent: Int? = null,
+    /** The product this line counts for in the inventory, null until it is resolved. */
+    @ColumnInfo(name = "product_id") val productId: Long? = null,
+)
+
+/**
+ * A product of the inventory: what receipt lines with the same normalised name are about. [normalisedKey] is the key
+ * made when the product was created and never changes, even when the user renames the product ([displayName]). A null
+ * [categoryId] means the category of each expense is used. [barcode] is linked when an expense with a barcode has one line.
+ */
+@Entity(
+    tableName = "product",
+    foreignKeys = [
+        ForeignKey(
+            entity = ExpenseCategoryEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["category_id"],
+            onDelete = ForeignKey.SET_NULL,
+        ),
+    ],
+    indices = [Index(value = ["normalised_key"], unique = true), Index("category_id"), Index("barcode")],
+)
+data class ProductEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(name = "display_name") val displayName: String,
+    @ColumnInfo(name = "normalised_key") val normalisedKey: String,
+    @ColumnInfo(name = "category_id") val categoryId: Long? = null,
+    val barcode: String? = null,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+)
+
+/**
+ * A normalised name that points to a product. Every product has one for its own key. Merging product A into B points the
+ * aliases of A to B, so a later receipt that says A lands on B.
+ */
+@Entity(
+    tableName = "product_alias",
+    foreignKeys = [
+        ForeignKey(
+            entity = ProductEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["product_id"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("product_id")],
+)
+data class ProductAliasEntity(
+    @PrimaryKey @ColumnInfo(name = "alias_key") val aliasKey: String,
+    @ColumnInfo(name = "product_id") val productId: Long,
 )
 
 /** A line of a receipt still waiting in a pending draft. It becomes a [ReceiptLineEntity] when the draft is saved. */

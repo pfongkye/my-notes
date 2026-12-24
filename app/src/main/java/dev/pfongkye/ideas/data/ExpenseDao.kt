@@ -15,6 +15,28 @@ data class CategoryTotal(val categoryId: Long?, val total: Long)
 /** Total spent on one day. */
 data class DayTotal(val day: Long, val total: Long)
 
+/**
+ * What one product bought in one month adds up to, for one [unit] ("" for pieces, "kg" and so on, never mixed).
+ * [month] is "2025-03". [spentMinor] is after the receipt discounts, [discountMinor] is what they took off. [categoryId]
+ * is the category of the product, else the one of the expenses.
+ */
+data class ProductMonthRow(
+    val productId: Long,
+    val month: String,
+    val unit: String,
+    val categoryId: Long?,
+    val quantityMilli: Long,
+    val purchases: Int,
+    val spentMinor: Long,
+    val discountMinor: Long,
+)
+
+/** A product ranked over a period. [unit] is "" for pieces. */
+data class ProductRank(val productId: Long, val unit: String, val quantityMilli: Long, val spentMinor: Long, val purchases: Int)
+
+/** The unit price printed on the latest line of a product, with the day of that purchase. */
+data class ProductLastPrice(val productId: Long, val unit: String, val unitPriceMinor: Long, val day: Long)
+
 @Dao
 interface ExpenseDao {
     // Categories
@@ -170,6 +192,136 @@ interface ExpenseDao {
         return id
     }
 
+    // Product inventory
+    @Query("SELECT * FROM product WHERE id = :id")
+    suspend fun product(id: Long): ProductEntity?
+
+    @Query("SELECT * FROM product ORDER BY display_name COLLATE NOCASE, id")
+    fun observeProducts(): Flow<List<ProductEntity>>
+
+    @Query("SELECT * FROM product ORDER BY display_name COLLATE NOCASE, id")
+    suspend fun products(): List<ProductEntity>
+
+    @Query("SELECT * FROM product WHERE barcode = :barcode ORDER BY id LIMIT 1")
+    suspend fun productByBarcode(barcode: String): ProductEntity?
+
+    @Query("SELECT product_id FROM product_alias WHERE alias_key = :key")
+    suspend fun aliasTarget(key: String): Long?
+
+    @Insert
+    suspend fun insertProduct(product: ProductEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putAlias(alias: ProductAliasEntity)
+
+    @Update
+    suspend fun updateProduct(product: ProductEntity)
+
+    @Query("UPDATE product_alias SET product_id = :target WHERE product_id = :source")
+    suspend fun repointAliases(source: Long, target: Long)
+
+    @Query("UPDATE receipt_line SET product_id = :target WHERE product_id = :source")
+    suspend fun repointLines(source: Long, target: Long)
+
+    @Query("DELETE FROM product WHERE id = :id")
+    suspend fun deleteProduct(id: Long)
+
+    /** Moves the lines, the aliases and a missing category or barcode of [source] to [target], then removes [source]. */
+    @Transaction
+    suspend fun mergeProducts(source: ProductEntity, target: ProductEntity) {
+        repointLines(source.id, target.id)
+        repointAliases(source.id, target.id)
+        putAlias(ProductAliasEntity(source.normalisedKey, target.id))
+        val merged = target.copy(categoryId = target.categoryId ?: source.categoryId, barcode = target.barcode ?: source.barcode)
+        if (merged != target) updateProduct(merged)
+        deleteProduct(source.id)
+    }
+
+    /**
+     * One row per product, month, unit and category over [fromDay]..[toDay]. Only lines of saved expenses count, so a
+     * deleted expense leaves no trace. A month with no purchase has no row, the forecast treats it as zero.
+     */
+    @Query(
+        """
+        SELECT rl.product_id AS productId,
+               strftime('%Y-%m', e.date_day * 86400, 'unixepoch') AS month,
+               COALESCE(rl.unit, '') AS unit,
+               COALESCE(p.category_id, e.category_id) AS categoryId,
+               SUM(rl.quantity_milli) AS quantityMilli,
+               COUNT(DISTINCT rl.expense_id) AS purchases,
+               SUM(rl.total_minor - rl.discount_minor) AS spentMinor,
+               SUM(rl.discount_minor) AS discountMinor
+        FROM receipt_line rl
+        JOIN expense e ON e.id = rl.expense_id
+        JOIN product p ON p.id = rl.product_id
+        WHERE e.date_day BETWEEN :fromDay AND :toDay
+        GROUP BY rl.product_id, month, COALESCE(rl.unit, ''), COALESCE(p.category_id, e.category_id)
+        ORDER BY month, rl.product_id
+        """,
+    )
+    fun observeProductMonths(fromDay: Long, toDay: Long): Flow<List<ProductMonthRow>>
+
+    @Query(
+        """
+        SELECT rl.product_id AS productId,
+               strftime('%Y-%m', e.date_day * 86400, 'unixepoch') AS month,
+               COALESCE(rl.unit, '') AS unit,
+               COALESCE(p.category_id, e.category_id) AS categoryId,
+               SUM(rl.quantity_milli) AS quantityMilli,
+               COUNT(DISTINCT rl.expense_id) AS purchases,
+               SUM(rl.total_minor - rl.discount_minor) AS spentMinor,
+               SUM(rl.discount_minor) AS discountMinor
+        FROM receipt_line rl
+        JOIN expense e ON e.id = rl.expense_id
+        JOIN product p ON p.id = rl.product_id
+        WHERE e.date_day BETWEEN :fromDay AND :toDay
+        GROUP BY rl.product_id, month, COALESCE(rl.unit, ''), COALESCE(p.category_id, e.category_id)
+        ORDER BY month, rl.product_id
+        """,
+    )
+    suspend fun productMonths(fromDay: Long, toDay: Long): List<ProductMonthRow>
+
+    /** The [limit] products that cost the most over the period, after discounts. */
+    @Query(
+        """
+        SELECT rl.product_id AS productId, COALESCE(rl.unit, '') AS unit, SUM(rl.quantity_milli) AS quantityMilli,
+               SUM(rl.total_minor - rl.discount_minor) AS spentMinor, COUNT(DISTINCT rl.expense_id) AS purchases
+        FROM receipt_line rl JOIN expense e ON e.id = rl.expense_id
+        WHERE rl.product_id IS NOT NULL AND e.date_day BETWEEN :fromDay AND :toDay
+        GROUP BY rl.product_id, COALESCE(rl.unit, '')
+        ORDER BY spentMinor DESC, rl.product_id
+        LIMIT :limit
+        """,
+    )
+    suspend fun topBySpend(fromDay: Long, toDay: Long, limit: Int): List<ProductRank>
+
+    /** The [limit] products bought most over the period in one [unit] ("" for pieces). Units are never added together. */
+    @Query(
+        """
+        SELECT rl.product_id AS productId, COALESCE(rl.unit, '') AS unit, SUM(rl.quantity_milli) AS quantityMilli,
+               SUM(rl.total_minor - rl.discount_minor) AS spentMinor, COUNT(DISTINCT rl.expense_id) AS purchases
+        FROM receipt_line rl JOIN expense e ON e.id = rl.expense_id
+        WHERE rl.product_id IS NOT NULL AND COALESCE(rl.unit, '') = :unit AND e.date_day BETWEEN :fromDay AND :toDay
+        GROUP BY rl.product_id
+        ORDER BY quantityMilli DESC, rl.product_id
+        LIMIT :limit
+        """,
+    )
+    suspend fun topByQuantity(fromDay: Long, toDay: Long, unit: String, limit: Int): List<ProductRank>
+
+    /** The unit price of the latest purchase of each product and unit. */
+    @Query(
+        """
+        SELECT rl.product_id AS productId, COALESCE(rl.unit, '') AS unit, rl.unit_price_minor AS unitPriceMinor, e.date_day AS day
+        FROM receipt_line rl JOIN expense e ON e.id = rl.expense_id
+        WHERE rl.product_id IS NOT NULL AND rl.id = (
+            SELECT rl2.id FROM receipt_line rl2 JOIN expense e2 ON e2.id = rl2.expense_id
+            WHERE rl2.product_id = rl.product_id AND COALESCE(rl2.unit, '') = COALESCE(rl.unit, '')
+            ORDER BY e2.date_day DESC, rl2.id DESC LIMIT 1)
+        """,
+    )
+    suspend fun lastPrices(): List<ProductLastPrice>
+
     @Query("SELECT * FROM pending_receipt_line ORDER BY pending_id, position, id")
     fun observePendingLines(): Flow<List<PendingReceiptLineEntity>>
 
@@ -206,6 +358,9 @@ interface ExpenseDao {
     @Query("DELETE FROM expense_category")
     suspend fun clearCategories()
 
+    @Query("DELETE FROM product")
+    suspend fun clearProducts()
+
     @Query("SELECT receipt_path FROM expense WHERE receipt_path IS NOT NULL")
     suspend fun receiptPaths(): List<String>
 
@@ -213,6 +368,7 @@ interface ExpenseDao {
     @Transaction
     suspend fun clearAll() {
         clearExpenses()
+        clearProducts()
         clearPurchasedItems()
         clearBudgets()
         clearCategories()
