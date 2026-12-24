@@ -41,11 +41,14 @@ import dev.pfongkye.ideas.data.PendingReceiptState
 import dev.pfongkye.ideas.expenses.CategoryMatcher
 import dev.pfongkye.ideas.expenses.ExpenseDraft
 import dev.pfongkye.ideas.expenses.ReceiptImport
+import dev.pfongkye.ideas.expenses.ReceiptLine
+import dev.pfongkye.ideas.expenses.ReceiptLineForm
 import dev.pfongkye.ideas.expenses.ReceiptOutcome
 import dev.pfongkye.ideas.expenses.ReceiptProblem
 import dev.pfongkye.ideas.expenses.ScanOutcome
 import dev.pfongkye.ideas.expenses.SpeechFailure
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -76,12 +79,12 @@ fun AddExpenseSheet(
     editing: ExpenseEntity?,
     /** Gives the sheet voice, barcode scan and receipts. Null: text entry only. */
     viewModel: ExpensesViewModel? = null,
-    onSave: (ExpenseEntity) -> Unit,
+    onSave: (ExpenseEntity, List<ReceiptLine>) -> Unit,
     onDismiss: () -> Unit,
     /** The receipt read in the background this sheet starts from (opened from the list or a notification). */
     fromPendingId: String? = null,
     /** Saves the expense and removes the pending receipt [fromPendingId] or the one started in this sheet. */
-    onSavePending: (String, ExpenseEntity) -> Unit = { _, expense -> onSave(expense) },
+    onSavePending: (String, ExpenseEntity, List<ReceiptLine>) -> Unit = { _, expense, lines -> onSave(expense, lines) },
 ) {
     val today = remember { LocalDate.now() }
     val digits = Money.digitsOf(state.currency)
@@ -112,6 +115,9 @@ fun AddExpenseSheet(
     // Not saved: after the activity was recreated the analysis is gone, and the button offers it again.
     var analysing by remember { mutableStateOf(false) }
     var receiptNote by remember { mutableStateOf<String?>(null) }
+    // The products of the receipt. Not saved: they come back from the pending draft or the stored expense after a recreation.
+    val lineForms = remember { mutableStateListOf<ReceiptLineForm>() }
+    var linesTouched by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val capture = remember(viewModel) {
@@ -197,6 +203,16 @@ fun AddExpenseSheet(
         return filled
     }
 
+    // The lines of the expense being edited, or of the pending draft once it is read, unless the user already changed them.
+    LaunchedEffect(editing?.id) {
+        val id = editing?.id ?: return@LaunchedEffect
+        if (!linesTouched && lineForms.isEmpty()) viewModel?.linesOf(id)?.let { stored -> lineForms.addAll(stored.map { ReceiptLineForm.of(it, digits) }) }
+    }
+    LaunchedEffect(live?.id, live?.state) {
+        val done = live?.takeIf { it.state == PendingReceiptState.DONE } ?: return@LaunchedEffect
+        if (!linesTouched && lineForms.isEmpty()) lineForms.addAll(done.lines.map { ReceiptLineForm.of(it, digits) })
+    }
+
     // The background reading finished: fill the form once. Categories may load after the sheet opens, so wait for them.
     LaunchedEffect(live?.id, live?.state, state.categories.isEmpty()) {
         val done = live?.takeIf { it.state == PendingReceiptState.DONE && appliedId != it.id && state.categories.isNotEmpty() } ?: return@LaunchedEffect
@@ -218,7 +234,10 @@ fun AddExpenseSheet(
             }
             when (outcome) {
                 is ReceiptOutcome.Failed -> receiptNote = receiptProblems.getValue(outcome.problem)
-                is ReceiptOutcome.Read -> receiptNote = if (fill(outcome.draft)) receiptRead else receiptNothing
+                is ReceiptOutcome.Read -> {
+                    receiptNote = if (fill(outcome.draft)) receiptRead else receiptNothing
+                    if (!linesTouched && lineForms.isEmpty()) lineForms.addAll(outcome.lines.map { ReceiptLineForm.of(it, digits) })
+                }
             }
         }
     }
@@ -232,6 +251,7 @@ fun AddExpenseSheet(
             } else if (editing == null) {
                 // A new entry: the reading runs in the background and survives leaving the app.
                 pendingId?.let(vm::discardPending) ?: receiptPath?.let(vm::discardReceipt)
+                if (!linesTouched) lineForms.clear()
                 receiptPath = name
                 receiptNote = null
                 appliedId = null
@@ -251,7 +271,7 @@ fun AddExpenseSheet(
 
     // Data typed or read into the form and not saved. A swipe down, a tap outside or Back then asks first.
     val dirty = if (editing == null) {
-        line.isNotBlank() || amountText.isNotBlank() || title.isNotBlank() || (receiptPath != null && pendingId == null) || barcode != null || categoryTouched || dateTouched
+        line.isNotBlank() || amountText.isNotBlank() || title.isNotBlank() || (receiptPath != null && pendingId == null) || barcode != null || categoryTouched || dateTouched || lineForms.isNotEmpty()
     } else {
         Money.parse(amountText, digits) != editing.amountMinor || title != editing.title || quantityText != editing.quantity.toString() ||
             categoryId != editing.categoryId || dateDay != editing.dateDay || receiptPath != editing.receiptPath || barcode != editing.barcode
@@ -341,6 +361,17 @@ fun AddExpenseSheet(
             OutlinedButton(onClick = { pickingDate = true }, modifier = Modifier.fillMaxWidth()) {
                 Text(LocalDate.ofEpochDay(dateDay).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG)))
             }
+            if (lineForms.isNotEmpty() || receiptPath != null) {
+                ReceiptLinesEditor(
+                    forms = lineForms,
+                    onChange = { i, form -> lineForms[i] = form; linesTouched = true },
+                    onRemove = { i -> lineForms.removeAt(i); linesTouched = true },
+                    onAdd = { lineForms.add(ReceiptLineForm()); linesTouched = true },
+                    amountMinor = amount?.takeIf { it > 0 },
+                    currency = state.currency,
+                    digits = digits,
+                )
+            }
             if (viewModel != null) {
                 val file = viewModel.receiptFile(receiptPath)
                 if (file != null) {
@@ -419,7 +450,8 @@ fun AddExpenseSheet(
                                 quantity = quantity,
                                 createdAt = System.currentTimeMillis(),
                             )
-                    if (owner != null) onSavePending(owner, result) else onSave(result)
+                    val lines = ReceiptLineForm.linesOf(lineForms, digits)
+                    if (owner != null) onSavePending(owner, result, lines) else onSave(result, lines)
                 },
                 modifier = Modifier.fillMaxWidth(),
             ) { Text(stringResource(R.string.action_save)) }

@@ -218,4 +218,29 @@ class PendingReceiptTest {
         val failed = PendingReceipt("id", "a.jpg", PendingReceiptState.FAILED, ReceiptProblem.NETWORK).toPrefilledForm()
         assertNull(failed.amountMinor)
     }
+
+    @Test
+    fun pendingDraftKeepsItsLines_untilSavedWithTheExpense() = runBlocking {
+        val name = receiptFile()
+        val p = repo.createPending(name)
+        val line = ReceiptLine("KIWI JAUNE PIECE", ReceiptQuantity.count(6), 50, 300)
+        val done = repo.markDone(p.id, ExpenseDraft(amountMinor = 300, title = "Shop"), listOf(line))
+        assertEquals(listOf(line), done?.lines)
+        assertEquals(listOf(line), repo.pending(p.id)?.lines)
+        assertEquals(listOf(line), repo.observePending().first().single().lines)
+        val expense = ExpenseEntity(amountMinor = 300, currency = "EUR", categoryId = null, title = "Shop", dateDay = today.toEpochDay(), receiptPath = name, createdAt = 1)
+        repo.completePending(p.id, expense, listOf(line))
+        assertNull(repo.pending(p.id))
+        assertTrue(db.query("SELECT COUNT(*) FROM pending_receipt_line", null).use { it.moveToFirst() && it.getInt(0) == 0 })
+        val id = db.query("SELECT id FROM expense", null).use { c -> c.moveToFirst(); c.getLong(0) }
+        assertEquals(listOf(line), repo.linesOf(id))
+    }
+
+    @Test
+    fun discardingTheDraftRemovesItsLines() = runBlocking {
+        val p = repo.createPending(receiptFile())
+        repo.markDone(p.id, ExpenseDraft(amountMinor = 1), listOf(ReceiptLine("A", ReceiptQuantity.count(1), 1, 1)))
+        repo.discardPending(p.id)
+        assertTrue(db.query("SELECT COUNT(*) FROM pending_receipt_line", null).use { it.moveToFirst() && it.getInt(0) == 0 })
+    }
 }

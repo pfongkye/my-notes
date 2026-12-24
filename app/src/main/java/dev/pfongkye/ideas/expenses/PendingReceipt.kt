@@ -13,10 +13,12 @@ data class PendingReceipt(
     val problem: ReceiptProblem? = null,
     /** What the reading found, when [state] is DONE. May have no field at all. */
     val draft: ExpenseDraft? = null,
+    /** The products the reading found, in receipt order. Empty when none. */
+    val lines: List<ReceiptLine> = emptyList(),
     val createdAt: Long = 0,
 ) {
     companion object {
-        fun of(e: PendingReceiptEntity) = PendingReceipt(
+        fun of(e: PendingReceiptEntity, lines: List<ReceiptLine> = emptyList()) = PendingReceipt(
             id = e.id,
             receiptPath = e.receiptPath,
             state = e.state,
@@ -33,6 +35,7 @@ data class PendingReceipt(
             } else {
                 null
             },
+            lines = if (e.state == PendingReceiptState.DONE) lines else emptyList(),
             createdAt = e.createdAt,
         )
     }
@@ -46,6 +49,7 @@ data class PrefilledForm(
     val categoryId: Long?,
     val date: LocalDate?,
     val receiptPath: String,
+    val lines: List<ReceiptLine> = emptyList(),
 )
 
 /**
@@ -61,5 +65,6 @@ fun PendingReceipt.toPrefilledForm(categoryIdOfKey: (String) -> Long? = { null }
         categoryId = d.categoryId ?: d.categoryKey?.let(categoryIdOfKey),
         date = d.date,
         receiptPath = receiptPath,
+        lines = lines,
     )
 }

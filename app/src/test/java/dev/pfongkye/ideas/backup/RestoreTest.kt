@@ -423,4 +423,51 @@ class RestoreTest {
         assertEquals("mine", File(profile, "profile.enc").readText())
         assertEquals("mine-bak", File(profile, "profile.enc.bak").readText())
     }
+
+    @Test
+    fun currentBackup_keepsTheReceiptLines() = runBlocking {
+        val src = Library(context, tmp.newFolder("lines"))
+        src.fill(schemaVersion = IdeasDatabase.VERSION) {
+            it.execSQL("INSERT INTO expense (id, amount_minor, currency, category_id, title, note, date_day, source, quantity, created_at) VALUES (1, 14944, 'EUR', NULL, 'Shop', '', 20000, 'RECEIPT', 1, 1)")
+            it.execSQL("INSERT INTO receipt_line (expense_id, position, name, quantity_milli, unit, unit_price_minor, total_minor, discount_minor, discount_percent) VALUES (1, 0, 'GALBANI MASCARPONE', 2000, NULL, 257, 514, 155, 60)")
+            it.execSQL("INSERT INTO receipt_line (expense_id, position, name, quantity_milli, unit, unit_price_minor, total_minor, discount_minor, discount_percent) VALUES (1, 1, 'LIME VRAC', 80, 'kg', 499, 40, 0, NULL)")
+        }
+        val dir = tmp.newFolder("linesDest")
+        val made = BackupEngine(src.source()).run(DirectoryBackupDestination(dir), now = 1)
+        val fresh = Library(context, tmp.newFolder("linesFresh"))
+        val result = RestoreApplier(fresh.targets(appSchemaVersion = IdeasDatabase.VERSION)).apply(File(dir, made.name))
+        assertTrue("$result", result is RestoreResult.Success)
+        val db = Room.databaseBuilder(context, IdeasDatabase::class.java, fresh.dbFile.path).addMigrations(*IdeasDatabase.MIGRATIONS).allowMainThreadQueries().build()
+        try {
+            val lines = db.expenseDao().receiptLines(1)
+            assertEquals(listOf("GALBANI MASCARPONE", "LIME VRAC"), lines.map { it.name })
+            assertEquals(155L, lines[0].discountMinor)
+            assertEquals(60, lines[0].discountPercent)
+            assertEquals("kg", lines[1].unit)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun version8Backup_withoutLines_restoresWithNone() = runBlocking {
+        val oldLib = Library(context, tmp.newFolder("old8"))
+        oldLib.fill(schemaVersion = 8) {
+            it.execSQL("INSERT INTO expense (id, amount_minor, currency, category_id, title, note, date_day, source, quantity, created_at) VALUES (1, 150, 'EUR', NULL, 'Evian', '', 20000, 'TEXT', 1, 1)")
+        }
+        val dir = tmp.newFolder("old8Dest")
+        val made = BackupEngine(oldLib.source()).run(DirectoryBackupDestination(dir), now = 1)
+        assertEquals(8, made.manifest.schemaVersion)
+        val fresh = Library(context, tmp.newFolder("fresh8"))
+        val result = RestoreApplier(fresh.targets(appSchemaVersion = IdeasDatabase.VERSION)).apply(File(dir, made.name))
+        assertTrue("$result", result is RestoreResult.Success)
+        val db = Room.databaseBuilder(context, IdeasDatabase::class.java, fresh.dbFile.path).addMigrations(*IdeasDatabase.MIGRATIONS).allowMainThreadQueries().build()
+        try {
+            assertEquals(150L, db.expenseDao().expense(1)?.amountMinor)
+            assertTrue(db.expenseDao().receiptLines(1).isEmpty())
+        } finally {
+            db.close()
+        }
+        assertEquals(IdeasDatabase.VERSION, DatabaseSnapshot.userVersion(fresh.dbFile))
+    }
 }

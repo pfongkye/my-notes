@@ -127,3 +127,60 @@ data class PurchasedItemEntity(
     @ColumnInfo(name = "last_bought_at") val lastBoughtAt: Long,
     val barcode: String? = null,
 )
+
+/**
+ * One product of a shop receipt, kept with the expense it was read from. Quantities are thousandths of [unit] (2000 with
+ * no unit is two pieces, 80 with "kg" is 0.080 kg). Money is in minor units: [totalMinor] is the line before its
+ * discount, [discountMinor] is what the receipt took off (0 when none) and [discountPercent] the printed "-60%" if any.
+ * [position] keeps the receipt order. The lines go with the expense when it is deleted.
+ */
+@Entity(
+    tableName = "receipt_line",
+    foreignKeys = [
+        ForeignKey(
+            entity = ExpenseEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["expense_id"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("expense_id")],
+)
+data class ReceiptLineEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(name = "expense_id") val expenseId: Long,
+    val position: Int,
+    val name: String,
+    @ColumnInfo(name = "quantity_milli") val quantityMilli: Long,
+    val unit: String?,
+    @ColumnInfo(name = "unit_price_minor") val unitPriceMinor: Long,
+    @ColumnInfo(name = "total_minor") val totalMinor: Long,
+    @ColumnInfo(name = "discount_minor", defaultValue = "0") val discountMinor: Long = 0,
+    @ColumnInfo(name = "discount_percent") val discountPercent: Int? = null,
+)
+
+/** A line of a receipt still waiting in a pending draft. It becomes a [ReceiptLineEntity] when the draft is saved. */
+@Entity(
+    tableName = "pending_receipt_line",
+    foreignKeys = [
+        ForeignKey(
+            entity = PendingReceiptEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["pending_id"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("pending_id")],
+)
+data class PendingReceiptLineEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(name = "pending_id") val pendingId: String,
+    val position: Int,
+    val name: String,
+    @ColumnInfo(name = "quantity_milli") val quantityMilli: Long,
+    val unit: String?,
+    @ColumnInfo(name = "unit_price_minor") val unitPriceMinor: Long,
+    @ColumnInfo(name = "total_minor") val totalMinor: Long,
+    @ColumnInfo(name = "discount_minor", defaultValue = "0") val discountMinor: Long = 0,
+    @ColumnInfo(name = "discount_percent") val discountPercent: Int? = null,
+)

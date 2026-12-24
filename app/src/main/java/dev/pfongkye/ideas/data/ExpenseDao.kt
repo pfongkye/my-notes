@@ -147,6 +147,52 @@ interface ExpenseDao {
     @Query("DELETE FROM pending_receipt")
     suspend fun clearPendingReceipts()
 
+    // Product lines of receipts
+    @Query("SELECT * FROM receipt_line WHERE expense_id = :expenseId ORDER BY position, id")
+    suspend fun receiptLines(expenseId: Long): List<ReceiptLineEntity>
+
+    @Insert
+    suspend fun insertReceiptLines(lines: List<ReceiptLineEntity>)
+
+    @Query("DELETE FROM receipt_line WHERE expense_id = :expenseId")
+    suspend fun deleteReceiptLines(expenseId: Long)
+
+    /**
+     * Writes the expense and its lines together. [lines] null keeps the lines the expense has: the REPLACE of an existing
+     * row deletes it first, which would drop its lines through the cascade.
+     */
+    @Transaction
+    suspend fun saveExpense(expense: ExpenseEntity, lines: List<ReceiptLineEntity>?): Long {
+        val kept = lines ?: if (expense.id != 0L) receiptLines(expense.id) else emptyList()
+        val id = upsertExpense(expense)
+        deleteReceiptLines(id)
+        insertReceiptLines(kept.map { it.copy(id = 0, expenseId = id) })
+        return id
+    }
+
+    @Query("SELECT * FROM pending_receipt_line ORDER BY pending_id, position, id")
+    fun observePendingLines(): Flow<List<PendingReceiptLineEntity>>
+
+    @Query("SELECT * FROM pending_receipt_line WHERE pending_id = :pendingId ORDER BY position, id")
+    suspend fun pendingLines(pendingId: String): List<PendingReceiptLineEntity>
+
+    @Insert
+    suspend fun insertPendingLines(lines: List<PendingReceiptLineEntity>)
+
+    @Query("DELETE FROM pending_receipt_line WHERE pending_id = :pendingId")
+    suspend fun deletePendingLines(pendingId: String)
+
+    /** Updates the draft row and replaces its lines in one step. Returns the rows changed, 0 when the draft is gone. */
+    @Transaction
+    suspend fun updatePendingWithLines(pending: PendingReceiptEntity, lines: List<PendingReceiptLineEntity>): Int {
+        val changed = updatePendingReceipt(pending)
+        if (changed > 0) {
+            deletePendingLines(pending.id)
+            insertPendingLines(lines)
+        }
+        return changed
+    }
+
     // Reset
     @Query("DELETE FROM expense")
     suspend fun clearExpenses()

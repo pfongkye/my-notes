@@ -35,8 +35,8 @@ enum class ReceiptProblem {
 }
 
 sealed interface ReceiptOutcome {
-    /** The text of the receipt was read. [draft] has the fields found, it may have none. */
-    data class Read(val draft: ExpenseDraft) : ReceiptOutcome
+    /** The text of the receipt was read. [draft] has the fields found, it may have none. [lines] are the products found offline. */
+    data class Read(val draft: ExpenseDraft, val lines: List<ReceiptLine> = emptyList()) : ReceiptOutcome
 
     data class Failed(val problem: ReceiptProblem) : ReceiptOutcome
 }
@@ -73,7 +73,8 @@ class ReceiptAnalyser(
         } catch (e: Exception) {
             return ReceiptOutcome.Failed(ReceiptProblem.OTHER)
         }
-        return ReceiptOutcome.Read(ReceiptTextParser.parse(text, today, history, digits, categories))
+        val draft = ReceiptTextParser.parse(text, today, history, digits, categories)
+        return ReceiptOutcome.Read(draft, ReceiptLineItems.parse(text, digits))
     }
 
     private suspend fun readImage(imageReader: ImageReader, file: File, mime: String): String {

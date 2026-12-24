@@ -271,4 +271,46 @@ class ExpenseRepositoryTest {
         repo.deleteAll()
         assertEquals(listOf("Food", "Groceries", "Transport", "Housing", "Health", "Leisure", "Other"), db.expenseDao().categories().map { it.name })
     }
+
+    private val mascarpone = ReceiptLine(
+        "GALBANI MASCARPONE", ReceiptQuantity.count(2), 257, 514, listOf(ReceiptDiscount(155, 60)),
+    )
+    private val lime = ReceiptLine("LIME VRAC", ReceiptQuantity.weight(80, "kg"), 499, 40)
+
+    @Test
+    fun saveStoresTheLinesWithTheExpense_andLoadsThemInOrder() = runBlocking {
+        repo.save(expense(1000, null, "Shop"), listOf(mascarpone, lime))
+        val id = db.expenseDao().observeRange(day, day).first().single().id
+        assertEquals(listOf(mascarpone, lime), repo.linesOf(id))
+    }
+
+    @Test
+    fun editingWithoutLines_keepsThem_andWithAListReplacesThem() = runBlocking {
+        repo.save(expense(1000, null, "Shop"), listOf(mascarpone, lime))
+        val saved = db.expenseDao().observeRange(day, day).first().single()
+        repo.save(saved.copy(title = "Renamed"))
+        assertEquals(listOf(mascarpone, lime), repo.linesOf(saved.id))
+        repo.save(saved, listOf(lime))
+        assertEquals(listOf(lime), repo.linesOf(saved.id))
+        repo.save(saved, emptyList())
+        assertTrue(repo.linesOf(saved.id).isEmpty())
+    }
+
+    @Test
+    fun deletingTheExpenseRemovesItsLines_andRestoreBringsThemBack() = runBlocking {
+        repo.save(expense(1000, null, "Shop"), listOf(mascarpone, lime))
+        val saved = db.expenseDao().observeRange(day, day).first().single()
+        val removed = repo.delete(saved)
+        assertEquals(listOf(mascarpone, lime), removed)
+        assertTrue(db.expenseDao().receiptLines(saved.id).isEmpty())
+        repo.restore(saved, removed)
+        assertEquals(listOf(mascarpone, lime), repo.linesOf(saved.id))
+    }
+
+    @Test
+    fun deleteAllRemovesTheLines() = runBlocking {
+        repo.save(expense(1000, null, "Shop"), listOf(lime))
+        repo.deleteAll()
+        assertTrue(db.query("SELECT COUNT(*) FROM receipt_line", null).use { it.moveToFirst() && it.getInt(0) == 0 })
+    }
 }

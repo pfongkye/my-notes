@@ -117,6 +117,16 @@ class ReceiptFilesTest {
     }
 
     @Test
+    fun textFileOfTheIntermarcheReceiptGivesTheLinesOffline() {
+        val text = javaClass.getResource("/receipts/intermarche-cestas-2026-12-24.txt")!!.readText()
+        val file = tmp.newFile("i.txt").apply { writeText(text) }
+        val outcome = run(analyser({ throw AssertionError("reader must not be asked for") }), file) as ReceiptOutcome.Read
+        assertEquals(14944L, outcome.draft.amountMinor)
+        assertEquals(ReceiptLineItems.parse(text), outcome.lines)
+        assertTrue(outcome.lines.any { it.name.contains("MASCARPONE") && it.quantity.count == 2 })
+    }
+
+    @Test
     fun badTextFilesGiveProblems() {
         val a = analyser({ throw AssertionError("reader") })
         assertEquals(ReceiptProblem.ENCODING, problem(run(a, tmp.newFile("b.txt").apply { writeBytes(ByteArray(300) { 0 }) })))

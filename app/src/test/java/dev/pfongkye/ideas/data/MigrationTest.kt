@@ -308,4 +308,27 @@ class MigrationTest {
             db.close()
         }
     }
+
+    @Test
+    fun migrate8To9_addsTheLineTables_withoutTouchingExpenses() = runBlocking {
+        val file = context.getDatabasePath("migration-test-v8.db").apply { parentFile!!.mkdirs() }
+        createDatabase(file, 8) {
+            it.execSQL("INSERT INTO expense_category (id, name, icon_key, color, sort, builtin, `key`, archived) VALUES (1, 'Food', 'restaurant', 1, 0, 1, 'Food', 0)")
+            it.execSQL("INSERT INTO expense (id, amount_minor, currency, category_id, title, note, date_day, source, quantity, created_at) VALUES (1, 14944, 'EUR', 1, 'Intermarche', '', 20000, 'RECEIPT', 1, 1)")
+        }
+        val db = Room.databaseBuilder(context, IdeasDatabase::class.java, file.path)
+            .addMigrations(*IdeasDatabase.MIGRATIONS).allowMainThreadQueries().build()
+        try {
+            val dao = db.expenseDao()
+            assertEquals(14944L, dao.expense(1)?.amountMinor)
+            assertTrue(dao.receiptLines(1).isEmpty())
+            dao.insertReceiptLines(listOf(ReceiptLineEntity(expenseId = 1, position = 0, name = "KIWI", quantityMilli = 6000, unit = null, unitPriceMinor = 50, totalMinor = 300)))
+            assertEquals(listOf("KIWI"), dao.receiptLines(1).map { it.name })
+            // The lines go with their expense.
+            dao.deleteExpense(dao.expense(1)!!)
+            assertTrue(dao.receiptLines(1).isEmpty())
+        } finally {
+            db.close()
+        }
+    }
 }
