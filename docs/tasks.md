@@ -197,6 +197,8 @@ Built, device test pending.
 ### Not verified without a device (whole to-do and notes work)
 - Notification delivery, timing, Doze, reboot, force stop, vendor battery limits, permission prompt and settings screen.
 - The calendar app hand-off and the no-calendar-app message.
+- Wiring with no test that fails if removed: the `reconcileSafely()` call in `IdeasApp.onCreate` and the manifest entry of `ClockChangeReceiver` (the function, the action filter and the re-plan after a zone change are tested), `MainActivity` handling of `EXTRA_CARD_ID` and `MainScreen` `openCardId`, `CardDetailViewModel.setKind` and `setEvent`, and the `ChecklistActions` bindings. `TaskReminderWorkerTest` checks the intent extra only.
+- A reminder that fires while notifications are denied is dropped and not recovered when the permission is granted later (R19.4).
 - Date and time picker dialogs, the inline edit flow, TalkBack, 12 and 24 hour clocks.
 - Real Gemini, OpenAI and OpenRouter calls with the v3 prompts, and the accuracy of an on-device 2B model on tasks and dates.
 - An upgrade of a real v9 install and a restore on another phone.
