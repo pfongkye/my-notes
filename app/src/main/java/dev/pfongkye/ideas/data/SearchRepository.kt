@@ -173,7 +173,7 @@ class SearchRepository(
             val originals = when (field) {
                 MatchField.TITLE -> listOf(sources.title)
                 MatchField.TAG -> listOf(sources.tags.joinToString(", "))
-                MatchField.NOTE -> listOf(sources.summary, sources.body, sources.questions.joinToString("\n"))
+                MatchField.NOTE -> listOf(sources.summary, sources.body, (sources.questions + sources.tasks).joinToString("\n"))
                 MatchField.TRANSCRIPT -> listOf(sources.transcript)
                 MatchField.IMAGE_TEXT -> listOf(sources.imageText)
                 MatchField.DIAGRAM -> listOf(sources.diagram)

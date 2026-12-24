@@ -91,6 +91,26 @@ class SearchIndexTest {
     }
 
     @Test
+    fun findsACardByTheTextOfOneOfItsTasks_andForgetsItWhenTheTaskIsDeleted() = runBlocking {
+        val plain = addCard("Courses")
+        val other = addCard("Autre")
+        val task = repo.addTask(plain, "Acheter des clémentines")!!
+        assertEquals(listOf(plain), ids("clementines"))
+        assertEquals(setOf(plain), search.search("clementines").map { it.cardId }.toSet())
+        assertEquals(MatchField.NOTE, search.search("clementines").single().matchedIn.first())
+        assertTrue(SearchIndexSql.matchesCards(db.openHelper.writableDatabase))
+
+        repo.editTaskText(task.id, "Acheter du pain")
+        assertTrue(ids("clementines").isEmpty())
+        assertEquals(listOf(plain), ids("pain"))
+
+        repo.deleteTask(task.id)
+        assertTrue(ids("pain").isEmpty())
+        assertTrue(SearchIndexSql.matchesCards(db.openHelper.writableDatabase))
+        assertEquals(listOf(other), ids("autre"))
+    }
+
+    @Test
     fun findsAccentedAndLigatureText_withUnaccentedQueries() {
         val ecole = addCard("Réunion à l'école")
         val elena = addCard("Idée d'Eléna")

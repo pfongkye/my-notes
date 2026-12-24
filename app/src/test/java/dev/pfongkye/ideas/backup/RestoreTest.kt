@@ -470,4 +470,57 @@ class RestoreTest {
         }
         assertEquals(IdeasDatabase.VERSION, DatabaseSnapshot.userVersion(fresh.dbFile))
     }
+
+    @Test
+    fun version9Backup_restoresAndOpensAsVersion10() = runBlocking {
+        val oldLib = Library(context, tmp.newFolder("old9"))
+        oldLib.fill(schemaVersion = 9)
+        val dir = tmp.newFolder("old9Dest")
+        val made = BackupEngine(oldLib.source()).run(DirectoryBackupDestination(dir), now = 1)
+        assertEquals(9, made.manifest.schemaVersion)
+        val fresh = Library(context, tmp.newFolder("fresh9"))
+        val result = RestoreApplier(fresh.targets(appSchemaVersion = IdeasDatabase.VERSION)).apply(File(dir, made.name))
+        assertTrue("$result", result is RestoreResult.Success)
+        val db = Room.databaseBuilder(context, IdeasDatabase::class.java, fresh.dbFile.path).addMigrations(*IdeasDatabase.MIGRATIONS).allowMainThreadQueries().build()
+        try {
+            val card = db.cardDao().observeCard("card1").first()!!
+            assertEquals(dev.pfongkye.ideas.data.CardKind.IDEA, card.card.kind)
+            assertTrue(card.tasks.isEmpty())
+        } finally {
+            db.close()
+        }
+        assertEquals(10, DatabaseSnapshot.userVersion(fresh.dbFile))
+    }
+
+    @Test
+    fun version11Backup_isRefusedByVersion10() {
+        assertEquals(SchemaDecision.NEWER_REFUSED, SchemaCompatibility.decide(11, 10))
+        assertEquals(SchemaDecision.NEWER_REFUSED, SchemaCompatibility.decide(11, IdeasDatabase.VERSION))
+    }
+
+    @Test
+    fun currentBackup_keepsTheChecklistAndTheKind() = runBlocking {
+        val src = Library(context, tmp.newFolder("todo"))
+        src.fill(schemaVersion = IdeasDatabase.VERSION) {
+            it.execSQL("UPDATE card SET kind = 'TODO', eventStartAt = 1000, eventAllDay = 1 WHERE id = 'card1'")
+            it.execSQL("INSERT INTO card_task (id, cardId, text, done, dueAt, dueHasTime, position, createdAt) VALUES ('t1', 'card1', 'Buy milk', 0, 5000, 1, 0, 1)")
+            it.execSQL("INSERT INTO card_task (id, cardId, text, done, dueAt, dueHasTime, position, createdAt) VALUES ('t2', 'card1', 'Call Sam', 1, NULL, 0, 1, 2)")
+        }
+        val dir = tmp.newFolder("todoDest")
+        val made = BackupEngine(src.source()).run(DirectoryBackupDestination(dir), now = 1)
+        val fresh = Library(context, tmp.newFolder("todoFresh"))
+        val result = RestoreApplier(fresh.targets(appSchemaVersion = IdeasDatabase.VERSION)).apply(File(dir, made.name))
+        assertTrue("$result", result is RestoreResult.Success)
+        val db = Room.databaseBuilder(context, IdeasDatabase::class.java, fresh.dbFile.path).addMigrations(*IdeasDatabase.MIGRATIONS).allowMainThreadQueries().build()
+        try {
+            val card = db.cardDao().observeCard("card1").first()!!
+            assertEquals(dev.pfongkye.ideas.data.CardKind.TODO, card.card.kind)
+            assertEquals(1000L, card.card.eventStartAt)
+            assertTrue(card.card.eventAllDay)
+            assertEquals(listOf("Buy milk", "Call Sam"), card.tasks.sortedBy { it.position }.map { it.text })
+            assertEquals(5000L, card.tasks.first { it.id == "t1" }.dueAt)
+        } finally {
+            db.close()
+        }
+    }
 }

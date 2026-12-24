@@ -1,5 +1,6 @@
 package dev.pfongkye.ideas.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -23,6 +24,9 @@ enum class ExtractionKind { TRANSCRIPT, OCR, DIAGRAM, OCR_PREVIOUS, DIAGRAM_PREV
 
 enum class CardStatus { INBOX, KEPT, ARCHIVED }
 
+/** What a card is for. IDEA is the original behaviour, TODO opens its checklist, NOTE is a plain note. */
+enum class CardKind { IDEA, TODO, NOTE }
+
 @Entity(tableName = "capture")
 data class CaptureEntity(
     @PrimaryKey val id: String,
@@ -31,6 +35,8 @@ data class CaptureEntity(
     val updatedAt: Long,
     val status: CaptureStatus,
     val error: String?,
+    /** The kind the user chose in the composer. The pipeline copies it to the card it makes. */
+    @ColumnInfo(defaultValue = "'IDEA'") val requestedKind: CardKind = CardKind.IDEA,
 )
 
 @Entity(
@@ -102,6 +108,11 @@ data class CardEntity(
     val userEditedFields: String,
     /** Prompt file that produced the draft, for traceability. */
     val promptVersion: String,
+    @ColumnInfo(defaultValue = "'IDEA'") val kind: CardKind = CardKind.IDEA,
+    /** Event start, epoch ms UTC. Null when the card has no event date. */
+    val eventStartAt: Long? = null,
+    val eventEndAt: Long? = null,
+    @ColumnInfo(defaultValue = "0") val eventAllDay: Boolean = false,
 )
 
 @Entity(
@@ -172,6 +183,33 @@ data class QuestionEntity(
     val position: Int,
 )
 
+/**
+ * One checklist item of a card. [dueAt] is epoch ms UTC. When [dueHasTime] is false only the day counts and the
+ * reminder is at 09:00 local time.
+ */
+@Entity(
+    tableName = "card_task",
+    foreignKeys = [
+        ForeignKey(
+            entity = CardEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["cardId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("cardId"), Index("dueAt")],
+)
+data class CardTaskEntity(
+    @PrimaryKey val id: String,
+    val cardId: String,
+    val text: String,
+    val done: Boolean,
+    val dueAt: Long?,
+    @ColumnInfo(defaultValue = "0") val dueHasTime: Boolean,
+    val position: Int,
+    val createdAt: Long,
+)
+
 data class CardWithDetails(
     @Embedded val card: CardEntity,
     @Relation(
@@ -182,6 +220,8 @@ data class CardWithDetails(
     val tags: List<TagEntity>,
     @Relation(parentColumn = "id", entityColumn = "cardId")
     val questions: List<QuestionEntity>,
+    @Relation(parentColumn = "id", entityColumn = "cardId")
+    val tasks: List<CardTaskEntity> = emptyList(),
 )
 
 /**

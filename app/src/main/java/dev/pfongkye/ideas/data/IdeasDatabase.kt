@@ -19,6 +19,7 @@ import dev.pfongkye.ideas.expenses.ProductNormaliser
         TagEntity::class,
         CardTagEntity::class,
         QuestionEntity::class,
+        CardTaskEntity::class,
         SearchIndexEntity::class,
         EmbeddingEntity::class,
         LinkEntity::class,
@@ -53,7 +54,7 @@ abstract class IdeasDatabase : RoomDatabase() {
 
     companion object {
         /** Schema version. A backup made by a newer version is refused, an older one is migrated. */
-        const val VERSION = 10
+        const val VERSION = 11
 
         /**
          * Adds the search index and fills it for the cards already stored. Written by hand: an
@@ -198,8 +199,27 @@ abstract class IdeasDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Adds the card kind, the event dates, the kind a capture was asked for, and the checklist table (the same
+         * statements as `schemas/.../11.json`). Every existing card becomes an IDEA, nothing is dropped or rewritten.
+         */
+        val MIGRATION_10_11: Migration = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `card` ADD COLUMN `kind` TEXT NOT NULL DEFAULT 'IDEA'")
+                db.execSQL("ALTER TABLE `card` ADD COLUMN `eventStartAt` INTEGER")
+                db.execSQL("ALTER TABLE `card` ADD COLUMN `eventEndAt` INTEGER")
+                db.execSQL("ALTER TABLE `card` ADD COLUMN `eventAllDay` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `capture` ADD COLUMN `requestedKind` TEXT NOT NULL DEFAULT 'IDEA'")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `card_task` (`id` TEXT NOT NULL, `cardId` TEXT NOT NULL, `text` TEXT NOT NULL, `done` INTEGER NOT NULL, `dueAt` INTEGER, `dueHasTime` INTEGER NOT NULL DEFAULT 0, `position` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`cardId`) REFERENCES `card`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_card_task_cardId` ON `card_task` (`cardId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_card_task_dueAt` ON `card_task` (`dueAt`)")
+            }
+        }
+
         /** Every migration that is not automatic. Register all of them wherever Room builds the database. */
-        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
+        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
     }
 }
 
@@ -257,4 +277,10 @@ class Converters {
 
     @TypeConverter
     fun stringToCardStatus(value: String): CardStatus = CardStatus.valueOf(value)
+
+    @TypeConverter
+    fun cardKindToString(value: CardKind): String = value.name
+
+    @TypeConverter
+    fun stringToCardKind(value: String): CardKind = CardKind.valueOf(value)
 }

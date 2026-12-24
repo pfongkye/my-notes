@@ -7,6 +7,7 @@ import dev.pfongkye.ideas.data.CaptureDao
 import dev.pfongkye.ideas.data.CaptureStatus
 import dev.pfongkye.ideas.data.CardDao
 import dev.pfongkye.ideas.data.CardEntity
+import dev.pfongkye.ideas.data.CardKind
 import dev.pfongkye.ideas.data.CardStatus
 import dev.pfongkye.ideas.data.ExtractionEntity
 import dev.pfongkye.ideas.data.ExtractionKind
@@ -93,6 +94,7 @@ class RoomPipelineStore(
                 updatedAt = now,
                 userEditedFields = "",
                 promptVersion = draft.promptVersion,
+                kind = cardDao.requestedKind(captureId) ?: CardKind.IDEA,
             ),
             captureId = captureId,
             tags = draft.tags,
