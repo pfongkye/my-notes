@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.pfongkye.ideas.R
+import dev.pfongkye.ideas.data.CardKind
 import dev.pfongkye.ideas.data.MediaKind
 
 /** Runs [onStop] on every ON_STOP of the current lifecycle owner. */
@@ -71,6 +72,7 @@ fun ComposerScreen(
     onBack: () -> Unit,
     onStop: () -> Unit = {},
     onEditDrawing: (String) -> Unit = {},
+    onKindChange: (CardKind) -> Unit = {},
 ) {
     OnLifecycleStop(onStop)
     val canSave = !state.saving && !state.recording && (state.attachments.isNotEmpty() || state.voiceDurationMs != null)
@@ -91,6 +93,8 @@ fun ComposerScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(stringResource(R.string.composer_intro), style = MaterialTheme.typography.bodyMedium)
+            KindSelector(state.kind, onKindChange, enabled = !state.saving)
+            Text(stringResource(R.string.composer_kind_hint), style = MaterialTheme.typography.bodySmall)
             AttachButtons(attach, enabled = state.canAttach, drawEnabled = state.canDraw)
             if (state.attachments.isEmpty()) {
                 Text(stringResource(R.string.composer_no_attachments), style = MaterialTheme.typography.bodySmall)

@@ -27,9 +27,9 @@ class OpenRouterStructurer(
 ) : Structurer {
     override suspend fun structure(input: CaptureContent): IdeaDraft {
         val model = config.model(Capability.STRUCTURING, Provider.OPENROUTER)
-        val prompt = prompts.load(PromptNames.STRUCTURE)
-        val system = prompt.render(mapOf("language" to (input.languageHint ?: "auto")))
-        val body = ChatCompletionsWire.structureBody(model, system, input.toPromptText(), IdeaDraftParser.schema) {
+        val prompt = prompts.load(PromptNames.structurePrompt(input.kind))
+        val system = prompt.render(mapOf("language" to (input.languageHint ?: "auto"), "kind" to input.kind.name))
+        val body = ChatCompletionsWire.structureBody(model, system, input.toPromptText(), IdeaDraftParser.schemaFor(input.kind)) {
             openRouterProviderPrefs(config)
         }.toRequestBody("application/json".toMediaType())
         val response = gateway.send(Capability.STRUCTURING, Provider.OPENROUTER) { key ->
@@ -40,6 +40,6 @@ class OpenRouterStructurer(
                 .build()
         }
         val content = ChatCompletionsWire.content(response.body, "OpenRouter")
-        return IdeaDraftParser.parse(content).copy(promptVersion = prompt.version)
+        return IdeaDraftParser.parse(content, content = input).copy(promptVersion = prompt.version)
     }
 }

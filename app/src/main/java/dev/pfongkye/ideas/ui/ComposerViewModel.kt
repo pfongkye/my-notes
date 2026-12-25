@@ -9,6 +9,7 @@ import dev.pfongkye.ideas.R
 import dev.pfongkye.ideas.capture.CameraFiles
 import dev.pfongkye.ideas.capture.RecorderState
 import dev.pfongkye.ideas.capture.VoiceRecorder
+import dev.pfongkye.ideas.data.CardKind
 import dev.pfongkye.ideas.data.ImportCandidate
 import dev.pfongkye.ideas.data.MAX_IMPORT_ITEMS
 import dev.pfongkye.ideas.data.MediaFiles
@@ -47,6 +48,8 @@ data class ComposerState(
     val voiceDurationMs: Long? = null,
     val saving: Boolean = false,
     val message: ComposerMessage? = null,
+    /** What the saved card will be. For a to-do or a note the structuring step also suggests tasks, due dates and an event; an idea gets none. */
+    val kind: CardKind = CardKind.IDEA,
 ) {
     /** Attaching launches the camera or a picker, which backgrounds the app and would cut a running voice note short. */
     val canAttach: Boolean get() = !recording && !saving
@@ -126,6 +129,8 @@ class ComposerViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun setKind(kind: CardKind) = _state.update { it.copy(kind = kind) }
+
     fun dismissMessage() = _state.update { it.copy(message = null) }
 
     /** Starts a voice note. The caller has checked the microphone permission. */
@@ -192,7 +197,7 @@ class ComposerViewModel(application: Application) : AndroidViewModel(application
             val duration = recordedMs
             try {
                 if (voice != null && duration != null) {
-                    repo.registerVoiceCapture(voice)
+                    repo.registerVoiceCapture(voice, current.kind)
                     try {
                         if (uris.isNotEmpty() || drawings.isNotEmpty()) repo.attachMedia(voice.captureId, uris, drawings)
                         repo.finishVoiceCapture(voice, duration)
@@ -202,7 +207,7 @@ class ComposerViewModel(application: Application) : AndroidViewModel(application
                         throw e
                     }
                 } else {
-                    repo.importCapture(uris, drawings = drawings)
+                    repo.importCapture(uris, drawings = drawings, kind = current.kind)
                 }
             } catch (e: Exception) {
                 _state.update { it.copy(saving = false, message = ComposerMessage.SAVE_FAILED) }

@@ -33,6 +33,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -43,6 +44,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.pfongkye.ideas.R
+import dev.pfongkye.ideas.tasks.CalendarEventSpec
+import dev.pfongkye.ideas.tasks.CalendarIntents
+import kotlinx.coroutines.launch
+import dev.pfongkye.ideas.data.CardKind
 import dev.pfongkye.ideas.data.CardStatus
 import dev.pfongkye.ideas.data.LinkAction
 import dev.pfongkye.ideas.data.MergePlan
@@ -83,6 +88,11 @@ fun CardDetailScreen(
     onMergeWindowEnded: (MergeSnapshot) -> Unit = {},
     onSplit: (String) -> Unit = {},
     onMessageShown: () -> Unit = {},
+    onSetKind: (CardKind) -> Unit = {},
+    checklist: ChecklistActions = ChecklistActions(),
+    onSetEvent: (start: Long?, end: Long?, allDay: Boolean) -> Unit = { _, _, _ -> },
+    nowMillis: Long = System.currentTimeMillis(),
+    zone: java.time.ZoneId = java.time.ZoneId.systemDefault(),
 ) {
     val snackbars = remember { SnackbarHostState() }
     // The undo window: the standard Long snackbar, about 10 seconds. When it ends the merge is final.
@@ -99,6 +109,14 @@ fun CardDetailScreen(
             snackbars.showSnackbar(shown, duration = SnackbarDuration.Short)
             onMessageShown()
         }
+    }
+    // The calendar app saves the event, so nothing is stored here. With no calendar app a snackbar says so.
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val noCalendar = stringResource(R.string.calendar_none)
+    val openCalendar = { spec: CalendarEventSpec ->
+        if (!CalendarIntents.start(context, spec)) scope.launch { snackbars.showSnackbar(noCalendar, duration = SnackbarDuration.Short) }
+        Unit
     }
     var view by rememberSaveable { mutableStateOf(initialView) }
     var editing by rememberSaveable { mutableStateOf(initialEditing) }
@@ -145,6 +163,7 @@ fun CardDetailScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             StatusSelector(card.card.status, onSetStatus)
+            KindSection(card.card.kind, onSetKind)
             RelatedBadge(related.count)
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                 CardView.entries.forEachIndexed { index, option ->
@@ -174,6 +193,28 @@ fun CardDetailScreen(
                 else -> StructuredView(card, shownDiagrams = extras.diagrams)
             }
             if (view == CardView.STRUCTURED && !editing) DiagramSection(extras.diagrams)
+            if (view == CardView.STRUCTURED && !editing) {
+                val reminderPermission = rememberReminderPermission()
+                val checklistWithPermission = remember(checklist, reminderPermission) {
+                    ChecklistActions(
+                        checklist.onAdd, checklist.onEditText, checklist.onToggle, checklist.onDelete, checklist.onMove,
+                        onSetDue = { id, dueAt, hasTime ->
+                            checklist.onSetDue(id, dueAt, hasTime)
+                            if (dueAt != null) reminderPermission.onDueSet()
+                        },
+                    )
+                }
+                ChecklistSection(
+                    card.tasks, card.card.kind, card.card.status, checklistWithPermission, nowMillis, zone,
+                    notificationsAllowed = reminderPermission.allowed,
+                    onOpenNotificationSettings = reminderPermission.openSettings,
+                    onAddToCalendar = { task -> CalendarIntents.forTask(card.card, task, zone)?.let { openCalendar(it) } },
+                )
+                EventSection(
+                    card.card.eventStartAt, card.card.eventEndAt, card.card.eventAllDay, onSetEvent, zone,
+                    onAddToCalendar = CalendarIntents.forCard(card.card, zone)?.let { spec -> { openCalendar(spec) } },
+                )
+            }
             if (view == CardView.STRUCTURED && !editing) {
                 RelatedSection(related, onOpenCard, onLink, onRequestMerge)
                 SourcesSection(captures, onSplit)
@@ -220,6 +261,14 @@ private fun StatusSelector(selected: CardStatus, onSelect: (CardStatus) -> Unit)
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun KindSection(selected: CardKind, onSelect: (CardKind) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(R.string.card_field_kind), style = MaterialTheme.typography.labelMedium)
+        KindChips(selected, onSelect)
     }
 }
 

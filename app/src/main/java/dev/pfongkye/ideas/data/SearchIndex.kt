@@ -43,10 +43,18 @@ data class CardSources(
     val transcript: String,
     val imageText: String,
     val diagram: String,
+    /** Checklist item texts. Indexed in the `questions` column and shown as a note match, so the FTS table is unchanged. */
+    val tasks: List<String> = emptyList(),
 ) {
     companion object {
         /** Joins the readings by kind. A previous reading counts as the current one until the new one replaces it. */
-        fun of(card: CardEntity, tags: List<String>, questions: List<String>, readings: List<CardReading>): CardSources {
+        fun of(
+            card: CardEntity,
+            tags: List<String>,
+            questions: List<String>,
+            readings: List<CardReading>,
+            tasks: List<String> = emptyList(),
+        ): CardSources {
             fun joined(vararg kinds: ExtractionKind) =
                 readings.filter { it.kind in kinds && it.text.isNotBlank() }.joinToString("\n") { it.text }
             return CardSources(
@@ -59,6 +67,7 @@ data class CardSources(
                 transcript = joined(ExtractionKind.TRANSCRIPT),
                 imageText = joined(ExtractionKind.OCR, ExtractionKind.OCR_PREVIOUS),
                 diagram = joined(ExtractionKind.DIAGRAM, ExtractionKind.DIAGRAM_PREVIOUS),
+                tasks = tasks,
             )
         }
     }
@@ -69,7 +78,7 @@ data class CardSources(
         tags = SearchText.indexed(tags.joinToString(" ")),
         summary = SearchText.indexed(summary),
         body = SearchText.indexed(body),
-        questions = SearchText.indexed(questions.joinToString("\n")),
+        questions = SearchText.indexed((questions + tasks).joinToString("\n")),
         transcript = SearchText.indexed(transcript),
         imageText = SearchText.indexed(imageText),
         diagram = SearchText.indexed(diagram),
@@ -108,6 +117,12 @@ abstract class SearchIndexDao {
     )
     protected abstract suspend fun indexExtractions(cardId: String): List<ExtractionEntity>
 
+    @Query("SELECT text FROM card_task WHERE cardId = :cardId ORDER BY position")
+    protected abstract suspend fun indexTasks(cardId: String): List<String>
+
+    @Query("SELECT cardId AS cardId, text AS value FROM card_task WHERE cardId IN (:cardIds) ORDER BY position")
+    protected abstract suspend fun indexTasksOf(cardIds: List<String>): List<CardText>
+
     @Query("SELECT * FROM card WHERE id IN (:cardIds)")
     protected abstract suspend fun indexCards(cardIds: List<String>): List<CardEntity>
 
@@ -142,7 +157,7 @@ abstract class SearchIndexDao {
     open suspend fun sourcesOf(cardId: String): CardSources? {
         val card = indexCard(cardId) ?: return null
         val readings = indexExtractions(cardId).map { CardReading(cardId, it.id, it.kind, it.text) }
-        return CardSources.of(card, indexTags(cardId), indexQuestions(cardId), readings)
+        return CardSources.of(card, indexTags(cardId), indexQuestions(cardId), readings, indexTasks(cardId))
     }
 
     /**
@@ -155,8 +170,9 @@ abstract class SearchIndexDao {
             val tags = indexTagsOf(chunk).groupBy({ it.cardId }, { it.value })
             val questions = indexQuestionsOf(chunk).groupBy({ it.cardId }, { it.value })
             val readings = indexReadingsOf(chunk).groupBy { it.cardId }
+            val tasks = indexTasksOf(chunk).groupBy({ it.cardId }, { it.value })
             for (card in indexCards(chunk)) {
-                result[card.id] = CardSources.of(card, tags[card.id].orEmpty(), questions[card.id].orEmpty(), readings[card.id].orEmpty())
+                result[card.id] = CardSources.of(card, tags[card.id].orEmpty(), questions[card.id].orEmpty(), readings[card.id].orEmpty(), tasks[card.id].orEmpty())
             }
         }
         return result
@@ -236,6 +252,14 @@ object SearchIndexSql {
         db.query("SELECT cardId, text FROM question ORDER BY cardId, position").use {
             while (it.moveToNext()) questions.getOrPut(it.getString(0)) { mutableListOf() } += it.getString(1)
         }
+        val tasks = HashMap<String, MutableList<String>>()
+        // The index is also rebuilt by migration 3 to 4, when the checklist table (added in 11) does not exist yet.
+        val hasTasks = db.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'card_task'").use { it.moveToFirst() }
+        if (hasTasks) {
+            db.query("SELECT cardId, text FROM card_task ORDER BY cardId, position").use {
+                while (it.moveToNext()) tasks.getOrPut(it.getString(0)) { mutableListOf() } += it.getString(1)
+            }
+        }
         val readings = HashMap<String, MutableMap<String, MutableList<String>>>()
         db.query(
             "SELECT cc.cardId, e.kind, e.text FROM extraction e JOIN card_capture cc ON cc.captureId = e.captureId " +
@@ -269,6 +293,7 @@ object SearchIndexSql {
                         transcript = mine["TRANSCRIPT"].orEmpty().joinToString("\n"),
                         imageText = mine["OCR"].orEmpty().joinToString("\n"),
                         diagram = mine["DIAGRAM"].orEmpty().joinToString("\n"),
+                        tasks = tasks[id].orEmpty(),
                     ).toIndexRow(),
                 )
             }

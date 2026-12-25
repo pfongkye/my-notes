@@ -420,4 +420,53 @@ class CardMergeTest {
     private companion object {
         const val MODEL = "device|test"
     }
+
+    private fun tasks(id: String) = runBlocking { cards.tasksOf(id).map { it.text } }
+
+    @Test
+    fun merge_movesTheTasksAfterTheKeptOnes_keepsTheKeptKind_andUndoRestoresThem() = runBlocking {
+        val a = addCard("Solaire")
+        val b = addCard("Eolien", at = day2)
+        repo.addTask(a, "a1")
+        repo.addTask(a, "a2")
+        val b1 = repo.addTask(b, "b1")!!
+        repo.addTask(b, "b2")
+        repo.setKind(a, CardKind.TODO)
+        repo.setKind(b, CardKind.NOTE)
+        repo.setEvent(b, 5_000, 9_000, false)
+        val before = listOf(a, b).map { cards.getCard(it)!! }
+        val tasksBefore = listOf(a, b).map { id -> cards.tasksOf(id) }
+
+        val snapshot = repo.merge(repo.previewMerge(a, b)!!)!!
+
+        assertEquals(listOf("a1", "a2", "b1", "b2"), tasks(a))
+        assertEquals(listOf(0, 1, 2, 3), cards.tasksOf(a).map { it.position })
+        assertEquals(b1.id, cards.tasksOf(a)[2].id)
+        assertEquals(CardKind.TODO, cards.getCard(a)!!.kind)
+        // The kept card had no event: it takes the absorbed card's.
+        assertEquals(5_000L, cards.getCard(a)!!.eventStartAt)
+        assertEquals(9_000L, cards.getCard(a)!!.eventEndAt)
+        assertEquals(listOf(a), hits("b2"))
+        assertTrue(consistent())
+
+        assertTrue(repo.undoMerge(snapshot))
+        assertEquals(tasksBefore, listOf(a, b).map { cards.tasksOf(it) })
+        assertEquals(before.map { it.copy(updatedAt = 0) }, listOf(a, b).map { cards.getCard(it)!!.copy(updatedAt = 0) })
+        assertEquals(listOf(b), hits("b2"))
+        assertTrue(consistent())
+    }
+
+    @Test
+    fun merge_keepsTheEventOfTheKeptCard() = runBlocking {
+        val a = addCard("Solaire")
+        val b = addCard("Eolien", at = day2)
+        repo.setEvent(a, 1_000, null, true)
+        repo.setEvent(b, 5_000, 9_000, false)
+
+        repo.merge(repo.previewMerge(a, b)!!)!!
+
+        val merged = cards.getCard(a)!!
+        assertEquals(1_000L, merged.eventStartAt)
+        assertTrue(merged.eventAllDay)
+    }
 }

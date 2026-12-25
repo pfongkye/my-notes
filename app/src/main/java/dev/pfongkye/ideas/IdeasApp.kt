@@ -3,6 +3,7 @@ package dev.pfongkye.ideas
 import android.app.Application
 import androidx.room.Room
 import dev.pfongkye.ideas.ai.AssetPromptLoader
+import dev.pfongkye.ideas.tasks.reconcileSafely
 import dev.pfongkye.ideas.ai.CloudGateway
 import dev.pfongkye.ideas.ai.CloudRecommended
 import dev.pfongkye.ideas.ai.KeyTester
@@ -130,7 +131,11 @@ class AppContainer(app: Application) {
     val secrets = KeystoreSecretStore(app)
     val scheduler = ProcessingScheduler(app, settings) { id -> database.captureDao().listMedia(id).map { it.kind } }
     val captures = CaptureRepository(app, database.captureDao(), scheduler)
-    val cards = CardRepository(database, database.cardDao(), queue = scheduler, modelId = { embeddingModelId() })
+    /** The card DAO, for the reminder worker that runs outside any screen. */
+    val cardDao get() = database.cardDao()
+
+    val reminders = dev.pfongkye.ideas.tasks.WorkManagerReminderScheduler(app, database.cardDao())
+    val cards = CardRepository(database, database.cardDao(), queue = scheduler, modelId = { embeddingModelId() }, reminders = reminders)
     val search = SearchRepository(database, database.searchDao(), app.filesDir)
 
     /**
@@ -463,6 +468,12 @@ class IdeasApp : Application() {
             } catch (e: Exception) {
                 android.util.Log.w("ReceiptAnalysis", "resume failed: ${e.javaClass.simpleName}")
             }
+        }
+        // Reminders: plan again every open dated task of a Kept card. Covers a restore and a force stop (which cancels
+        // WorkManager's work until the next launch). A time zone or clock change is handled by ClockChangeReceiver.
+        // WorkManager restores its own work after a reboot.
+        appScope.launch {
+            container.reminders.reconcileSafely { android.util.Log.w("Reminders", "reconcile failed: $it") }
         }
         // After a restore, or any other way the index and the cards could differ, rebuild the search index.
         appScope.launch {

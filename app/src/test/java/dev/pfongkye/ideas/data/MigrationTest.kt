@@ -362,4 +362,48 @@ class MigrationTest {
             db.close()
         }
     }
+
+    @Test
+    fun migrate10To11_keepsEveryCard_defaultsToIdea_andAddsTheEmptyChecklistTable() = runBlocking {
+        val file = context.getDatabasePath("migration-test-v10.db").apply { parentFile!!.mkdirs() }
+        createDatabase(file, 10) {
+            it.execSQL("INSERT INTO capture (id, type, createdAt, updatedAt, status, error) VALUES ('cap', 'VOICE', 1, 2, 'DONE', NULL)")
+            it.execSQL("INSERT INTO card (id, title, summary, bodyMd, status, createdAt, updatedAt, userEditedFields, promptVersion) VALUES ('c1', 'T', 'S', 'B', 'KEPT', 4, 5, 'title', 'structure.v2')")
+            it.execSQL("INSERT INTO card_capture (cardId, captureId) VALUES ('c1', 'cap')")
+            it.execSQL("INSERT INTO question (id, cardId, text, resolved, position) VALUES ('q1', 'c1', 'Why?', 0, 0)")
+            it.execSQL("INSERT INTO tag (id, name) VALUES (1, 'sync')")
+            it.execSQL("INSERT INTO card_tag (cardId, tagId) VALUES ('c1', 1)")
+        }
+        val db = Room.databaseBuilder(context, IdeasDatabase::class.java, file.path)
+            .addMigrations(*IdeasDatabase.MIGRATIONS).allowMainThreadQueries().build()
+        try {
+            // Room validates the migrated schema against 11.json when it opens the database.
+            val raw = db.openHelper.writableDatabase
+            raw.query("SELECT kind, eventStartAt, eventEndAt, eventAllDay FROM card WHERE id = 'c1'").use {
+                assertTrue(it.moveToFirst())
+                assertEquals("IDEA", it.getString(0))
+                assertTrue(it.isNull(1))
+                assertTrue(it.isNull(2))
+                assertEquals(0, it.getInt(3))
+            }
+            raw.query("SELECT requestedKind FROM capture WHERE id = 'cap'").use {
+                assertTrue(it.moveToFirst())
+                assertEquals("IDEA", it.getString(0))
+            }
+            raw.query("SELECT COUNT(*) FROM card_task").use {
+                assertTrue(it.moveToFirst())
+                assertEquals(0, it.getInt(0))
+            }
+            val card = db.cardDao().observeCard("c1").first()!!
+            assertEquals(CardKind.IDEA, card.card.kind)
+            assertEquals(CardStatus.KEPT, card.card.status)
+            assertEquals("title", card.card.userEditedFields)
+            assertEquals(listOf("Why?"), card.questions.map { it.text })
+            assertEquals(listOf("sync"), card.tags.map { it.name })
+            assertTrue(card.tasks.isEmpty())
+            assertEquals(CardKind.IDEA, db.captureDao().getCapture("cap")!!.requestedKind)
+        } finally {
+            db.close()
+        }
+    }
 }

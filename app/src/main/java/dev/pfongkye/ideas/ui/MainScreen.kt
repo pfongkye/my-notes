@@ -57,6 +57,9 @@ fun MainScreen(
     /** A pending receipt a notification asked to open: shows the Expenses module with it. */
     openReceiptId: String? = null,
     onReceiptRequested: () -> Unit = {},
+    /** A card a reminder notification asked to open: shows it in the Notes module. */
+    openCardId: String? = null,
+    onCardRequested: () -> Unit = {},
 ) {
     val context = LocalContext.current
     // A restore closed the database: nothing else may run until the process restarts.
@@ -69,6 +72,7 @@ fun MainScreen(
     val recorder by RecorderState.state.collectAsStateWithLifecycle()
     val cards by viewModel.cards.collectAsStateWithLifecycle()
     val pending by viewModel.pendingCaptures.collectAsStateWithLifecycle()
+    val dueSoonIds by viewModel.dueSoonCardIds.collectAsStateWithLifecycle()
     val searchViewModel: SearchViewModel = viewModel()
     val searchState by searchViewModel.state.collectAsStateWithLifecycle()
     val tagCounts by searchViewModel.tagCounts.collectAsStateWithLifecycle()
@@ -111,6 +115,12 @@ fun MainScreen(
         expensesViewModel.requestOpenPending(id)
         selectedModuleId = AppModule.EXPENSES.id
         onReceiptRequested()
+    }
+    LaunchedEffect(openCardId) {
+        val id = openCardId ?: return@LaunchedEffect
+        selectedModuleId = AppModule.default.id
+        route = Route.CardDetail(id)
+        onCardRequested()
     }
     val tabs = ModuleTabs.visible(enabledModules)
     val selectedModule = ModuleTabs.resolveSelected(selectedModuleId, tabs)
@@ -194,6 +204,7 @@ fun MainScreen(
             elapsedMs = now - recorder.startedAtElapsedMs,
             recorderError = recorder.error,
             cards = cards,
+            dueSoonIds = dueSoonIds,
             pending = pending,
             playingId = playingId,
             progress = progress,
@@ -375,6 +386,7 @@ fun MainScreen(
                 onSave = { composer.save { route = Route.Library } },
                 onStop = { composer.stopVoiceForBackground(context.findActivity()?.isChangingConfigurations == true) },
                 onEditDrawing = { id -> route = Route.Draw(DrawTarget.Composer(id)) },
+                onKindChange = composer::setKind,
                 onBack = {
                     composer.discardAll()
                     route = Route.Library
@@ -428,6 +440,9 @@ fun MainScreen(
                 onMergeWindowEnded = detailViewModel::mergeWindowEnded,
                 onSplit = detailViewModel::split,
                 onMessageShown = detailViewModel::messageShown,
+                onSetKind = detailViewModel::setKind,
+                checklist = detailViewModel.checklist,
+                onSetEvent = detailViewModel::setEvent,
             )
         }
 

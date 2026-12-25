@@ -11,6 +11,7 @@ import dev.pfongkye.ideas.ai.Structurer
 import dev.pfongkye.ideas.ai.StructuringDiagnostics
 import dev.pfongkye.ideas.ai.pipeline.ProgressStep
 import dev.pfongkye.ideas.ai.pipeline.reportProgress
+import dev.pfongkye.ideas.data.CardKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -67,8 +68,8 @@ class OnDeviceStructurer(
      * extraction (Raw view) keeps all of it. Lines about unread PDF pages are kept. Returns true when text was cut, so the card is flagged truncated.
      */
     private fun capDocuments(input: CaptureContent): Pair<CaptureContent, Boolean> {
-        if (input.copy(diagrams = emptyList()).toPromptText().length <= TokenBudget.HARD_MAX_CHARS || input.documents.isEmpty()) return input to false
-        val others = input.copy(documents = emptyList(), diagrams = emptyList()).toPromptText().length
+        if (input.copy(diagrams = emptyList()).contentText().length <= TokenBudget.HARD_MAX_CHARS || input.documents.isEmpty()) return input to false
+        val others = input.copy(documents = emptyList(), diagrams = emptyList()).contentText().length
         val headers = input.documents.size * DOCUMENT_HEADER_CHARS
         val each = (TokenBudget.HARD_MAX_CHARS - others - headers) / input.documents.size
         if (each <= 0) return input to false
@@ -87,14 +88,16 @@ class OnDeviceStructurer(
         val model = OnDeviceModelPolicy.pickModel(catalogue, store::isInstalled)
             ?: throw AiException.ModelNotInstalled(Capability.STRUCTURING)
         // Diagrams are never sent to condensing: they are put back after the notes, so the copy rule still applies.
-        val body = input.copy(diagrams = emptyList()).toPromptText()
+        // The context header of a TODO or NOTE (capture date and zone) is kept out of every size calculation and put back in front at the end.
+        val header = input.contextHeader().let { if (it.isEmpty()) "" else "$it\n\n" }
+        val body = input.copy(diagrams = emptyList()).contentText()
         if (body.length > TokenBudget.HARD_MAX_CHARS) throw AiException.OnDeviceInputTooLong()
-        val full = input.toPromptText()
+        val full = input.contentText()
         // Only the diagrams, built from the input: they are the end of the prompt text, but not a suffix of [body] when there are no documents.
-        val diagrams = input.copy(transcript = "", documents = emptyList()).toPromptText().trim()
-        val prompt = prompts.load(if (retry) PromptNames.STRUCTURE_ON_DEVICE_RETRY else PromptNames.STRUCTURE_ON_DEVICE)
+        val diagrams = input.copy(transcript = "", documents = emptyList()).contentText().trim()
+        val prompt = prompts.load(PromptNames.structureOnDevicePrompt(input.kind, retry))
         val language = input.languageHint ?: "auto"
-        val normalLimit = TokenBudget.maxInputChars(prompts.load(PromptNames.STRUCTURE_ON_DEVICE).text.length)
+        val normalLimit = TokenBudget.maxInputChars(prompts.load(PromptNames.structureOnDevicePrompt(input.kind, false)).text.length) - header.length
         val limit = if (retry) minOf(RETRY_MAX_INPUT_CHARS, normalLimit) else normalLimit
         var condensed = false
         var cut = false
@@ -119,11 +122,11 @@ class OnDeviceStructurer(
             }
         }
         // The input goes in last, so text that looks like a placeholder is not replaced.
-        val message = prompt.render(mapOf("language" to language)).replace("{{input}}", text)
+        val message = prompt.render(mapOf("language" to language, "kind" to input.kind.name)).replace("{{input}}", header + text)
         reportProgress(ProgressStep.CreatingCard)
-        val reply = runtime.withEngine(store.installedFile(model)) { engine -> guarded { if (retry) constrained(engine, message) else engine.generate(message) } }
+        val reply = runtime.withEngine(store.installedFile(model)) { engine -> guarded { if (retry) constrained(engine, message, input.kind) else engine.generate(message) } }
         val draft = try {
-            IdeaDraftParser.parse(reply, allowTruncated = true)
+            IdeaDraftParser.parse(reply, allowTruncated = true, content = input)
         } catch (e: AiException.InvalidOutput) {
             val details = StructuringDiagnostics.of(reply, message, text.length, retry)
             diagnostics(details.logLine())
@@ -160,9 +163,9 @@ class OnDeviceStructurer(
      * The retry asks the engine for a reply that follows the card schema. When that fails the engine is asked
      * the usual way, so a phone without it does no worse than before.
      */
-    private suspend fun constrained(engine: OnDeviceEngine, message: String): String =
+    private suspend fun constrained(engine: OnDeviceEngine, message: String, kind: CardKind): String =
         try {
-            engine.generateJson(message, IdeaDraftParser.schema.toString())
+            engine.generateJson(message, IdeaDraftParser.schemaFor(kind).toString())
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

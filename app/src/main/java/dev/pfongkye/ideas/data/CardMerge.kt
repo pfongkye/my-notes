@@ -9,6 +9,7 @@ data class MergeSide(
     val tags: List<String>,
     val questions: List<QuestionEntity>,
     val captureIds: List<String>,
+    val tasks: List<CardTaskEntity> = emptyList(),
 )
 
 class MergedQuestion(val text: String, val resolved: Boolean) {
@@ -50,7 +51,9 @@ object CardMerge {
     /** Separator between the sections of a merged body. A Markdown rule, so it reads as a line in plain text too. */
     const val SEPARATOR = "---"
 
-    private val FIELD_ORDER = listOf(CardField.TITLE, CardField.SUMMARY, CardField.BODY, CardField.TAGS, CardField.QUESTIONS)
+    private val FIELD_ORDER = listOf(
+        CardField.TITLE, CardField.SUMMARY, CardField.BODY, CardField.TAGS, CardField.QUESTIONS, CardField.TASKS, CardField.KIND,
+    )
 
     /** Date of a source in a section heading: ISO, so it does not depend on the language of the phone. */
     fun dateOf(millis: Long, zone: ZoneId = ZoneId.systemDefault()): String =
@@ -181,6 +184,8 @@ class MergeSnapshot(
     val createdLinkIds: List<Long>,
     /** `updatedAt` the kept card got from the merge. If it changed, the user edited the card and undo is refused. */
     val mergedUpdatedAt: Long,
+    /** Checklist items of the absorbed card, as they were, so undo can move them back. */
+    val absorbedTasks: List<CardTaskEntity> = emptyList(),
 )
 
 /** Vector of a merged card before it is embedded again: the mean of both, normalised. Null when they cannot be combined. */

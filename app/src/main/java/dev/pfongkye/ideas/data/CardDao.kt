@@ -55,6 +55,69 @@ abstract class CardDao : SearchIndexDao() {
     @Query("DELETE FROM question WHERE cardId = :cardId")
     abstract suspend fun clearQuestions(cardId: String)
 
+    // Checklist tasks, card kind and event dates.
+
+    @Query("SELECT * FROM card_task WHERE cardId = :cardId ORDER BY position, createdAt, id")
+    abstract suspend fun tasksOf(cardId: String): List<CardTaskEntity>
+
+    @Query("SELECT * FROM card_task WHERE id = :id")
+    abstract suspend fun getTask(id: String): CardTaskEntity?
+
+    @Insert
+    abstract suspend fun insertTask(task: CardTaskEntity)
+
+    @Insert
+    abstract suspend fun insertTasks(tasks: List<CardTaskEntity>)
+
+    @Query("UPDATE card_task SET text = :text WHERE id = :id")
+    abstract suspend fun setTaskText(id: String, text: String)
+
+    @Query("UPDATE card_task SET done = :done WHERE id = :id")
+    abstract suspend fun setTaskDone(id: String, done: Boolean)
+
+    @Query("UPDATE card_task SET dueAt = :dueAt, dueHasTime = :hasTime WHERE id = :id")
+    abstract suspend fun setTaskDue(id: String, dueAt: Long?, hasTime: Boolean)
+
+    @Query("UPDATE card_task SET position = :position WHERE id = :id")
+    abstract suspend fun setTaskPosition(id: String, position: Int)
+
+    @Query("DELETE FROM card_task WHERE id = :id")
+    abstract suspend fun deleteTaskRow(id: String)
+
+    @Query("UPDATE card_task SET cardId = :to, position = position + :offset WHERE cardId = :from")
+    protected abstract suspend fun moveTasks(from: String, to: String, offset: Int)
+
+    @Query("UPDATE card_task SET cardId = :cardId, position = :position WHERE id = :id")
+    protected abstract suspend fun restoreTask(id: String, cardId: String, position: Int)
+
+    @Query("UPDATE card SET kind = :kind, updatedAt = :now WHERE id = :id")
+    abstract suspend fun setKind(id: String, kind: CardKind, now: Long)
+
+    @Query(
+        "UPDATE card SET eventStartAt = :start, eventEndAt = :end, eventAllDay = :allDay, updatedAt = :now WHERE id = :id",
+    )
+    abstract suspend fun setEvent(id: String, start: Long?, end: Long?, allDay: Boolean, now: Long)
+
+    /**
+     * Open tasks with a due date up to [until] (overdue ones included) whose card is not archived, soonest first.
+     * Done tasks and tasks of archived cards are left out.
+     */
+    @Query(
+        "SELECT t.* FROM card_task t JOIN card c ON c.id = t.cardId WHERE t.done = 0 AND t.dueAt IS NOT NULL " +
+            "AND t.dueAt <= :until AND c.status != 'ARCHIVED' ORDER BY t.dueAt, t.position",
+    )
+    abstract fun observeDueSoon(until: Long): Flow<List<CardTaskEntity>>
+
+    /** Open tasks with a due date of cards that are KEPT: the ones a reminder is scheduled for. */
+    @Query(
+        "SELECT t.* FROM card_task t JOIN card c ON c.id = t.cardId WHERE t.done = 0 AND t.dueAt IS NOT NULL " +
+            "AND c.status = 'KEPT' ORDER BY t.dueAt",
+    )
+    abstract suspend fun remindableTasks(): List<CardTaskEntity>
+
+    @Query("SELECT requestedKind FROM capture WHERE id = :id")
+    abstract suspend fun requestedKind(id: String): CardKind?
+
     @Query("SELECT status FROM capture WHERE id = :id")
     abstract suspend fun captureStatus(id: String): CaptureStatus?
 
@@ -69,6 +132,7 @@ abstract class CardDao : SearchIndexDao() {
         tags: List<String>,
         questions: List<String>,
         onlyWhileProcessing: Boolean = false,
+        tasks: List<CardTaskEntity> = emptyList(),
     ): Boolean {
         if (cardCountForCapture(captureId) > 0) return false
         // A run that was stopped may still reach this point while it unwinds. No card for a stopped capture.
@@ -77,6 +141,7 @@ abstract class CardDao : SearchIndexDao() {
         insertCardCapture(CardCaptureEntity(card.id, captureId))
         replaceTags(card.id, tags)
         replaceQuestions(card.id, questions)
+        if (tasks.isNotEmpty()) insertTasks(tasks)
         reindexCard(card.id)
         return true
     }
@@ -236,7 +301,7 @@ abstract class CardDao : SearchIndexDao() {
     /** Reads a card as a merge sees it, or null when it does not exist. */
     open suspend fun mergeSide(cardId: String): MergeSide? {
         val card = getCard(cardId) ?: return null
-        return MergeSide(card, indexTags(cardId), questionsOf(cardId), captureIdsForCard(cardId).sorted())
+        return MergeSide(card, indexTags(cardId), questionsOf(cardId), captureIdsForCard(cardId).sorted(), tasksOf(cardId))
     }
 
     /**
@@ -271,6 +336,13 @@ abstract class CardDao : SearchIndexDao() {
             },
         )
         moveCaptures(absorbed.card.id, kept.card.id)
+        // The checklist of the absorbed card follows, after the kept card's own items. The kept card's kind wins.
+        moveTasks(absorbed.card.id, kept.card.id, (kept.tasks.maxOfOrNull { it.position } ?: -1) + 1)
+        val k0 = kept.card
+        val a0 = absorbed.card
+        if (k0.eventStartAt == null && a0.eventStartAt != null) {
+            setEvent(k0.id, a0.eventStartAt, a0.eventEndAt, a0.eventAllDay, now)
+        }
 
         // Links of the absorbed card go to the kept card, so an accepted link, or a dismissed pair, is not lost.
         val created = ArrayList<Long>()
@@ -310,6 +382,7 @@ abstract class CardDao : SearchIndexDao() {
             absorbedLinks = absorbedLinks,
             createdLinkIds = created,
             mergedUpdatedAt = now,
+            absorbedTasks = absorbed.tasks,
         )
     }
 
@@ -326,7 +399,9 @@ abstract class CardDao : SearchIndexDao() {
 
         val k = snapshot.kept
         writeCardFields(keptId, k.title, k.summary, k.bodyMd, k.userEditedFields, k.updatedAt)
+        setEvent(keptId, k.eventStartAt, k.eventEndAt, k.eventAllDay, k.updatedAt)
         insertCard(snapshot.absorbed)
+        snapshot.absorbedTasks.forEach { restoreTask(it.id, absorbedId, it.position) }
         for ((id, tagIds) in listOf(keptId to snapshot.keptTagIds, absorbedId to snapshot.absorbedTagIds)) {
             clearCardTags(id)
             tagIds.forEach { insertCardTag(CardTagEntity(id, it)) }

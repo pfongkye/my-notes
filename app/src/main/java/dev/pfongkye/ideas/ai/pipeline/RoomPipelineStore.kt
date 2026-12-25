@@ -7,7 +7,9 @@ import dev.pfongkye.ideas.data.CaptureDao
 import dev.pfongkye.ideas.data.CaptureStatus
 import dev.pfongkye.ideas.data.CardDao
 import dev.pfongkye.ideas.data.CardEntity
+import dev.pfongkye.ideas.data.CardKind
 import dev.pfongkye.ideas.data.CardStatus
+import dev.pfongkye.ideas.data.CardTaskEntity
 import dev.pfongkye.ideas.data.ExtractionEntity
 import dev.pfongkye.ideas.data.ExtractionKind
 import dev.pfongkye.ideas.data.MediaFiles
@@ -80,24 +82,40 @@ class RoomPipelineStore(
 
     override suspend fun hasCard(captureId: String): Boolean = cardDao.cardCountForCapture(captureId) > 0
 
+    override suspend fun captureMeta(captureId: String): CaptureMeta {
+        val capture = captureDao.getCapture(captureId) ?: return CaptureMeta()
+        return CaptureMeta(capture.requestedKind, capture.createdAt)
+    }
+
     override suspend fun createCard(captureId: String, draft: IdeaDraft): Boolean {
         val now = System.currentTimeMillis()
+        val kind = cardDao.requestedKind(captureId) ?: CardKind.IDEA
+        // An idea never gets tasks or an event, whatever the draft says.
+        val d = if (kind == CardKind.IDEA) draft.copy(tasks = emptyList(), event = null) else draft
+        val cardId = UUID.randomUUID().toString()
         return cardDao.insertDraftAsCard(
             card = CardEntity(
-                id = UUID.randomUUID().toString(),
-                title = draft.title,
-                summary = draft.summary,
-                bodyMd = draft.bodyMd,
+                id = cardId,
+                title = d.title,
+                summary = d.summary,
+                bodyMd = d.bodyMd,
                 status = CardStatus.INBOX,
                 createdAt = now,
                 updatedAt = now,
                 userEditedFields = "",
-                promptVersion = draft.promptVersion,
+                promptVersion = d.promptVersion,
+                kind = kind,
+                eventStartAt = d.event?.startAt,
+                eventEndAt = d.event?.endAt,
+                eventAllDay = d.event?.allDay ?: false,
             ),
             captureId = captureId,
-            tags = draft.tags,
-            questions = draft.openQuestions,
+            tags = d.tags,
+            questions = d.openQuestions,
             onlyWhileProcessing = true,
+            tasks = d.tasks.mapIndexed { index, task ->
+                CardTaskEntity(UUID.randomUUID().toString(), cardId, task.text, false, task.dueAt, task.dueHasTime, index, now)
+            },
         )
     }
 

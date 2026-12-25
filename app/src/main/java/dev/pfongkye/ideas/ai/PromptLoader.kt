@@ -1,6 +1,7 @@
 package dev.pfongkye.ideas.ai
 
 import android.content.Context
+import dev.pfongkye.ideas.data.CardKind
 
 /** A prompt file. [version] is the file name without extension, for example `structure.v1`. */
 class Prompt(val version: String, val text: String) {
@@ -41,4 +42,16 @@ object PromptNames {
     const val READ_TEXT_ON_DEVICE = "read-image-text-ondevice.v2"
     const val READ_DIAGRAM_ON_DEVICE = "read-diagram-ondevice.v1"
     const val READ_DIAGRAM_RETRY_ON_DEVICE = "read-diagram-retry-ondevice.v1"
+    const val STRUCTURE_V3 = "structure.v3"
+    const val STRUCTURE_ON_DEVICE_V3 = "structure-ondevice.v3"
+    const val STRUCTURE_ON_DEVICE_RETRY_V3 = "structure-ondevice-retry.v2"
+
+    /** The cloud structuring prompt for [kind]. An idea keeps `structure.v2`. */
+    fun structurePrompt(kind: CardKind): String = if (kind == CardKind.IDEA) STRUCTURE else STRUCTURE_V3
+
+    /** The on-device structuring prompt for [kind]. An idea keeps the v2 files. */
+    fun structureOnDevicePrompt(kind: CardKind, retry: Boolean): String = when {
+        kind == CardKind.IDEA -> if (retry) STRUCTURE_ON_DEVICE_RETRY else STRUCTURE_ON_DEVICE
+        else -> if (retry) STRUCTURE_ON_DEVICE_RETRY_V3 else STRUCTURE_ON_DEVICE_V3
+    }
 }

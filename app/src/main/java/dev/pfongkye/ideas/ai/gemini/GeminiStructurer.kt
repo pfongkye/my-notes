@@ -22,8 +22,8 @@ class GeminiStructurer(
 ) : Structurer {
     override suspend fun structure(input: CaptureContent): IdeaDraft {
         val model = config.model(Capability.STRUCTURING, Provider.GEMINI)
-        val prompt = prompts.load(PromptNames.STRUCTURE)
-        val system = prompt.render(mapOf("language" to (input.languageHint ?: "auto")))
+        val prompt = prompts.load(PromptNames.structurePrompt(input.kind))
+        val system = prompt.render(mapOf("language" to (input.languageHint ?: "auto"), "kind" to input.kind.name))
         val body = buildJsonObject {
             put(
                 "systemInstruction",
@@ -49,13 +49,13 @@ class GeminiStructurer(
                 "generationConfig",
                 buildJsonObject {
                     put("responseMimeType", "application/json")
-                    put("responseJsonSchema", IdeaDraftParser.schema)
+                    put("responseJsonSchema", IdeaDraftParser.schemaFor(input.kind))
                 },
             )
         }
         val response = gateway.send(Capability.STRUCTURING, Provider.GEMINI) { key ->
             geminiRequest(baseUrl, model, key, body)
         }
-        return IdeaDraftParser.parse(parseGeminiText(response.body)).copy(promptVersion = prompt.version)
+        return IdeaDraftParser.parse(parseGeminiText(response.body), content = input).copy(promptVersion = prompt.version)
     }
 }

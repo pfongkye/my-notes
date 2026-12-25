@@ -44,7 +44,7 @@ class CaptureRepository(
         )
     }
 
-    suspend fun registerVoiceCapture(capture: NewVoiceCapture) {
+    suspend fun registerVoiceCapture(capture: NewVoiceCapture, kind: CardKind = CardKind.IDEA) {
         dao.insertWithMedia(
             CaptureEntity(
                 id = capture.captureId,
@@ -53,6 +53,7 @@ class CaptureRepository(
                 updatedAt = capture.createdAt,
                 status = CaptureStatus.RECORDING,
                 error = null,
+                requestedKind = kind,
             ),
             MediaEntity(
                 id = capture.mediaId,
@@ -97,9 +98,15 @@ class CaptureRepository(
      * Creates a capture from picked or shared content (images, PDFs, text) and queues it.
      * Content is copied into `files/media/<captureId>/`; the originals are only read.
      * [sharedText] is stored as a `.txt` media file. Throws [ImportException] and stores nothing
-     * when an item is unsupported or too large. [drawings] are stored as images with their strokes.
+     * when an item is unsupported or too large. [drawings] are stored as images with their strokes. [kind] is the card
+     * kind the user asked for; other entry points leave it at IDEA.
      */
-    suspend fun importCapture(uris: List<Uri>, sharedText: String? = null, drawings: List<PendingDrawing> = emptyList()): String {
+    suspend fun importCapture(
+        uris: List<Uri>,
+        sharedText: String? = null,
+        drawings: List<PendingDrawing> = emptyList(),
+        kind: CardKind = CardKind.IDEA,
+    ): String {
         val captureId = UUID.randomUUID().toString()
         val now = System.currentTimeMillis()
         val media = try {
@@ -117,6 +124,7 @@ class CaptureRepository(
                 updatedAt = now,
                 status = CaptureStatus.QUEUED,
                 error = null,
+                requestedKind = kind,
             ),
             media,
         )

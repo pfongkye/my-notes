@@ -168,6 +168,59 @@ class StructuringRobustnessTest {
         return OnDeviceStructurer(ModelCatalogue(listOf(model)), store, runtime, Prompts(), diagnostics = { notes += it })
     }
 
+    private val todoReply =
+        """{"title":"Errands","summary":"s","body_md":"- Buy milk","tags":[],"open_questions":[],""" +
+            """"tasks":[{"text":"Buy milk","due":"2025-06-04","due_text":"tomorrow"}],"event":{"start":"","end":"","all_day":false,"text":""}}"""
+
+    private fun todoContent(text: String = "buy milk tomorrow") = CaptureContent(
+        text, "en", kind = dev.pfongkye.ideas.data.CardKind.TODO,
+        capturedAt = java.time.ZonedDateTime.of(2025, 6, 3, 15, 20, 0, 0, java.time.ZoneId.of("Europe/Paris")).toInstant().toEpochMilli(),
+        zone = "Europe/Paris",
+    )
+
+    @Test
+    fun aTodoUsesTheV3PromptsWithTheContextHeaderAndTheV3Schema() = runTest {
+        schemas.clear()
+        val prompts = mutableListOf<String>()
+        val s = structurer(listOf(todoReply, todoReply), prompts)
+        val first = s.structure(todoContent())
+        assertEquals(listOf("Buy milk"), first.tasks.map { it.text })
+        assertEquals(PromptNames.STRUCTURE_ON_DEVICE_V3, first.promptVersion)
+        assertTrue(prompts[0].startsWith("PROMPT ${PromptNames.STRUCTURE_ON_DEVICE_V3} "))
+        assertTrue(prompts[0].endsWith("INPUT:\nCapture date: 2025-06-03 15:20 (Tuesday), time zone Europe/Paris\n\nbuy milk tomorrow"))
+        val retry = s.structureRetry(todoContent())
+        assertEquals(PromptNames.STRUCTURE_ON_DEVICE_RETRY_V3, retry.promptVersion)
+        assertEquals(listOf(IdeaDraftParser.schemaV3.toString()), schemas)
+        assertEquals(1, retry.tasks.size)
+    }
+
+    @Test
+    fun anIdeaStillUsesTheV2PromptsAndTheOldSchemaOnDevice() = runTest {
+        schemas.clear()
+        val prompts = mutableListOf<String>()
+        val s = structurer(listOf(DRAFT_JSON, DRAFT_JSON), prompts)
+        assertEquals(PromptNames.STRUCTURE_ON_DEVICE, s.structure(CaptureContent("an idea", "en")).promptVersion)
+        assertTrue(prompts[0].endsWith("INPUT:\nan idea"))
+        assertEquals(PromptNames.STRUCTURE_ON_DEVICE_RETRY, s.structureRetry(CaptureContent("an idea", "en")).promptVersion)
+        assertEquals(listOf(IdeaDraftParser.schema.toString()), schemas)
+    }
+
+    @Test
+    fun sloppyOnDeviceTodoRepliesNeverFailTheCapture() = runTest {
+        val prompts = mutableListOf<String>()
+        val replies = listOf(
+            """Here you go: {"title":"T","body_md":"b","tasks":["a","b"]}""",
+            """{"title":"T","body_md":"b","tasks":null,"event":"friday"}""",
+            """{"title":"T","body_md":"b","tasks":[{"text":"a","due":"in the future"}]}""",
+        )
+        val s = structurer(replies, prompts)
+        assertEquals(listOf("a", "b"), s.structure(todoContent()).tasks.map { it.text })
+        assertTrue(s.structure(todoContent()).tasks.isEmpty())
+        val last = s.structure(todoContent())
+        assertEquals(listOf("a"), last.tasks.map { it.text })
+        assertNull(last.tasks[0].dueAt)
+    }
+
     @Test
     fun theFirstTryUsesTheCardPromptAndTheRetryUsesTheBriefPromptWithLessInput() = runTest {
         val prompts = mutableListOf<String>()
