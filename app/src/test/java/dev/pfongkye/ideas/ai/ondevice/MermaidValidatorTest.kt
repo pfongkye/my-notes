@@ -194,4 +194,64 @@ class MermaidValidatorTest {
         )
         invalid("Graph of the process\n  A --> B")
     }
+
+    @Test
+    fun ocrDiagramWithBareNamesColonAndAlConfusionIsRepaired() {
+        val out = valid(
+            "flowchart LR\n  utilisateur --> Passerelle IA\n  Passerelle IA --> ex : LiteLLM\n" +
+                "  Passerelle IA --> Al providers\n  Al providers --> AI providers",
+        )
+        assertEquals(
+            "flowchart LR\n  utilisateur --> N1[\"Passerelle IA\"]\n  N1 --> N2[\"ex : LiteLLM\"]\n  N1 --> N3[\"AI providers\"]",
+            out,
+        )
+        assertTrue(!out.contains("Al providers"))
+        assertTrue(!Regex("""-->\s*[A-Za-z]+ [A-Za-z]""").containsMatchIn(out))
+    }
+
+    @Test
+    fun sameBareNameGetsOneIdAndLabelIsWrittenOnce() {
+        assertEquals(
+            "flowchart TD\n  N1[\"Big Bang\"] --> N2[\"Next Step\"]\n  N2 --> N1",
+            valid("flowchart TD\n  Big Bang --> Next Step\n  Next Step --> Big Bang"),
+        )
+    }
+
+    @Test
+    fun bareNameReusesIdOfExistingLabel() {
+        assertEquals(
+            "flowchart TD\n  G[Passerelle IA] --> B\n  B --> G",
+            valid("flowchart TD\n  G[Passerelle IA] --> B\n  B --> Passerelle IA"),
+        )
+    }
+
+    @Test
+    fun generatedIdsAvoidExistingIds() {
+        assertEquals(
+            "flowchart TD\n  N1 --> N2[\"Two Words\"]",
+            valid("flowchart TD\n  N1 --> Two Words"),
+        )
+    }
+
+    @Test
+    fun alIsKeptWhenNoAiIsWrittenElsewhere() {
+        assertEquals(
+            "flowchart TD\n  A --> N1[\"Al Capone\"]",
+            valid("flowchart TD\n  A --> Al Capone"),
+        )
+    }
+
+    @Test
+    fun explicitSelfLoopsAndValidInputAreUnchanged() {
+        val src = "flowchart TD\n  A --> A\n  B[\"Passerelle IA\"] -->|oui| C(Al)\n  C -- texte --> D"
+        assertEquals(src, valid(src))
+    }
+
+    @Test
+    fun chainWithRepeatedBareNameIsCollapsed() {
+        assertEquals(
+            "flowchart TD\n  A --> N1[\"Two Words\"] --> C",
+            valid("flowchart TD\n  A --> Two Words --> Two Words --> C"),
+        )
+    }
 }

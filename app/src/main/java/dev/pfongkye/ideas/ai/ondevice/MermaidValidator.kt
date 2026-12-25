@@ -80,7 +80,11 @@ object MermaidValidator {
         }
     }
 
-    private fun flowchart(header: String, body: List<String>): MermaidCheck {
+    /** The repaired source when [raw] checks as valid, else [raw] unchanged. For showing diagrams that were stored before a repair rule existed. */
+    fun repairedOrSame(raw: String): String = (check(raw) as? MermaidCheck.Valid)?.source ?: raw
+
+    private fun flowchart(header: String, rawBody: List<String>): MermaidCheck {
+        val body = repairBareNames(rawBody)
         val parts = header.split(Regex("\\s+"))
         val keyword = parts[0].lowercase()
         if (keyword != "flowchart" && keyword != "graph") return MermaidCheck.Invalid("Unknown header.")
@@ -113,6 +117,110 @@ object MermaidValidator {
         if (edges == 0) return MermaidCheck.Invalid("A flowchart needs at least one arrow such as A --> B.")
         if (nodes.size > MAX_NODES) return MermaidCheck.Invalid("The diagram has more than $MAX_NODES nodes.")
         return MermaidCheck.Valid(out.joinToString("\n"))
+    }
+
+    // An arrow with its optional |label|. Not matched: the "A -- text --> B" form, which is skipped per line.
+    private val ARROW = Regex("""(?:<?-{2,}[>ox-]?|<?={2,}>?|-\.+-?>?)(?:\s*\|[^|]*\|)?""")
+    private val TEXT_ARROW = Regex("""(--|==)\s+[^-=>|]+\s+(-->|==>|---)""")
+    private val NODE_DEF = Regex("""([A-Za-z_][\w-]*)\[\s*"?([^\]"]*?)"?\s*]""")
+    private val WORD = Regex("""[A-Za-z_][\w-]*""")
+    private const val BARE_FORBIDDEN = "[](){}\"|&"
+
+    /**
+     * Repairs node names that OCR or a small model wrote as bare text on edge lines, such as
+     * `Passerelle IA --> ex : LiteLLM`. Mermaid takes the whole text as an id, so these lines do not parse.
+     *
+     * - A bare name with a space or a colon becomes a generated id with a quoted label: `N1["Passerelle IA"]`.
+     *   The label is written on the first use only. The same name always gets the same id, and a name that
+     *   already is the label of `ID[label]` elsewhere reuses that id.
+     * - OCR rule: a standalone word `Al` (capital A, lowercase L) is read as `AI` only when the word `AI`
+     *   is written somewhere else in the diagram. Without that evidence `Al` is left alone, because it can
+     *   be a real name. Only bare names are touched, never bracket labels.
+     * - An edge whose two ends become the same bare node (`Al providers --> AI providers`) is dropped, since
+     *   it comes from an OCR duplicate. Edges between explicit ids, such as `A --> A`, are not touched.
+     *
+     * Lines that are valid already are returned unchanged. A dropped line becomes blank, so line numbers in
+     * error messages stay the same.
+     */
+    private fun repairBareNames(body: List<String>): List<String> {
+        val wholeText = body.joinToString("\n")
+        val aiSeen = Regex("""\bAI\b""").containsMatchIn(wholeText)
+        val used = WORD.findAll(wholeText).map { it.value }.toMutableSet()
+        val idByName = mutableMapOf<String, String>()
+        NODE_DEF.findAll(wholeText).forEach { idByName.putIfAbsent(it.groupValues[2].trim(), it.groupValues[1]) }
+        val defined = NODE_DEF.findAll(wholeText).map { it.groupValues[1] }.toMutableSet()
+        var counter = 0
+        fun newId(): String {
+            do counter++ while ("N$counter" in used)
+            return "N$counter".also { used += it }
+        }
+
+        fun normalize(name: String): String {
+            var text = name.trim().replace(Regex("\\s+"), " ")
+            if (aiSeen) text = text.replace(Regex("""(?<![\w])Al(?![\w])"""), "AI")
+            return text
+        }
+
+        return body.map { line ->
+            val trimmed = line.trim()
+            val lower = trimmed.lowercase()
+            if (trimmed.isEmpty() || lower.startsWith("%%") || DIRECTIVES.any { lower.startsWith(it) } ||
+                lower == "end" || lower.startsWith("subgraph") || ":::" in trimmed || TEXT_ARROW.containsMatchIn(trimmed)
+            ) return@map line
+            val arrows = ARROW.findAll(line).toList()
+            if (arrows.isEmpty()) return@map line
+            val segments = mutableListOf<String>()
+            var from = 0
+            for (a in arrows) {
+                segments += line.substring(from, a.range.first)
+                from = a.range.last + 1
+            }
+            segments += line.substring(from)
+            // The text after the last arrow may end with ";".
+            val semicolon = if (segments.last().trimEnd().endsWith(";")) ";" else ""
+            if (semicolon.isNotEmpty()) segments[segments.lastIndex] = segments.last().trimEnd().removeSuffix(";")
+            if (segments.any { seg -> '&' in seg }) return@map line
+
+            // Null for a segment that is not a bare name to repair.
+            val keys = segments.mapIndexed { i, seg ->
+                val t = seg.trim()
+                val repairable = t.isNotEmpty() && t.none { it in BARE_FORBIDDEN } && (t.any { it.isWhitespace() } || ':' in t)
+                val first = i == 0 && t.isNotEmpty() && LEADING_ID.find(t)?.value?.trim()?.lowercase() in setOf("flowchart", "graph")
+                if (repairable && !first) normalize(t) else null
+            }
+            if (keys.all { it == null }) return@map line
+
+            val keepSeg = BooleanArray(segments.size) { true }
+            for (i in 1 until segments.size) {
+                var prev = i - 1
+                while (prev > 0 && !keepSeg[prev]) prev--
+                val k = keys[i]
+                val pk = keys[prev]
+                if (k != null && k == pk) keepSeg[i] = false
+            }
+            val kept = segments.indices.filter { keepSeg[it] }
+            if (kept.size < 2) return@map ""
+
+            val sb = StringBuilder()
+            kept.forEachIndexed { n, i ->
+                val seg = segments[i]
+                val key = keys[i]
+                val text = if (key == null) seg else {
+                    val lead = seg.takeWhile { it.isWhitespace() }
+                    val trail = seg.takeLastWhile { it.isWhitespace() }
+                    val id = idByName.getOrPut(key) { newId() }
+                    val label = if (id in defined) "" else {
+                        "[\"" + key.replace('"', '\'') + "\"]"
+                    }
+                    defined += id
+                    lead + id + label + trail
+                }
+                sb.append(text)
+                // The arrow that follows this kept segment, or the one before the next kept segment.
+                if (n < kept.size - 1) sb.append(arrows[kept[n + 1] - 1].value)
+            }
+            sb.toString() + semicolon
+        }
     }
 
     private fun collectNodes(skeleton: String, nodes: MutableSet<String>) {

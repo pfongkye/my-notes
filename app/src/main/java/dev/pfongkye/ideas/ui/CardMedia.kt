@@ -48,6 +48,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import dev.pfongkye.ideas.R
 import dev.pfongkye.ideas.data.CaptureStatus
+import dev.pfongkye.ideas.ai.ondevice.MermaidValidator
 import java.io.File
 
 /**
@@ -56,8 +57,10 @@ import java.io.File
  * code does not parse, an error is shown and the code stays copyable.
  */
 @Composable
-internal fun DiagramSection(diagrams: List<String>) {
-    if (diagrams.isEmpty()) return
+internal fun DiagramSection(storedDiagrams: List<String>) {
+    if (storedDiagrams.isEmpty()) return
+    // Stored code is repaired for display, so diagrams read before a repair rule existed also draw.
+    val diagrams = remember(storedDiagrams) { storedDiagrams.map { MermaidValidator.repairedOrSame(it) } }
     val context = LocalContext.current
     var enlarged by rememberSaveable { mutableStateOf<String?>(null) }
     var failed by remember { mutableStateOf(setOf<String>()) }
