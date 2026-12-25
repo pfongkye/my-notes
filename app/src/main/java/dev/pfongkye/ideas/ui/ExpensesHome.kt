@@ -96,6 +96,7 @@ fun ExpensesHome(
     onDismissAlert: (BudgetAlertEvent) -> Unit = {},
     onOpenBudgets: () -> Unit = {},
     onOpenCategories: () -> Unit = {},
+    onOpenInventory: () -> Unit = {},
     /** The id of a pending receipt a notification asked to open. */
     openPendingRequest: String? = null,
     onCompletePending: (String, ExpenseEntity, List<dev.pfongkye.ideas.expenses.ReceiptLine>) -> Unit = { _, _, _ -> },
@@ -126,6 +127,7 @@ fun ExpensesHome(
             TopAppBar(
                 title = { Text(stringResource(R.string.module_expenses_title)) },
                 actions = {
+                    TextButton(onClick = onOpenInventory) { Text(stringResource(R.string.inventory_title)) }
                     TextButton(onClick = onOpenCategories) { Text(stringResource(R.string.expense_categories)) }
                     TextButton(onClick = onOpenBudgets) { Text(stringResource(R.string.expense_budgets)) }
                 },

@@ -7,12 +7,17 @@ import dev.pfongkye.ideas.data.ExpenseDao
 import dev.pfongkye.ideas.data.ExpenseEntity
 import dev.pfongkye.ideas.data.PendingReceiptEntity
 import dev.pfongkye.ideas.data.PendingReceiptState
+import dev.pfongkye.ideas.data.ProductAliasEntity
+import dev.pfongkye.ideas.data.ProductEntity
 import dev.pfongkye.ideas.data.PurchasedItemEntity
+import dev.pfongkye.ideas.data.ReceiptLineEntity
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import java.util.UUID
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.util.Currency
 import java.util.Locale
 
@@ -34,6 +39,9 @@ class ExpenseRepository(
 
     /** Makes add, rename and remove of categories run one at a time, so their check and write cannot interleave. */
     private val categoryLock = Mutex()
+
+    /** Makes finding, creating, renaming and merging products run one at a time, so a key never gets two products. */
+    private val productLock = Mutex()
 
     /** Adds the default categories the first time. Safe to call again. */
     suspend fun ensureSeeded() {
@@ -104,7 +112,7 @@ class ExpenseRepository(
         val old = if (expense.id != 0L) dao.expense(expense.id) else null
         val scopes = listOfNotNull(MonthRange.ofEpochDay(expense.dateDay) to expense.categoryId, old?.let { MonthRange.ofEpochDay(it.dateDay) to it.categoryId }).distinct()
         val before = scopes.associateWith { statuses(it.first, it.second) }
-        val id = dao.saveExpense(expense, lines?.toEntities(expense.id))
+        val id = saveWithProducts(expense, lines, old)
         if (old == null) rememberItem(expense.copy(id = id))
         // A receipt that was replaced or removed in the edit is no longer needed.
         if (old?.receiptPath != null && old.receiptPath != expense.receiptPath) receipts?.delete(old.receiptPath)
@@ -226,7 +234,82 @@ class ExpenseRepository(
 
     /** Puts back a deleted expense with its id and its product [lines] (undo). Does not alert. */
     suspend fun restore(expense: ExpenseEntity, lines: List<ReceiptLine> = emptyList()) {
-        dao.saveExpense(expense, lines.toEntities(expense.id))
+        saveWithProducts(expense, lines, null)
+    }
+
+    // Product inventory
+
+    /**
+     * Saves the expense with its product [lines] (null keeps the stored ones). Products made for the save, and those the
+     * [old] lines had, go again when no line refers to them, so a failed save or an edit leaves none behind.
+     */
+    private suspend fun saveWithProducts(expense: ExpenseEntity, lines: List<ReceiptLine>?, old: ExpenseEntity?): Long = productLock.withLock {
+        val created = mutableListOf<Long>()
+        val replaced = if (lines != null && old != null) dao.receiptLines(old.id).mapNotNull { it.productId } else emptyList()
+        try {
+            dao.saveExpense(expense, lines?.toEntities(expense.id)?.withProducts(expense.barcode, created))
+        } finally {
+            val candidates = (created + replaced).distinct()
+            if (candidates.isNotEmpty()) withContext(NonCancellable) { dao.deleteUnusedProducts(candidates) }
+        }
+    }
+
+    /**
+     * Gives each line the product its name stands for: the one an alias points to, else a new one (its id added to
+     * [created]). With one line and a [barcode] the product with that barcode wins, and a product without barcode gets
+     * it. A name that already belongs to another product keeps that alias.
+     */
+    private suspend fun List<ReceiptLineEntity>.withProducts(barcode: String?, created: MutableList<Long>): List<ReceiptLineEntity> {
+        val code = barcode?.trim()?.takeIf { it.isNotEmpty() && size == 1 }
+        return map { line ->
+            val key = ProductNormaliser.key(line.name)
+            if (key.isEmpty()) return@map line
+            val byCode = code?.let { dao.productByBarcode(it) }
+            val alias = dao.aliasTarget(key)
+            val id = byCode?.id ?: alias ?: newProduct(line.name.trim(), key).also { created += it }
+            if (code != null && byCode == null) dao.product(id)?.takeIf { it.barcode == null }?.let { dao.updateProduct(it.copy(barcode = code)) }
+            if (byCode != null && alias == null) dao.putAlias(ProductAliasEntity(key, id))
+            line.copy(productId = id)
+        }
+    }
+
+    private suspend fun newProduct(name: String, key: String): Long {
+        val id = dao.insertProduct(ProductEntity(displayName = name, normalisedKey = key, createdAt = System.currentTimeMillis()))
+        dao.putAlias(ProductAliasEntity(key, id))
+        return id
+    }
+
+    /** Gives a product the name [name]. Its key does not change, so later receipts still find it. False when blank or unknown. */
+    suspend fun renameProduct(id: Long, name: String): Boolean = productLock.withLock {
+        val typed = name.trim()
+        val product = dao.product(id)
+        if (typed.isEmpty() || product == null) return@withLock false
+        if (typed != product.displayName) dao.updateProduct(product.copy(displayName = typed))
+        true
+    }
+
+    /**
+     * Merges [sourceId] into [targetId]: the lines and the names of the source now belong to the target, so a later receipt
+     * that says the source name lands on the target. False when the same, or when one does not exist.
+     */
+    suspend fun mergeProducts(sourceId: Long, targetId: Long): Boolean = productLock.withLock {
+        if (sourceId == targetId) return@withLock false
+        val source = dao.product(sourceId) ?: return@withLock false
+        val target = dao.product(targetId) ?: return@withLock false
+        dao.mergeProducts(source, target)
+        true
+    }
+
+    /** Sets the category of a product, or null to follow the category of each expense. */
+    suspend fun setProductCategory(id: Long, categoryId: Long?) = productLock.withLock {
+        dao.product(id)?.let { dao.updateProduct(it.copy(categoryId = categoryId)) }
+    }
+
+    /** Links a barcode to a product. False when the product does not exist. */
+    suspend fun setProductBarcode(id: Long, barcode: String?): Boolean = productLock.withLock {
+        val product = dao.product(id) ?: return@withLock false
+        dao.updateProduct(product.copy(barcode = barcode?.trim()?.takeIf { it.isNotEmpty() }))
+        true
     }
 
     /** Spent against each budget that applies to [month] and [categoryId] (the overall budget and the category one). */

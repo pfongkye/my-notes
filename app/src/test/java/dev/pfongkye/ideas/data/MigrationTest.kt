@@ -331,4 +331,35 @@ class MigrationTest {
             db.close()
         }
     }
+
+    @Test
+    fun migrate9To10_makesOneProductPerNormalisedName_andLinksTheLines() = runBlocking {
+        val file = context.getDatabasePath("migration-test-v9.db").apply { parentFile!!.mkdirs() }
+        createDatabase(file, 9) {
+            it.execSQL("INSERT INTO expense_category (id, name, icon_key, color, sort, builtin, `key`, archived) VALUES (1, 'Food', 'restaurant', 1, 0, 1, 'Food', 0)")
+            it.execSQL("INSERT INTO expense (id, amount_minor, currency, category_id, title, note, date_day, source, quantity, created_at) VALUES (1, 900, 'EUR', 1, 'Shop', '', 20000, 'RECEIPT', 1, 1)")
+            val cols = "expense_id, position, name, quantity_milli, unit, unit_price_minor, total_minor, discount_minor, discount_percent"
+            it.execSQL("INSERT INTO receipt_line ($cols) VALUES (1, 0, 'GALBANI MASCARPONE 2', 1000, NULL, 300, 300, 0, NULL)")
+            it.execSQL("INSERT INTO receipt_line ($cols) VALUES (1, 1, 'Galbani Mascarpone 500g', 1000, NULL, 310, 310, 10, NULL)")
+            it.execSQL("INSERT INTO receipt_line ($cols) VALUES (1, 2, 'LIME VRAC (kg)', 80, 'kg', 4000, 320, 0, NULL)")
+        }
+        val db = Room.databaseBuilder(context, IdeasDatabase::class.java, file.path)
+            .addMigrations(*IdeasDatabase.MIGRATIONS).allowMainThreadQueries().build()
+        try {
+            val dao = db.expenseDao()
+            val products = dao.products()
+            assertEquals(listOf("GALBANI MASCARPONE 2", "LIME VRAC (kg)"), products.map { it.displayName })
+            assertEquals(listOf("galbani mascarpone", "lime vrac"), products.map { it.normalisedKey })
+            val lines = dao.receiptLines(1)
+            assertEquals(lines[0].productId, lines[1].productId)
+            assertTrue(lines[0].productId != lines[2].productId)
+            assertEquals(products[0].id, dao.aliasTarget("galbani mascarpone"))
+            assertEquals(900L, dao.expense(1)?.amountMinor)
+            // Deleting the expense empties the aggregates.
+            dao.deleteExpense(dao.expense(1)!!)
+            assertTrue(dao.productMonths(0, 100000).isEmpty())
+        } finally {
+            db.close()
+        }
+    }
 }

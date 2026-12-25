@@ -22,6 +22,7 @@ fun ExpensesModule(viewModel: ExpensesViewModel) {
     val openRequest by viewModel.openPendingRequest.collectAsStateWithLifecycle()
     var budgetsOpen by rememberSaveable { mutableStateOf(false) }
     var categoriesOpen by rememberSaveable { mutableStateOf(false) }
+    var inventoryOpen by rememberSaveable { mutableStateOf(false) }
     // Alerts come as notifications. Ask for the permission once, the in-app banner works without it.
     var askedForNotifications by rememberSaveable { mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -41,11 +42,25 @@ fun ExpensesModule(viewModel: ExpensesViewModel) {
         viewModel.save(expense, lines)
     }
     // A notification asked for a draft: show the overview that lists it.
-    if (openRequest != null && (budgetsOpen || categoriesOpen)) {
+    if (openRequest != null && (budgetsOpen || categoriesOpen || inventoryOpen)) {
         budgetsOpen = false
         categoriesOpen = false
+        inventoryOpen = false
     }
-    if (categoriesOpen) {
+    if (inventoryOpen) {
+        BackHandler { inventoryOpen = false }
+        val inventory by viewModel.inventory.collectAsStateWithLifecycle()
+        InventoryScreen(
+            state = inventory,
+            onPreviousMonth = viewModel::previousMonth,
+            onNextMonth = viewModel::nextMonth,
+            onRename = viewModel::renameProduct,
+            onMerge = viewModel::mergeProducts,
+            onSetCategory = viewModel::setProductCategory,
+            onSetBarcode = viewModel::setProductBarcode,
+            onBack = { inventoryOpen = false },
+        )
+    } else if (categoriesOpen) {
         BackHandler { categoriesOpen = false }
         CategoriesScreen(
             state = state,
@@ -76,6 +91,7 @@ fun ExpensesModule(viewModel: ExpensesViewModel) {
             onDismissAlert = viewModel::dismissAlert,
             onOpenBudgets = { budgetsOpen = true },
             onOpenCategories = { categoriesOpen = true },
+            onOpenInventory = { inventoryOpen = true },
             openPendingRequest = openRequest,
             onCompletePending = viewModel::completePending,
         )

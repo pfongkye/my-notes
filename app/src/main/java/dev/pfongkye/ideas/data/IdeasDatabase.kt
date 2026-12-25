@@ -7,6 +7,7 @@ import androidx.room.TypeConverter
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import dev.pfongkye.ideas.expenses.ProductNormaliser
 
 @Database(
     entities = [
@@ -29,6 +30,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PendingReceiptEntity::class,
         ReceiptLineEntity::class,
         PendingReceiptLineEntity::class,
+        ProductEntity::class,
+        ProductAliasEntity::class,
     ],
     version = IdeasDatabase.VERSION,
     exportSchema = true,
@@ -50,7 +53,7 @@ abstract class IdeasDatabase : RoomDatabase() {
 
     companion object {
         /** Schema version. A backup made by a newer version is refused, an older one is migrated. */
-        const val VERSION = 9
+        const val VERSION = 10
 
         /**
          * Adds the search index and fills it for the cards already stored. Written by hand: an
@@ -150,8 +153,53 @@ abstract class IdeasDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Adds the product inventory: the `product` and `product_alias` tables and `receipt_line.product_id` (the same
+         * structure as `schemas/.../10.json`). The lines already stored are backfilled in Kotlin with the same
+         * [ProductNormaliser] the app uses later, so a product made here is the one a new receipt finds: one product per
+         * distinct key, named after the first line (lowest id) that has it. No line, expense or category is changed apart
+         * from the new column.
+         */
+        val MIGRATION_9_10: Migration = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `product` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `display_name` TEXT NOT NULL, `normalised_key` TEXT NOT NULL, `category_id` INTEGER, `barcode` TEXT, `created_at` INTEGER NOT NULL, FOREIGN KEY(`category_id`) REFERENCES `expense_category`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+                )
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_product_normalised_key` ON `product` (`normalised_key`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_product_category_id` ON `product` (`category_id`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_product_barcode` ON `product` (`barcode`)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `product_alias` (`alias_key` TEXT NOT NULL, `product_id` INTEGER NOT NULL, PRIMARY KEY(`alias_key`), FOREIGN KEY(`product_id`) REFERENCES `product`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_product_alias_product_id` ON `product_alias` (`product_id`)")
+                db.execSQL("ALTER TABLE `receipt_line` ADD COLUMN `product_id` INTEGER REFERENCES `product`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_receipt_line_product_id` ON `receipt_line` (`product_id`)")
+                backfillProducts(db)
+            }
+        }
+
+        private fun backfillProducts(db: SupportSQLiteDatabase) {
+            val lines = mutableListOf<Pair<Long, String>>()
+            db.query("SELECT `id`, `name` FROM `receipt_line` ORDER BY `id`").use {
+                while (it.moveToNext()) lines += it.getLong(0) to it.getString(1)
+            }
+            val ids = HashMap<String, Long>()
+            val now = System.currentTimeMillis()
+            for ((lineId, name) in lines) {
+                val key = ProductNormaliser.key(name)
+                if (key.isEmpty()) continue
+                val productId = ids.getOrPut(key) {
+                    db.execSQL("INSERT INTO `product` (`display_name`, `normalised_key`, `created_at`) VALUES (?, ?, ?)", arrayOf<Any>(name.trim(), key, now))
+                    val id = db.query("SELECT last_insert_rowid()").use { c -> c.moveToFirst(); c.getLong(0) }
+                    db.execSQL("INSERT INTO `product_alias` (`alias_key`, `product_id`) VALUES (?, ?)", arrayOf<Any>(key, id))
+                    id
+                }
+                db.execSQL("UPDATE `receipt_line` SET `product_id` = ? WHERE `id` = ?", arrayOf<Any>(productId, lineId))
+            }
+        }
+
         /** Every migration that is not automatic. Register all of them wherever Room builds the database. */
-        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_7_8, MIGRATION_8_9)
+        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
     }
 }
 

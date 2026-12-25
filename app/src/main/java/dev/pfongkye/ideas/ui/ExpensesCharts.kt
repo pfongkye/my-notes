@@ -39,6 +39,8 @@ import dev.pfongkye.ideas.expenses.ChartData
 import dev.pfongkye.ideas.expenses.DayPoint
 import dev.pfongkye.ideas.expenses.Money
 import dev.pfongkye.ideas.expenses.MonthBar
+import dev.pfongkye.ideas.expenses.PricePoint
+import dev.pfongkye.ideas.expenses.ProductBar
 import dev.pfongkye.ideas.expenses.TopItem
 import java.time.LocalDate
 import java.time.format.TextStyle
@@ -78,7 +80,7 @@ fun ExpensesOverview(state: ExpensesState) {
 }
 
 @Composable
-private fun ChartSection(title: Int, content: @Composable () -> Unit) {
+internal fun ChartSection(title: Int, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(title), style = MaterialTheme.typography.titleSmall)
         content()
@@ -243,6 +245,85 @@ internal fun TopItems(items: List<TopItem>, currency: String) {
                     drawRoundRect(color, size = Size(size.width * item.total / max, size.height), cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()))
                 }
             }
+        }
+    }
+}
+
+/** Product bars side by side with a label and a value, each bar relative to the biggest. [format] writes a value. */
+@Composable
+internal fun ProductBars(bars: List<ProductBar>, format: (Long) -> String, description: String) {
+    val color = MaterialTheme.colorScheme.primary
+    val max = bars.maxOfOrNull { it.value }?.coerceAtLeast(1L)?.toFloat() ?: 1f
+    Column(Modifier.semantics(mergeDescendants = true) { contentDescription = description }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        bars.forEach { bar ->
+            Column {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(bar.label, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                    Text(format(bar.value), style = MaterialTheme.typography.bodySmall)
+                }
+                Canvas(Modifier.fillMaxWidth().height(6.dp)) {
+                    drawRoundRect(color, size = Size(size.width * bar.value / max, size.height), cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()))
+                }
+            }
+        }
+    }
+}
+
+/** Columns for the last months of one value, the last one highlighted. [labels] and [values] have the same size. */
+@Composable
+internal fun ValueColumns(labels: List<String>, values: List<Long>, description: String) {
+    val highlight = MaterialTheme.colorScheme.primary
+    val others = MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f)
+    val axis = MaterialTheme.colorScheme.outlineVariant
+    val max = (values.maxOrNull() ?: 0L).coerceAtLeast(1L).toFloat()
+    Column(Modifier.semantics { contentDescription = description }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(90.dp)) {
+            val slot = size.width / values.size.coerceAtLeast(1)
+            val barWidth = slot * 0.6f
+            drawLine(axis, Offset(0f, size.height), Offset(size.width, size.height), strokeWidth = 1.dp.toPx())
+            values.forEachIndexed { i, v ->
+                val h = size.height * v / max
+                if (h > 0f) {
+                    drawRoundRect(
+                        if (i == values.lastIndex) highlight else others,
+                        topLeft = Offset(slot * i + (slot - barWidth) / 2, size.height - h), size = Size(barWidth, h),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()),
+                    )
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().clearAndSetSemantics {}) {
+            labels.forEach { Text(it, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, modifier = Modifier.weight(1f)) }
+        }
+    }
+}
+
+/** The unit price of a product month after month as a line with a dot per month with a purchase. */
+@Composable
+internal fun PriceLine(points: List<PricePoint>, currency: String) {
+    val locale = appLocale()
+    val line = MaterialTheme.colorScheme.primary
+    val axis = MaterialTheme.colorScheme.outlineVariant
+    val summary = points.joinToString(", ") { "${it.month.month.getDisplayName(TextStyle.SHORT, locale)} ${Money.format(it.priceMinor, currency, locale)}" }
+    val description = stringResource(R.string.inventory_cd_price, summary)
+    val max = points.maxOf { it.priceMinor }
+    val min = points.minOf { it.priceMinor }
+    val span = (max - min).coerceAtLeast(1L).toFloat()
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(90.dp).semantics { contentDescription = description }) {
+            val pad = 6.dp.toPx()
+            fun x(i: Int) = if (points.size == 1) size.width / 2 else size.width * i / (points.size - 1)
+            fun y(v: Long) = if (max == min) size.height / 2 else pad + (size.height - 2 * pad) * (1f - (v - min) / span)
+            drawLine(axis, Offset(0f, size.height), Offset(size.width, size.height), strokeWidth = 1.dp.toPx())
+            val path = Path()
+            points.forEachIndexed { i, p -> if (i == 0) path.moveTo(x(i), y(p.priceMinor)) else path.lineTo(x(i), y(p.priceMinor)) }
+            if (points.size > 1) drawPath(path, line, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
+            points.forEachIndexed { i, p -> drawCircle(line, 4.dp.toPx(), Offset(x(i), y(p.priceMinor))) }
+        }
+        Row(Modifier.fillMaxWidth().clearAndSetSemantics {}, horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(points.first().month.month.getDisplayName(TextStyle.SHORT, locale), style = MaterialTheme.typography.labelSmall)
+            Text(Money.format(min, currency, locale) + " - " + Money.format(max, currency, locale), style = MaterialTheme.typography.labelSmall)
+            Text(points.last().month.month.getDisplayName(TextStyle.SHORT, locale), style = MaterialTheme.typography.labelSmall)
         }
     }
 }
