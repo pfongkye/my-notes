@@ -225,7 +225,7 @@ Built, device test pending: only JVM tests and Robolectric screenshots ran. Noth
   - R16.3 Any card can have an event date: start, optional end, all day.
   - R16.4 In step 1 the pipeline structured a To-do or a Note with the idea prompt and items were entered by hand; since R17 the AI suggests them. The card stays in the Inbox until the user sets its status to Kept (Gardée). Due dates only become reminders for kept cards (later step); the card detail says so.
   - R16.5 Task texts are searchable (a match shows as a note match). Merging moves the tasks of the absorbed card after those of the kept card, the kept card's kind wins, the kept card's event wins unless it has none, and undo restores everything. A re-read never removes or changes tasks, kind or event dates. The library shows the kind of a To-do or Note and the "2/5" progress.
-  - R16.6 Backup copies the whole database, so tasks travel with it. A backup of schema 9 restores and is migrated to 10; a newer one is refused.
+  - R16.6 Backup copies the whole database, so tasks travel with it. A backup of schema 9 restores and is migrated to 11; a newer one is refused.
   - Status: built and unit tested, not verified on a device.
 - R17 AI suggestions for tasks and dates (step 2 of to-dos, notes and calendar).
   - R17.1 For a To-do or a Note capture, the structuring step also returns tasks (text, optional due date) and, when the user names a meeting or occasion with a date, an event. A To-do lists every actionable item as a task. A Note gets tasks only for explicit follow-ups. An Idea is structured exactly as before, with the same prompt and schema.

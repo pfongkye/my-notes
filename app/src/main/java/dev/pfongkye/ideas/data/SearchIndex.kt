@@ -253,7 +253,7 @@ object SearchIndexSql {
             while (it.moveToNext()) questions.getOrPut(it.getString(0)) { mutableListOf() } += it.getString(1)
         }
         val tasks = HashMap<String, MutableList<String>>()
-        // The index is also rebuilt by migration 3 to 4, when the checklist table (added in 10) does not exist yet.
+        // The index is also rebuilt by migration 3 to 4, when the checklist table (added in 11) does not exist yet.
         val hasTasks = db.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'card_task'").use { it.moveToFirst() }
         if (hasTasks) {
             db.query("SELECT cardId, text FROM card_task ORDER BY cardId, position").use {
