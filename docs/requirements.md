@@ -246,6 +246,14 @@ Built, device test pending: only JVM tests and Robolectric screenshots ran. Noth
   - R19.5 Tapping a reminder opens the card. Completing or deleting the task removes a notification already shown.
   - Status: built and unit tested (planner, worker, scheduler with the WorkManager test driver, repository calls). Not run on a device: see docs/tasks.md.
 
+- R20 Hide archived and completed cards (library and search).
+  - R20.1 A card is hidden when its status is Archived, or when it is a to-do with at least one task and no open task (completed). Ideas and notes are never completed, whatever their tasks. A to-do with no task is not completed. Completion is worked out from the tasks, so ticking a task again or adding one brings the card back at once.
+  - R20.2 The home list leaves hidden cards out by default. When some are hidden it says "N hidden (archived or completed)", counting the hidden cards that match the kind and Due soon chips. An "Archived and completed" chip shows them, with their usual status label and progress. The chip survives a rotation. When every card is hidden the empty message says so instead of the first-use text.
+  - R20.3 Search (keyword and by meaning, with or without a query) leaves hidden cards out by default and has an "Archived and completed" chip. The chip counts as an active filter and "Clear all" resets it. Choosing Archived in the Status chip shows archived cards without the new chip. Completed to-dos need the chip, so choosing only Kept shows kept cards that are not completed.
+  - R20.4 "Ask my ideas" answers from the whole library, hidden cards included. Related suggestions skip hidden cards, and cards the user linked stay listed (and can be merged). Reminders and Due soon are unchanged: a completed card has only done tasks, and archived cards are not Kept.
+  - R20.5 No stored flag, no new status and no database migration (version stays 11). Nothing leaves the phone because of this feature.
+  - Status: built and unit tested. Not run on a device: see docs/tasks.md.
+
 ## Non-functional requirements
 - N1 Time from trigger to recording: under 2 seconds on a mid-range phone.
 - N2 Search results appear in under 500 ms for 5,000 cards.
