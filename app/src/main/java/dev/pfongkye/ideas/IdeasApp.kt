@@ -374,8 +374,9 @@ class AppContainer(app: Application) {
     val answerPrompt: String get() = prompts.load(dev.pfongkye.ideas.ai.PromptNames.ANSWER).text
 
     val answerRetriever = dev.pfongkye.ideas.data.AnswerRetriever(
-        keyword = { word -> search.search(word) },
-        semantic = { question, keyword -> semanticSearch.fuse(question, dev.pfongkye.ideas.data.SearchFilters(), keyword) },
+        // Ask answers from the whole library: archived and completed cards are still sources.
+        keyword = { word -> search.search(word, dev.pfongkye.ideas.data.SearchFilters.WHOLE_LIBRARY) },
+        semantic = { question, keyword -> semanticSearch.fuse(question, dev.pfongkye.ideas.data.SearchFilters.WHOLE_LIBRARY, keyword) },
         load = { id -> database.cardDao().getCard(id)?.let(dev.pfongkye.ideas.data.AnswerRetriever::sourceOf) },
     )
 

@@ -226,7 +226,8 @@ class CardRepository(
         val model = modelId() ?: return RelatedState(emptyList(), linked)
         val vectors = database.embeddingDao().vectors(model)
         val own = vectors.firstOrNull { it.cardId == cardId } ?: return RelatedState(emptyList(), linked)
-        val excluded = (dao.relatedCardIds(cardId, LinkState.ACCEPTED) + dao.relatedCardIds(cardId, LinkState.DISMISSED)).toSet()
+        // Suggestions skip archived and completed cards (clutter), before the best are picked. Linked cards are listed whatever their state.
+        val excluded = (dao.relatedCardIds(cardId, LinkState.ACCEPTED) + dao.relatedCardIds(cardId, LinkState.DISMISSED)).toSet() + dao.hiddenCardIds()
         val near = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             RelatedIdeas.suggest(dev.pfongkye.ideas.embedding.VectorCodec.decode(own.vector), vectors.asSequence(), cardId, excluded)
         }

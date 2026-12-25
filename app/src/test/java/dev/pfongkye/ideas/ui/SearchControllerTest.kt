@@ -149,7 +149,7 @@ class SearchControllerTest {
         val handle = SavedStateHandle()
         val first = controller(handle)
         first.setQuery("école")
-        first.update { it.copy(statuses = setOf(CardStatus.ARCHIVED), tagIds = setOf(1L, 2L), sources = setOf(SearchSource.PHOTO), date = DatePreset.CUSTOM, customFrom = 10, customTo = 20) }
+        first.update { it.copy(statuses = setOf(CardStatus.ARCHIVED), tagIds = setOf(1L, 2L), sources = setOf(SearchSource.PHOTO), date = DatePreset.CUSTOM, customFrom = 10, customTo = 20, includeHidden = true) }
         first.setScroll(7, 33)
         settle()
 
@@ -160,7 +160,7 @@ class SearchControllerTest {
         settle()
         val state = second.state.value
         assertEquals("école", state.query)
-        assertEquals(FilterState(setOf(CardStatus.ARCHIVED), setOf(1L, 2L), setOf(SearchSource.PHOTO), DatePreset.CUSTOM, 10, 20), state.filters)
+        assertEquals(FilterState(setOf(CardStatus.ARCHIVED), setOf(1L, 2L), setOf(SearchSource.PHOTO), DatePreset.CUSTOM, 10, 20, includeHidden = true), state.filters)
         assertEquals(7 to 33, second.scroll)
         assertTrue(state.loaded)
         assertEquals("école", calls.last().first)
@@ -176,6 +176,26 @@ class SearchControllerTest {
         changes.emit(Unit)
         settle()
         assertEquals(2, calls.size)
+    }
+
+    @Test
+    fun includeHiddenIsAFilterThatListsCardsWithoutAQueryAndClearsWithTheRest() = runTest {
+        assertFalse("off by default", FilterState().any)
+        assertFalse(FilterState().toFilters(now, zone).includeHidden)
+        assertTrue(FilterState(includeHidden = true).any)
+        assertTrue(FilterState(includeHidden = true).toFilters(now, zone).includeHidden)
+        val c = controller()
+        settle()
+        assertTrue("the default alone is not a search", calls.isEmpty())
+        c.update { it.copy(includeHidden = true) }
+        settle()
+        assertEquals(1, calls.size)
+        assertTrue(calls.last().second.includeHidden)
+        assertTrue(c.state.value.active)
+        c.clearAll()
+        settle()
+        assertFalse(c.state.value.filters.includeHidden)
+        assertFalse(c.state.value.active)
     }
 
     @Test

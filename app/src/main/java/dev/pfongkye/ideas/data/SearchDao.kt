@@ -41,7 +41,8 @@ abstract class SearchDao {
             "WHERE search_index MATCH :match " +
             "AND (:anyStatus = 1 OR card.status IN (:statuses)) " +
             "AND (:tagCount = 0 OR (SELECT COUNT(DISTINCT tagId) FROM card_tag WHERE cardId = card.id AND tagId IN (:tagIds)) = :tagCount) " +
-            "AND card.createdAt >= :from AND card.createdAt <= :to",
+            "AND card.createdAt >= :from AND card.createdAt <= :to " +
+            "AND ${CardVisibility.VISIBLE_SQL}",
     )
     abstract suspend fun search(
         match: String,
@@ -51,6 +52,8 @@ abstract class SearchDao {
         tagIds: List<Long>,
         from: Long,
         to: Long,
+        includeHidden: Int,
+        archivedChosen: Int,
     ): List<SearchRow>
 
     /** Cards matching only the filters, newest first. For an empty query. */
@@ -58,7 +61,8 @@ abstract class SearchDao {
         "SELECT card.id AS cardId, card.createdAt AS createdAt FROM card WHERE " +
             "(:anyStatus = 1 OR card.status IN (:statuses)) " +
             "AND (:tagCount = 0 OR (SELECT COUNT(DISTINCT tagId) FROM card_tag WHERE cardId = card.id AND tagId IN (:tagIds)) = :tagCount) " +
-            "AND card.createdAt >= :from AND card.createdAt <= :to ORDER BY card.createdAt DESC, card.id",
+            "AND card.createdAt >= :from AND card.createdAt <= :to AND ${CardVisibility.VISIBLE_SQL} " +
+            "ORDER BY card.createdAt DESC, card.id",
     )
     abstract suspend fun filterOnly(
         anyStatus: Int,
@@ -67,6 +71,8 @@ abstract class SearchDao {
         tagIds: List<Long>,
         from: Long,
         to: Long,
+        includeHidden: Int,
+        archivedChosen: Int,
     ): List<CardIdAndDate>
 
     /**

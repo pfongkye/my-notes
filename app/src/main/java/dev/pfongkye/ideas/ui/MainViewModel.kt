@@ -13,6 +13,7 @@ import dev.pfongkye.ideas.data.CaptureStatus
 import dev.pfongkye.ideas.data.CaptureType
 import dev.pfongkye.ideas.data.CaptureWithMedia
 import dev.pfongkye.ideas.data.CardKind
+import dev.pfongkye.ideas.data.CardVisibility
 import dev.pfongkye.ideas.data.CardStatus
 import dev.pfongkye.ideas.data.CardWithDetails
 import dev.pfongkye.ideas.data.MediaKind
@@ -55,7 +56,13 @@ data class CardListItem(
     val kind: CardKind = CardKind.IDEA,
     val tasksDone: Int = 0,
     val tasksTotal: Int = 0,
-)
+) {
+    /** A to-do whose tasks are all done (derived, see [CardVisibility]). */
+    val completed: Boolean get() = CardVisibility.isCompleted(kind, tasksDone, tasksTotal)
+
+    /** Archived or completed: left out of the library list unless the user asks for it. */
+    val hidden: Boolean get() = CardVisibility.isHidden(status, kind, tasksDone, tasksTotal)
+}
 
 private const val DUE_SOON_REFRESH_MS = 5L * 60 * 1000
 
