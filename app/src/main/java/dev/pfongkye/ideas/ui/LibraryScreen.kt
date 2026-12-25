@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
@@ -94,8 +95,10 @@ fun LibraryScreen(
     // Kept across rotation and process death. Independent of the search filters.
     var kindName by rememberSaveable { mutableStateOf<String?>(null) }
     var dueSoon by rememberSaveable { mutableStateOf(false) }
-    val filter = LibraryFilter(kindName?.let { name -> CardKind.entries.firstOrNull { it.name == name } }, dueSoon)
+    var showHidden by rememberSaveable { mutableStateOf(false) }
+    val filter = LibraryFilter(kindName?.let { name -> CardKind.entries.firstOrNull { it.name == name } }, dueSoon, showHidden)
     val shownCards = remember(cards, filter, dueSoonIds) { filterCards(cards, filter, dueSoonIds) }
+    val hidden = remember(cards, filter, dueSoonIds) { if (showHidden) 0 else hiddenCount(cards, filter, dueSoonIds) }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -150,11 +153,20 @@ fun LibraryScreen(
             if (cards.isNotEmpty()) {
                 item { Text(stringResource(R.string.library_ideas_title), style = MaterialTheme.typography.titleMedium) }
                 item(key = "library-filters") {
-                    LibraryFilterChips(filter, onKind = { kindName = it?.name }, onDueSoon = { dueSoon = it })
+                    LibraryFilterChips(filter, onKind = { kindName = it?.name }, onDueSoon = { dueSoon = it }, onShowHidden = { showHidden = it })
+                }
+                if (hidden > 0) {
+                    item(key = "library-hidden-hint") {
+                        Text(
+                            pluralStringResource(R.plurals.library_hidden_hint, hidden, hidden),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
                 if (shownCards.isEmpty()) {
                     item(key = "library-filter-empty") {
-                        Text(stringResource(libraryFilterEmptyText(filter)), style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(libraryFilterEmptyText(filter, hidden)), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
                 items(shownCards, key = { "card-${it.id}" }) { card -> CardRow(card, onClick = { onOpenCard(card.id) }) }
@@ -179,10 +191,10 @@ fun LibraryScreen(
     }
 }
 
-/** Kind chips (single choice) and the Due soon toggle. */
+/** Kind chips (single choice), the Due soon toggle and the chip that shows archived and completed cards. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LibraryFilterChips(filter: LibraryFilter, onKind: (CardKind?) -> Unit, onDueSoon: (Boolean) -> Unit) {
+private fun LibraryFilterChips(filter: LibraryFilter, onKind: (CardKind?) -> Unit, onDueSoon: (Boolean) -> Unit, onShowHidden: (Boolean) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
         FilterChip(selected = filter.kind == null, onClick = { onKind(null) }, label = { Text(stringResource(R.string.library_filter_all)) })
         for (kind in CardKind.entries) {
@@ -197,6 +209,11 @@ private fun LibraryFilterChips(filter: LibraryFilter, onKind: (CardKind?) -> Uni
             onClick = { onDueSoon(!filter.dueSoon) },
             label = { Text(stringResource(R.string.library_filter_due_soon)) },
         )
+        FilterChip(
+            selected = filter.showHidden,
+            onClick = { onShowHidden(!filter.showHidden) },
+            label = { Text(stringResource(R.string.filter_archived_completed)) },
+        )
     }
 }
 
@@ -206,8 +223,12 @@ internal fun libraryKindFilterLabel(kind: CardKind): Int = when (kind) {
     CardKind.NOTE -> R.string.library_filter_notes
 }
 
-/** The message under the chips when the active filters match no card. */
-internal fun libraryFilterEmptyText(filter: LibraryFilter): Int = when {
+/**
+ * The message under the chips when the active filters match no card. [hiddenCount] is the number of archived or
+ * completed cards that the chips would show: when it is above zero, they are the reason the list is empty.
+ */
+internal fun libraryFilterEmptyText(filter: LibraryFilter, hiddenCount: Int = 0): Int = when {
+    hiddenCount > 0 && !filter.showHidden -> R.string.library_empty_all_hidden
     filter.kind != null && filter.dueSoon -> R.string.library_empty_filters
     filter.dueSoon -> R.string.library_empty_due_soon
     else -> when (filter.kind) {

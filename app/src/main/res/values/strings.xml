@@ -1122,6 +1122,13 @@
     <string name="library_empty_notes">No notes yet.</string>
     <string name="library_empty_due_soon">Nothing is due in the next 7 days and nothing is overdue.</string>
     <string name="library_empty_filters">No card matches these filters.</string>
+    <string name="filter_archived_completed">Archived and completed</string>
+    <string name="filter_archived_completed_description">Show archived cards and completed to-dos</string>
+    <string name="library_empty_all_hidden">All your cards are archived or completed. Show them with the filter.</string>
+    <plurals name="library_hidden_hint">
+        <item quantity="one">%d hidden (archived or completed)</item>
+        <item quantity="other">%d hidden (archived or completed)</item>
+    </plurals>
     <string name="task_channel_name">Task reminders</string>
     <string name="task_reminder_body">%1$s, due %2$s</string>
 </resources>

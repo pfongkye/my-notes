@@ -84,4 +84,19 @@ class LibraryFilterTest {
         assertEquals(R.string.library_empty_due_soon, libraryFilterEmptyText(LibraryFilter(dueSoon = true)))
         assertEquals(R.string.library_empty_filters, libraryFilterEmptyText(LibraryFilter(CardKind.NOTE, true)))
     }
+
+    @Test
+    fun emptyStateSaysEverythingIsHiddenWhenHiddenCardsExplainIt() {
+        assertEquals(R.string.library_empty_all_hidden, libraryFilterEmptyText(LibraryFilter(), hiddenCount = 3))
+        assertEquals(R.string.library_empty_all_hidden, libraryFilterEmptyText(LibraryFilter(CardKind.TODO), hiddenCount = 1))
+        assertEquals(R.string.library_empty_all_hidden, libraryFilterEmptyText(LibraryFilter(dueSoon = true), hiddenCount = 2))
+    }
+
+    @Test
+    fun emptyStateKeepsTheFilterMessagesWithoutHiddenCards() {
+        assertEquals(R.string.library_empty_todos, libraryFilterEmptyText(LibraryFilter(CardKind.TODO), hiddenCount = 0))
+        assertEquals(R.string.library_empty_filters, libraryFilterEmptyText(LibraryFilter(), hiddenCount = 0))
+        // With the chip on nothing is hidden from view, so the hidden message never applies.
+        assertEquals(R.string.library_empty_notes, libraryFilterEmptyText(LibraryFilter(CardKind.NOTE, showHidden = true), hiddenCount = 4))
+    }
 }

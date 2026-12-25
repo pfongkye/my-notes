@@ -50,6 +50,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -148,6 +150,13 @@ internal fun FilterChips(search: SearchUi) {
             }
             if (filters.sources.isNotEmpty()) ClearItem { search.onFilters { it.copy(sources = emptySet()) }; close() }
         }
+        val hiddenDescription = stringResource(R.string.filter_archived_completed_description)
+        FilterChip(
+            selected = filters.includeHidden,
+            onClick = { search.onFilters { it.copy(includeHidden = !it.includeHidden) } },
+            label = { ChipText(stringResource(R.string.filter_archived_completed)) },
+            modifier = Modifier.semantics { contentDescription = hiddenDescription },
+        )
         MenuChip(label = dateLabel(filters), selected = filters.date != DatePreset.ANY) { close ->
             DatePreset.entries.forEach { preset ->
                 DropdownMenuItem(
