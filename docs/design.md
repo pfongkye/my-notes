@@ -353,6 +353,16 @@ Packages `dev.pfongkye.ideas.expenses` (logic without UI), `data/Expense*.kt` (R
 - **Trade-off.** WorkManager over AlarmManager: the app already uses it, it needs no exact-alarm permission and survives reboot. The cost is inexact delivery (minutes late, more in Doze or battery saver).
 - **Tests.** `ReminderPlannerTest`, `TaskReminderWorkerTest`, `WorkManagerReminderSchedulerTest` (work-testing), `CardReminderSchedulingTest` (with `FakeReminderScheduler`).
 
+### Hidden archived and completed cards (R20)
+- **Derived completion.** `data/CardVisibility.kt` has `isCompleted(kind, tasksDone, tasksTotal)` (TODO, at least one task, none open) and `isHidden(status, ...)`. `CardListItem.completed` and `hidden` use them. The SQL twin is the constant `COMPLETED_SQL` (kind is TODO, a `card_task` row exists, no row with `done = 0`) and `VISIBLE_SQL`, concatenated into `SearchDao.search` and `filterOnly`. `card_task` is indexed on `cardId`, so the `EXISTS` subqueries are cheap.
+- **Derived rather than stored.** A stored `completed` flag would need a migration and would go stale when a task is toggled, merged, undone, restored from a backup or deleted. The derived value costs two subqueries per row and cannot disagree with the tasks. A new `CardStatus` was rejected for the same reason, and because the user chooses Inbox, Kept and Archived by hand while completion follows the checklist.
+- **One toggle.** Archived and completed share one chip in the library and one in search, because both mean "done with, out of the way". The three status chips stay.
+- **Status chips.** A card passes when `includeHidden`, or when it is Archived and the Archived status is chosen, or when it is neither Archived nor completed. So Archived alone shows archived cards (even an all-done to-do), and Kept alone hides completed to-dos until the chip is on.
+- **Library.** `LibraryFilter.showHidden` is not part of `active` (which means a kind or Due soon narrows the list). `filterCards` drops hidden cards, `hiddenCount` counts the hidden cards that pass the other chips, and `libraryFilterEmptyText(filter, hiddenCount)` picks the "everything is hidden" message first.
+- **Ask and related.** Ask uses `SearchFilters.WHOLE_LIBRARY` (`includeHidden = true`) for keyword and semantic retrieval: the user decluttered the lists, not the memory. `CardDao.hiddenCardIds()` is added to the excluded ids before `RelatedIdeas.suggest` takes its top 5, so hidden cards do not use up slots. Linked cards are still listed.
+- **Unchanged.** `ReminderPlanner` and `CardDao.observeDueSoon` already ignore done tasks and archived cards. No migration, Room stays at version 11.
+- **Tests.** `CardVisibilityTest` (derivation, DAO search and filterOnly with each filter, Ask retrieval, related), `LibraryFilterTest`, `SearchControllerTest`, `SearchIndexTest`. Screenshots: `HiddenScreenshotTest` into `docs/pr-screenshots/hide-archived-completed/`.
+
 ## Privacy and security
 - Every outbound call goes through one `CloudGateway` class. It checks the per-capability setting and the "on-device only" switch before sending anything (N4).
 - Model downloads are the one network use outside `CloudGateway`. They send no user content (only the model URL and an optional Hugging Face token), so the "on-device only" switch does not block them.

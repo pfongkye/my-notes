@@ -194,6 +194,9 @@ Built, device test pending.
 - [x] Step 4 (R19): reminders for task due dates with WorkManager (inexact, no exact-alarm permission), planner, worker with re-check, notifier, notification permission hint, tap opens the card, reschedule on every change, reconcile at app start, EN and FR strings, tests, screenshots `reminders-permission-off` and `reminders-inbox-hint`.
 - [ ] Device test (step 4): a reminder arrives for a timed task and for a date-only task (09:00); delivery in Doze and with battery saver (late is expected); after a reboot; after a force stop (WorkManager work is cancelled until the app is opened again, then it is planned again); with the notification permission denied (hint and settings button) and then allowed; tapping the notification opens the card, also with the app closed and open; completing or deleting the task removes the notification; Samsung and other vendor battery optimisation; French UI.
 
+- [x] Step 5 (R20): archived and completed cards hidden by default in the library (with "N hidden" and an "Archived and completed" chip) and in search (same chip), derived completion, Ask and reminders unchanged, EN and FR strings, tests, screenshots in `docs/pr-screenshots/hide-archived-completed/`.
+- [ ] Device test (step 5): tick the last open task of a to-do and see it leave the home list and the hint count rise; untick it and see it return; archive a card; the chip shows both with their labels and survives a rotation; search with and without the chip, with the Archived and Kept status chips; Ask my ideas still cites an archived card; a related suggestion never shows a hidden card; French UI and font size 1.3.
+
 ### Not verified without a device (whole to-do and notes work)
 - Notification delivery, timing, Doze, reboot, force stop, vendor battery limits, permission prompt and settings screen.
 - The calendar app hand-off and the no-calendar-app message.
@@ -201,6 +204,7 @@ Built, device test pending.
 - A reminder that fires while notifications are denied is dropped and not recovered when the permission is granted later (R19.4).
 - Date and time picker dialogs, the inline edit flow, TalkBack, 12 and 24 hour clocks.
 - Real Gemini, OpenAI and OpenRouter calls with the v3 prompts, and the accuracy of an on-device 2B model on tasks and dates.
+- Hiding archived and completed cards (R20): the screens, rotation and TalkBack on the new chips, and real Ask answers that cite hidden cards.
 - An upgrade of a real v9 install and a restore on another phone.
 
 ## Open questions

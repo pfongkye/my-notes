@@ -15,7 +15,17 @@ data class SearchFilters(
     val sources: Set<SearchSource> = emptySet(),
     val from: Long? = null,
     val to: Long? = null,
-)
+    /**
+     * Archived and completed cards (see [CardVisibility]) are left out unless this is true. Choosing the Archived status
+     * shows archived cards without it; completed to-dos need it.
+     */
+    val includeHidden: Boolean = false,
+) {
+    companion object {
+        /** No narrowing at all, archived and completed cards included. Ask my ideas answers from the whole library. */
+        val WHOLE_LIBRARY = SearchFilters(includeHidden = true)
+    }
+}
 
 /**
  * The source types of the filter. A drawing is stored as an IMAGE capture, so it is told from a photo by
@@ -60,12 +70,14 @@ class SearchRepository(
         val anyStatus = if (statuses.isEmpty()) 1 else 0
         val from = filters.from ?: Long.MIN_VALUE
         val to = filters.to ?: Long.MAX_VALUE
+        val includeHidden = if (filters.includeHidden) 1 else 0
+        val archivedChosen = if (CardStatus.ARCHIVED in filters.statuses) 1 else 0
         if (match == null) {
-            val rows = dao.filterOnly(anyStatus, statuses, tagIds.size, tagIds, from, to)
+            val rows = dao.filterOnly(anyStatus, statuses, tagIds.size, tagIds, from, to, includeHidden, archivedChosen)
             val allowed = allowedBySource(filters.sources) ?: return rows.map { SearchHit(it.cardId, it.createdAt, 0, emptyList()) }
             return rows.filter { it.cardId in allowed }.map { SearchHit(it.cardId, it.createdAt, 0, emptyList()) }
         }
-        val rows = dao.search(match, anyStatus, statuses, tagIds.size, tagIds, from, to)
+        val rows = dao.search(match, anyStatus, statuses, tagIds.size, tagIds, from, to, includeHidden, archivedChosen)
         val allowed = allowedBySource(filters.sources)
         return rows.filter { allowed == null || it.cardId in allowed }.map { rank(it, query) }.sortedWith(compareByDescending<SearchHit> { it.score }.thenByDescending { it.createdAt }.thenBy { it.cardId })
     }
@@ -74,7 +86,8 @@ class SearchRepository(
     suspend fun candidates(filters: SearchFilters): Map<String, Long> {
         val statuses = filters.statuses.map { it.name }
         val tagIds = filters.tagIds.toList()
-        val rows = dao.filterOnly(if (statuses.isEmpty()) 1 else 0, statuses, tagIds.size, tagIds, filters.from ?: Long.MIN_VALUE, filters.to ?: Long.MAX_VALUE)
+        val rows = dao.filterOnly(if (statuses.isEmpty()) 1 else 0, statuses, tagIds.size, tagIds, filters.from ?: Long.MIN_VALUE, filters.to ?: Long.MAX_VALUE,
+            if (filters.includeHidden) 1 else 0, if (CardStatus.ARCHIVED in filters.statuses) 1 else 0)
         val allowed = allowedBySource(filters.sources)
         return rows.filter { allowed == null || it.cardId in allowed }.associate { it.cardId to it.createdAt }
     }

@@ -277,6 +277,10 @@ abstract class CardDao : SearchIndexDao() {
     )
     abstract suspend fun relatedCardIds(cardId: String, state: LinkState): List<String>
 
+    /** The ids of archived or completed cards (see [CardVisibility]). */
+    @Query("SELECT card.id FROM card WHERE card.status = 'ARCHIVED' OR ${CardVisibility.COMPLETED_SQL}")
+    abstract suspend fun hiddenCardIds(): List<String>
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     abstract suspend fun insertLink(link: LinkEntity): Long
 

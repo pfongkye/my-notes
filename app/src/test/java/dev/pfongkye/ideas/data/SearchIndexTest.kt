@@ -369,7 +369,7 @@ class SearchIndexTest {
         db.openHelper.writableDatabase.execSQL("DELETE FROM card_capture WHERE cardId = '$orphan'")
         assertEquals(setOf(text, orphan), ids("idee", SearchFilters(sources = setOf(SearchSource.TEXT))).toSet())
         assertEquals(setOf(voice, pdf), ids("idee", SearchFilters(sources = setOf(SearchSource.VOICE, SearchSource.PDF))).toSet())
-        assertEquals(emptyList<String>(), ids("idee", SearchFilters(sources = setOf(SearchSource.PHOTO))))
+        assertEquals(emptyList<String>(), ids("idee", SearchFilters(sources = setOf(SearchSource.PHOTO), includeHidden = true)))
     }
 
     @Test
@@ -417,7 +417,8 @@ class SearchIndexTest {
     fun statusChange_keepsTheCardFoundAndFilterable() = runBlocking {
         val id = addCard("Statut")
         repo.setStatus(id, CardStatus.ARCHIVED)
-        assertEquals(listOf(id), ids("statut"))
+        assertEquals(emptyList<String>(), ids("statut"))
+        assertEquals(listOf(id), ids("statut", SearchFilters(includeHidden = true)))
         assertEquals(listOf(id), ids("statut", SearchFilters(statuses = setOf(CardStatus.ARCHIVED))))
         assertEquals(emptyList<String>(), ids("statut", SearchFilters(statuses = setOf(CardStatus.INBOX, CardStatus.KEPT))))
     }
@@ -456,14 +457,15 @@ class SearchIndexTest {
         val sport = db.cardDao().observeCard(inboxVoice).first()!!.tags.first { it.name == "sport" }.id
         val ville = db.cardDao().observeCard(inboxVoice).first()!!.tags.first { it.name == "ville" }.id
 
-        assertEquals(setOf(inboxVoice, keptPdf, archivedImage), ids("velo").toSet())
+        assertEquals(setOf(inboxVoice, keptPdf), ids("velo").toSet())
+        assertEquals(setOf(inboxVoice, keptPdf, archivedImage), ids("velo", SearchFilters(includeHidden = true)).toSet())
         assertEquals(listOf(keptPdf), ids("velo", SearchFilters(statuses = setOf(CardStatus.KEPT))))
         assertEquals(setOf(inboxVoice, keptPdf), ids("velo", SearchFilters(tagIds = setOf(sport))).toSet())
         assertEquals(listOf(inboxVoice), ids("velo", SearchFilters(tagIds = setOf(sport, ville))))
-        assertEquals(listOf(archivedImage), ids("velo", SearchFilters(sources = setOf(SearchSource.PHOTO))))
+        assertEquals(listOf(archivedImage), ids("velo", SearchFilters(sources = setOf(SearchSource.PHOTO), includeHidden = true)))
         assertEquals(setOf(inboxVoice, keptPdf), ids("velo", SearchFilters(sources = setOf(SearchSource.VOICE, SearchSource.PDF))).toSet())
         assertEquals(listOf(keptPdf), ids("velo", SearchFilters(from = 150, to = 250)))
-        assertEquals(listOf(archivedImage, keptPdf), ids("velo", SearchFilters(from = 150)))
+        assertEquals(listOf(archivedImage, keptPdf), ids("velo", SearchFilters(from = 150, includeHidden = true)))
         assertEquals(
             listOf(keptPdf),
             ids("velo", SearchFilters(statuses = setOf(CardStatus.KEPT, CardStatus.INBOX), tagIds = setOf(sport), sources = setOf(SearchSource.PDF), from = 100, to = 200)),

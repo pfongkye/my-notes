@@ -42,11 +42,13 @@ data class FilterState(
     val date: DatePreset = DatePreset.ANY,
     val customFrom: Long? = null,
     val customTo: Long? = null,
+    /** Also list archived and completed cards, which are left out by default. */
+    val includeHidden: Boolean = false,
 ) {
     /** A custom date without any date filters nothing, so it counts as no date. */
     private val dateOn: Boolean get() = date != DatePreset.ANY && (date != DatePreset.CUSTOM || customFrom != null || customTo != null)
 
-    val any: Boolean get() = statuses.isNotEmpty() || tagIds.isNotEmpty() || sources.isNotEmpty() || dateOn
+    val any: Boolean get() = statuses.isNotEmpty() || tagIds.isNotEmpty() || sources.isNotEmpty() || dateOn || includeHidden
 
     /** The repository filters. [now] and [zone] resolve "today", "7 days" and "this year". */
     fun toFilters(now: Long, zone: ZoneId): SearchFilters {
@@ -65,7 +67,7 @@ data class FilterState(
                 first to last
             }
         }
-        return SearchFilters(statuses, tagIds, sources, from, to)
+        return SearchFilters(statuses, tagIds, sources, from, to, includeHidden)
     }
 }
 
@@ -170,6 +172,7 @@ class SearchController(
         handle[KEY_DATE] = next.date.name
         handle[KEY_FROM] = next.customFrom
         handle[KEY_TO] = next.customTo
+        handle[KEY_INCLUDE_HIDDEN] = next.includeHidden
     }
 
     /** Scroll position of the results, kept with the rest so Back from a card returns to the same place. */
@@ -200,6 +203,7 @@ class SearchController(
         date = handle.get<String>(KEY_DATE)?.let { name -> DatePreset.entries.firstOrNull { it.name == name } } ?: DatePreset.ANY,
         customFrom = handle.get<Long>(KEY_FROM),
         customTo = handle.get<Long>(KEY_TO),
+        includeHidden = handle.get<Boolean>(KEY_INCLUDE_HIDDEN) ?: false,
     )
 
     /** The keyword hits, or null when there is nothing to search (no query and no filter, or nothing searchable). */
@@ -226,6 +230,7 @@ class SearchController(
         private const val KEY_DATE = "search.date"
         private const val KEY_FROM = "search.from"
         private const val KEY_TO = "search.to"
+        private const val KEY_INCLUDE_HIDDEN = "search.includeHidden"
         private const val KEY_SCROLL = "search.scroll"
     }
 }

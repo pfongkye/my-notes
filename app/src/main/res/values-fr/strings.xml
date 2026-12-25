@@ -1123,6 +1123,13 @@
     <string name="library_empty_notes">Aucune note pour l\'instant.</string>
     <string name="library_empty_due_soon">Rien n\'est dû dans les 7 prochains jours et rien n\'est en retard.</string>
     <string name="library_empty_filters">Aucune fiche ne correspond à ces filtres.</string>
+    <string name="filter_archived_completed">Archivées et terminées</string>
+    <string name="filter_archived_completed_description">Afficher les fiches archivées et les listes « À faire » terminées</string>
+    <string name="library_empty_all_hidden">Toutes vos fiches sont archivées ou terminées. Affichez-les avec le filtre.</string>
+    <plurals name="library_hidden_hint">
+        <item quantity="one">%d masquée (archivée ou terminée)</item>
+        <item quantity="other">%d masquées (archivées ou terminées)</item>
+    </plurals>
     <string name="task_channel_name">Rappels de tâches</string>
     <string name="task_reminder_body">%1$s, échéance %2$s</string>
 </resources>
