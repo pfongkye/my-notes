@@ -42,7 +42,7 @@ data class ReceiptLine(
  */
 object ReceiptLineItems {
     private val endOfItems = Regex("^(montant du|montant a payer|net a payer|total a payer|total ttc|recapitulatif)\\b")
-    private val itemLine = Regex("^(.*\\p{L}.*?)\\s+(\\d+[.,]\\d{2})(?:\\s*(?:EUR|€))?(?:\\s+[A-Z])?$", RegexOption.IGNORE_CASE)
+    private val itemLine = Regex("^(.*\\p{L}.*?)\\s+(?:€\\s*)?(\\d+[.,]\\d{2})(?:\\s*(?:EUR|€))?(?:\\s+(?:[A-Z]|\\d+(?:[.,]\\d+)?\\s*%))?$", RegexOption.IGNORE_CASE)
     private val weighedLine = Regex(
         "^(\\d+(?:[.,]\\d+)?)\\s*(kg|g|l)\\s*[xX]\\s*(\\d+[.,]\\d+)\\s*(?:EURO|EUR|€)\\s*/\\s*(?:kg|g|l)\\s+(\\d+[.,]\\d+)\\s*(?:EUR|€)(?:\\s+[A-Z])?$",
         RegexOption.IGNORE_CASE,

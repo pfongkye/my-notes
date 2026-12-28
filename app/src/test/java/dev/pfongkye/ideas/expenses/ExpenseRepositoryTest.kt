@@ -313,4 +313,13 @@ class ExpenseRepositoryTest {
         repo.deleteAll()
         assertTrue(db.query("SELECT COUNT(*) FROM receipt_line", null).use { it.moveToFirst() && it.getInt(0) == 0 })
     }
+
+    @Test
+    fun rereadLines_replaceTheOldOnesWithoutDuplicates() = runBlocking {
+        repo.save(expense(1000, null, "Shop"), listOf(mascarpone))
+        val saved = db.expenseDao().observeRange(day, day).first().single()
+        repo.save(saved, listOf(lime))
+        assertEquals(listOf(lime), repo.linesOf(saved.id))
+        assertTrue(db.query("SELECT COUNT(*) FROM receipt_line", null).use { it.moveToFirst() && it.getInt(0) == 1 })
+    }
 }

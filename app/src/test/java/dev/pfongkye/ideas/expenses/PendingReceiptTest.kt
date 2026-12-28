@@ -243,4 +243,18 @@ class PendingReceiptTest {
         repo.discardPending(p.id)
         assertTrue(db.query("SELECT COUNT(*) FROM pending_receipt_line", null).use { it.moveToFirst() && it.getInt(0) == 0 })
     }
+
+    @Test
+    fun aSecondReadingReplacesThePendingLines() = runBlocking {
+        val p = repo.createPending(receiptFile())
+        val first = ReceiptLine("A", ReceiptQuantity.count(1), 100, 100)
+        val second = ReceiptLine("B", ReceiptQuantity.count(1), 200, 200)
+        val draft = ExpenseDraft(amountMinor = 300)
+        repo.markDone(p.id, draft, listOf(first))
+        repo.markRunning(p.id)
+        assertTrue(repo.pending(p.id)!!.lines.isEmpty())
+        repo.markDone(p.id, draft, listOf(second))
+        assertEquals(listOf(second), repo.pending(p.id)!!.lines)
+        assertEquals(listOf(second), repo.observePending().first().single().lines)
+    }
 }

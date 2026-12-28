@@ -185,6 +185,7 @@ fun AddExpenseSheet(
     val receiptProblems = ReceiptProblem.entries.associateWith { stringResource(receiptProblemRes(it)) }
     val receiptRead = stringResource(R.string.expense_receipt_read)
     val receiptNothing = stringResource(R.string.expense_receipt_nothing)
+    val noProducts = stringResource(R.string.expense_receipt_no_products)
 
     /** Puts what the reading found in the fields the user did not touch (or left empty). Returns whether a field was filled. */
     fun fill(draft: ExpenseDraft): Boolean {
@@ -211,7 +212,8 @@ fun AddExpenseSheet(
         if (!linesTouched && lineForms.isEmpty()) viewModel?.linesOf(id)?.let { stored -> lineForms.addAll(stored.map { ReceiptLineForm.of(it, digits) }) }
         linesLoaded = true
     }
-    LaunchedEffect(live?.id, live?.state) {
+    // Keyed on the lines too: the lines and the state come from two flows, so DONE may be seen before its lines.
+    LaunchedEffect(live?.id, live?.state, live?.lines) {
         val done = live?.takeIf { it.state == PendingReceiptState.DONE } ?: return@LaunchedEffect
         if (!linesTouched && lineForms.isEmpty()) lineForms.addAll(done.lines.map { ReceiptLineForm.of(it, digits) })
     }
@@ -239,7 +241,14 @@ fun AddExpenseSheet(
                 is ReceiptOutcome.Failed -> receiptNote = receiptProblems.getValue(outcome.problem)
                 is ReceiptOutcome.Read -> {
                     receiptNote = if (fill(outcome.draft)) receiptRead else receiptNothing
-                    if (!linesTouched && lineForms.isEmpty()) lineForms.addAll(outcome.lines.map { ReceiptLineForm.of(it, digits) })
+                    // A new reading replaces the products. One that found none keeps the ones already there.
+                    if (outcome.lines.isNotEmpty()) {
+                        lineForms.clear()
+                        lineForms.addAll(outcome.lines.map { ReceiptLineForm.of(it, digits) })
+                        linesTouched = true
+                    } else if (lineForms.isEmpty()) {
+                        receiptNote = receiptNote + " " + noProducts
+                    }
                 }
             }
         }
@@ -400,7 +409,18 @@ fun AddExpenseSheet(
                                 Text(stringResource(receiptProblemRes(live.problem ?: ReceiptProblem.OTHER)), style = MaterialTheme.typography.bodySmall)
                                 OutlinedButton(onClick = { viewModel.retryReading(live.id); appliedId = null }) { Text(stringResource(R.string.expense_pending_retry)) }
                             }
-                            PendingReceiptState.DONE -> Unit
+                            PendingReceiptState.DONE -> {
+                                if (live.lines.isEmpty() && lineForms.isEmpty()) {
+                                    Text(stringResource(R.string.expense_receipt_no_products), style = MaterialTheme.typography.bodySmall)
+                                }
+                                OutlinedButton(onClick = {
+                                    // The new reading replaces the products of the previous one.
+                                    lineForms.clear()
+                                    linesTouched = false
+                                    viewModel.retryReading(live.id)
+                                    appliedId = null
+                                }) { Text(stringResource(R.string.expense_receipt_analyse)) }
+                            }
                         }
                     } else if (editing == null && pendingId == null && !analysing) {
                         OutlinedButton(onClick = { receiptPath?.let { name -> scope.launch { pendingId = viewModel.startReading(name); appliedId = null } } }) {

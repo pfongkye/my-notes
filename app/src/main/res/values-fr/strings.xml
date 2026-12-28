@@ -974,6 +974,7 @@
     <string name="expense_pending_done">Prêt : %1$s</string>
     <string name="expense_pending_done_empty">Lu, rien trouvé. Ouvrez-le pour remplir les champs à la main.</string>
     <string name="expense_pending_failed">Lecture impossible. %1$s</string>
+    <string name="expense_receipt_no_products">Aucun produit trouvé. Choisissez un mode pour « Demander à mes idées (réponses) » dans les réglages pour qu’un modèle de texte les lise.</string>
     <string name="expense_pending_retry">Réessayer</string>
     <string name="expense_pending_open">Ouvrir</string>
     <string name="expense_pending_discard">Supprimer</string>
