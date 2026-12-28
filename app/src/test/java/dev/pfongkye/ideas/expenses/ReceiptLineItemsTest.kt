@@ -59,4 +59,11 @@ class ReceiptLineItemsTest {
         assertEquals(14944L, ReceiptLineItems.vatRecapTtcMinor(fixture))
         assertEquals(32, ReceiptLineItems.declaredArticleCount(fixture))
     }
+
+    @Test
+    fun euroSignBeforeThePriceAndTrailingVatRateAreAccepted() {
+        val parsed = ReceiptLineItems.parse("Pain complet € 1,50\nLait demi 0,95 5,5%\nCafe 2,10 EUR A\nTOTAL TTC 4,55")
+        assertEquals(listOf("Pain complet", "Lait demi", "Cafe"), parsed.map { it.name })
+        assertEquals(listOf(150L, 95L, 210L), parsed.map { it.totalMinor })
+    }
 }

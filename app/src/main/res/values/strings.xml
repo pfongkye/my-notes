@@ -973,6 +973,7 @@
     <string name="expense_pending_done">Ready: %1$s</string>
     <string name="expense_pending_done_empty">Read, nothing found. Open it to fill the fields by hand.</string>
     <string name="expense_pending_failed">Could not be read. %1$s</string>
+    <string name="expense_receipt_no_products">No products were found. Choose a mode for “Ask my ideas (answers)” in Settings to let a text model read them.</string>
     <string name="expense_pending_retry">Try again</string>
     <string name="expense_pending_open">Open</string>
     <string name="expense_pending_discard">Discard</string>
