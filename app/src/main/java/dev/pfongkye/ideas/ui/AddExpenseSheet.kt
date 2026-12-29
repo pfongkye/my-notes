@@ -41,6 +41,7 @@ import dev.pfongkye.ideas.data.PendingReceiptState
 import dev.pfongkye.ideas.expenses.CategoryMatcher
 import dev.pfongkye.ideas.expenses.ExpenseDraft
 import dev.pfongkye.ideas.expenses.ReceiptImport
+import dev.pfongkye.ideas.expenses.ProductSuggestion
 import dev.pfongkye.ideas.expenses.ReceiptLine
 import dev.pfongkye.ideas.expenses.ReceiptLineForm
 import dev.pfongkye.ideas.expenses.ReceiptOutcome
@@ -48,6 +49,7 @@ import dev.pfongkye.ideas.expenses.ReceiptProblem
 import dev.pfongkye.ideas.expenses.ScanOutcome
 import dev.pfongkye.ideas.expenses.SpeechFailure
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -118,6 +120,10 @@ fun AddExpenseSheet(
     // The products of the receipt. Not saved: they come back from the pending draft or the stored expense after a recreation.
     val lineForms = remember { mutableStateListOf<ReceiptLineForm>() }
     var linesTouched by remember { mutableStateOf(false) }
+    // "Same as <product>?" questions for lines that look like a known product. A rejected key is not asked again in this sheet.
+    var suggestions by remember { mutableStateOf<List<ProductSuggestion>>(emptyList()) }
+    val rejectedKeys = remember { mutableStateListOf<String>() }
+    var suggestionsVersion by remember { mutableIntStateOf(0) }
     // The stored lines of an expense being edited are read asynchronously: saving before that would replace them with nothing.
     var linesLoaded by remember(editing?.id) { mutableStateOf(editing == null || viewModel == null) }
     val context = LocalContext.current
@@ -211,6 +217,10 @@ fun AddExpenseSheet(
         val id = editing?.id ?: return@LaunchedEffect
         if (!linesTouched && lineForms.isEmpty()) viewModel?.linesOf(id)?.let { stored -> lineForms.addAll(stored.map { ReceiptLineForm.of(it, digits) }) }
         linesLoaded = true
+    }
+    val suggestionInput = lineForms.map { it.toLine(digits) }
+    LaunchedEffect(viewModel, suggestionInput, suggestionsVersion) {
+        suggestions = viewModel?.productSuggestions(suggestionInput).orEmpty()
     }
     // Keyed on the lines too: the lines and the state come from two flows, so DONE may be seen before its lines.
     LaunchedEffect(live?.id, live?.state, live?.lines) {
@@ -400,6 +410,14 @@ fun AddExpenseSheet(
                     amountMinor = amount?.takeIf { it > 0 },
                     currency = state.currency,
                     digits = digits,
+                    suggestions = suggestions.filter { it.key !in rejectedKeys }.associateBy { it.key },
+                    onAcceptSuggestion = { s ->
+                        scope.launch {
+                            viewModel?.acceptProductSuggestion(s.key, s.productId)
+                            suggestionsVersion++
+                        }
+                    },
+                    onRejectSuggestion = { s -> rejectedKeys.add(s.key) },
                 )
             }
             if (viewModel != null) {
