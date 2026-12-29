@@ -15,6 +15,8 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import dev.pfongkye.ideas.IdeasApp
 import dev.pfongkye.ideas.R
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import java.util.Locale
 
 /**
@@ -24,6 +26,8 @@ import java.util.Locale
  */
 class ReceiptAnalysisWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
+        val expenseId = inputData.getLong(KEY_EXPENSE_ID, 0L)
+        if (expenseId != 0L) return rereadExpense(expenseId)
         val id = inputData.getString(KEY_ID) ?: return Result.failure()
         val container = (applicationContext as IdeasApp).container
         val repository = container.expenses
@@ -56,6 +60,31 @@ class ReceiptAnalysisWorker(context: Context, params: WorkerParameters) : Corout
         }
     }
 
+    /** Reads the receipt of a saved expense again and replaces its products, see [ExpenseRereadRunner]. */
+    private suspend fun rereadExpense(expenseId: Long): Result {
+        val container = (applicationContext as IdeasApp).container
+        val runner = ExpenseRereadRunner(
+            repository = container.expenses,
+            analyser = ReceiptAnalyser(reader = container::imageReader, language = { container.settings.speechLanguageTag }, lineExtractor = container::receiptLineExtractor, tempDir = applicationContext.cacheDir),
+        )
+        showForeground()
+        val notifier = ExpenseNotifier(applicationContext)
+        return try {
+            when (runner.run(expenseId)) {
+                ExpenseRereadRunner.Result.REPLACED -> notifier.notifyRereadDone(expenseId, applicationContext.getString(R.string.expense_reread_done))
+                ExpenseRereadRunner.Result.UNCHANGED -> notifier.notifyRereadDone(expenseId, applicationContext.getString(R.string.expense_reread_nothing))
+                ExpenseRereadRunner.Result.FAILED -> notifier.notifyRereadDone(expenseId, applicationContext.getString(R.string.expense_reread_failed))
+                ExpenseRereadRunner.Result.SKIPPED -> Unit
+            }
+            Result.success()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            notifier.notifyRereadDone(expenseId, applicationContext.getString(R.string.expense_reread_failed))
+            Result.success()
+        }
+    }
+
     override suspend fun getForegroundInfo(): ForegroundInfo = foregroundInfo()
 
     private suspend fun showForeground() {
@@ -79,11 +108,12 @@ class ReceiptAnalysisWorker(context: Context, params: WorkerParameters) : Corout
             .setOngoing(true)
             .build()
         return ForegroundInfo(// Another id than the ready notification, which must survive the end of this service.
-        ExpenseNotifier.receiptNotificationId(inputData.getString(KEY_ID) ?: id.toString()) xor 0x20000000, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        ExpenseNotifier.receiptNotificationId(inputData.getString(KEY_ID) ?: "expense-${inputData.getLong(KEY_EXPENSE_ID, 0L)}") xor 0x20000000, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
     }
 
     companion object {
         const val KEY_ID = "pending_id"
+        const val KEY_EXPENSE_ID = "expense_id"
         private const val FOREGROUND_CHANNEL_ID = "expense_receipt_running"
 
         fun receiptProblemText(problem: ReceiptProblem): Int = when (problem) {
@@ -117,6 +147,25 @@ class ReceiptAnalysisScheduler(context: Context, private val repository: Expense
         WorkManager.getInstance(appContext).enqueueUniqueWork(workName(pendingId), ExistingWorkPolicy.KEEP, request)
     }
 
+    /**
+     * Queues a new reading of the receipt of the saved expense [expenseId]. One reading at a time per expense: a second
+     * request while one is queued or running is ignored. Survives leaving the app and the screen going off.
+     */
+    fun enqueueReread(expenseId: Long) {
+        val request = OneTimeWorkRequestBuilder<ReceiptAnalysisWorker>()
+            .setInputData(workDataOf(ReceiptAnalysisWorker.KEY_EXPENSE_ID to expenseId))
+            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+            .addTag(TAG)
+            .build()
+        WorkManager.getInstance(appContext).enqueueUniqueWork(rereadName(expenseId), ExistingWorkPolicy.KEEP, request)
+    }
+
+    /** Whether a reading of the expense is queued or running. */
+    fun rereading(expenseId: Long): kotlinx.coroutines.flow.Flow<Boolean> =
+        WorkManager.getInstance(appContext).getWorkInfosForUniqueWorkFlow(rereadName(expenseId))
+            .map { infos -> infos.any { !it.state.isFinished } }
+            .distinctUntilChanged()
+
     fun cancel(pendingId: String) {
         WorkManager.getInstance(appContext).cancelUniqueWork(workName(pendingId))
     }
@@ -141,5 +190,7 @@ class ReceiptAnalysisScheduler(context: Context, private val repository: Expense
         const val TAG = "receipt-analysis"
 
         fun workName(pendingId: String) = "receipt-analysis-$pendingId"
+
+        fun rereadName(expenseId: Long) = "receipt-reread-$expenseId"
     }
 }

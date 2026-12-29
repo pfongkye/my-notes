@@ -62,6 +62,31 @@ class ExpenseNotifier(private val context: Context) {
     fun notifyReceiptFailed(id: String, message: String): Boolean =
         postReceipt(id, context.getString(R.string.expense_receipt_failed_title), message)
 
+    /** Tells that the new reading of the receipt of the saved expense [expenseId] is finished, with [message] as the outcome. */
+    fun notifyRereadDone(expenseId: Long, message: String): Boolean {
+        if (!hasPermission()) return false
+        val manager = context.getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(
+            NotificationChannel(RECEIPT_CHANNEL_ID, context.getString(R.string.expense_receipt_channel_name), NotificationManager.IMPORTANCE_DEFAULT),
+        )
+        val notificationId = receiptNotificationId("expense-$expenseId")
+        val open = PendingIntent.getActivity(
+            context, notificationId, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        manager.notify(
+            notificationId,
+            NotificationCompat.Builder(context, RECEIPT_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_tab_expenses)
+                .setContentTitle(context.getString(R.string.expense_reread_title))
+                .setContentText(message)
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                .build(),
+        )
+        return true
+    }
+
     /** Removes the notification of a draft that was opened, saved or discarded. */
     fun cancelReceipt(id: String) {
         context.getSystemService(NotificationManager::class.java).cancel(receiptNotificationId(id))

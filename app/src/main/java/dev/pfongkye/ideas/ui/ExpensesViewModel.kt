@@ -266,6 +266,12 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
         return pending.id
     }
 
+    /** Reads the receipt of a saved expense again in the background. The products are replaced when the reading finds some. */
+    fun rereadExpense(expenseId: Long) = scheduler.enqueueReread(expenseId)
+
+    /** Whether the receipt of the saved expense is being read again. */
+    fun rereading(expenseId: Long): kotlinx.coroutines.flow.Flow<Boolean> = scheduler.rereading(expenseId)
+
     /** Reads a failed receipt again in the background. */
     fun retryReading(id: String) {
         viewModelScope.launch { scheduler.retry(id) }
