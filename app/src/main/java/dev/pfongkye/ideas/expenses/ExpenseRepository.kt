@@ -303,7 +303,7 @@ class ExpenseRepository(
     }
 
     /** The products with their keys, unit and last unit price, for [ProductMatcher]. A product bought in several units takes the latest. */
-    private suspend fun knownProducts(): List<KnownProduct> {
+    suspend fun knownProducts(): List<KnownProduct> {
         val keys = dao.aliases().groupBy({ it.productId }, { it.aliasKey })
         val prices = dao.lastPrices().groupBy { it.productId }.mapValues { (_, rows) -> rows.maxByOrNull { it.day } }
         return dao.products().map { p ->

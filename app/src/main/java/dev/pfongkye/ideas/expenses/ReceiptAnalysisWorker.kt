@@ -34,7 +34,7 @@ class ReceiptAnalysisWorker(context: Context, params: WorkerParameters) : Corout
         val notifier = ExpenseNotifier(applicationContext)
         val runner = ReceiptAnalysisRunner(
             repository = repository,
-            analyser = ReceiptAnalyser(reader = container::imageReader, language = { container.settings.speechLanguageTag }, lineExtractor = container::receiptLineExtractor, tempDir = applicationContext.cacheDir),
+            analyser = ReceiptAnalyser(reader = container::imageReader, language = { container.settings.speechLanguageTag }, lineExtractor = container::receiptLineExtractor, tempDir = applicationContext.cacheDir, knownProducts = container.expenses::knownProducts),
             onDone = { done ->
                 val d = done.draft
                 val summary = listOfNotNull(d?.title, d?.amountMinor?.let { Money.format(it, repository.currency(), Locale.getDefault()) })
@@ -65,7 +65,7 @@ class ReceiptAnalysisWorker(context: Context, params: WorkerParameters) : Corout
         val container = (applicationContext as IdeasApp).container
         val runner = ExpenseRereadRunner(
             repository = container.expenses,
-            analyser = ReceiptAnalyser(reader = container::imageReader, language = { container.settings.speechLanguageTag }, lineExtractor = container::receiptLineExtractor, tempDir = applicationContext.cacheDir),
+            analyser = ReceiptAnalyser(reader = container::imageReader, language = { container.settings.speechLanguageTag }, lineExtractor = container::receiptLineExtractor, tempDir = applicationContext.cacheDir, knownProducts = container.expenses::knownProducts),
         )
         showForeground()
         val notifier = ExpenseNotifier(applicationContext)

@@ -65,6 +65,11 @@ class ReceiptAnalyser(
      * device then. A model that cannot run (no key, "on-device only", no model installed) leaves the offline lines.
      */
     private val lineExtractor: () -> ReceiptAiExtractor? = { null },
+    /**
+     * The products the user already has. They act as a cache: when every offline line is one of them and the lines add up
+     * to the total, the text model (the slow step) is skipped. Their names also correct OCR misreadings of line names.
+     */
+    private val knownProducts: suspend () -> List<KnownProduct> = { emptyList() },
 ) {
     /**
      * A text file and a PDF with a text layer are parsed on the device without the image reader. Only a PDF without
@@ -89,24 +94,34 @@ class ReceiptAnalyser(
         val draft = ReceiptTextParser.parse(text, today, history, digits, categories)
         val offline = ReceiptLineItems.parse(text, digits)
         val offlineCheck = draft.amountMinor?.let { ReceiptCheck.check(offline, it, text, digits) }
+        val known = try {
+            knownProducts()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emptyList()
+        }
+        if (offlineCheck != null && offlineCheck.ok && KnownLines.allKnown(offline, known)) {
+            return ReceiptOutcome.Read(draft, KnownLines.correct(offline, known), offlineCheck)
+        }
         val ai = try {
             lineExtractor()?.extract(text, digits, draft.amountMinor)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             null
-        } ?: return ReceiptOutcome.Read(draft, offline, offlineCheck)
+        } ?: return ReceiptOutcome.Read(draft, KnownLines.correct(offline, known), offlineCheck)
         val aiOk = ai.check?.ok != false
         // An offline reading that adds up beats a model reading that does not, or that is further off.
         if (!aiOk && offline.isNotEmpty() && offlineCheck != null && (offlineCheck.ok || (abs(offlineCheck.differenceMinor) <= abs(ai.check!!.differenceMinor) && offlineCheck.findings.size <= ai.check.findings.size))) {
-            return ReceiptOutcome.Read(draft, offline, offlineCheck)
+            return ReceiptOutcome.Read(draft, KnownLines.correct(offline, known), offlineCheck)
         }
         val filled = draft.copy(
             amountMinor = draft.amountMinor ?: ai.receipt.totalMinor,
             title = draft.title ?: ai.receipt.merchant,
             date = draft.date ?: ai.receipt.date,
         )
-        return ReceiptOutcome.Read(filled, ai.receipt.lines, ai.check, byAi = true)
+        return ReceiptOutcome.Read(filled, KnownLines.correct(ai.receipt.lines, known), ai.check, byAi = true)
     }
 
     private suspend fun readImage(imageReader: ImageReader, file: File, mime: String): String {
