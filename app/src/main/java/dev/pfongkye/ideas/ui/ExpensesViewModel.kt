@@ -34,6 +34,7 @@ import dev.pfongkye.ideas.expenses.ReceiptTypes
 import dev.pfongkye.ideas.expenses.SpeechInput
 import dev.pfongkye.ideas.expenses.CategoryResult
 import dev.pfongkye.ideas.expenses.ParserCategory
+import dev.pfongkye.ideas.expenses.ProductSuggestion
 import dev.pfongkye.ideas.expenses.categoryLabel
 import dev.pfongkye.ideas.expenses.effectiveBudgets
 import kotlinx.coroutines.Dispatchers
@@ -172,6 +173,12 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
     /** The product lines of a saved expense, for the edit sheet. */
     suspend fun linesOf(expenseId: Long): List<ReceiptLine> = repository.linesOf(expenseId)
 
+    /** The products that receipt [lines] may be, to ask the user in the sheet. */
+    suspend fun productSuggestions(lines: List<ReceiptLine?>): List<ProductSuggestion> = repository.suggestionsFor(lines)
+
+    /** The user confirmed that the receipt name with [key] is the product [productId]. */
+    suspend fun acceptProductSuggestion(key: String, productId: Long) = repository.acceptSuggestion(key, productId)
+
     private suspend fun notifyBudgetEvents(events: List<BudgetAlertEvent>) {
         if (events.isEmpty()) return
         val categories = dao.categories()
@@ -229,7 +236,7 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
 
     private val receiptAnalyser by lazy {
         val container = (getApplication<Application>() as IdeasApp).container
-        ReceiptAnalyser(reader = container::imageReader, language = { container.settings.speechLanguageTag }, lineExtractor = container::receiptLineExtractor, tempDir = getApplication<Application>().cacheDir)
+        ReceiptAnalyser(reader = container::imageReader, language = { container.settings.speechLanguageTag }, lineExtractor = container::receiptLineExtractor, tempDir = getApplication<Application>().cacheDir, knownProducts = repository::knownProducts)
     }
 
     /**

@@ -24,6 +24,9 @@ import java.util.Locale
 /** A budget that just reached [level]. The screens show it and the notifier posts it. */
 data class BudgetAlertEvent(val budget: BudgetEntity, val month: String, val level: BudgetLevel, val status: BudgetStatus)
 
+/** "Same as [productName]?": the receipt name with this [key] looks like the existing product [productId] but is not sure enough to link alone. */
+data class ProductSuggestion(val key: String, val productId: Long, val productName: String)
+
 /** What happened to an add, rename or remove of a category. */
 enum class CategoryResult { OK, EMPTY, DUPLICATE, LAST_ACTIVE, NOT_FOUND }
 
@@ -281,16 +284,55 @@ class ExpenseRepository(
      */
     private suspend fun List<ReceiptLineEntity>.withProducts(barcode: String?, created: MutableList<Long>): List<ReceiptLineEntity> {
         val code = barcode?.trim()?.takeIf { it.isNotEmpty() && size == 1 }
+        var known: List<KnownProduct>? = null
         return map { line ->
             val key = ProductNormaliser.key(line.name)
             if (key.isEmpty()) return@map line
             val byCode = code?.let { dao.productByBarcode(it) }
             val alias = dao.aliasTarget(key)
-            val id = byCode?.id ?: alias ?: newProduct(line.name.trim(), key).also { created += it }
+            val fuzzy = if (byCode == null && alias == null) {
+                val products = known ?: knownProducts().also { known = it }
+                ProductMatcher.best(key, line.unit.orEmpty(), line.unitPriceMinor, products)?.takeIf { it.level == MatchLevel.AUTO }
+            } else null
+            val id = byCode?.id ?: alias ?: fuzzy?.product?.id ?: newProduct(line.name.trim(), key).also { created += it }
+            if (fuzzy != null) dao.putAlias(ProductAliasEntity(key, id))
             if (code != null && byCode == null) dao.product(id)?.takeIf { it.barcode == null }?.let { dao.updateProduct(it.copy(barcode = code)) }
             if (byCode != null && alias == null) dao.putAlias(ProductAliasEntity(key, id))
             line.copy(productId = id)
         }
+    }
+
+    /** The products with their keys, unit and last unit price, for [ProductMatcher]. A product bought in several units takes the latest. */
+    suspend fun knownProducts(): List<KnownProduct> {
+        val keys = dao.aliases().groupBy({ it.productId }, { it.aliasKey })
+        val prices = dao.lastPrices().groupBy { it.productId }.mapValues { (_, rows) -> rows.maxByOrNull { it.day } }
+        return dao.products().map { p ->
+            val last = prices[p.id]
+            KnownProduct(p.id, p.displayName, (keys[p.id].orEmpty() + p.normalisedKey).distinct(), last?.unit, last?.unitPriceMinor)
+        }
+    }
+
+    /**
+     * The "Same as X?" questions for receipt [lines] (null for a line the user has not finished): for each key with no exact
+     * or alias product, the product [ProductMatcher] finds when it is not sure enough to link by itself. Lines that would be
+     * linked on save are left out, as the user has nothing to decide.
+     */
+    suspend fun suggestionsFor(lines: List<ReceiptLine?>): List<ProductSuggestion> = productLock.withLock {
+        val wanted = lines.filterNotNull().map { it to ProductNormaliser.key(it.name) }.filter { (_, key) -> key.isNotEmpty() && dao.aliasTarget(key) == null }
+        if (wanted.isEmpty()) return@withLock emptyList()
+        val products = knownProducts()
+        wanted.mapNotNull { (line, key) ->
+            ProductMatcher.best(key, line.quantity.unit.orEmpty(), line.unitPriceMinor, products)
+                ?.takeIf { it.level == MatchLevel.SUGGEST }
+                ?.let { ProductSuggestion(key, it.product.id, it.product.name) }
+        }.distinctBy { it.key }
+    }
+
+    /** The user said a receipt name is [productId]: remembers its key, so saving links the line and later receipts match exactly. */
+    suspend fun acceptSuggestion(key: String, productId: Long): Boolean = productLock.withLock {
+        if (key.isEmpty() || dao.product(productId) == null || dao.aliasTarget(key) != null) return@withLock false
+        dao.putAlias(ProductAliasEntity(key, productId))
+        true
     }
 
     private suspend fun newProduct(name: String, key: String): Long {

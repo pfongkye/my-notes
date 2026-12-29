@@ -205,6 +205,9 @@ interface ExpenseDao {
     @Query("SELECT * FROM product WHERE barcode = :barcode ORDER BY id LIMIT 1")
     suspend fun productByBarcode(barcode: String): ProductEntity?
 
+    @Query("SELECT * FROM product_alias")
+    suspend fun aliases(): List<ProductAliasEntity>
+
     @Query("SELECT product_id FROM product_alias WHERE alias_key = :key")
     suspend fun aliasTarget(key: String): Long?
 

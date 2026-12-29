@@ -22,6 +22,8 @@ import dev.pfongkye.ideas.R
 import dev.pfongkye.ideas.expenses.Money
 import dev.pfongkye.ideas.expenses.ReceiptCheck
 import dev.pfongkye.ideas.expenses.ReceiptFinding
+import dev.pfongkye.ideas.expenses.ProductNormaliser
+import dev.pfongkye.ideas.expenses.ProductSuggestion
 import dev.pfongkye.ideas.expenses.ReceiptLineForm
 import kotlin.math.abs
 
@@ -38,6 +40,9 @@ internal fun ReceiptLinesEditor(
     amountMinor: Long?,
     currency: String,
     digits: Int,
+    suggestions: Map<String, ProductSuggestion> = emptyMap(),
+    onAcceptSuggestion: (ProductSuggestion) -> Unit = {},
+    onRejectSuggestion: (ProductSuggestion) -> Unit = {},
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.expense_lines_title), style = MaterialTheme.typography.titleSmall)
@@ -51,6 +56,17 @@ internal fun ReceiptLinesEditor(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    suggestions[ProductNormaliser.key(form.name)]?.let { suggestion ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                stringResource(R.string.expense_line_same_as, suggestion.productName),
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(onClick = { onAcceptSuggestion(suggestion) }) { Text(stringResource(R.string.expense_line_same_yes)) }
+                            TextButton(onClick = { onRejectSuggestion(suggestion) }) { Text(stringResource(R.string.expense_line_same_no)) }
+                        }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         OutlinedTextField(
                             value = form.quantity,
