@@ -257,4 +257,59 @@ class PendingReceiptTest {
         assertEquals(listOf(second), repo.pending(p.id)!!.lines)
         assertEquals(listOf(second), repo.observePending().first().single().lines)
     }
+
+    @Test
+    fun aRereadThatFindsNoProductKeepsThePreviousOnes() = runBlocking {
+        val p = repo.createPending(receiptFile())
+        val first = ReceiptLine("A", ReceiptQuantity.count(1), 100, 100)
+        repo.markDone(p.id, ExpenseDraft(amountMinor = 100), listOf(first))
+        assertTrue(repo.markRunning(p.id))
+        // Running: the screen shows no draft, but the stored products are still there.
+        assertEquals(1, db.expenseDao().pendingLines(p.id).size)
+        // The text has a total and no product line.
+        assertEquals(ReceiptAnalysisRunner.Result.DONE, runner(Reader { ImageContent(text, null, "t", "m") }).run(p.id))
+        assertEquals(1230L, repo.pending(p.id)!!.draft!!.amountMinor)
+        assertEquals(listOf(first), repo.pending(p.id)!!.lines)
+    }
+
+    private suspend fun savedExpense(name: String, vararg lines: ReceiptLine): Long {
+        repo.save(ExpenseEntity(amountMinor = 300, currency = "EUR", categoryId = null, title = "Shop", dateDay = today.toEpochDay(), receiptPath = name, createdAt = 1), lines.toList())
+        return db.query("SELECT id FROM expense", null).use { c -> c.moveToFirst(); c.getLong(0) }
+    }
+
+    private val itemsText = "Monoprix\nKIWI 1,50\nPOMME 2,00\nTOTAL TTC 3,50\n22/12/2026"
+
+    @Test
+    fun expenseRereadReplacesTheProductsWhenTheReceiptHasSome() = runBlocking {
+        val old = ReceiptLine("OLD", ReceiptQuantity.count(1), 300, 300)
+        val id = savedExpense(receiptFile(), old)
+        val result = ExpenseRereadRunner(repo, ReceiptAnalyser({ Reader { ImageContent(itemsText, null, "t", "m") } }, { "fr" }), { today }).run(id)
+        val lines = repo.linesOf(id)
+        assertEquals(ExpenseRereadRunner.Result.REPLACED, result)
+        assertTrue(lines.isNotEmpty())
+        assertFalse(lines.contains(old))
+        // The fields the user saved are not touched.
+        val row = repo.expense(id)!!
+        assertEquals(300L, row.amountMinor)
+        assertEquals("Shop", row.title)
+    }
+
+    @Test
+    fun expenseRereadKeepsTheProductsWhenTheReceiptHasNone() = runBlocking {
+        val old = ReceiptLine("OLD", ReceiptQuantity.count(1), 300, 300)
+        val id = savedExpense(receiptFile(), old)
+        val result = ExpenseRereadRunner(repo, ReceiptAnalyser({ Reader { ImageContent(text, null, "t", "m") } }, { "fr" }), { today }).run(id)
+        assertEquals(ExpenseRereadRunner.Result.UNCHANGED, result)
+        assertEquals(listOf(old), repo.linesOf(id))
+    }
+
+    @Test
+    fun expenseRereadFailureAndMissingExpenseChangeNothing() = runBlocking {
+        val old = ReceiptLine("OLD", ReceiptQuantity.count(1), 300, 300)
+        val id = savedExpense(receiptFile(), old)
+        val failing = ReceiptAnalyser({ Reader { throw AiException.Network(RuntimeException()) } }, { "fr" })
+        assertEquals(ExpenseRereadRunner.Result.FAILED, ExpenseRereadRunner(repo, failing, { today }).run(id))
+        assertEquals(listOf(old), repo.linesOf(id))
+        assertEquals(ExpenseRereadRunner.Result.SKIPPED, ExpenseRereadRunner(repo, failing, { today }).run(999))
+    }
 }

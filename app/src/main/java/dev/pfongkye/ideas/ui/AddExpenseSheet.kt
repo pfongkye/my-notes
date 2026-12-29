@@ -218,6 +218,24 @@ fun AddExpenseSheet(
         if (!linesTouched && lineForms.isEmpty()) lineForms.addAll(done.lines.map { ReceiptLineForm.of(it, digits) })
     }
 
+    // A saved expense whose own receipt is read again runs in the background (WorkManager), not in this sheet.
+    val rereadInBackground = editing != null && viewModel != null && receiptPath != null && receiptPath == editing.receiptPath
+    var rereading by remember { mutableStateOf(false) }
+    LaunchedEffect(editing?.id, rereadInBackground) {
+        val id = editing?.id?.takeIf { rereadInBackground } ?: return@LaunchedEffect
+        var wasRunning = false
+        viewModel?.rereading(id)?.collect { running ->
+            rereading = running
+            // The reading ended while the sheet is open: show the products it stored, unless the user changed them.
+            if (wasRunning && !running && !linesTouched) {
+                val stored = viewModel.linesOf(id)
+                lineForms.clear()
+                lineForms.addAll(stored.map { ReceiptLineForm.of(it, digits) })
+            }
+            wasRunning = running
+        }
+    }
+
     // The background reading finished: fill the form once. Categories may load after the sheet opens, so wait for them.
     LaunchedEffect(live?.id, live?.state, state.categories.isEmpty()) {
         val done = live?.takeIf { it.state == PendingReceiptState.DONE && appliedId != it.id && state.categories.isNotEmpty() } ?: return@LaunchedEffect
@@ -425,6 +443,16 @@ fun AddExpenseSheet(
                     } else if (editing == null && pendingId == null && !analysing) {
                         OutlinedButton(onClick = { receiptPath?.let { name -> scope.launch { pendingId = viewModel.startReading(name); appliedId = null } } }) {
                             Text(stringResource(R.string.expense_receipt_analyse))
+                        }
+                    } else if (rereadInBackground) {
+                        if (rereading) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                                Text(stringResource(R.string.expense_receipt_reading), style = MaterialTheme.typography.bodySmall)
+                            }
+                            Text(stringResource(R.string.expense_reread_running), style = MaterialTheme.typography.bodySmall)
+                        } else {
+                            OutlinedButton(onClick = { editing?.id?.let(viewModel::rereadExpense) }) { Text(stringResource(R.string.expense_receipt_analyse)) }
                         }
                     } else if (analysing) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

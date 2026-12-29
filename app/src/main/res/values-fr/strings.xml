@@ -963,6 +963,11 @@
     <string name="expense_alert_body">%1$s dépensés sur %2$s (%3$d%%).</string>
     <string name="expense_channel_name">Alertes de budget</string>
     <string name="expense_receipt_channel_name">Reçus à vérifier</string>
+    <string name="expense_reread_title">Reçu relu</string>
+    <string name="expense_reread_done">Produits mis à jour depuis le reçu.</string>
+    <string name="expense_reread_nothing">Aucun produit sur le reçu. La dépense est inchangée.</string>
+    <string name="expense_reread_failed">Le reçu n\'a pas pu être relu.</string>
+    <string name="expense_reread_running">Lecture du reçu en arrière-plan. Vous pouvez fermer cette fenêtre.</string>
     <string name="expense_receipt_running_channel">Lecture des reçus</string>
     <string name="expense_receipt_running_notification">Lecture d\'un reçu</string>
     <string name="expense_receipt_ready_title">Reçu lu</string>

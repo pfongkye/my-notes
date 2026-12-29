@@ -141,6 +141,21 @@ class ExpenseRepository(
         return lines
     }
 
+    /**
+     * Replaces the product lines of the saved expense [expenseId] with those of a new reading, and leaves every other field
+     * as the user saved it. A reading that found no product changes nothing. Returns whether the lines were replaced.
+     */
+    suspend fun replaceLines(expenseId: Long, lines: List<ReceiptLine>): Boolean {
+        if (lines.isEmpty()) return false
+        return saveLock.withLock {
+            val expense = dao.expense(expenseId) ?: return@withLock false
+            saveWithProducts(expense, lines, expense)
+            true
+        }
+    }
+
+    suspend fun expense(id: Long): ExpenseEntity? = dao.expense(id)
+
     /** The product lines of an expense, in receipt order. */
     suspend fun linesOf(expenseId: Long): List<ReceiptLine> = dao.receiptLines(expenseId).map { it.toLine() }
 
@@ -192,7 +207,9 @@ class ExpenseRepository(
             quantity = draft.quantity,
             updatedAt = now,
         )
-        return if (dao.updatePendingWithLines(done, lines.toPendingEntities(id)) > 0) PendingReceipt.of(done, lines) else null
+        // A reading that finds no product keeps the ones of the previous reading.
+        val kept = if (lines.isEmpty()) dao.pendingLines(id).map { it.toLine() } else lines
+        return if (dao.updatePendingWithLines(done, kept.toPendingEntities(id)) > 0) PendingReceipt.of(done, kept) else null
     }
 
     suspend fun markFailed(id: String, problem: ReceiptProblem, now: Long = System.currentTimeMillis()): PendingReceipt? {
@@ -201,14 +218,17 @@ class ExpenseRepository(
         return if (dao.updatePendingReceipt(failed) > 0) PendingReceipt.of(failed) else null
     }
 
-    /** Puts a failed draft back to RUNNING. Returns false when it does not exist. */
+    /**
+     * Puts a failed or read draft back to RUNNING for a new reading. Returns false when it does not exist. The products of
+     * the previous reading stay stored: [markDone] replaces them when the new reading finds some and keeps them otherwise.
+     */
     suspend fun markRunning(id: String, now: Long = System.currentTimeMillis()): Boolean {
         val row = dao.pendingReceipt(id) ?: return false
         val reset = row.copy(
             state = PendingReceiptState.RUNNING, problem = null, amountMinor = null, title = null, categoryId = null,
             categoryKey = null, dateDay = null, quantity = null, updatedAt = now,
         )
-        return dao.updatePendingWithLines(reset, emptyList()) > 0
+        return dao.updatePendingWithLines(reset, dao.pendingLines(id)) > 0
     }
 
     /** The ids of the drafts that are still RUNNING. After a restart or a restore their work may be gone. */
