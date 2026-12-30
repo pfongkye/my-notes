@@ -109,6 +109,31 @@ class AppContainer(app: Application) {
 
     val receiptAnalysis = dev.pfongkye.ideas.expenses.ReceiptAnalysisScheduler(app, expenses)
 
+    // Bank sync. Lazy because the secret store and the HTTP client are declared further down. The session id is in the
+    // secret store (never in Room, never in a backup), the key pair is in the AndroidKeyStore.
+    val bankKeys = dev.pfongkye.ideas.expenses.bank.KeystoreJwtSigner()
+    val bankConnection: dev.pfongkye.ideas.expenses.bank.BankConnectionStore by lazy { dev.pfongkye.ideas.expenses.bank.SecretBankConnectionStore(secrets) }
+    val bankSettings: dev.pfongkye.ideas.expenses.bank.BankSyncSettings by lazy { dev.pfongkye.ideas.expenses.bank.PrefsBankSyncSettings(app) }
+    val bank by lazy { dev.pfongkye.ideas.expenses.bank.BankRepository(database.bankDao(), expenses) }
+    val bankSync by lazy {
+        dev.pfongkye.ideas.expenses.bank.BankSyncController(
+            store = bankConnection,
+            keys = bankKeys,
+            settings = bankSettings,
+            schedule = dev.pfongkye.ideas.expenses.bank.WorkManagerBankSyncSchedule(app),
+            dao = database.bankDao(),
+        ) { applicationId -> dev.pfongkye.ideas.expenses.bank.OkHttpEnableBankingClient(okHttpClient, applicationId, bankKeys) }
+    }
+
+    /** The background sync of the periodic work. [notifier] tells the user about new drafts or an ended consent. */
+    fun bankSyncRunner(notifier: dev.pfongkye.ideas.expenses.bank.BankSyncNotifier) = dev.pfongkye.ideas.expenses.bank.BankSyncRunner(bankConnection, bankSettings, notifier) {
+        dev.pfongkye.ideas.expenses.bank.BankSyncService(
+            dev.pfongkye.ideas.expenses.bank.OkHttpEnableBankingClient(okHttpClient, bankConnection.load().applicationId, bankKeys),
+            bankConnection,
+            database.bankDao(),
+        ).sync()
+    }
+
     /** Closes Room for a restore. The process restarts afterwards, so the container is never used again. */
     fun closeDatabase() = database.close()
 

@@ -406,4 +406,31 @@ class MigrationTest {
             db.close()
         }
     }
+    @Test
+    fun migrate11To12_addsTheEmptyBankTable_andKeepsExpenses() = runBlocking {
+        val file = context.getDatabasePath("migration-test-v11.db").apply { parentFile!!.mkdirs() }
+        createDatabase(file, 11) {
+            it.execSQL("INSERT INTO expense (id, amount_minor, currency, category_id, title, note, date_day, source, receipt_path, barcode, quantity, created_at) VALUES (1, 1250, 'EUR', NULL, 'Carrefour', '', 20000, 'TEXT', NULL, NULL, 1, 5)")
+        }
+        val db = Room.databaseBuilder(context, IdeasDatabase::class.java, file.path)
+            .addMigrations(*IdeasDatabase.MIGRATIONS).allowMainThreadQueries().build()
+        try {
+            // Room validates the migrated schema against 12.json when it opens the database.
+            val raw = db.openHelper.writableDatabase
+            raw.query("SELECT COUNT(*) FROM bank_transaction").use {
+                assertTrue(it.moveToFirst())
+                assertEquals(0, it.getInt(0))
+            }
+            assertEquals(1250L, db.expenseDao().expense(1)?.amountMinor)
+            val bank = db.bankDao()
+            bank.insert(BankTransactionEntity(accountRef = "r", extKey = "T1", fingerprint = "f", status = "BOOK", amountMinor = 1250, currency = "EUR", dateDay = 20000, label = "Carrefour", matchExpenseId = 1, createdAt = 1, updatedAt = 1))
+            assertEquals(1, bank.drafts().size)
+            assertEquals(1L, bank.drafts().single().matchExpenseId)
+            // Deleting the expense keeps the movement and clears the pointer.
+            db.expenseDao().deleteExpense(db.expenseDao().expense(1)!!)
+            assertEquals(null, bank.drafts().single().matchExpenseId)
+        } finally {
+            db.close()
+        }
+    }
 }

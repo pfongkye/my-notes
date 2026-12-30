@@ -371,9 +371,13 @@ interface ExpenseDao {
     @Query("SELECT receipt_path FROM expense WHERE receipt_path IS NOT NULL")
     suspend fun receiptPaths(): List<String>
 
+    @Query("DELETE FROM bank_transaction")
+    suspend fun clearBankTransactions()
+
     /** Removes every row of the module. Budgets cascade to their alert state. */
     @Transaction
     suspend fun clearAll() {
+        clearBankTransactions()
         clearExpenses()
         clearProducts()
         clearPurchasedItems()

@@ -23,6 +23,7 @@ fun ExpensesModule(viewModel: ExpensesViewModel) {
     var budgetsOpen by rememberSaveable { mutableStateOf(false) }
     var categoriesOpen by rememberSaveable { mutableStateOf(false) }
     var inventoryOpen by rememberSaveable { mutableStateOf(false) }
+    var bankOpen by rememberSaveable { mutableStateOf(false) }
     // Alerts come as notifications. Ask for the permission once, the in-app banner works without it.
     var askedForNotifications by rememberSaveable { mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -42,12 +43,16 @@ fun ExpensesModule(viewModel: ExpensesViewModel) {
         viewModel.save(expense, lines)
     }
     // A notification asked for a draft: show the overview that lists it.
-    if (openRequest != null && (budgetsOpen || categoriesOpen || inventoryOpen)) {
+    if (openRequest != null && (budgetsOpen || categoriesOpen || inventoryOpen || bankOpen)) {
         budgetsOpen = false
         categoriesOpen = false
         inventoryOpen = false
+        bankOpen = false
     }
-    if (inventoryOpen) {
+    if (bankOpen) {
+        BackHandler { bankOpen = false }
+        BankSyncRoute(onBack = { bankOpen = false })
+    } else if (inventoryOpen) {
         BackHandler { inventoryOpen = false }
         val inventory by viewModel.inventory.collectAsStateWithLifecycle()
         InventoryScreen(
@@ -92,6 +97,7 @@ fun ExpensesModule(viewModel: ExpensesViewModel) {
             onOpenBudgets = { budgetsOpen = true },
             onOpenCategories = { categoriesOpen = true },
             onOpenInventory = { inventoryOpen = true },
+            onOpenBank = { bankOpen = true },
             openPendingRequest = openRequest,
             onCompletePending = viewModel::completePending,
         )

@@ -111,7 +111,10 @@ class ExpenseRepository(
      * Inserts a new expense (id 0) or replaces an existing one together with its product [lines] (null keeps the lines it has), updates the items bought before for a new one, and returns
      * the budgets that crossed a threshold for the first time this month.
      */
-    suspend fun save(expense: ExpenseEntity, lines: List<ReceiptLine>? = null): List<BudgetAlertEvent> = saveLock.withLock {
+    suspend fun save(expense: ExpenseEntity, lines: List<ReceiptLine>? = null): List<BudgetAlertEvent> = saveWithId(expense, lines).second
+
+    /** Same as [save], and also returns the id of the row written, which a caller that links the expense to something else needs. */
+    suspend fun saveWithId(expense: ExpenseEntity, lines: List<ReceiptLine>? = null): Pair<Long, List<BudgetAlertEvent>> = saveLock.withLock {
         val old = if (expense.id != 0L) dao.expense(expense.id) else null
         val scopes = listOfNotNull(MonthRange.ofEpochDay(expense.dateDay) to expense.categoryId, old?.let { MonthRange.ofEpochDay(it.dateDay) to it.categoryId }).distinct()
         val before = scopes.associateWith { statuses(it.first, it.second) }
@@ -131,7 +134,7 @@ class ExpenseRepository(
                 events += BudgetAlertEvent(budget, month, notify, status)
             }
         }
-        events
+        id to events
     }
 
     /**
@@ -248,11 +251,15 @@ class ExpenseRepository(
      * Saves [expense] (which must carry the receipt file of the draft) and then removes the draft row. The expense row
      * is written first, so the file is always referenced by one of the two and never orphaned.
      */
-    suspend fun completePending(id: String, expense: ExpenseEntity, lines: List<ReceiptLine>? = null): List<BudgetAlertEvent> {
+    suspend fun completePending(id: String, expense: ExpenseEntity, lines: List<ReceiptLine>? = null): List<BudgetAlertEvent> =
+        completePendingWithId(id, expense, lines).second
+
+    /** Same as [completePending], and also returns the id of the expense, for the offer to link it to a bank draft. */
+    suspend fun completePendingWithId(id: String, expense: ExpenseEntity, lines: List<ReceiptLine>? = null): Pair<Long, List<BudgetAlertEvent>> {
         val row = dao.pendingReceipt(id)
-        val events = save(if (row != null && expense.receiptPath == null) expense.copy(receiptPath = row.receiptPath) else expense, lines)
+        val saved = saveWithId(if (row != null && expense.receiptPath == null) expense.copy(receiptPath = row.receiptPath) else expense, lines)
         dao.deletePendingReceipt(id)
-        return events
+        return saved
     }
 
     /** Puts back a deleted expense with its id and its product [lines] (undo). Does not alert. */
@@ -421,7 +428,12 @@ class ExpenseRepository(
         return dao.purchasedItems().map { HistoryItem(it.name, it.categoryId?.takeIf { id -> id in active }) }
     }
 
-    /** Deletes every expense, budget, item and category, then adds the default categories again (without Water). */
+    /**
+     * Deletes every expense, budget, item, category and bank draft, then adds the default categories again (without
+     * Water). The bank rows go too: they point at expenses, and without them the remembered confirmed and dismissed
+     * movements would hide purchases the user now has no record of. The bank connection itself (session, key) is not in
+     * Room, so it is ended by the caller, see `BankSyncController.disconnect`.
+     */
     suspend fun deleteAll() {
         dao.clearAll()
         receipts?.clear()

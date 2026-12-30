@@ -472,7 +472,7 @@ class RestoreTest {
     }
 
     @Test
-    fun version9Backup_restoresAndOpensAsVersion11() = runBlocking {
+    fun version9Backup_restoresAndOpensAsCurrentVersion() = runBlocking {
         val oldLib = Library(context, tmp.newFolder("old9"))
         oldLib.fill(schemaVersion = 9)
         val dir = tmp.newFolder("old9Dest")
@@ -489,13 +489,13 @@ class RestoreTest {
         } finally {
             db.close()
         }
-        assertEquals(11, DatabaseSnapshot.userVersion(fresh.dbFile))
+        assertEquals(IdeasDatabase.VERSION, DatabaseSnapshot.userVersion(fresh.dbFile))
     }
 
     @Test
-    fun version12Backup_isRefusedByVersion11() {
-        assertEquals(SchemaDecision.NEWER_REFUSED, SchemaCompatibility.decide(12, 11))
-        assertEquals(SchemaDecision.NEWER_REFUSED, SchemaCompatibility.decide(12, IdeasDatabase.VERSION))
+    fun newerBackup_isRefusedByTheCurrentVersion() {
+        assertEquals(SchemaDecision.NEWER_REFUSED, SchemaCompatibility.decide(IdeasDatabase.VERSION + 1, IdeasDatabase.VERSION))
+        assertEquals(SchemaDecision.NEWER_REFUSED, SchemaCompatibility.decide(13, 12))
     }
 
     @Test

@@ -7,7 +7,7 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 
 /** How an expense got into the app. Stored as text. */
-enum class ExpenseSource { TEXT, VOICE, RECEIPT, BARCODE }
+enum class ExpenseSource { TEXT, VOICE, RECEIPT, BARCODE, BANK }
 
 /**
  * A spending category. A [builtin] one is a default seeded in Kotlin on first use: its label is the translation of

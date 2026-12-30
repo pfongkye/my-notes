@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,6 +16,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.LaunchedEffect
@@ -97,6 +99,7 @@ fun ExpensesHome(
     onOpenBudgets: () -> Unit = {},
     onOpenCategories: () -> Unit = {},
     onOpenInventory: () -> Unit = {},
+    onOpenBank: () -> Unit = {},
     /** The id of a pending receipt a notification asked to open. */
     openPendingRequest: String? = null,
     onCompletePending: (String, ExpenseEntity, List<dev.pfongkye.ideas.expenses.ReceiptLine>) -> Unit = { _, _, _ -> },
@@ -116,7 +119,11 @@ fun ExpensesHome(
         sheetOpen = true
         viewModel?.pendingOpened(id)
     }
-    val editing = state.expenses.firstOrNull { it.id == editingId }
+    // The bank draft the open sheet edits: the sheet then saves it as the expense of that draft.
+    var bankEditId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val bankEditing = bankEditId?.let { id -> state.bankDrafts.firstOrNull { it.draft.id == id }?.let { viewModel?.bankPrefill(it.draft) } }
+    val editing = state.expenses.firstOrNull { it.id == editingId } ?: bankEditing
+    val bankDismissedMessage = stringResource(R.string.bank_draft_dismissed)
     val deletedMessage = stringResource(R.string.expense_deleted)
     val undoLabel = stringResource(R.string.action_undo)
     val locale = appLocale()
@@ -145,6 +152,33 @@ fun ExpensesHome(
         ) {
             item { MonthHeader(state, onPreviousMonth, onNextMonth) }
             item { SummaryCard(state) }
+            item(key = "bank-link") {
+                TextButton(onClick = onOpenBank) {
+                    Text(stringResource(R.string.bank_title) + if (state.bankDrafts.isNotEmpty()) " (${state.bankDrafts.size})" else "")
+                }
+            }
+            if (state.bankDrafts.isNotEmpty()) {
+                item(key = "bank-title") {
+                    Text(stringResource(R.string.bank_drafts_title), style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.bank_drafts_hint), style = MaterialTheme.typography.bodySmall)
+                }
+                items(state.bankDrafts, key = { "bank-${it.draft.id}" }) { view ->
+                    BankDraftCard(
+                        view = view,
+                        onConfirm = { viewModel?.confirmBankDraft(view.draft.id, viewModel.bankPrefill(view.draft)) },
+                        onEdit = { editingId = null; openPendingId = null; bankEditId = view.draft.id; sheetOpen = true },
+                        onLink = { view.match?.let { viewModel?.linkBankDraft(view.draft.id, it.id) } },
+                        onDismiss = {
+                            viewModel?.dismissBankDraft(view.draft.id)
+                            scope.launch {
+                                snackbar.currentSnackbarData?.dismiss()
+                                val result = snackbar.showSnackbar(bankDismissedMessage, undoLabel, duration = SnackbarDuration.Long)
+                                if (result == SnackbarResult.ActionPerformed) viewModel?.reopenBankDraft(view.draft.id)
+                            }
+                        },
+                    )
+                }
+            }
             item { ExpensesOverview(state) }
             items(state.alerts, key = { "alert-${it.budget.id}-${it.level}" }) { event ->
                 AlertBanner(event, state, categories, onDismiss = { onDismissAlert(event) })
@@ -220,9 +254,31 @@ fun ExpensesHome(
             editing = editing,
             viewModel = viewModel,
             fromPendingId = openPendingId,
-            onSave = { expense, lines -> onSave(expense, lines); sheetOpen = false; editingId = null },
+            onSave = { expense, lines ->
+                val draftId = bankEditId
+                if (draftId != null) viewModel?.confirmBankDraft(draftId, expense) else onSave(expense, lines)
+                sheetOpen = false; editingId = null; bankEditId = null
+            },
             onSavePending = { id, expense, lines -> onCompletePending(id, expense, lines); sheetOpen = false; openPendingId = null },
-            onDismiss = { sheetOpen = false; editingId = null; openPendingId = null },
+            onDismiss = { sheetOpen = false; editingId = null; openPendingId = null; bankEditId = null },
+        )
+    }
+    state.bankLinkOffer?.let { offer ->
+        val locale = appLocale()
+        AlertDialog(
+            onDismissRequest = { viewModel?.dismissLinkOffer() },
+            title = { Text(stringResource(R.string.bank_link_offer_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(stringResource(R.string.bank_link_offer_message, offer.expenseTitle))
+                    offer.drafts.forEach { draft ->
+                        TextButton(onClick = { viewModel?.linkBankDraft(draft.id, offer.expenseId) }) {
+                            Text("${draft.label} · ${Money.format(draft.amountMinor, draft.currency, locale)} · ${LocalDate.ofEpochDay(draft.dateDay).format(DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(locale))}")
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { viewModel?.dismissLinkOffer() }) { Text(stringResource(R.string.bank_link_offer_later)) } },
         )
     }
     discardPendingId?.let { id ->
@@ -235,6 +291,39 @@ fun ExpensesHome(
             },
             dismissButton = { TextButton(onClick = { discardPendingId = null }) { Text(stringResource(R.string.action_cancel)) } },
         )
+    }
+}
+
+/** A bank movement waiting for the user: what the bank says and the four things they can do with it. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun BankDraftCard(view: BankDraftView, onConfirm: () -> Unit, onEdit: () -> Unit, onLink: () -> Unit, onDismiss: () -> Unit) {
+    val draft = view.draft
+    val locale = appLocale()
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(draft.label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                Text(Money.format(draft.amountMinor, draft.currency, locale), style = MaterialTheme.typography.bodyLarge)
+            }
+            Text(
+                LocalDate.ofEpochDay(draft.dateDay).format(DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(locale)) +
+                    if (draft.booked) "" else " · " + stringResource(R.string.bank_draft_not_booked),
+                style = MaterialTheme.typography.bodySmall,
+            )
+            view.match?.let { match ->
+                Text(
+                    stringResource(R.string.bank_draft_match, match.title, LocalDate.ofEpochDay(match.dateDay).format(DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(locale))),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (view.match != null) OutlinedButton(onClick = onLink) { Text(stringResource(R.string.bank_draft_link)) }
+                Button(onClick = onConfirm) { Text(stringResource(R.string.bank_draft_confirm)) }
+                TextButton(onClick = onEdit) { Text(stringResource(R.string.action_edit)) }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.bank_draft_dismiss)) }
+            }
+        }
     }
 }
 
