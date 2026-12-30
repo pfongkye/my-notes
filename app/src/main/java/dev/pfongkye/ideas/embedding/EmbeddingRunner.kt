@@ -16,6 +16,56 @@ sealed interface RunOutcome {
 }
 
 /**
+ * One step of the embedding job: the cards, then the expenses. The job runs one pass, which can be several in a row
+ * ([SequentialEmbeddingPass]), so there is one work request, one model load and one release.
+ */
+interface EmbeddingPass {
+    /**
+     * @param isPaused read between batches.
+     * @param onProgress called with the items done and the items to do in this run, at the start and after each batch.
+     */
+    suspend fun run(
+        modelId: String,
+        client: EmbeddingClient,
+        isPaused: () -> Boolean = { false },
+        onProgress: suspend (done: Int, total: Int) -> Unit = { _, _ -> },
+    ): RunOutcome
+}
+
+/**
+ * Runs [passes] in order and reports one progress that adds up: the second pass starts where the first one ended, so a
+ * bar never goes back. Stops at the first pass that is paused. Failures are not caught, as in each pass.
+ */
+class SequentialEmbeddingPass(private val passes: List<EmbeddingPass>) : EmbeddingPass {
+    override suspend fun run(
+        modelId: String,
+        client: EmbeddingClient,
+        isPaused: () -> Boolean,
+        onProgress: suspend (done: Int, total: Int) -> Unit,
+    ): RunOutcome {
+        var embedded = 0
+        var doneBefore = 0
+        var totalBefore = 0
+        for (pass in passes) {
+            var lastDone = 0
+            var lastTotal = 0
+            val outcome = pass.run(modelId, client, isPaused) { done, total ->
+                lastDone = done
+                lastTotal = total
+                onProgress(doneBefore + done, totalBefore + total)
+            }
+            when (outcome) {
+                is RunOutcome.Paused -> return RunOutcome.Paused(embedded + outcome.embedded)
+                is RunOutcome.Done -> embedded += outcome.embedded
+            }
+            doneBefore += lastDone
+            totalBefore += lastTotal
+        }
+        return RunOutcome.Done(embedded)
+    }
+}
+
+/**
  * Brings the vectors of the library up to date for one model: cards without a vector of [modelId], cards whose text
  * changed (edit, merge, "Relire", new reading) and cards embedded by another model. Cards that were deleted have no
  * row (the foreign key removes it). Vectors are saved per batch, so a stop (cancel, pause, a failure, the system
@@ -26,7 +76,7 @@ class EmbeddingRunner(
     private val database: IdeasDatabase,
     private val now: () -> Long = System::currentTimeMillis,
     private val batchSize: Int = EmbeddingLimits.BATCH_SIZE,
-) {
+) : EmbeddingPass {
     private val dao = database.embeddingDao()
 
     /** Ids of the cards whose stored hash is missing or differs, in creation order. */
@@ -47,15 +97,11 @@ class EmbeddingRunner(
         return result
     }
 
-    /**
-     * @param isPaused read between batches.
-     * @param onProgress called with the cards done and the cards to do in this run, at the start and after each batch.
-     */
-    suspend fun run(
+    override suspend fun run(
         modelId: String,
         client: EmbeddingClient,
-        isPaused: () -> Boolean = { false },
-        onProgress: suspend (done: Int, total: Int) -> Unit = { _, _ -> },
+        isPaused: () -> Boolean,
+        onProgress: suspend (done: Int, total: Int) -> Unit,
     ): RunOutcome {
         var done = 0
         var total = 0

@@ -35,6 +35,7 @@ import dev.pfongkye.ideas.expenses.ProductNormaliser
         ProductAliasEntity::class,
         BankTransactionEntity::class,
         MerchantCategoryEntity::class,
+        ExpenseEmbeddingEntity::class,
     ],
     version = IdeasDatabase.VERSION,
     exportSchema = true,
@@ -56,9 +57,13 @@ abstract class IdeasDatabase : RoomDatabase() {
 
     abstract fun bankDao(): BankDao
 
+    abstract fun expenseEmbeddingDao(): ExpenseEmbeddingDao
+
+    abstract fun expenseSearchDao(): dev.pfongkye.ideas.expenses.search.ExpenseSearchDao
+
     companion object {
         /** Schema version. A backup made by a newer version is refused, an older one is migrated. */
-        const val VERSION = 13
+        const val VERSION = 14
 
         /**
          * Adds the search index and fills it for the cards already stored. Written by hand: an
@@ -252,8 +257,21 @@ abstract class IdeasDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Adds the expense embeddings table (the same statements as `schemas/.../14.json`). It only creates a table and
+         * its index: the vectors are derived data and the embedding job fills them when search by meaning is on.
+         */
+        val MIGRATION_13_14: Migration = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `expense_embedding` (`kind` TEXT NOT NULL, `ref_id` INTEGER NOT NULL, `model_id` TEXT NOT NULL, `dim` INTEGER NOT NULL, `vector` BLOB NOT NULL, `text_hash` TEXT NOT NULL, `updated_at` INTEGER NOT NULL, PRIMARY KEY(`kind`, `ref_id`))",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_expense_embedding_model_id` ON `expense_embedding` (`model_id`)")
+            }
+        }
+
         /** Every migration that is not automatic. Register all of them wherever Room builds the database. */
-        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
+        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14)
     }
 }
 

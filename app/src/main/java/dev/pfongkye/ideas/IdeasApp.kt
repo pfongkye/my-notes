@@ -361,6 +361,23 @@ class AppContainer(app: Application) {
     /** True when the query is embedded by a provider (a longer pause before it is sent). */
     fun embeddingIsCloud(): Boolean = settings.mode(dev.pfongkye.ideas.ai.Capability.EMBEDDINGS) == dev.pfongkye.ideas.ai.ProcessingMode.CLOUD
 
+    /**
+     * True when expense text may be embedded: on device always, with a cloud provider only after the user allowed
+     * expense data for that provider and model (a changed provider or model asks again).
+     */
+    fun expenseSearchAllowed(): Boolean =
+        !embeddingIsCloud() || settings.expenseSearchConsent == dev.pfongkye.ideas.ai.EmbeddingConsent.signature(settings)
+
+    /** Hybrid search over expenses, receipt products and bank drafts. Embeds the query only when [expenseSearchAllowed]. */
+    val expenseSearch = dev.pfongkye.ideas.expenses.search.ExpenseSearch(
+        database = database,
+        readiness = ::embeddingReadiness,
+        modelId = ::embeddingModelId,
+        client = ::embeddingClient,
+        cloudAllowed = ::expenseSearchAllowed,
+        isCloud = ::embeddingIsCloud,
+    )
+
     /** Search by meaning on top of [search]. Does nothing unless [embeddingReadiness] is READY. */
     val semanticSearch = dev.pfongkye.ideas.data.SemanticSearch(
         search = search,
@@ -409,7 +426,12 @@ class AppContainer(app: Application) {
 
     /** The background embedding of the library. Starts nothing before [embeddingReadiness] is READY. */
     val embeddingJob = dev.pfongkye.ideas.embedding.EmbeddingJob(
-        runner = dev.pfongkye.ideas.embedding.EmbeddingRunner(database),
+        runner = dev.pfongkye.ideas.embedding.SequentialEmbeddingPass(
+            listOf(
+                dev.pfongkye.ideas.embedding.EmbeddingRunner(database),
+                dev.pfongkye.ideas.expenses.search.GatedEmbeddingPass(::expenseSearchAllowed, dev.pfongkye.ideas.expenses.search.ExpenseEmbeddingRunner(database)),
+            ),
+        ),
         readiness = ::embeddingReadiness,
         modelId = ::embeddingModelId,
         client = ::embeddingClient,
@@ -430,7 +452,11 @@ class AppContainer(app: Application) {
     suspend fun requestEmbeddings(onlyIfMissing: Boolean) {
         if (settings.embeddingPaused || embeddingReadiness() != dev.pfongkye.ideas.ai.EmbeddingReadiness.READY) return
         val model = embeddingModelId() ?: return
-        if (onlyIfMissing && database.embeddingDao().countMissing(model) == 0) return
+        if (onlyIfMissing && database.embeddingDao().countMissing(model) == 0 &&
+            (!expenseSearchAllowed() || dev.pfongkye.ideas.expenses.search.ExpenseEmbeddingRunner(database).countMissing(model) == 0)
+        ) {
+            return
+        }
         embeddingScheduler.enqueue(needsNetwork = settings.mode(dev.pfongkye.ideas.ai.Capability.EMBEDDINGS) != dev.pfongkye.ideas.ai.ProcessingMode.ON_DEVICE)
     }
 

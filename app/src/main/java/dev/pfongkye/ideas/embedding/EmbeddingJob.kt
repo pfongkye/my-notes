@@ -24,10 +24,10 @@ sealed interface JobResult {
 /**
  * One run of the embedding job, without WorkManager so it can be tested: checks that the user confirmed the step (the
  * backfill never starts before [EmbeddingReadiness.READY]), that the user did not pause, and that an on-device model
- * fits in memory, then runs [EmbeddingRunner] and sorts failures into retry or fail.
+ * fits in memory, then runs the [EmbeddingPass] and sorts failures into retry or fail.
  */
 class EmbeddingJob(
-    private val runner: EmbeddingRunner,
+    private val runner: EmbeddingPass,
     private val readiness: () -> EmbeddingReadiness,
     /** Identifies the model now set for the step, or null when none can be named (no model installed). */
     private val modelId: () -> String?,

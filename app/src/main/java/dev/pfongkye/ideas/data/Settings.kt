@@ -110,6 +110,14 @@ class Settings(context: Context) : AiConfig, ModelPrefs, LoadMarker {
         get() = prefs.getString(KEY_EMBEDDING_CONSENT, null)
         set(value) = prefs.edit { if (value == null) remove(KEY_EMBEDDING_CONSENT) else putString(KEY_EMBEDDING_CONSENT, value) }
 
+    /**
+     * The embedding signature (`EmbeddingConsent.signature`) for which the user allowed expense data, bank draft labels
+     * and receipt product names to be sent to the cloud embedding provider, or null. Not backed up, like the others.
+     */
+    var expenseSearchConsent: String?
+        get() = prefs.getString(KEY_EXPENSE_SEARCH_CONSENT, null)
+        set(value) = prefs.edit { if (value == null) remove(KEY_EXPENSE_SEARCH_CONSENT) else putString(KEY_EXPENSE_SEARCH_CONSENT, value) }
+
     /** The cloud provider and model for which the user saw what Ask my ideas sends (see `AnsweringConsent`), or null. Not backed up. */
     var answeringConsent: String?
         get() = prefs.getString(KEY_ANSWERING_CONSENT, null)
@@ -194,6 +202,7 @@ class Settings(context: Context) : AiConfig, ModelPrefs, LoadMarker {
         const val KEY_ALLOW_MOBILE_DATA = "models_allow_mobile_data"
         const val KEY_ANSWERING_CONSENT = "answering_consent"
         const val KEY_EMBEDDING_CONSENT = "embeddings_consent"
+        const val KEY_EXPENSE_SEARCH_CONSENT = "expense_search_consent"
         const val KEY_EMBEDDING_PAUSED = "embeddings_paused"
         const val KEY_MODULES = "enabled_modules"
         const val KEY_EXPENSE_CURRENCY = "expense_currency"
