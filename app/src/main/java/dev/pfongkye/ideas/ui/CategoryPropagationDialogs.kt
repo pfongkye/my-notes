@@ -61,9 +61,10 @@ fun CategoryOfferDialog(categoryName: String, rows: List<SimilarRow>, onApply: (
  * category in [choices] gives it to all of them, [onKeep] leaves everything as it is.
  */
 @Composable
-fun CategoryConflictDialog(merchant: String, choices: List<CategoryChoice>, uncategorisedCount: Int, onPick: (Long) -> Unit, onKeep: () -> Unit) {
+fun CategoryConflictDialog(merchant: String, choices: List<CategoryChoice>, uncategorisedCount: Int, onPick: (Long) -> Unit, onKeep: () -> Unit, onDismiss: () -> Unit = {}) {
     AlertDialog(
-        onDismissRequest = onKeep,
+        // Back or a tap outside decides nothing, so it is not remembered as "keep".
+        onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.category_conflict_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -119,6 +120,7 @@ fun CategoryPropagationHost(
                 // The saved expense joins the similar ones, so all of them end with the same category.
                 onPick = { id -> onApply(propagation.similar.map { it.id } + propagation.expenseId, id) },
                 onKeep = onKeep,
+                onDismiss = onDismiss,
             )
         }
         SimilarExpenses.Analysis.NoSimilar -> Unit

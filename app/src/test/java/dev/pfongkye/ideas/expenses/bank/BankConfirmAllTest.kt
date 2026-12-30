@@ -92,6 +92,19 @@ class BankConfirmAllTest {
     }
 
     @Test
+    fun failureInTheMiddleRollsTheWholeBatchBack() = runBlocking {
+        val ids = drafts(100, 200, 300)
+        db.openHelper.writableDatabase.execSQL("CREATE TRIGGER fail_on_300 BEFORE INSERT ON expense WHEN NEW.amount_minor = 300 BEGIN SELECT RAISE(ABORT, 'boom'); END")
+
+        val failure = runCatching { bank.confirmAll(ids) }.exceptionOrNull()
+
+        assertTrue(failure != null)
+        assertEquals(0, expenseCount())
+        assertTrue(db.bankDao().drafts().map { it.state }.all { it == BankTxState.PENDING })
+        assertEquals(3, db.bankDao().drafts().size)
+    }
+
+    @Test
     fun emptyListDoesNothing() = runBlocking {
         val result = bank.confirmAll(emptyList())
         assertEquals(ConfirmAllResult(emptyList(), 0, emptyList()), result)

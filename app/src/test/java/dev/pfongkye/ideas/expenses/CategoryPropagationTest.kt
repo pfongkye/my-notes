@@ -109,6 +109,30 @@ class CategoryPropagationTest {
     }
 
     @Test
+    fun keepAsIsDoesNotEraseAnExistingRememberedCategory() = runBlocking {
+        val key = SimilarExpenses.merchantKey("Carrefour")
+        repo.applyCategory(emptyList(), food, key)
+        repo.rememberKeepAsIs(key, transport)
+
+        val row = db.expenseDao().merchantCategory(key)!!
+        assertEquals(food, row.categoryId)
+        assertEquals(false, row.kept)
+        assertEquals(food, categoryOf(add("Carrefour", null)))
+    }
+
+    @Test
+    fun draftSuggestionFollowsALaterApply() = runBlocking {
+        val key = SimilarExpenses.merchantKey("Navigo")
+        BankImporter(db.bankDao()) { 1 }.import("acc", listOf(BankTx("K1", 8600, "EUR", 20000, "CB NAVIGO 12/03", true, "NAVIGO")))
+        val draft = BankDraft.of(db.bankDao().drafts().single())
+        assertNull(bank.suggestedCategory(draft))
+
+        repo.applyCategory(emptyList(), transport, key)
+
+        assertEquals(transport, bank.suggestedCategory(draft))
+    }
+
+    @Test
     fun rememberedCategoryGoesToNewExpensesWithoutOne() = runBlocking {
         repo.applyCategory(emptyList(), transport, SimilarExpenses.merchantKey("Navigo"))
         val id = add("CB NAVIGO 12/03", null)

@@ -98,10 +98,10 @@ data class ExpensesState(
 }
 
 /** A bank draft with the saved expense it probably duplicates, or null. */
-data class BankDraftView(val draft: BankDraft, val match: ExpenseEntity?, /** The category remembered for this merchant, shown in the form. Not saved until the user confirms. */ val suggestedCategoryId: Long? = null)
+data class BankDraftView(val draft: BankDraft, val match: ExpenseEntity?)
 
 /** What "Confirm all" did: the (draft, expense) pairs it created, to undo them, and how many drafts stay for review. */
-data class ConfirmAllOutcome(val confirmed: List<Pair<Long, Long>>, val leftForReview: Int)
+data class ConfirmAllOutcome(val confirmed: List<Pair<Long, Long>>, val leftForReview: Int, val failed: Boolean = false)
 
 /** A just saved expense ([expenseTitle]) and the bank drafts that may be its payment, closest date first. */
 data class BankLinkOffer(val expenseId: Long, val expenseTitle: String, val drafts: List<BankDraft>)
@@ -129,7 +129,7 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
     private val propagation = MutableStateFlow<CategoryPropagation?>(null)
     private val syncMessage = MutableStateFlow<BankMessage?>(null)
     private val bankEntry = combine(container.bankSync.state, syncMessage) { s, message -> BankEntryState(s.connected, s.lastSyncAt, s.busy, message) }
-    private val bankDrafts = bank.observeDrafts().map { list -> list.map { BankDraftView(it, it.matchExpenseId?.let { id -> repository.expense(id) }, bank.suggestedCategory(it)) } }
+    private val bankDrafts = bank.observeDrafts().map { list -> list.map { BankDraftView(it, it.matchExpenseId?.let { id -> repository.expense(id) }) } }
 
     init {
         // The card on the overview shows the stored link state, so read it once when the screen starts.
@@ -266,8 +266,10 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
     /** Saves the draft as a new expense with [expense], the form the user checked or edited. */
     fun confirmBankDraft(draftId: Long, expense: ExpenseEntity) {
         viewModelScope.launch {
+            // The form was prefilled with this suggestion, so keeping it is not a choice of the user.
+            val suggested = bank.draft(draftId)?.let { bank.suggestedCategory(it) }
             bank.confirm(draftId, expense)?.let { notifyBudgetEvents(it) } ?: return@launch
-            bank.expenseIdOf(draftId)?.let { offerCategory(it, expense, null) }
+            bank.expenseIdOf(draftId)?.let { offerCategory(it, expense, suggested) }
         }
     }
 
@@ -279,7 +281,14 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
         val drafts = state.value.bankDrafts
         val ids = drafts.filter { it.match == null }.map { it.draft.id }
         if (ids.isEmpty()) return null
-        val result = bank.confirmAll(ids)
+        // A failed batch is rolled back whole; the screen shows a message instead of crashing.
+        val result = try {
+            bank.confirmAll(ids)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return ConfirmAllOutcome(emptyList(), drafts.size, failed = true)
+        }
         notifyBudgetEvents(result.events)
         return ConfirmAllOutcome(result.confirmed, drafts.size - ids.size + result.skipped)
     }
@@ -291,6 +300,9 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
 
     /** The form values a draft starts from: bank amount, date and cleaned label. */
     fun bankPrefill(draft: BankDraft, suggestedCategoryId: Long? = null): ExpenseEntity = bank.prefill(draft, suggestedCategoryId)
+
+    /** The category remembered for the merchant of [draft], read when its form opens so it reflects the latest answers. */
+    suspend fun suggestedCategory(draft: BankDraft): Long? = bank.suggestedCategory(draft)
 
     /**
      * "Sync now" of the bank card. The controller keeps its result as a message of the Bank sync screen, so it is taken

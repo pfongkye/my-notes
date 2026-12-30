@@ -122,9 +122,11 @@ fun ExpensesHome(
     }
     // The bank draft the open sheet edits: the sheet then saves it as the expense of that draft.
     var bankEditId by rememberSaveable { mutableStateOf<Long?>(null) }
-    val bankEditing = bankEditId?.let { id -> state.bankDrafts.firstOrNull { it.draft.id == id }?.let { viewModel?.bankPrefill(it.draft, it.suggestedCategoryId) } }
+    var bankSuggestion by rememberSaveable { mutableStateOf<Long?>(null) }
+    val bankEditing = bankEditId?.let { id -> state.bankDrafts.firstOrNull { it.draft.id == id }?.let { viewModel?.bankPrefill(it.draft, bankSuggestion) } }
     val editing = state.expenses.firstOrNull { it.id == editingId } ?: bankEditing
     var confirmAllAsk by rememberSaveable { mutableStateOf(false) }
+    val confirmAllFailed = stringResource(R.string.bank_confirm_all_failed)
     val bankDismissedMessage = stringResource(R.string.bank_draft_dismissed)
     val syncMessage = state.bankEntry.message
     val syncMessageText = syncMessage?.let { bankMessageText(it) }
@@ -185,7 +187,12 @@ fun ExpensesHome(
                     BankDraftCard(
                         view = view,
                         onConfirm = { viewModel?.confirmBankDraft(view.draft.id, viewModel.bankPrefill(view.draft)) },
-                        onEdit = { editingId = null; openPendingId = null; bankEditId = view.draft.id; sheetOpen = true },
+                        onEdit = {
+                            scope.launch {
+                                bankSuggestion = viewModel?.suggestedCategory(view.draft)
+                                editingId = null; openPendingId = null; bankEditId = view.draft.id; sheetOpen = true
+                            }
+                        },
                         onLink = { view.match?.let { viewModel?.linkBankDraft(view.draft.id, it.id) } },
                         onDismiss = {
                             viewModel?.dismissBankDraft(view.draft.id)
@@ -300,6 +307,10 @@ fun ExpensesHome(
                     scope.launch {
                         val outcome = viewModel?.confirmAllBankDrafts() ?: return@launch
                         snackbar.currentSnackbarData?.dismiss()
+                        if (outcome.failed) {
+                            snackbar.showSnackbar(confirmAllFailed)
+                            return@launch
+                        }
                         val result = snackbar.showSnackbar(
                             resources.getQuantityString(R.plurals.bank_confirm_all_done, outcome.confirmed.size, outcome.confirmed.size, outcome.leftForReview), undoLabel, duration = SnackbarDuration.Long,
                         )

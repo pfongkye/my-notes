@@ -203,10 +203,14 @@ class ExpenseRepository(
 
     /**
      * The user looked at the similar expenses of [merchantKey] and chose to leave them. The prompt for the same
-     * [categoryId] does not come back; nothing is remembered as the merchant's category.
+     * [categoryId] does not come back; nothing is remembered as the merchant's category. A category the user already
+     * chose for the merchant stays: the single row of the merchant is not replaced by the marker (the prompt may then
+     * come back for this conflict, which costs a tap, where losing the memory would silently stop auto-assignment).
      */
     suspend fun rememberKeepAsIs(merchantKey: String, categoryId: Long, now: Long = System.currentTimeMillis()) {
-        if (merchantKey.isNotEmpty()) dao.putMerchantCategory(MerchantCategoryEntity(merchantKey, categoryId, kept = true, updated = now))
+        if (merchantKey.isEmpty()) return
+        if (dao.merchantCategory(merchantKey)?.kept == false) return
+        dao.putMerchantCategory(MerchantCategoryEntity(merchantKey, categoryId, kept = true, updated = now))
     }
 
     /**

@@ -17,7 +17,15 @@ object SimilarExpenses {
     private const val MIN_OVERLAP = 0.66
 
     /** The key a merchant is remembered under. Empty when the title has nothing to compare. */
-    fun merchantKey(title: String): String = BankLabel.key(title)
+    fun merchantKey(title: String): String = keys.getOrPut(title) { BankLabel.key(title) }
+
+    /** Keys computed so far by title, so scanning the whole expense table does not normalise every title again each time. */
+    private val keys: MutableMap<String, String> = java.util.Collections.synchronizedMap(
+        object : LinkedHashMap<String, String>(256, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>) = size > MAX_CACHED_KEYS
+        },
+    )
+    private const val MAX_CACHED_KEYS = 20_000
 
     /** True when the two keys can be the same merchant. An empty key matches nothing. */
     fun similarKeys(a: String, b: String): Boolean {
