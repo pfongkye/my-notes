@@ -63,6 +63,7 @@ fun ExpenseSearchScreen(
     onAllowCloud: () -> Unit = {},
     onKeepKeyword: () -> Unit = {},
     onReindex: () -> Unit = {},
+    onRevokeCloud: () -> Unit = {},
     onBack: () -> Unit = {},
 ) {
     val focus = remember { FocusRequester() }
@@ -106,7 +107,7 @@ fun ExpenseSearchScreen(
                 }
             }
             if (state.hasQuery) {
-                item(key = "note") { ModeNote(state, onAllowCloud, onKeepKeyword, onReindex) }
+                item(key = "note") { ModeNote(state, onAllowCloud, onKeepKeyword, onReindex, onRevokeCloud) }
             }
             if (!state.hasQuery) {
                 item(key = "empty") { Text(stringResource(R.string.expense_search_empty), style = MaterialTheme.typography.bodyMedium) }
@@ -141,7 +142,7 @@ private fun DateChip(preset: ExpenseDatePreset, label: Int, state: ExpenseSearch
 
 /** One note under the chips for the mode the search is in: why meaning is not used, or how it is. */
 @Composable
-private fun ModeNote(state: ExpenseSearchUiState, onAllowCloud: () -> Unit, onKeepKeyword: () -> Unit, onReindex: () -> Unit) {
+private fun ModeNote(state: ExpenseSearchUiState, onAllowCloud: () -> Unit, onKeepKeyword: () -> Unit, onReindex: () -> Unit, onRevokeCloud: () -> Unit) {
     val style = MaterialTheme.typography.bodySmall
     when (state.mode) {
         SearchMode.KEYWORD_ONLY_OFF -> Text(stringResource(R.string.expense_search_mode_off), style = style)
@@ -153,7 +154,10 @@ private fun ModeNote(state: ExpenseSearchUiState, onAllowCloud: () -> Unit, onKe
                 Text(stringResource(R.string.expense_search_consent_declined), style = style)
             }
         }
-        SearchMode.KEYWORD_ONLY_BUILDING -> Text(stringResource(R.string.expense_search_mode_building, state.indexed, state.total), style = style)
+        SearchMode.KEYWORD_ONLY_BUILDING -> Column {
+            Text(stringResource(R.string.expense_search_mode_building, state.indexed, state.total), style = style)
+            if (state.cloud != null) TextButton(onClick = onRevokeCloud) { Text(stringResource(R.string.expense_search_consent_withdraw)) }
+        }
         SearchMode.KEYWORD_ONLY_ERROR -> Text(stringResource(R.string.expense_search_mode_error), style = style)
         SearchMode.KEYWORD_ONLY_SHORT -> Text(stringResource(R.string.expense_search_mode_short), style = style)
         SearchMode.HYBRID -> Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -170,6 +174,7 @@ private fun ModeNote(state: ExpenseSearchUiState, onAllowCloud: () -> Unit, onKe
                 )
             }
             TextButton(onClick = onReindex) { Text(stringResource(R.string.expense_search_reindex)) }
+            if (state.cloud != null) TextButton(onClick = onRevokeCloud) { Text(stringResource(R.string.expense_search_consent_withdraw)) }
         }
         null -> Unit
     }

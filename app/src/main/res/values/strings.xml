@@ -623,10 +623,11 @@
     <string name="expense_search_mode_cloud">Search by meaning with %1$s</string>
     <string name="expense_search_mode_working">Adding results by meaning…</string>
     <string name="expense_search_consent_title">Search expenses by meaning?</string>
-    <string name="expense_search_consent_body">To search by meaning, the titles, notes, product names and bank labels of your expenses will be sent to %1$s (%2$s). Amounts and dates are not sent. Until you allow it, only keyword search is used.</string>
+    <string name="expense_search_consent_body">To search by meaning, the titles, notes, product names and bank labels of your expenses will be sent to %1$s (%2$s). Amounts and dates are not sent. Each search you type is also sent to embed it. Until you allow it, only keyword search is used.</string>
     <string name="expense_search_consent_declined">Keyword results only. Meaning search is not allowed for expenses.</string>
     <string name="expense_search_consent_allow">Allow</string>
     <string name="expense_search_consent_keep_keyword">Keep keyword search only</string>
+    <string name="expense_search_consent_withdraw">Stop sending expenses to the provider</string>
     <string name="expense_search_reindex">Rebuild meaning index</string>
     <string name="expense_search_no_results">No expense, product or bank draft matches.</string>
     <string name="expense_search_empty">Type a word to search your expenses, the products on your receipts and your bank drafts.</string>

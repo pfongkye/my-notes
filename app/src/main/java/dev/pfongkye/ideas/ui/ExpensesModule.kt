@@ -74,6 +74,7 @@ fun ExpensesModule(viewModel: ExpensesViewModel) {
             onAllowCloud = search::allowCloud,
             onKeepKeyword = search::keepKeywordOnly,
             onReindex = search::reindex,
+            onRevokeCloud = search::revokeCloud,
             onBack = { searchOpen = false },
         )
     } else if (bankOpen) {

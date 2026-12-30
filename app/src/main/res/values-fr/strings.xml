@@ -620,10 +620,11 @@
     <string name="expense_search_mode_cloud">Recherche par le sens avec %1$s</string>
     <string name="expense_search_mode_working">Ajout des résultats par le sens…</string>
     <string name="expense_search_consent_title">Chercher les dépenses par le sens ?</string>
-    <string name="expense_search_consent_body">Pour chercher par le sens, les titres, notes, noms de produits et libellés bancaires de vos dépenses seront envoyés à %1$s (%2$s). Les montants et les dates ne sont pas envoyés. Tant que vous n\'autorisez pas, seule la recherche par mots est utilisée.</string>
+    <string name="expense_search_consent_body">Pour chercher par le sens, les titres, notes, noms de produits et libellés bancaires de vos dépenses seront envoyés à %1$s (%2$s). Les montants et les dates ne sont pas envoyés. Chaque recherche saisie est aussi envoyée pour être comparée. Tant que vous n\'autorisez pas, seule la recherche par mots est utilisée.</string>
     <string name="expense_search_consent_declined">Résultats par mots seulement. La recherche par le sens n\'est pas autorisée pour les dépenses.</string>
     <string name="expense_search_consent_allow">Autoriser</string>
     <string name="expense_search_consent_keep_keyword">Garder la recherche par mots</string>
+    <string name="expense_search_consent_withdraw">Ne plus envoyer les dépenses au fournisseur</string>
     <string name="expense_search_reindex">Reconstruire l\'index du sens</string>
     <string name="expense_search_no_results">Aucune dépense, aucun produit ni brouillon bancaire ne correspond.</string>
     <string name="expense_search_empty">Tapez un mot pour chercher dans vos dépenses, les produits de vos tickets et vos brouillons bancaires.</string>

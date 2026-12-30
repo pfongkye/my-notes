@@ -1,11 +1,17 @@
 package dev.pfongkye.ideas.expenses.search
 
+import dev.pfongkye.ideas.ai.AiConfig
+import dev.pfongkye.ideas.ai.Capability
 import dev.pfongkye.ideas.ai.EmbeddingClient
+import dev.pfongkye.ideas.ai.EmbeddingConsent
 import dev.pfongkye.ideas.ai.EmbeddingLimits
+import dev.pfongkye.ideas.ai.ProcessingMode
 import dev.pfongkye.ideas.data.ExpenseEmbeddingEntity
 import dev.pfongkye.ideas.data.IdeasDatabase
 import dev.pfongkye.ideas.embedding.EmbeddingPass
+import dev.pfongkye.ideas.embedding.EmbeddingRunner
 import dev.pfongkye.ideas.embedding.RunOutcome
+import dev.pfongkye.ideas.embedding.SequentialEmbeddingPass
 import dev.pfongkye.ideas.embedding.VectorCodec
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -96,10 +102,30 @@ class ExpenseEmbeddingRunner(
  * nothing is sent.
  */
 class GatedEmbeddingPass(private val allowed: () -> Boolean, private val inner: EmbeddingPass) : EmbeddingPass {
+    /** The gate is read again between batches (through [isPaused]), so taking the consent back stops a run at once. */
     override suspend fun run(
         modelId: String,
         client: EmbeddingClient,
         isPaused: () -> Boolean,
         onProgress: suspend (done: Int, total: Int) -> Unit,
-    ): RunOutcome = if (allowed()) inner.run(modelId, client, isPaused, onProgress) else RunOutcome.Done(0)
+    ): RunOutcome =
+        if (allowed()) inner.run(modelId, client, { isPaused() || !allowed() }, onProgress) else RunOutcome.Done(0)
+}
+
+/** The rule for sending expense text to a provider, and the chain of passes of the background job that applies it. */
+object ExpenseSearchConsent {
+    /**
+     * True when expense text may be embedded: on device always, with a cloud provider only when [stored] is the
+     * signature of the current provider and model (a changed provider or model asks again).
+     */
+    fun allowed(config: AiConfig, stored: String?): Boolean =
+        config.mode(Capability.EMBEDDINGS) != ProcessingMode.CLOUD || stored == EmbeddingConsent.signature(config)
+
+    /** The passes of the embedding job: the cards, then the expenses behind the consent read from [stored] at each use. */
+    fun jobPass(database: IdeasDatabase, config: AiConfig, stored: () -> String?): EmbeddingPass = SequentialEmbeddingPass(
+        listOf(
+            EmbeddingRunner(database),
+            GatedEmbeddingPass({ allowed(config, stored()) }, ExpenseEmbeddingRunner(database)),
+        ),
+    )
 }

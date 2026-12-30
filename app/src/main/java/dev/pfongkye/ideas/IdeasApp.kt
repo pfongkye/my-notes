@@ -366,7 +366,7 @@ class AppContainer(app: Application) {
      * expense data for that provider and model (a changed provider or model asks again).
      */
     fun expenseSearchAllowed(): Boolean =
-        !embeddingIsCloud() || settings.expenseSearchConsent == dev.pfongkye.ideas.ai.EmbeddingConsent.signature(settings)
+        dev.pfongkye.ideas.expenses.search.ExpenseSearchConsent.allowed(settings, settings.expenseSearchConsent)
 
     /** Records that the user allowed expense text for the selected cloud provider and model, then queues the indexing. */
     suspend fun allowExpenseSearch() {
@@ -437,12 +437,7 @@ class AppContainer(app: Application) {
 
     /** The background embedding of the library. Starts nothing before [embeddingReadiness] is READY. */
     val embeddingJob = dev.pfongkye.ideas.embedding.EmbeddingJob(
-        runner = dev.pfongkye.ideas.embedding.SequentialEmbeddingPass(
-            listOf(
-                dev.pfongkye.ideas.embedding.EmbeddingRunner(database),
-                dev.pfongkye.ideas.expenses.search.GatedEmbeddingPass(::expenseSearchAllowed, dev.pfongkye.ideas.expenses.search.ExpenseEmbeddingRunner(database)),
-            ),
-        ),
+        runner = dev.pfongkye.ideas.expenses.search.ExpenseSearchConsent.jobPass(database, settings) { settings.expenseSearchConsent },
         readiness = ::embeddingReadiness,
         modelId = ::embeddingModelId,
         client = ::embeddingClient,

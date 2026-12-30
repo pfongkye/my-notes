@@ -91,6 +91,7 @@ class ExpenseSearchController(
     private val cloud: () -> CloudTarget? = { null },
     private val onAllowCloud: suspend () -> Unit = {},
     private val onReindex: suspend () -> Unit = {},
+    private val onRevokeCloud: suspend () -> Unit = {},
     changes: Flow<Any?> = emptyFlow(),
     /** Pause after the last keystroke before the query is embedded: longer for a provider than for the phone. */
     private val semanticDelayMs: () -> Long = { SemanticTuning.DEVICE_DELAY_MS },
@@ -171,6 +172,15 @@ class ExpenseSearchController(
         handle[KEY_DISMISSED] = true
     }
 
+    /** The user takes the cloud consent back: nothing more is sent, the card is not offered again until the screen reopens. */
+    fun revokeCloud() {
+        scope.launch {
+            onRevokeCloud()
+            handle[KEY_DISMISSED] = true
+            refresh.value++
+        }
+    }
+
     /** Clears the expense vectors and queues a new run. */
     fun reindex() {
         scope.launch {
@@ -226,6 +236,7 @@ class ExpenseSearchViewModel(application: Application, handle: SavedStateHandle)
         },
         onAllowCloud = container::allowExpenseSearch,
         onReindex = container::reindexExpenses,
+        onRevokeCloud = container::revokeExpenseSearch,
         changes = container.expenseChanges(),
         semanticDelayMs = { if (container.embeddingIsCloud()) SemanticTuning.CLOUD_DELAY_MS else SemanticTuning.DEVICE_DELAY_MS },
     )
@@ -237,6 +248,7 @@ class ExpenseSearchViewModel(application: Application, handle: SavedStateHandle)
     fun allowCloud() = controller.allowCloud()
     fun keepKeywordOnly() = controller.keepKeywordOnly()
     fun reindex() = controller.reindex()
+    fun revokeCloud() = controller.revokeCloud()
 
     private fun providerLabel(provider: dev.pfongkye.ideas.ai.Provider) = when (provider) {
         dev.pfongkye.ideas.ai.Provider.GEMINI -> "Gemini"

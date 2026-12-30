@@ -28,6 +28,7 @@ class ExpenseSearchControllerTest {
     private var keywordMode = SearchMode.HYBRID
     private var allowed = 0
     private var reindexed = 0
+    private var revoked = 0
 
     private fun hit(kind: EmbeddingKind, id: Long, why: MatchReason) =
         ExpenseSearchHit(kind, id, "t$id", "text", today.toEpochDay(), 100, "EUR", if (kind == EmbeddingKind.BANK) null else id, why)
@@ -53,6 +54,7 @@ class ExpenseSearchControllerTest {
         cloud = { cloud },
         onAllowCloud = { allowed++ },
         onReindex = { reindexed++ },
+        onRevokeCloud = { revoked++ },
         changes = changes ?: kotlinx.coroutines.flow.emptyFlow(),
         today = { today },
     )
@@ -188,6 +190,19 @@ class ExpenseSearchControllerTest {
         c.reindex()
         settle()
         assertEquals(1, reindexed)
+        assertTrue(calls.size > before)
+    }
+
+    @Test
+    fun revokeCallsBackHidesTheCardAndSearchesAgain() = runTest {
+        val c = controller(cloud = CloudTarget("OpenAI", "m"))
+        c.setQuery("coffee")
+        settle()
+        val before = calls.size
+        c.revokeCloud()
+        settle()
+        assertEquals(1, revoked)
+        assertTrue(c.state.value.consentDismissed)
         assertTrue(calls.size > before)
     }
 }
