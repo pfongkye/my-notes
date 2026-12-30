@@ -1244,4 +1244,20 @@
         <item quantity="one">%1$d confirmed, %2$d left for review</item>
         <item quantity="other">%1$d confirmed, %2$d left for review</item>
     </plurals>
+    <plurals name="category_offer_title">
+        <item quantity="one">Apply %2$s to %1$d similar expense?</item>
+        <item quantity="other">Apply %2$s to %1$d similar expenses?</item>
+    </plurals>
+    <string name="category_offer_message">These expenses look like the one you just saved and have no category yet:</string>
+    <string name="category_offer_more">and %1$d more</string>
+    <string name="category_offer_apply">Apply</string>
+    <string name="category_offer_decline">No thanks</string>
+    <string name="category_conflict_title">Similar expenses, other categories</string>
+    <string name="category_conflict_message">Expenses like \"%1$s\" already have different categories. Tap the category to give to all the similar expenses, or keep them as they are.</string>
+    <string name="category_conflict_choice">%1$s (%2$d)</string>
+    <plurals name="category_conflict_uncategorised">
+        <item quantity="one">%d similar expense without a category will follow your choice.</item>
+        <item quantity="other">%d similar expenses without a category will follow your choice.</item>
+    </plurals>
+    <string name="category_conflict_keep">Keep as they are</string>
 </resources>

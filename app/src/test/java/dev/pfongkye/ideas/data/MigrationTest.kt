@@ -433,4 +433,32 @@ class MigrationTest {
             db.close()
         }
     }
+
+    @Test
+    fun migrate12To13_addsTheEmptyMerchantTable_andKeepsExpenses() = runBlocking {
+        val file = context.getDatabasePath("migration-test-v12.db").apply { parentFile!!.mkdirs() }
+        createDatabase(file, 12) {
+            it.execSQL("INSERT INTO expense_category (id, name, icon_key, color, sort, builtin, `key`, archived) VALUES (1, 'Food', 'food', 0, 0, 1, 'Food', 0)")
+            it.execSQL("INSERT INTO expense (id, amount_minor, currency, category_id, title, note, date_day, source, receipt_path, barcode, quantity, created_at) VALUES (1, 1250, 'EUR', 1, 'Carrefour', '', 20000, 'TEXT', NULL, NULL, 1, 5)")
+        }
+        val db = Room.databaseBuilder(context, IdeasDatabase::class.java, file.path)
+            .addMigrations(*IdeasDatabase.MIGRATIONS).allowMainThreadQueries().build()
+        try {
+            // Room validates the migrated schema against 13.json when it opens the database.
+            db.openHelper.writableDatabase.query("SELECT COUNT(*) FROM merchant_category").use {
+                assertTrue(it.moveToFirst())
+                assertEquals(0, it.getInt(0))
+            }
+            assertEquals(1L, db.expenseDao().expense(1)?.categoryId)
+            val dao = db.expenseDao()
+            dao.putMerchantCategory(MerchantCategoryEntity("carrefour", 1, kept = false, updated = 7))
+            assertEquals(1L, dao.merchantCategory("carrefour")?.categoryId)
+            // The row goes with its category.
+            dao.clearExpenses()
+            dao.clearCategories()
+            assertEquals(null, dao.merchantCategory("carrefour"))
+        } finally {
+            db.close()
+        }
+    }
 }

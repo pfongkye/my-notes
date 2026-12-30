@@ -64,6 +64,12 @@ class BankRepository(
         dateDay = draft.dateDay, source = ExpenseSource.BANK, createdAt = createdAt,
     )
 
+    /** The category a draft of this merchant starts with in the form: see [ExpenseRepository.rememberedCategory]. Never saved by itself. */
+    suspend fun suggestedCategory(draft: BankDraft): Long? = expenses.rememberedCategory(draft.label)
+
+    /** The expense a confirmed draft created, or null. Lets the caller ask about its category after [confirm]. */
+    suspend fun expenseIdOf(id: Long): Long? = dao.transaction(id)?.takeIf { it.state == BankTxState.CONFIRMED }?.expenseId
+
     /**
      * Saves [expense] (the form the user confirmed, possibly edited) as a new expense with source BANK and marks the
      * draft CONFIRMED. Returns null when the draft is no longer waiting. A failed save puts the draft back.

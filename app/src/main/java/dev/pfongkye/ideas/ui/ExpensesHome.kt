@@ -122,7 +122,7 @@ fun ExpensesHome(
     }
     // The bank draft the open sheet edits: the sheet then saves it as the expense of that draft.
     var bankEditId by rememberSaveable { mutableStateOf<Long?>(null) }
-    val bankEditing = bankEditId?.let { id -> state.bankDrafts.firstOrNull { it.draft.id == id }?.let { viewModel?.bankPrefill(it.draft) } }
+    val bankEditing = bankEditId?.let { id -> state.bankDrafts.firstOrNull { it.draft.id == id }?.let { viewModel?.bankPrefill(it.draft, it.suggestedCategoryId) } }
     val editing = state.expenses.firstOrNull { it.id == editingId } ?: bankEditing
     var confirmAllAsk by rememberSaveable { mutableStateOf(false) }
     val bankDismissedMessage = stringResource(R.string.bank_draft_dismissed)
@@ -326,6 +326,15 @@ fun ExpensesHome(
                 }
             },
             confirmButton = { TextButton(onClick = { viewModel?.dismissLinkOffer() }) { Text(stringResource(R.string.bank_link_offer_later)) } },
+        )
+    }
+    state.categoryPropagation?.let { propagation ->
+        CategoryPropagationHost(
+            propagation = propagation,
+            state = state,
+            onApply = { ids, categoryId -> viewModel?.applyCategoryPropagation(ids, categoryId) },
+            onKeep = { viewModel?.keepCategoriesAsIs() },
+            onDismiss = { viewModel?.dismissCategoryPropagation() },
         )
     }
     discardPendingId?.let { id ->

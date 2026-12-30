@@ -1250,4 +1250,22 @@
         <item quantity="many">%1$d confirmés, %2$d à vérifier</item>
         <item quantity="other">%1$d confirmés, %2$d à vérifier</item>
     </plurals>
+    <plurals name="category_offer_title">
+        <item quantity="one">Appliquer %2$s à %1$d dépense similaire ?</item>
+        <item quantity="many">Appliquer %2$s à %1$d dépenses similaires ?</item>
+        <item quantity="other">Appliquer %2$s à %1$d dépenses similaires ?</item>
+    </plurals>
+    <string name="category_offer_message">Ces dépenses ressemblent à celle que vous venez d\'enregistrer et n\'ont pas encore de catégorie :</string>
+    <string name="category_offer_more">et %1$d de plus</string>
+    <string name="category_offer_apply">Appliquer</string>
+    <string name="category_offer_decline">Non merci</string>
+    <string name="category_conflict_title">Dépenses similaires, autres catégories</string>
+    <string name="category_conflict_message">Les dépenses comme \"%1$s\" ont déjà des catégories différentes. Touchez la catégorie à donner à toutes les dépenses similaires, ou laissez-les telles quelles.</string>
+    <string name="category_conflict_choice">%1$s (%2$d)</string>
+    <plurals name="category_conflict_uncategorised">
+        <item quantity="one">%d dépense similaire sans catégorie suivra votre choix.</item>
+        <item quantity="many">%d dépenses similaires sans catégorie suivront votre choix.</item>
+        <item quantity="other">%d dépenses similaires sans catégorie suivront votre choix.</item>
+    </plurals>
+    <string name="category_conflict_keep">Laisser telles quelles</string>
 </resources>

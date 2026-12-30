@@ -62,6 +62,32 @@ data class ExpenseEntity(
 )
 
 /**
+ * What the user decided for one merchant ([merchantKey], see `SimilarExpenses.merchantKey`): new expenses and bank
+ * drafts of that merchant get [categoryId]. A [kept] row is the opposite: the user looked at expenses of the merchant
+ * with other categories and chose to leave them, so it only silences the same prompt (same [categoryId]) and is never
+ * used to pick a category. The row goes with its category (cascade); a removed category is only archived, and an
+ * archived one is ignored when read.
+ */
+@Entity(
+    tableName = "merchant_category",
+    foreignKeys = [
+        ForeignKey(
+            entity = ExpenseCategoryEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["category_id"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("category_id")],
+)
+data class MerchantCategoryEntity(
+    @PrimaryKey @ColumnInfo(name = "merchant_key") val merchantKey: String,
+    @ColumnInfo(name = "category_id") val categoryId: Long,
+    @ColumnInfo(defaultValue = "0") val kept: Boolean = false,
+    val updated: Long,
+)
+
+/**
  * A monthly limit. A null [categoryId] is the overall budget. A null [month] ("2025-03" otherwise) repeats every
  * month. The warning shows from [warnPercent] of the limit.
  */

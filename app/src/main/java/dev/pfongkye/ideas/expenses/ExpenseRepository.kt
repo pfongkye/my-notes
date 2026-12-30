@@ -5,6 +5,7 @@ import dev.pfongkye.ideas.data.BudgetEntity
 import dev.pfongkye.ideas.data.ExpenseCategoryEntity
 import dev.pfongkye.ideas.data.ExpenseDao
 import dev.pfongkye.ideas.data.ExpenseEntity
+import dev.pfongkye.ideas.data.MerchantCategoryEntity
 import dev.pfongkye.ideas.data.PendingReceiptEntity
 import dev.pfongkye.ideas.data.PendingReceiptState
 import dev.pfongkye.ideas.data.ProductAliasEntity
@@ -26,6 +27,18 @@ data class BudgetAlertEvent(val budget: BudgetEntity, val month: String, val lev
 
 /** "Same as [productName]?": the receipt name with this [key] looks like the existing product [productId] but is not sure enough to link alone. */
 data class ProductSuggestion(val key: String, val productId: Long, val productName: String)
+
+/**
+ * The question to ask after the user gave expense [expenseId] the category [categoryId]: the merchant [merchantKey] has
+ * similar expenses, see [SimilarExpenses.Analysis]. [similar] are all of them, so the screen can show and apply them.
+ */
+data class CategoryPropagation(
+    val expenseId: Long,
+    val merchantKey: String,
+    val categoryId: Long,
+    val analysis: SimilarExpenses.Analysis,
+    val similar: List<ExpenseEntity>,
+)
 
 /** What happened to an add, rename or remove of a category. */
 enum class CategoryResult { OK, EMPTY, DUPLICATE, LAST_ACTIVE, NOT_FOUND }
@@ -114,7 +127,9 @@ class ExpenseRepository(
     suspend fun save(expense: ExpenseEntity, lines: List<ReceiptLine>? = null): List<BudgetAlertEvent> = saveWithId(expense, lines).second
 
     /** Same as [save], and also returns the id of the row written, which a caller that links the expense to something else needs. */
-    suspend fun saveWithId(expense: ExpenseEntity, lines: List<ReceiptLine>? = null): Pair<Long, List<BudgetAlertEvent>> = saveLock.withLock {
+    suspend fun saveWithId(given: ExpenseEntity, lines: List<ReceiptLine>? = null): Pair<Long, List<BudgetAlertEvent>> = saveLock.withLock {
+        // A new expense with no category (nothing chosen, nothing the parsers found) follows what is known of its merchant.
+        val expense = if (given.id == 0L && given.categoryId == null) given.copy(categoryId = rememberedCategory(given.title)) else given
         val old = if (expense.id != 0L) dao.expense(expense.id) else null
         val scopes = listOfNotNull(MonthRange.ofEpochDay(expense.dateDay) to expense.categoryId, old?.let { MonthRange.ofEpochDay(it.dateDay) to it.categoryId }).distinct()
         val before = scopes.associateWith { statuses(it.first, it.second) }
@@ -135,6 +150,63 @@ class ExpenseRepository(
             }
         }
         id to events
+    }
+
+    // Categories shared by the expenses of a merchant
+
+    /** The id of the default "Other" category, or null when it does not exist. */
+    private suspend fun defaultCategoryId(): Long? = dao.categories().firstOrNull { it.key == DEFAULT_CATEGORY_KEY }?.id
+
+    /**
+     * The category a new expense titled [title] gets when the user chose none: first what the user decided for this
+     * merchant, then the one category all similar expenses already share. Null when neither applies. An archived
+     * category is never used. The parsers' keyword matching runs before this in the screens and wins when it finds one.
+     */
+    suspend fun rememberedCategory(title: String): Long? {
+        val key = SimilarExpenses.merchantKey(title)
+        if (key.isEmpty()) return null
+        val active = dao.activeCategories().map { it.id }.toSet()
+        dao.merchantCategory(key)?.takeIf { !it.kept && it.categoryId in active }?.let { return it.categoryId }
+        val similar = SimilarExpenses.findSimilar(title, 0, dao.allExpenses())
+        return SimilarExpenses.agreedCategory(defaultCategoryId(), similar)?.takeIf { it in active }
+    }
+
+    /**
+     * The question to ask after expense [expenseId] was saved with a category the user chose, or null when there is
+     * none: no category, the default one, no similar expense, or the user already kept this exact conflict as it is.
+     * Reads only: nothing is changed before [applyCategory].
+     */
+    suspend fun categoryPropagation(expenseId: Long): CategoryPropagation? {
+        val expense = dao.expense(expenseId) ?: return null
+        val categoryId = expense.categoryId ?: return null
+        val default = defaultCategoryId()
+        if (categoryId == default) return null
+        val key = SimilarExpenses.merchantKey(expense.title)
+        if (key.isEmpty()) return null
+        val similar = SimilarExpenses.findSimilar(expense, dao.allExpenses())
+        val analysis = SimilarExpenses.analyse(categoryId, default, similar)
+        if (analysis is SimilarExpenses.Analysis.NoSimilar) return null
+        if (analysis is SimilarExpenses.Analysis.Conflict && dao.merchantCategory(key)?.let { it.kept && it.categoryId == categoryId } == true) return null
+        return CategoryPropagation(expenseId, key, categoryId, analysis, similar)
+    }
+
+    /**
+     * Gives all [expenseIds] the category [categoryId] and remembers it for the merchant [merchantKey], so its next
+     * expenses and bank drafts get it too. Only called after the user said yes.
+     */
+    suspend fun applyCategory(expenseIds: List<Long>, categoryId: Long, merchantKey: String, now: Long = System.currentTimeMillis()) {
+        saveLock.withLock {
+            expenseIds.distinct().chunked(SQL_CHUNK).forEach { dao.setCategory(it, categoryId) }
+            if (merchantKey.isNotEmpty()) dao.putMerchantCategory(MerchantCategoryEntity(merchantKey, categoryId, kept = false, updated = now))
+        }
+    }
+
+    /**
+     * The user looked at the similar expenses of [merchantKey] and chose to leave them. The prompt for the same
+     * [categoryId] does not come back; nothing is remembered as the merchant's category.
+     */
+    suspend fun rememberKeepAsIs(merchantKey: String, categoryId: Long, now: Long = System.currentTimeMillis()) {
+        if (merchantKey.isNotEmpty()) dao.putMerchantCategory(MerchantCategoryEntity(merchantKey, categoryId, kept = true, updated = now))
     }
 
     /**
@@ -441,6 +513,12 @@ class ExpenseRepository(
     }
 
     companion object {
+        /** Key of the default category an expense without a real category shows as. */
+        const val DEFAULT_CATEGORY_KEY = "Other"
+
+        /** Ids per statement, under the old SQLite limit of 999 variables. */
+        private const val SQL_CHUNK = 500
+
         const val RECEIPT_SWEEP_MIN_AGE_MS = 24L * 60 * 60 * 1000
 
         /** The currency of the phone's region, or EUR when there is none. */
