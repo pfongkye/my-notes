@@ -9,6 +9,7 @@ Status: to-dos, notes, AI task suggestions, calendar hand-off, library filters, 
 - `docs/design.md`: architecture and technical choices.
 - `docs/tasks.md`: build order and progress.
 - `docs/decisions.md`: provider and hardware recommendations.
+- `docs/bank-sync.md`: bank sync with Enable Banking (phone-only setup, security, limits).
 - `docs/install.md`: how to download a test build from GitHub Actions and install it safely.
 
 ## What works now (M1 to M3)
@@ -42,6 +43,9 @@ Status: to-dos, notes, AI task suggestions, calendar hand-off, library filters, 
 - Calendar and filters (R18): a task with a due date and the event date of a card have an "Add to calendar" button that opens your calendar app with the event filled in. You save it there. The app asks for no calendar permission and shows a message when no calendar app is installed. The home list has chips All, Ideas, To-dos, Notes and a "Due soon" toggle (open tasks due within 7 days or late); they combine.
 - Reminders (R19): an open task with a due date on a card whose status is Kept gets a notification (at the set time, or 09:00 for a date only). Delivery is inexact (WorkManager, no exact-alarm permission), so it can be a few minutes late, more in battery saver. The app asks for the notification permission when you first set a date, and the card shows a hint if it is off. Tapping the notification opens the card. Not tested on a device yet.
 - Archived and completed cards (R20): the home list and the search hide archived cards and completed to-dos (a to-do with at least one task and none open) by default. The home list says "3 hidden (archived or completed)" and an "Archived and completed" chip shows them; search has the same chip. Choosing the Archived status in search shows archived cards without the chip. "Ask my ideas" still uses the whole library, reminders are unchanged. Not tested on a device yet.
+
+## Bank sync (Enable Banking)
+Expenses > Bank sync lists your bank payments (read-only, through your own Enable Banking application) as drafts that you confirm, edit, link to an expense you already saved, or dismiss. Setup needs no computer: the key is generated in the Android Keystore and only its public certificate is shared. Periodic sync runs up to 4 times a day and posts a notification for new drafts or an ended consent. Credits are not imported. Built and unit tested with fakes, not yet run against a real bank or on a device. See `docs/bank-sync.md` for the steps, the security model and the limits.
 
 ## Build
 Requirements: JDK 21 and the Android SDK with platform `android-37.1` and build-tools 37.
