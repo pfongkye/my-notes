@@ -31,6 +31,8 @@ data class ReceiptLine(
     val unitPriceMinor: Long,
     val totalMinor: Long,
     val discounts: List<ReceiptDiscount> = emptyList(),
+    /** A product the user confirmed for this line in the sheet. Not stored: saving links the line and remembers its name as an alias. */
+    val confirmedProductId: Long? = null,
 ) {
     val netMinor: Long get() = totalMinor - discounts.sumOf { it.amountMinor }
 }

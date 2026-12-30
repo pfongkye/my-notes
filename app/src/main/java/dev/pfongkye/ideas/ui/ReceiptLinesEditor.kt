@@ -43,6 +43,8 @@ internal fun ReceiptLinesEditor(
     suggestions: Map<String, ProductSuggestion> = emptyMap(),
     onAcceptSuggestion: (ProductSuggestion) -> Unit = {},
     onRejectSuggestion: (ProductSuggestion) -> Unit = {},
+    accepted: Map<String, ProductSuggestion> = emptyMap(),
+    onUndoSuggestion: (ProductSuggestion) -> Unit = {},
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.expense_lines_title), style = MaterialTheme.typography.titleSmall)
@@ -65,6 +67,16 @@ internal fun ReceiptLinesEditor(
                             )
                             TextButton(onClick = { onAcceptSuggestion(suggestion) }) { Text(stringResource(R.string.expense_line_same_yes)) }
                             TextButton(onClick = { onRejectSuggestion(suggestion) }) { Text(stringResource(R.string.expense_line_same_no)) }
+                        }
+                    }
+                    accepted[ProductNormaliser.key(form.name)]?.let { done ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                stringResource(R.string.expense_line_linked_to, done.productName),
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(onClick = { onUndoSuggestion(done) }) { Text(stringResource(R.string.action_undo)) }
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

@@ -121,7 +121,7 @@ class ReceiptAnalyser(
             title = draft.title ?: ai.receipt.merchant,
             date = draft.date ?: ai.receipt.date,
         )
-        return ReceiptOutcome.Read(filled, KnownLines.correct(ai.receipt.lines, known), ai.check, byAi = true)
+        return ReceiptOutcome.Read(filled, ai.receipt.lines, ai.check, byAi = true)
     }
 
     private suspend fun readImage(imageReader: ImageReader, file: File, mime: String): String {

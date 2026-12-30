@@ -18,7 +18,11 @@ internal object KnownLines {
     fun allKnown(lines: List<ReceiptLine>, known: List<KnownProduct>): Boolean =
         lines.isNotEmpty() && known.isNotEmpty() && lines.all { find(it, known) != null }
 
-    /** Lines with a name misread by the OCR replaced by the name of the product they match. Other lines are untouched. */
+    /**
+     * Lines with a name misread by the OCR replaced by the name of the product they match. Other lines are untouched.
+     * Only for the offline parser, whose names come from OCR. Model-produced names are kept as the model read them: saving
+     * still links the line to the matching product, so nothing is lost by leaving the receipt wording.
+     */
     fun correct(lines: List<ReceiptLine>, known: List<KnownProduct>): List<ReceiptLine> {
         if (known.isEmpty()) return lines
         return lines.map { line ->

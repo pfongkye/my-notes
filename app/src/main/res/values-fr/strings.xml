@@ -996,6 +996,7 @@
     <string name="expense_line_same_as">Même produit que %1$s ?</string>
     <string name="expense_line_same_yes">Oui</string>
     <string name="expense_line_same_no">Non</string>
+    <string name="expense_line_linked_to">Sera enregistré comme %1$s</string>
     <string name="expense_line_add">Ajouter un article</string>
     <string name="expense_lines_check_ok">Les articles correspondent au montant.</string>
     <string name="expense_lines_over">Les articles dépassent le montant de %1$s. Vérifiez les quantités et les prix.</string>
