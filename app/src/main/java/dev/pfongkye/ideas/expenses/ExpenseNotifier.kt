@@ -87,6 +87,40 @@ class ExpenseNotifier(private val context: Context) {
         return true
     }
 
+    /** Tells that the bank sync found [count] new movements waiting in the Expenses screen. Returns whether it was posted. */
+    fun notifyBankDrafts(count: Int): Boolean = postBank(
+        BANK_DRAFTS_ID,
+        context.getString(R.string.bank_notice_new_title),
+        context.resources.getQuantityString(R.plurals.bank_notice_new_body, count, count),
+    )
+
+    /** Tells that the bank consent has ended and the sync cannot run until the user connects again. */
+    fun notifyBankReconnect(): Boolean =
+        postBank(BANK_RECONNECT_ID, context.getString(R.string.bank_notice_reconnect_title), context.getString(R.string.bank_notice_reconnect_body))
+
+    private fun postBank(notificationId: Int, title: String, body: String): Boolean {
+        if (!hasPermission()) return false
+        val manager = context.getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(
+            NotificationChannel(BANK_CHANNEL_ID, context.getString(R.string.bank_channel_name), NotificationManager.IMPORTANCE_DEFAULT),
+        )
+        val open = PendingIntent.getActivity(
+            context, notificationId, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        manager.notify(
+            notificationId,
+            NotificationCompat.Builder(context, BANK_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_tab_expenses)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                .build(),
+        )
+        return true
+    }
+
     /** Removes the notification of a draft that was opened, saved or discarded. */
     fun cancelReceipt(id: String) {
         context.getSystemService(NotificationManager::class.java).cancel(receiptNotificationId(id))
@@ -120,6 +154,11 @@ class ExpenseNotifier(private val context: Context) {
     companion object {
         const val CHANNEL_ID = "expense_budget"
         const val RECEIPT_CHANNEL_ID = "expense_receipt"
+        const val BANK_CHANNEL_ID = "expense_bank"
+
+        /** One notification of each kind: a new one replaces the previous. Not in the receipt range (0x40000000 and up). */
+        const val BANK_DRAFTS_ID = 0x30000001
+        const val BANK_RECONNECT_ID = 0x30000002
 
         /** Intent extra of the notification: the id of the pending receipt to open in the Expenses screen. */
         const val EXTRA_PENDING_RECEIPT_ID = "dev.pfongkye.ideas.PENDING_RECEIPT_ID"

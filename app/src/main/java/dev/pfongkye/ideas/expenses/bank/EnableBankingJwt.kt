@@ -16,6 +16,19 @@ interface JwtSigner {
     fun sign(data: ByteArray): ByteArray
 }
 
+/** The key pair side of the setup screen: make it, show its certificate, delete it. */
+interface BankKeys {
+    fun hasKey(): Boolean
+
+    /** Creates the key pair when there is none. Returns the certificate as PEM. */
+    fun ensureKey(): String
+
+    /** The certificate PEM of the existing key, or null when there is none or it cannot be read. */
+    fun certificate(): String?
+
+    fun deleteKey()
+}
+
 /**
  * Builds the RS256 token Enable Banking asks for on every call: header `{typ, alg, kid}` where `kid` is the application
  * id, and claims `iss`, `aud`, `iat`, `exp`. The token is made for each request batch and never stored or logged.
@@ -54,17 +67,21 @@ object EnableBankingJwt {
  * Not covered by unit tests: Robolectric has no AndroidKeyStore provider, so key generation, signing and the certificate
  * export only run on a device. The token layout and the signature check are tested with a software key through [JwtSigner].
  */
-class KeystoreJwtSigner(private val alias: String = DEFAULT_ALIAS) : JwtSigner {
-    fun hasKey(): Boolean = keyStore().containsAlias(alias)
+class KeystoreJwtSigner(private val alias: String = DEFAULT_ALIAS) : JwtSigner, BankKeys {
+    override fun hasKey(): Boolean = keyStore().containsAlias(alias)
+
+    override fun ensureKey(): String = ensureKey(System.currentTimeMillis())
+
+    override fun certificate(): String? = runCatching { if (hasKey()) certificatePem() else null }.getOrNull()
 
     /** Creates the key pair when there is none. Returns the certificate as PEM. */
-    fun ensureKey(now: Long = System.currentTimeMillis()): String {
+    fun ensureKey(now: Long): String {
         if (!hasKey()) generate(now)
         return certificatePem()
     }
 
     /** Removes the key pair. The next [ensureKey] makes a new one, which needs a new upload in the console. */
-    fun deleteKey() {
+    override fun deleteKey() {
         if (hasKey()) keyStore().deleteEntry(alias)
     }
 

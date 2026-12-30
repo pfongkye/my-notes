@@ -48,6 +48,19 @@ object BankRedirect {
         return BankRedirectResult.Code(code)
     }
 
+    /**
+     * What the user pasted, as an address [parse] can read. A full address passes through. A bare code (no scheme, no
+     * path, no query) is put into the callback address together with [expectedState], because the bank page of the
+     * browser shows the whole address and the user may copy only the part after `code=`. In that case the state cannot
+     * be checked against anything, but it is still single use and the user pasted it on purpose.
+     */
+    fun fromPaste(input: String, expectedState: String?): String {
+        val text = input.trim().trim('"', '\'', '<', '>')
+        if (text.isEmpty() || expectedState.isNullOrEmpty() || text.any { it.isWhitespace() || it in "/?&=:#" }) return text
+        return okhttp3.HttpUrl.Builder().scheme("https").host("localhost").addPathSegment("callback")
+            .addQueryParameter("code", text).addQueryParameter("state", expectedState).build().toString()
+    }
+
     private fun callback(input: String): okhttp3.HttpUrl? {
         val url = input.trim().toHttpUrlOrNull() ?: return null
         return url.takeIf { it.scheme == "https" && it.host == "localhost" && it.encodedPath == "/callback" }
