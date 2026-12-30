@@ -111,7 +111,10 @@ class ExpenseRepository(
      * Inserts a new expense (id 0) or replaces an existing one together with its product [lines] (null keeps the lines it has), updates the items bought before for a new one, and returns
      * the budgets that crossed a threshold for the first time this month.
      */
-    suspend fun save(expense: ExpenseEntity, lines: List<ReceiptLine>? = null): List<BudgetAlertEvent> = saveLock.withLock {
+    suspend fun save(expense: ExpenseEntity, lines: List<ReceiptLine>? = null): List<BudgetAlertEvent> = saveWithId(expense, lines).second
+
+    /** Same as [save], and also returns the id of the row written, which a caller that links the expense to something else needs. */
+    suspend fun saveWithId(expense: ExpenseEntity, lines: List<ReceiptLine>? = null): Pair<Long, List<BudgetAlertEvent>> = saveLock.withLock {
         val old = if (expense.id != 0L) dao.expense(expense.id) else null
         val scopes = listOfNotNull(MonthRange.ofEpochDay(expense.dateDay) to expense.categoryId, old?.let { MonthRange.ofEpochDay(it.dateDay) to it.categoryId }).distinct()
         val before = scopes.associateWith { statuses(it.first, it.second) }
@@ -131,7 +134,7 @@ class ExpenseRepository(
                 events += BudgetAlertEvent(budget, month, notify, status)
             }
         }
-        events
+        id to events
     }
 
     /**
