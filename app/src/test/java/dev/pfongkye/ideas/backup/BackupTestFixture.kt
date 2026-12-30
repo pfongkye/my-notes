@@ -50,7 +50,7 @@ class Library(val context: Context, val root: File) {
             .putString("ondevice_loading_model", "/data/models/x")
             .putString("model_benchmark_gemma", "{}")
             .commit()
-        secrets.edit().putString("key_gemini", SECRET_VALUE).putString("named_huggingface", SECRET_VALUE).commit()
+        secrets.edit().putString("key_gemini", SECRET_VALUE).putString("named_huggingface", SECRET_VALUE).putString("named_bank_connection", SECRET_VALUE).commit()
     }
 
     fun targets(closeDatabase: () -> Unit = {}, settings: SettingsBackup = this.settings, appSchemaVersion: Int = 3) = RestoreTargets(

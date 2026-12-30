@@ -108,7 +108,7 @@ class BackupEngineTest {
     }
 
     private fun assertNoSecrets(zip: File) {
-        val forbiddenNames = listOf("key_gemini", "key_openai", "named_", "huggingface", "api_key", "ondevice_loading_model", "model_benchmark_", "secrets")
+        val forbiddenNames = listOf("key_gemini", "key_openai", "named_", "bank_connection", "huggingface", "api_key", "ondevice_loading_model", "model_benchmark_", "secrets")
         for ((name, bytes) in zipEntries(zip)) {
             if (name == "database/ideas.db" || name.startsWith("files/") || name.startsWith("noBackupFilesDir/")) continue
             val text = String(bytes)
