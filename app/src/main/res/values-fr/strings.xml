@@ -1145,6 +1145,14 @@
 
     <!-- Synchronisation bancaire (Enable Banking) -->
     <string name="bank_title">Synchro bancaire</string>
+    <string name="bank_entry_not_set_up">Non configurée. Touchez pour lier votre banque.</string>
+    <string name="bank_entry_never_synced">Connectée, pas encore synchronisée</string>
+    <string name="bank_entry_last_sync">Connectée · dernière synchro %1$s</string>
+    <plurals name="bank_entry_drafts">
+        <item quantity="one">%d brouillon en attente</item>
+        <item quantity="many">%d brouillons en attente</item>
+        <item quantity="other">%d brouillons en attente</item>
+    </plurals>
     <string name="bank_channel_name">Synchro bancaire</string>
     <plurals name="bank_notice_new_body">
         <item quantity="one">%d nouveau mouvement bancaire à vérifier</item>

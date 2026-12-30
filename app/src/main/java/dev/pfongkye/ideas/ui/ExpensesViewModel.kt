@@ -38,6 +38,7 @@ import dev.pfongkye.ideas.expenses.ProductSuggestion
 import dev.pfongkye.ideas.expenses.categoryLabel
 import dev.pfongkye.ideas.expenses.effectiveBudgets
 import dev.pfongkye.ideas.expenses.bank.BankDraft
+import dev.pfongkye.ideas.expenses.bank.BankMessage
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -83,6 +84,8 @@ data class ExpensesState(
     val bankDrafts: List<BankDraftView> = emptyList(),
     /** Set after saving an expense that looks like the payment of bank drafts: the screen offers to link them. */
     val bankLinkOffer: BankLinkOffer? = null,
+    /** The bank link as the card on the overview shows it. */
+    val bankEntry: BankEntryState = BankEntryState(),
 ) {
     /** The categories the user can pick, parse into and set budgets for. [categories] also holds the removed ones, for display. */
     val activeCategories: List<ExpenseCategoryEntity> get() = categories.filter { !it.archived }
@@ -100,7 +103,7 @@ data class BankLinkOffer(val expenseId: Long, val expenseTitle: String, val draf
 fun ExpenseCategoryEntity.toParser() = ParserCategory(id, key, if (builtin) null else name)
 
 /** The small flows combined into [ExpensesState] beside the month data. */
-private data class Extras(val alerts: List<BudgetAlertEvent>, val currency: String, val expenseCount: Int, val pending: List<PendingReceipt>, val bank: Pair<List<BankDraftView>, BankLinkOffer?>)
+private data class Extras(val alerts: List<BudgetAlertEvent>, val currency: String, val expenseCount: Int, val pending: List<PendingReceipt>, val bank: Triple<List<BankDraftView>, BankLinkOffer?, BankEntryState>)
 
 /** Month selection, totals, budgets and actions of the expenses module. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -114,13 +117,20 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
     private val container = (application as IdeasApp).container
     private val bank = container.bank
     private val linkOffer = MutableStateFlow<BankLinkOffer?>(null)
+    private val syncMessage = MutableStateFlow<BankMessage?>(null)
+    private val bankEntry = combine(container.bankSync.state, syncMessage) { s, message -> BankEntryState(s.connected, s.lastSyncAt, s.busy, message) }
     private val bankDrafts = bank.observeDrafts().map { list -> list.map { BankDraftView(it, it.matchExpenseId?.let { id -> repository.expense(id) }) } }
+
+    init {
+        // The card on the overview shows the stored link state, so read it once when the screen starts.
+        container.bankSync.refresh()
+    }
 
     val state: StateFlow<ExpensesState> = month.flatMapLatest { m ->
         val monthly = combine(dao.observeRange(m.startDay, m.endDay), dao.observeTotalsByCategory(m.startDay, m.endDay), dao.observeTotalsByDay(ChartData.firstDay(m), m.endDay)) { list, cats, trend ->
             Triple(list, cats, trend)
         }
-        combine(monthly, dao.observeBudgets(), dao.observeCategories(), dao.observePurchasedItems(), combine(alerts, currency, dao.observeExpenseCount(), repository.observePending(), combine(bankDrafts, linkOffer, ::Pair), ::Extras)) { (list, cats, trend), budgets, categories, items, extras ->
+        combine(monthly, dao.observeBudgets(), dao.observeCategories(), dao.observePurchasedItems(), combine(alerts, currency, dao.observeExpenseCount(), repository.observePending(), combine(bankDrafts, linkOffer, bankEntry, ::Triple), ::Extras)) { (list, cats, trend), budgets, categories, items, extras ->
             val (alertList, cur, expenseCount, pendingList, bankPair) = extras
             val effective = effectiveBudgets(budgets, m.key)
             val totals = cats.associate { it.categoryId to it.total }
@@ -145,6 +155,7 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
                 pending = pendingList,
                 bankDrafts = bankPair.first,
                 bankLinkOffer = bankPair.second,
+                bankEntry = bankPair.third,
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ExpensesState(currency = currency.value))
@@ -216,6 +227,22 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
 
     /** The form values a draft starts from: bank amount, date and cleaned label. */
     fun bankPrefill(draft: BankDraft): ExpenseEntity = bank.prefill(draft)
+
+    /**
+     * "Sync now" of the bank card. The controller keeps its result as a message of the Bank sync screen, so it is taken
+     * from there and handed to this screen once, which shows it as a snackbar.
+     */
+    fun syncBank() {
+        viewModelScope.launch {
+            container.bankSync.syncNow()
+            syncMessage.value = container.bankSync.state.value.message
+            container.bankSync.dismissMessage()
+        }
+    }
+
+    fun bankMessageShown() {
+        syncMessage.value = null
+    }
 
     fun dismissBankDraft(id: Long) {
         viewModelScope.launch { bank.dismiss(id) }

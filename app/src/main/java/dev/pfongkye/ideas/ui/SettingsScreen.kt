@@ -54,6 +54,7 @@ class SettingsActions(
     val onPdfPages: (Int) -> Unit = {},
     val onOpenBackup: () -> Unit = {},
     val onOpenProviders: () -> Unit = {},
+    val onOpenBank: () -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -99,6 +100,9 @@ fun SettingsScreen(
             }
             OutlinedButton(onClick = actions.onOpenBackup, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.settings_open_backup))
+            }
+            OutlinedButton(onClick = actions.onOpenBank, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.bank_title))
             }
             Text(stringResource(R.string.settings_device_title), style = MaterialTheme.typography.titleMedium)
             HeadsetTriggerCard(headsetEnabled, headsetLastKey, actions.onHeadsetChange)

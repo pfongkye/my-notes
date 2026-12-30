@@ -124,6 +124,15 @@ fun ExpensesHome(
     val bankEditing = bankEditId?.let { id -> state.bankDrafts.firstOrNull { it.draft.id == id }?.let { viewModel?.bankPrefill(it.draft) } }
     val editing = state.expenses.firstOrNull { it.id == editingId } ?: bankEditing
     val bankDismissedMessage = stringResource(R.string.bank_draft_dismissed)
+    val syncMessage = state.bankEntry.message
+    val syncMessageText = syncMessage?.let { bankMessageText(it) }
+    LaunchedEffect(syncMessage) {
+        if (syncMessageText != null) {
+            // Clearing the message restarts this effect, so the snackbar runs in the screen scope to stay up.
+            viewModel?.bankMessageShown()
+            scope.launch { snackbar.showSnackbar(syncMessageText) }
+        }
+    }
     val deletedMessage = stringResource(R.string.expense_deleted)
     val undoLabel = stringResource(R.string.action_undo)
     val locale = appLocale()
@@ -153,9 +162,12 @@ fun ExpensesHome(
             item { MonthHeader(state, onPreviousMonth, onNextMonth) }
             item { SummaryCard(state) }
             item(key = "bank-link") {
-                TextButton(onClick = onOpenBank) {
-                    Text(stringResource(R.string.bank_title) + if (state.bankDrafts.isNotEmpty()) " (${state.bankDrafts.size})" else "")
-                }
+                BankEntryCard(
+                    status = BankStatus.of(state.bankEntry, state.bankDrafts.size),
+                    syncing = state.bankEntry.syncing,
+                    onOpen = onOpenBank,
+                    onSyncNow = { viewModel?.syncBank() },
+                )
             }
             if (state.bankDrafts.isNotEmpty()) {
                 item(key = "bank-title") {

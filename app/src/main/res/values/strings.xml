@@ -1144,6 +1144,13 @@
 
     <!-- Bank sync (Enable Banking) -->
     <string name="bank_title">Bank sync</string>
+    <string name="bank_entry_not_set_up">Not set up. Tap to link your bank.</string>
+    <string name="bank_entry_never_synced">Connected, not synced yet</string>
+    <string name="bank_entry_last_sync">Connected · last sync %1$s</string>
+    <plurals name="bank_entry_drafts">
+        <item quantity="one">%d draft waiting</item>
+        <item quantity="other">%d drafts waiting</item>
+    </plurals>
     <string name="bank_channel_name">Bank sync</string>
     <plurals name="bank_notice_new_body">
         <item quantity="one">%d new bank movement to check</item>
