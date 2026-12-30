@@ -37,6 +37,8 @@ import dev.pfongkye.ideas.expenses.ParserCategory
 import dev.pfongkye.ideas.expenses.ProductSuggestion
 import dev.pfongkye.ideas.expenses.categoryLabel
 import dev.pfongkye.ideas.expenses.effectiveBudgets
+import dev.pfongkye.ideas.expenses.bank.BankDraft
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -77,6 +79,10 @@ data class ExpensesState(
     val currencyLocked: Boolean = false,
     /** Receipts read in the background that are not saved as expenses yet, oldest first. */
     val pending: List<PendingReceipt> = emptyList(),
+    /** Bank movements waiting for the user. Nothing here is an expense until confirmed. */
+    val bankDrafts: List<BankDraftView> = emptyList(),
+    /** Set after saving an expense that looks like the payment of bank drafts: the screen offers to link them. */
+    val bankLinkOffer: BankLinkOffer? = null,
 ) {
     /** The categories the user can pick, parse into and set budgets for. [categories] also holds the removed ones, for display. */
     val activeCategories: List<ExpenseCategoryEntity> get() = categories.filter { !it.archived }
@@ -85,10 +91,16 @@ data class ExpensesState(
     val parserCategories: List<ParserCategory> get() = activeCategories.map { it.toParser() }
 }
 
+/** A bank draft with the saved expense it probably duplicates, or null. */
+data class BankDraftView(val draft: BankDraft, val match: ExpenseEntity?)
+
+/** A just saved expense ([expenseTitle]) and the bank drafts that may be its payment, closest date first. */
+data class BankLinkOffer(val expenseId: Long, val expenseTitle: String, val drafts: List<BankDraft>)
+
 fun ExpenseCategoryEntity.toParser() = ParserCategory(id, key, if (builtin) null else name)
 
 /** The small flows combined into [ExpensesState] beside the month data. */
-private data class Extras(val alerts: List<BudgetAlertEvent>, val currency: String, val expenseCount: Int, val pending: List<PendingReceipt>)
+private data class Extras(val alerts: List<BudgetAlertEvent>, val currency: String, val expenseCount: Int, val pending: List<PendingReceipt>, val bank: Pair<List<BankDraftView>, BankLinkOffer?>)
 
 /** Month selection, totals, budgets and actions of the expenses module. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -99,13 +111,17 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
     private val month = MutableStateFlow(MonthRange.of(LocalDate.now()))
     private val alerts = MutableStateFlow<List<BudgetAlertEvent>>(emptyList())
     private val currency = MutableStateFlow(repository.currency())
+    private val container = (application as IdeasApp).container
+    private val bank = container.bank
+    private val linkOffer = MutableStateFlow<BankLinkOffer?>(null)
+    private val bankDrafts = bank.observeDrafts().map { list -> list.map { BankDraftView(it, it.matchExpenseId?.let { id -> repository.expense(id) }) } }
 
     val state: StateFlow<ExpensesState> = month.flatMapLatest { m ->
         val monthly = combine(dao.observeRange(m.startDay, m.endDay), dao.observeTotalsByCategory(m.startDay, m.endDay), dao.observeTotalsByDay(ChartData.firstDay(m), m.endDay)) { list, cats, trend ->
             Triple(list, cats, trend)
         }
-        combine(monthly, dao.observeBudgets(), dao.observeCategories(), dao.observePurchasedItems(), combine(alerts, currency, dao.observeExpenseCount(), repository.observePending(), ::Extras)) { (list, cats, trend), budgets, categories, items, extras ->
-            val (alertList, cur, expenseCount, pendingList) = extras
+        combine(monthly, dao.observeBudgets(), dao.observeCategories(), dao.observePurchasedItems(), combine(alerts, currency, dao.observeExpenseCount(), repository.observePending(), combine(bankDrafts, linkOffer, ::Pair), ::Extras)) { (list, cats, trend), budgets, categories, items, extras ->
+            val (alertList, cur, expenseCount, pendingList, bankPair) = extras
             val effective = effectiveBudgets(budgets, m.key)
             val totals = cats.associate { it.categoryId to it.total }
             val total = cats.sumOf { it.total }
@@ -127,6 +143,8 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
                 notificationsGranted = notifier.hasPermission(),
                 currencyLocked = expenseCount > 0 || budgets.isNotEmpty(),
                 pending = pendingList,
+                bankDrafts = bankPair.first,
+                bankLinkOffer = bankPair.second,
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ExpensesState(currency = currency.value))
@@ -167,7 +185,44 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
 
     /** Saves a new or edited expense, then alerts for the budgets it pushed over a threshold. */
     fun save(expense: ExpenseEntity, lines: List<ReceiptLine>? = null) {
-        viewModelScope.launch { notifyBudgetEvents(repository.save(expense, lines)) }
+        viewModelScope.launch {
+            val (id, events) = repository.saveWithId(expense, lines)
+            notifyBudgetEvents(events)
+            if (expense.id == 0L) offerBankLink(id)
+        }
+    }
+
+    /** Offers to link the just saved expense [id] to a bank draft that looks like its payment. Never links by itself. */
+    private suspend fun offerBankLink(id: Long) {
+        val saved = repository.expense(id)?.takeIf { it.source != ExpenseSource.BANK } ?: return
+        val drafts = bank.draftsFor(saved)
+        if (drafts.isNotEmpty()) linkOffer.value = BankLinkOffer(id, saved.title, drafts)
+    }
+
+    fun dismissLinkOffer() {
+        linkOffer.value = null
+    }
+
+    /** The user chose a draft of the link offer: it becomes the payment of the expense. */
+    fun linkBankDraft(draftId: Long, expenseId: Long) {
+        linkOffer.value = null
+        viewModelScope.launch { bank.link(draftId, expenseId) }
+    }
+
+    /** Saves the draft as a new expense with [expense], the form the user checked or edited. */
+    fun confirmBankDraft(draftId: Long, expense: ExpenseEntity) {
+        viewModelScope.launch { bank.confirm(draftId, expense)?.let { notifyBudgetEvents(it) } }
+    }
+
+    /** The form values a draft starts from: bank amount, date and cleaned label. */
+    fun bankPrefill(draft: BankDraft): ExpenseEntity = bank.prefill(draft)
+
+    fun dismissBankDraft(id: Long) {
+        viewModelScope.launch { bank.dismiss(id) }
+    }
+
+    fun reopenBankDraft(id: Long) {
+        viewModelScope.launch { bank.reopen(id) }
     }
 
     /** The product lines of a saved expense, for the edit sheet. */
@@ -296,8 +351,9 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
         scheduler.cancel(id)
         notifier.cancelReceipt(id)
         viewModelScope.launch {
-            val events = repository.completePending(id, expense, lines)
+            val (expenseId, events) = repository.completePendingWithId(id, expense, lines)
             notifyBudgetEvents(events)
+            offerBankLink(expenseId)
         }
     }
 
@@ -376,7 +432,16 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
     fun deleteAll(onDone: () -> Unit) {
         viewModelScope.launch {
             repository.deleteAll()
+            // The bank link goes with the data: session, key, periodic work and the sync settings.
+            try {
+                container.bankSync.disconnect(deleteKey = true)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // The data is deleted anyway; a session that could not be ended expires on its own.
+            }
             alerts.value = emptyList()
+            linkOffer.value = null
             onDone()
         }
     }
