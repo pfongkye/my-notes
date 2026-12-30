@@ -601,6 +601,33 @@
     <string name="search_found_by_meaning">Trouvé par le sens</string>
     <string name="search_semantic_working">Ajout des résultats par le sens…</string>
     <string name="search_semantic_hint">La recherche par le sens est désactivée. Activez-la dans Réglages, Fournisseurs et modèles, « Recherche par le sens ».</string>
+    <string name="expense_search_open">Rechercher dans les dépenses</string>
+    <string name="expense_search_hint">Dépenses, produits, libellés bancaires</string>
+    <string name="expense_search_group_expenses">Dépenses</string>
+    <string name="expense_search_group_products">Produits</string>
+    <string name="expense_search_group_bank">Brouillons bancaires</string>
+    <string name="expense_search_why_keyword">Mot trouvé</string>
+    <string name="expense_search_why_meaning">Sens proche</string>
+    <string name="expense_search_why_both">Mot et sens</string>
+    <string name="expense_search_filter_any">Toutes dates</string>
+    <string name="expense_search_filter_30">30 derniers jours</string>
+    <string name="expense_search_filter_year">Cette année</string>
+    <string name="expense_search_mode_off">La recherche par le sens est désactivée. Activez-la dans Réglages, Fournisseurs et modèles, « Recherche par le sens ». Résultats par mots seulement.</string>
+    <string name="expense_search_mode_building">Index du sens : %1$d sur %2$d. Résultats par mots seulement jusqu\'à ce qu\'il soit prêt.</string>
+    <string name="expense_search_mode_error">Comparaison par le sens impossible, résultats par mots affichés.</string>
+    <string name="expense_search_mode_short">Tapez au moins 3 lettres pour chercher aussi par le sens.</string>
+    <string name="expense_search_mode_device">Recherche par le sens sur ce téléphone</string>
+    <string name="expense_search_mode_cloud">Recherche par le sens avec %1$s</string>
+    <string name="expense_search_mode_working">Ajout des résultats par le sens…</string>
+    <string name="expense_search_consent_title">Chercher les dépenses par le sens ?</string>
+    <string name="expense_search_consent_body">Pour chercher par le sens, les titres, notes, noms de produits et libellés bancaires de vos dépenses seront envoyés à %1$s (%2$s). Les montants et les dates ne sont pas envoyés. Tant que vous n\'autorisez pas, seule la recherche par mots est utilisée.</string>
+    <string name="expense_search_consent_declined">Résultats par mots seulement. La recherche par le sens n\'est pas autorisée pour les dépenses.</string>
+    <string name="expense_search_consent_allow">Autoriser</string>
+    <string name="expense_search_consent_keep_keyword">Garder la recherche par mots</string>
+    <string name="expense_search_reindex">Reconstruire l\'index du sens</string>
+    <string name="expense_search_no_results">Aucune dépense, aucun produit ni brouillon bancaire ne correspond.</string>
+    <string name="expense_search_empty">Tapez un mot pour chercher dans vos dépenses, les produits de vos tickets et vos brouillons bancaires.</string>
+    <string name="expense_search_clear">Effacer la recherche</string>
     <string name="search_pending_hint">Les captures en cours de traitement ne sont pas cherchées.</string>
 
     <!-- Dictée dans les textes d'un PDF -->
@@ -706,7 +733,7 @@
     <string name="vf_err_apply">Les valeurs n\'ont pas pu être appliquées. Rien n\'a été modifié.</string>
     <string name="vf_err_failed">Le remplissage a échoué. Rien n\'a été conservé.</string>
     <string name="settings_capability_embeddings">Recherche par le sens (embeddings)</string>
-    <string name="settings_disclosure_embeddings">Les embeddings dans le cloud envoient le titre, le résumé et le corps de chaque fiche au fournisseur choisi : toute la bibliothèque une fois, puis chaque fiche que vous ajoutez ou modifiez. Rien n\'est envoyé avant votre confirmation.</string>
+    <string name="settings_disclosure_embeddings">Les embeddings dans le cloud envoient le titre, le résumé et le corps de chaque fiche au fournisseur choisi : toute la bibliothèque une fois, puis chaque fiche que vous ajoutez ou modifiez. Rien n\'est envoyé avant votre confirmation. Le texte des dépenses n\'est envoyé qu\'après une confirmation séparée dans la recherche des dépenses.</string>
     <string name="settings_on_device_embeddings_ready">Les fiches sont transformées en vecteurs sur ce téléphone par un modèle installé. Rien n\'est envoyé dans cette étape.</string>
     <string name="settings_on_device_embeddings_missing">Aucun modèle d\'embeddings n\'est installé, donc la recherche par le sens ne peut pas fonctionner. Installez-en un dans Modèles d\'IA, ou choisissez un fournisseur cloud. Rien n\'est envoyé au cloud entre-temps.</string>
     <string name="providers_embeddings_choice">À choisir avant la première utilisation : vérifiez ce qui sera indexé et confirmez. Rien n\'est envoyé ni calculé tant que vous n\'avez pas confirmé.</string>

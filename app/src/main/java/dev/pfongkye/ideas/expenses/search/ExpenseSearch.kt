@@ -100,7 +100,11 @@ class ExpenseSearch(
         return dao.countDone(model) to dao.countSources()
     }
 
-    suspend fun search(query: String, filter: ExpenseSearchFilter = ExpenseSearchFilter()): ExpenseSearchResult {
+    /**
+     * With [meaning] false the query is not embedded: the keyword hits come back at once, with [SearchMode.HYBRID] when
+     * meaning could be added by a second call (so the screen can show the keyword list first and a progress mark).
+     */
+    suspend fun search(query: String, filter: ExpenseSearchFilter = ExpenseSearchFilter(), meaning: Boolean = true): ExpenseSearchResult {
         val docs = ExpenseSearchDocs.load(database).filter(filter::accepts)
         val keyword = keywordHits(query, docs)
         val model = modelId()
@@ -116,6 +120,7 @@ class ExpenseSearch(
         if (vectors.isEmpty()) {
             return ExpenseSearchResult(asHits(keyword, emptyList(), docs), SearchMode.KEYWORD_ONLY_BUILDING, dao.countDone(model), dao.countSources())
         }
+        if (!meaning) return ExpenseSearchResult(asHits(keyword, emptyList(), docs), SearchMode.HYBRID, dao.countDone(model), dao.countSources())
         val queryVector = try {
             vectorOf(query, model)
         } catch (e: CancellationException) {

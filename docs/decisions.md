@@ -573,3 +573,9 @@ Everything below is built and covered by JVM tests with fake clients and a mock 
 - **Aliases are never repointed by a barcode.** A barcode match links the line to its product but adds the name alias only when the name has none, so lines and aliases of another product do not drift apart. Merging is the way to join two products.
 - **Products left without lines are pruned.** A save removes the products it created and the ones its replaced lines had, when no line uses them any more, also after a failed save. The save and the pruning run under the product lock. Products emptied by deleting an expense stay, so undo finds them and a rename or category survives.
 - **Budget scope and `lastPrices()` kept as is.** The category forecast covers receipt products only, and the UI note already says so for the overall bar; category overrides are the user's choice. `lastPrices()` is fine for a household history, an index on `(product_id, unit)` is left until a measured need. A real v9 backup restore on a device is still unchecked.
+
+## Semantic search of expenses
+
+- **Own table, same job.** Expense vectors sit in `expense_embedding` (polymorphic key, no foreign key, orphans swept by the runner) and are built by the existing `embed-library` work through a chained pass, so the model loads once.
+- **Separate cloud consent.** Financial text goes to a cloud provider only after a confirmation made in the expense search, stored apart from the card consent and tied to provider and model.
+- **Keyword first.** The screen shows keyword hits at once and replaces them with the fused list when the query embedding returns, so a slow or failing model never blocks the list.

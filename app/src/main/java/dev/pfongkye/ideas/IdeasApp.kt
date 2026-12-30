@@ -368,6 +368,17 @@ class AppContainer(app: Application) {
     fun expenseSearchAllowed(): Boolean =
         !embeddingIsCloud() || settings.expenseSearchConsent == dev.pfongkye.ideas.ai.EmbeddingConsent.signature(settings)
 
+    /** Records that the user allowed expense text for the selected cloud provider and model, then queues the indexing. */
+    suspend fun allowExpenseSearch() {
+        settings.expenseSearchConsent = dev.pfongkye.ideas.ai.EmbeddingConsent.signature(settings)
+        requestEmbeddings(onlyIfMissing = false)
+    }
+
+    /** Takes the expense consent back. Vectors already made stay on the phone, nothing new is sent. */
+    fun revokeExpenseSearch() {
+        settings.expenseSearchConsent = null
+    }
+
     /** Hybrid search over expenses, receipt products and bank drafts. Embeds the query only when [expenseSearchAllowed]. */
     val expenseSearch = dev.pfongkye.ideas.expenses.search.ExpenseSearch(
         database = database,
@@ -440,6 +451,16 @@ class AppContainer(app: Application) {
             settings.mode(dev.pfongkye.ideas.ai.Capability.EMBEDDINGS) != dev.pfongkye.ideas.ai.ProcessingMode.ON_DEVICE || !deviceProbe.lowMemory
         },
     )
+
+    /** Drops every expense vector and queues a new run (the "Rebuild meaning index" action). */
+    suspend fun reindexExpenses() {
+        dev.pfongkye.ideas.expenses.search.ExpenseEmbeddingRunner(database).reindexAll()
+        requestEmbeddings(onlyIfMissing = false)
+    }
+
+    /** Emits when an expense, a receipt line, a category, a product or a bank draft changed: the expense index may be stale. */
+    fun expenseChanges(): kotlinx.coroutines.flow.Flow<Set<String>> =
+        database.invalidationTracker.createFlow("expense", "receipt_line", "expense_category", "product", "bank_transaction")
 
     /** Frees the on-device embedding model. */
     fun releaseEmbeddingModel() = onDeviceEmbeddingClient.release()
@@ -542,6 +563,17 @@ class IdeasApp : Application() {
                 container.requestEmbeddings(onlyIfMissing = true)
             } catch (e: Exception) {
                 android.util.Log.w("Embeddings", "start check failed: ${e.javaClass.simpleName}")
+            }
+        }
+        // Expenses, receipt lines, categories, products and bank drafts feed their own index, queued the same way.
+        appScope.launch {
+            @OptIn(kotlinx.coroutines.FlowPreview::class)
+            container.expenseChanges().drop(1).debounce(EMBEDDING_DEBOUNCE_MS).collect {
+                try {
+                    container.requestEmbeddings(onlyIfMissing = false)
+                } catch (e: Exception) {
+                    android.util.Log.w("Embeddings", "expense queue failed: ${e.javaClass.simpleName}")
+                }
             }
         }
         appScope.launch {

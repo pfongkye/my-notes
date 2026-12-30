@@ -18,6 +18,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.Card
@@ -101,6 +103,10 @@ fun ExpensesHome(
     onOpenCategories: () -> Unit = {},
     onOpenInventory: () -> Unit = {},
     onOpenBank: () -> Unit = {},
+    onOpenSearch: () -> Unit = {},
+    /** The id of an expense a search result asked to open: its edit sheet opens once the expense is in the shown month. */
+    openExpenseRequest: Long? = null,
+    onExpenseRequestHandled: () -> Unit = {},
     /** The id of a pending receipt a notification asked to open. */
     openPendingRequest: String? = null,
     onCompletePending: (String, ExpenseEntity, List<dev.pfongkye.ideas.expenses.ReceiptLine>) -> Unit = { _, _, _ -> },
@@ -127,6 +133,15 @@ fun ExpensesHome(
     val editing = state.expenses.firstOrNull { it.id == editingId } ?: bankEditing
     var confirmAllAsk by rememberSaveable { mutableStateOf(false) }
     val confirmAllFailed = stringResource(R.string.bank_confirm_all_failed)
+    LaunchedEffect(openExpenseRequest, state.expenses) {
+        val id = openExpenseRequest ?: return@LaunchedEffect
+        if (state.expenses.none { it.id == id }) return@LaunchedEffect
+        openPendingId = null
+        bankEditId = null
+        editingId = id
+        sheetOpen = true
+        onExpenseRequestHandled()
+    }
     val bankDismissedMessage = stringResource(R.string.bank_draft_dismissed)
     val syncMessage = state.bankEntry.message
     val syncMessageText = syncMessage?.let { bankMessageText(it) }
@@ -148,6 +163,10 @@ fun ExpensesHome(
             TopAppBar(
                 title = { Text(stringResource(R.string.module_expenses_title)) },
                 actions = {
+                    // Narrower than the default 48 dp so the three text buttons still fit on one line at 360 dp and font 1.3.
+                    IconButton(onClick = onOpenSearch, modifier = Modifier.size(32.dp)) {
+                        Icon(SearchIcons.Search, contentDescription = stringResource(R.string.expense_search_open))
+                    }
                     TextButton(onClick = onOpenInventory) { Text(stringResource(R.string.inventory_title)) }
                     TextButton(onClick = onOpenCategories) { Text(stringResource(R.string.expense_categories)) }
                     TextButton(onClick = onOpenBudgets) { Text(stringResource(R.string.expense_budgets)) }
