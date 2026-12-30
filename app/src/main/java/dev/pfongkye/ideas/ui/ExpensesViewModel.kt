@@ -97,6 +97,9 @@ data class ExpensesState(
 /** A bank draft with the saved expense it probably duplicates, or null. */
 data class BankDraftView(val draft: BankDraft, val match: ExpenseEntity?)
 
+/** What "Confirm all" did: the (draft, expense) pairs it created, to undo them, and how many drafts stay for review. */
+data class ConfirmAllOutcome(val confirmed: List<Pair<Long, Long>>, val leftForReview: Int)
+
 /** A just saved expense ([expenseTitle]) and the bank drafts that may be its payment, closest date first. */
 data class BankLinkOffer(val expenseId: Long, val expenseTitle: String, val drafts: List<BankDraft>)
 
@@ -223,6 +226,24 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
     /** Saves the draft as a new expense with [expense], the form the user checked or edited. */
     fun confirmBankDraft(draftId: Long, expense: ExpenseEntity) {
         viewModelScope.launch { bank.confirm(draftId, expense)?.let { notifyBudgetEvents(it) } }
+    }
+
+    /**
+     * Confirms every draft without a possible match at once. Drafts with a match stay, because they may be a purchase
+     * already entered. Returns what the snackbar reports, or null when there was nothing to confirm.
+     */
+    suspend fun confirmAllBankDrafts(): ConfirmAllOutcome? {
+        val drafts = state.value.bankDrafts
+        val ids = drafts.filter { it.match == null }.map { it.draft.id }
+        if (ids.isEmpty()) return null
+        val result = bank.confirmAll(ids)
+        notifyBudgetEvents(result.events)
+        return ConfirmAllOutcome(result.confirmed, drafts.size - ids.size + result.skipped)
+    }
+
+    /** Undo of the snackbar of [confirmAllBankDrafts]. */
+    fun undoConfirmAll(confirmed: List<Pair<Long, Long>>) {
+        viewModelScope.launch { bank.undoConfirmAll(confirmed) }
     }
 
     /** The form values a draft starts from: bank amount, date and cleaned label. */

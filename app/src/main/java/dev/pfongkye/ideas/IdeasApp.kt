@@ -114,7 +114,7 @@ class AppContainer(app: Application) {
     val bankKeys = dev.pfongkye.ideas.expenses.bank.KeystoreJwtSigner()
     val bankConnection: dev.pfongkye.ideas.expenses.bank.BankConnectionStore by lazy { dev.pfongkye.ideas.expenses.bank.SecretBankConnectionStore(secrets) }
     val bankSettings: dev.pfongkye.ideas.expenses.bank.BankSyncSettings by lazy { dev.pfongkye.ideas.expenses.bank.PrefsBankSyncSettings(app) }
-    val bank by lazy { dev.pfongkye.ideas.expenses.bank.BankRepository(database.bankDao(), expenses) }
+    val bank by lazy { dev.pfongkye.ideas.expenses.bank.BankRepository(database.bankDao(), expenses, database) }
     val bankSync by lazy {
         dev.pfongkye.ideas.expenses.bank.BankSyncController(
             store = bankConnection,

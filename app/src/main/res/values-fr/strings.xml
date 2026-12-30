@@ -1232,4 +1232,22 @@
     <string name="bank_link_offer_title">Lier à un brouillon bancaire existant ?</string>
     <string name="bank_link_offer_message">\"%1$s\" est peut-être le paiement d\'un mouvement bancaire. Liez-la pour ne pas la compter deux fois :</string>
     <string name="bank_link_offer_later">Pas maintenant</string>
+    <string name="bank_confirm_all">Tout confirmer (%1$d)</string>
+    <string name="bank_confirm_all_title">Confirmer tous les mouvements ?</string>
+    <plurals name="bank_confirm_all_message">
+        <item quantity="one">%d mouvement sera ajouté comme dépense.</item>
+        <item quantity="many">%d mouvements seront ajoutés comme dépenses.</item>
+        <item quantity="other">%d mouvements seront ajoutés comme dépenses.</item>
+    </plurals>
+    <plurals name="bank_confirm_all_left">
+        <item quantity="one">%d qui ressemble à une dépense existante reste à vérifier.</item>
+        <item quantity="many">%d qui ressemblent à des dépenses existantes restent à vérifier.</item>
+        <item quantity="other">%d qui ressemblent à des dépenses existantes restent à vérifier.</item>
+    </plurals>
+    <string name="bank_confirm_all_action">Tout confirmer</string>
+    <plurals name="bank_confirm_all_done">
+        <item quantity="one">%1$d confirmé, %2$d à vérifier</item>
+        <item quantity="many">%1$d confirmés, %2$d à vérifier</item>
+        <item quantity="other">%1$d confirmés, %2$d à vérifier</item>
+    </plurals>
 </resources>

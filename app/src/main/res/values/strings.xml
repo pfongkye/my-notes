@@ -1229,4 +1229,19 @@
     <string name="bank_link_offer_title">Link to existing bank draft?</string>
     <string name="bank_link_offer_message">\"%1$s\" may be the payment of a bank movement. Link it so it is not counted twice:</string>
     <string name="bank_link_offer_later">Not now</string>
+    <string name="bank_confirm_all">Confirm all (%1$d)</string>
+    <string name="bank_confirm_all_title">Confirm all movements?</string>
+    <plurals name="bank_confirm_all_message">
+        <item quantity="one">%d movement will be added as an expense.</item>
+        <item quantity="other">%d movements will be added as expenses.</item>
+    </plurals>
+    <plurals name="bank_confirm_all_left">
+        <item quantity="one">%d that looks like an existing expense stays for review.</item>
+        <item quantity="other">%d that look like existing expenses stay for review.</item>
+    </plurals>
+    <string name="bank_confirm_all_action">Confirm all</string>
+    <plurals name="bank_confirm_all_done">
+        <item quantity="one">%1$d confirmed, %2$d left for review</item>
+        <item quantity="other">%1$d confirmed, %2$d left for review</item>
+    </plurals>
 </resources>

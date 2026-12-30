@@ -44,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.pfongkye.ideas.R
@@ -123,6 +124,7 @@ fun ExpensesHome(
     var bankEditId by rememberSaveable { mutableStateOf<Long?>(null) }
     val bankEditing = bankEditId?.let { id -> state.bankDrafts.firstOrNull { it.draft.id == id }?.let { viewModel?.bankPrefill(it.draft) } }
     val editing = state.expenses.firstOrNull { it.id == editingId } ?: bankEditing
+    var confirmAllAsk by rememberSaveable { mutableStateOf(false) }
     val bankDismissedMessage = stringResource(R.string.bank_draft_dismissed)
     val syncMessage = state.bankEntry.message
     val syncMessageText = syncMessage?.let { bankMessageText(it) }
@@ -135,6 +137,7 @@ fun ExpensesHome(
     }
     val deletedMessage = stringResource(R.string.expense_deleted)
     val undoLabel = stringResource(R.string.action_undo)
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val locale = appLocale()
     val categories = state.categories.associateBy { it.id }
 
@@ -173,6 +176,10 @@ fun ExpensesHome(
                 item(key = "bank-title") {
                     Text(stringResource(R.string.bank_drafts_title), style = MaterialTheme.typography.titleSmall)
                     Text(stringResource(R.string.bank_drafts_hint), style = MaterialTheme.typography.bodySmall)
+                    val confirmable = state.bankDrafts.count { it.match == null }
+                    if (confirmable > 0) {
+                        TextButton(onClick = { confirmAllAsk = true }) { Text(stringResource(R.string.bank_confirm_all, confirmable)) }
+                    }
                 }
                 items(state.bankDrafts, key = { "bank-${it.draft.id}" }) { view ->
                     BankDraftCard(
@@ -273,6 +280,34 @@ fun ExpensesHome(
             },
             onSavePending = { id, expense, lines -> onCompletePending(id, expense, lines); sheetOpen = false; openPendingId = null },
             onDismiss = { sheetOpen = false; editingId = null; openPendingId = null; bankEditId = null },
+        )
+    }
+    if (confirmAllAsk) {
+        val confirmable = state.bankDrafts.count { it.match == null }
+        val withMatch = state.bankDrafts.size - confirmable
+        AlertDialog(
+            onDismissRequest = { confirmAllAsk = false },
+            title = { Text(stringResource(R.string.bank_confirm_all_title)) },
+            text = {
+                Text(
+                    pluralStringResource(R.plurals.bank_confirm_all_message, confirmable, confirmable) +
+                        if (withMatch > 0) "\n" + pluralStringResource(R.plurals.bank_confirm_all_left, withMatch, withMatch) else "",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmAllAsk = false
+                    scope.launch {
+                        val outcome = viewModel?.confirmAllBankDrafts() ?: return@launch
+                        snackbar.currentSnackbarData?.dismiss()
+                        val result = snackbar.showSnackbar(
+                            resources.getQuantityString(R.plurals.bank_confirm_all_done, outcome.confirmed.size, outcome.confirmed.size, outcome.leftForReview), undoLabel, duration = SnackbarDuration.Long,
+                        )
+                        if (result == SnackbarResult.ActionPerformed) viewModel.undoConfirmAll(outcome.confirmed)
+                    }
+                }) { Text(stringResource(R.string.bank_confirm_all_action)) }
+            },
+            dismissButton = { TextButton(onClick = { confirmAllAsk = false }) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
     state.bankLinkOffer?.let { offer ->
