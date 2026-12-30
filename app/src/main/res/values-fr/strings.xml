@@ -1145,6 +1145,14 @@
 
     <!-- Synchronisation bancaire (Enable Banking) -->
     <string name="bank_title">Synchro bancaire</string>
+    <string name="bank_entry_not_set_up">Non configurée. Touchez pour lier votre banque.</string>
+    <string name="bank_entry_never_synced">Connectée, pas encore synchronisée</string>
+    <string name="bank_entry_last_sync">Connectée · dernière synchro %1$s</string>
+    <plurals name="bank_entry_drafts">
+        <item quantity="one">%d brouillon en attente</item>
+        <item quantity="many">%d brouillons en attente</item>
+        <item quantity="other">%d brouillons en attente</item>
+    </plurals>
     <string name="bank_channel_name">Synchro bancaire</string>
     <plurals name="bank_notice_new_body">
         <item quantity="one">%d nouveau mouvement bancaire à vérifier</item>
@@ -1224,4 +1232,41 @@
     <string name="bank_link_offer_title">Lier à un brouillon bancaire existant ?</string>
     <string name="bank_link_offer_message">\"%1$s\" est peut-être le paiement d\'un mouvement bancaire. Liez-la pour ne pas la compter deux fois :</string>
     <string name="bank_link_offer_later">Pas maintenant</string>
+    <string name="bank_confirm_all">Tout confirmer (%1$d)</string>
+    <string name="bank_confirm_all_title">Confirmer tous les mouvements ?</string>
+    <plurals name="bank_confirm_all_message">
+        <item quantity="one">%d mouvement sera ajouté comme dépense.</item>
+        <item quantity="many">%d mouvements seront ajoutés comme dépenses.</item>
+        <item quantity="other">%d mouvements seront ajoutés comme dépenses.</item>
+    </plurals>
+    <plurals name="bank_confirm_all_left">
+        <item quantity="one">%d qui ressemble à une dépense existante reste à vérifier.</item>
+        <item quantity="many">%d qui ressemblent à des dépenses existantes restent à vérifier.</item>
+        <item quantity="other">%d qui ressemblent à des dépenses existantes restent à vérifier.</item>
+    </plurals>
+    <string name="bank_confirm_all_action">Tout confirmer</string>
+    <string name="bank_confirm_all_failed">Impossible de confirmer les mouvements. Rien n\u2019a été modifié.</string>
+    <plurals name="bank_confirm_all_done">
+        <item quantity="one">%1$d confirmé, %2$d à vérifier</item>
+        <item quantity="many">%1$d confirmés, %2$d à vérifier</item>
+        <item quantity="other">%1$d confirmés, %2$d à vérifier</item>
+    </plurals>
+    <plurals name="category_offer_title">
+        <item quantity="one">Appliquer %2$s à %1$d dépense similaire ?</item>
+        <item quantity="many">Appliquer %2$s à %1$d dépenses similaires ?</item>
+        <item quantity="other">Appliquer %2$s à %1$d dépenses similaires ?</item>
+    </plurals>
+    <string name="category_offer_message">Ces dépenses ressemblent à celle que vous venez d\'enregistrer et n\'ont pas encore de catégorie :</string>
+    <string name="category_offer_more">et %1$d de plus</string>
+    <string name="category_offer_apply">Appliquer</string>
+    <string name="category_offer_decline">Non merci</string>
+    <string name="category_conflict_title">Dépenses similaires, autres catégories</string>
+    <string name="category_conflict_message">Les dépenses comme \"%1$s\" ont déjà des catégories différentes. Touchez la catégorie à donner à toutes les dépenses similaires, ou laissez-les telles quelles.</string>
+    <string name="category_conflict_choice">%1$s (%2$d)</string>
+    <plurals name="category_conflict_uncategorised">
+        <item quantity="one">%d dépense similaire sans catégorie suivra votre choix.</item>
+        <item quantity="many">%d dépenses similaires sans catégorie suivront votre choix.</item>
+        <item quantity="other">%d dépenses similaires sans catégorie suivront votre choix.</item>
+    </plurals>
+    <string name="category_conflict_keep">Laisser telles quelles</string>
 </resources>

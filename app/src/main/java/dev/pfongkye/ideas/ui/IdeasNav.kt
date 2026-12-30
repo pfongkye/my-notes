@@ -20,6 +20,9 @@ sealed interface Route {
     /** Backup to a chosen folder and restore. Reached from Settings. */
     data object Backup : Route
 
+    /** Bank sync, the same screen as in Expenses. Reached from Settings. */
+    data object BankSync : Route
+
     /** Mixed capture composer: images or PDFs plus an optional voice note. */
     data object Composer : Route
 
@@ -55,6 +58,7 @@ val RouteSaver: Saver<Route, String> = Saver(
             Route.Models -> "models"
             Route.Modules -> "modules"
             Route.Backup -> "backup"
+            Route.BankSync -> "banksync"
             Route.Composer -> "composer"
             Route.Ask -> "ask"
             is Route.CardDetail -> (if (route.fromAsk) "askcard:" else "card:") + route.cardId
@@ -72,6 +76,7 @@ val RouteSaver: Saver<Route, String> = Saver(
             saved == "models" -> Route.Models
             saved == "modules" -> Route.Modules
             saved == "backup" -> Route.Backup
+            saved == "banksync" -> Route.BankSync
             saved == "composer" -> Route.Composer
             saved == "ask" -> Route.Ask
             saved.startsWith("askcard:") -> Route.CardDetail(saved.removePrefix("askcard:"), fromAsk = true)

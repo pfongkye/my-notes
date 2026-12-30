@@ -34,6 +34,7 @@ import dev.pfongkye.ideas.expenses.ProductNormaliser
         ProductEntity::class,
         ProductAliasEntity::class,
         BankTransactionEntity::class,
+        MerchantCategoryEntity::class,
     ],
     version = IdeasDatabase.VERSION,
     exportSchema = true,
@@ -57,7 +58,7 @@ abstract class IdeasDatabase : RoomDatabase() {
 
     companion object {
         /** Schema version. A backup made by a newer version is refused, an older one is migrated. */
-        const val VERSION = 12
+        const val VERSION = 13
 
         /**
          * Adds the search index and fills it for the cards already stored. Written by hand: an
@@ -238,8 +239,21 @@ abstract class IdeasDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Adds the merchant to category memory (the same statements as `schemas/.../13.json`). It only creates a table
+         * and its index, no existing row is touched.
+         */
+        val MIGRATION_12_13: Migration = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `merchant_category` (`merchant_key` TEXT NOT NULL, `category_id` INTEGER NOT NULL, `kept` INTEGER NOT NULL DEFAULT 0, `updated` INTEGER NOT NULL, PRIMARY KEY(`merchant_key`), FOREIGN KEY(`category_id`) REFERENCES `expense_category`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_merchant_category_category_id` ON `merchant_category` (`category_id`)")
+            }
+        }
+
         /** Every migration that is not automatic. Register all of them wherever Room builds the database. */
-        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
+        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
     }
 }
 

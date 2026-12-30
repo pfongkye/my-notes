@@ -81,6 +81,20 @@ interface ExpenseDao {
     @Query("SELECT * FROM expense WHERE id = :id")
     suspend fun expense(id: Long): ExpenseEntity?
 
+    /** Every expense, for finding the ones that look like another. */
+    @Query("SELECT * FROM expense")
+    suspend fun allExpenses(): List<ExpenseEntity>
+
+    @Query("SELECT * FROM merchant_category WHERE merchant_key = :key")
+    suspend fun merchantCategory(key: String): MerchantCategoryEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putMerchantCategory(row: MerchantCategoryEntity)
+
+    /** Sets the category of these expenses in one statement. */
+    @Query("UPDATE expense SET category_id = :categoryId WHERE id IN (:ids)")
+    suspend fun setCategory(ids: List<Long>, categoryId: Long)
+
     @Query("SELECT * FROM expense WHERE date_day BETWEEN :fromDay AND :toDay ORDER BY date_day DESC, created_at DESC, id DESC")
     fun observeRange(fromDay: Long, toDay: Long): Flow<List<ExpenseEntity>>
 
@@ -374,10 +388,14 @@ interface ExpenseDao {
     @Query("DELETE FROM bank_transaction")
     suspend fun clearBankTransactions()
 
+    @Query("DELETE FROM merchant_category")
+    suspend fun clearMerchantCategories()
+
     /** Removes every row of the module. Budgets cascade to their alert state. */
     @Transaction
     suspend fun clearAll() {
         clearBankTransactions()
+        clearMerchantCategories()
         clearExpenses()
         clearProducts()
         clearPurchasedItems()

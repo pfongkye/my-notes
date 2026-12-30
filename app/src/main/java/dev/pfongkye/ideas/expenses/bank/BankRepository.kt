@@ -3,12 +3,16 @@ package dev.pfongkye.ideas.expenses.bank
 import dev.pfongkye.ideas.data.BankDao
 import dev.pfongkye.ideas.data.BankTransactionEntity
 import dev.pfongkye.ideas.data.BankTxState
+import dev.pfongkye.ideas.data.IdeasDatabase
 import dev.pfongkye.ideas.data.ExpenseEntity
 import dev.pfongkye.ideas.data.ExpenseSource
 import dev.pfongkye.ideas.expenses.BudgetAlertEvent
 import dev.pfongkye.ideas.expenses.ExpenseRepository
+import androidx.room.withTransaction
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -29,11 +33,25 @@ data class BankDraft(
     }
 }
 
+/** What [BankRepository.confirmAll] did: the drafts it confirmed with the expense each created, and how many it left alone. */
+data class ConfirmAllResult(
+    /** Draft id to the id of the expense created from it. */
+    val confirmed: List<Pair<Long, Long>>,
+    /** Drafts that look like an existing expense, or were no longer waiting. They stay for the user. */
+    val skipped: Int,
+    val events: List<BudgetAlertEvent>,
+)
+
 /**
  * What the user does with a draft. Only [confirm] writes an expense, and only with the form the user validated.
  * Each action works on a draft that is still PENDING, so a double tap does nothing the second time.
  */
-class BankRepository(private val dao: BankDao, private val expenses: ExpenseRepository) {
+class BankRepository(
+    private val dao: BankDao,
+    private val expenses: ExpenseRepository,
+    /** Makes a batch all or nothing. Null (tests of single actions) runs the steps without a wrapping transaction. */
+    private val db: IdeasDatabase? = null,
+) {
     private val lock = Mutex()
 
     fun observeDrafts(): Flow<List<BankDraft>> = dao.observeDrafts().map { list -> list.map(BankDraft::of) }
@@ -45,6 +63,12 @@ class BankRepository(private val dao: BankDao, private val expenses: ExpenseRepo
         amountMinor = draft.amountMinor, currency = draft.currency, categoryId = categoryId, title = draft.label,
         dateDay = draft.dateDay, source = ExpenseSource.BANK, createdAt = createdAt,
     )
+
+    /** The category a draft of this merchant starts with in the form: see [ExpenseRepository.rememberedCategory]. Never saved by itself. */
+    suspend fun suggestedCategory(draft: BankDraft): Long? = expenses.rememberedCategory(draft.label)
+
+    /** The expense a confirmed draft created, or null. Lets the caller ask about its category after [confirm]. */
+    suspend fun expenseIdOf(id: Long): Long? = dao.transaction(id)?.takeIf { it.state == BankTxState.CONFIRMED }?.expenseId
 
     /**
      * Saves [expense] (the form the user confirmed, possibly edited) as a new expense with source BANK and marks the
@@ -60,6 +84,53 @@ class BankRepository(private val dao: BankDao, private val expenses: ExpenseRepo
         } catch (e: Exception) {
             dao.update(row)
             throw e
+        }
+    }
+
+    /**
+     * Confirms every draft in [ids] that has no possible match, with the starting values of [prefill], in one transaction
+     * off the main thread. A draft with a match is never confirmed: it may be a purchase already entered, so it stays for
+     * the user (counted in `skipped`). Each draft is read again and must still be PENDING, so running this twice, or on a
+     * draft confirmed meanwhile, creates no second expense.
+     */
+    suspend fun confirmAll(ids: List<Long>): ConfirmAllResult = withContext(Dispatchers.IO) {
+        lock.withLock {
+            val run: suspend () -> ConfirmAllResult = {
+                val done = mutableListOf<Pair<Long, Long>>()
+                val events = mutableListOf<BudgetAlertEvent>()
+                var skipped = 0
+                for (id in ids.distinct()) {
+                    val row = dao.transaction(id)?.takeIf { it.state == BankTxState.PENDING && it.matchExpenseId == null }
+                    if (row == null) { skipped++; continue }
+                    val (expenseId, ev) = expenses.saveWithId(prefill(BankDraft.of(row)).copy(source = ExpenseSource.BANK))
+                    dao.update(row.copy(state = BankTxState.CONFIRMED, expenseId = expenseId, matchExpenseId = null))
+                    done += row.id to expenseId
+                    events += ev
+                }
+                ConfirmAllResult(done, skipped, events)
+            }
+            db?.withTransaction { run() } ?: run()
+        }
+    }
+
+    /**
+     * Undoes [confirmAll]: deletes the expenses it created and puts their drafts back among the waiting ones, as
+     * [reopen] does for a dismissed one. A draft whose expense was changed to another link meanwhile is left alone.
+     */
+    suspend fun undoConfirmAll(confirmed: List<Pair<Long, Long>>) = withContext(Dispatchers.IO) {
+        lock.withLock {
+            val run: suspend () -> Unit = {
+                for ((draftId, expenseId) in confirmed) {
+                    val row = dao.transaction(draftId)?.takeIf { it.state == BankTxState.CONFIRMED && it.expenseId == expenseId } ?: continue
+                    val expense = expenses.expense(expenseId)
+                    if (expense != null) {
+                        expenses.delete(expense)
+                        expenses.finalizeDelete(expense)
+                    }
+                    dao.update(row.copy(state = BankTxState.PENDING, expenseId = null))
+                }
+            }
+            db?.withTransaction { run() } ?: run()
         }
     }
 
