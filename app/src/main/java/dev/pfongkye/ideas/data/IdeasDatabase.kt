@@ -33,6 +33,7 @@ import dev.pfongkye.ideas.expenses.ProductNormaliser
         PendingReceiptLineEntity::class,
         ProductEntity::class,
         ProductAliasEntity::class,
+        BankTransactionEntity::class,
     ],
     version = IdeasDatabase.VERSION,
     exportSchema = true,
@@ -52,9 +53,11 @@ abstract class IdeasDatabase : RoomDatabase() {
 
     abstract fun expenseDao(): ExpenseDao
 
+    abstract fun bankDao(): BankDao
+
     companion object {
         /** Schema version. A backup made by a newer version is refused, an older one is migrated. */
-        const val VERSION = 11
+        const val VERSION = 12
 
         /**
          * Adds the search index and fills it for the cards already stored. Written by hand: an
@@ -218,8 +221,25 @@ abstract class IdeasDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Adds the bank movements table (the same statements as `schemas/.../12.json`). It only creates a table and its
+         * indices, no existing row is touched.
+         */
+        val MIGRATION_11_12: Migration = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `bank_transaction` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `account_ref` TEXT NOT NULL, `ext_key` TEXT, `fingerprint` TEXT NOT NULL, `status` TEXT NOT NULL, `state` TEXT NOT NULL, `amount_minor` INTEGER NOT NULL, `currency` TEXT NOT NULL, `date_day` INTEGER NOT NULL, `label` TEXT NOT NULL, `expense_id` INTEGER, `match_expense_id` INTEGER, `created_at` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL, FOREIGN KEY(`expense_id`) REFERENCES `expense`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`match_expense_id`) REFERENCES `expense`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+                )
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_bank_transaction_account_ref_ext_key` ON `bank_transaction` (`account_ref`, `ext_key`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_bank_transaction_account_ref_fingerprint` ON `bank_transaction` (`account_ref`, `fingerprint`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_bank_transaction_state` ON `bank_transaction` (`state`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_bank_transaction_expense_id` ON `bank_transaction` (`expense_id`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_bank_transaction_match_expense_id` ON `bank_transaction` (`match_expense_id`)")
+            }
+        }
+
         /** Every migration that is not automatic. Register all of them wherever Room builds the database. */
-        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
+        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
     }
 }
 
@@ -271,6 +291,12 @@ class Converters {
 
     @TypeConverter
     fun stringToPendingReceiptState(value: String): PendingReceiptState = PendingReceiptState.valueOf(value)
+
+    @TypeConverter
+    fun bankTxStateToString(value: BankTxState): String = value.name
+
+    @TypeConverter
+    fun stringToBankTxState(value: String): BankTxState = BankTxState.valueOf(value)
 
     @TypeConverter
     fun cardStatusToString(value: CardStatus): String = value.name
