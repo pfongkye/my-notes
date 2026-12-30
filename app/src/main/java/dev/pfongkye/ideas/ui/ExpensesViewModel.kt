@@ -176,9 +176,6 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
     /** The products that receipt [lines] may be, to ask the user in the sheet. */
     suspend fun productSuggestions(lines: List<ReceiptLine?>): List<ProductSuggestion> = repository.suggestionsFor(lines)
 
-    /** The user confirmed that the receipt name with [key] is the product [productId]. */
-    suspend fun acceptProductSuggestion(key: String, productId: Long) = repository.acceptSuggestion(key, productId)
-
     private suspend fun notifyBudgetEvents(events: List<BudgetAlertEvent>) {
         if (events.isEmpty()) return
         val categories = dao.categories()

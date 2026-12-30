@@ -41,7 +41,9 @@ import dev.pfongkye.ideas.data.PendingReceiptState
 import dev.pfongkye.ideas.expenses.CategoryMatcher
 import dev.pfongkye.ideas.expenses.ExpenseDraft
 import dev.pfongkye.ideas.expenses.ReceiptImport
+import dev.pfongkye.ideas.expenses.ProductNormaliser
 import dev.pfongkye.ideas.expenses.ProductSuggestion
+import kotlinx.coroutines.delay
 import dev.pfongkye.ideas.expenses.ReceiptLine
 import dev.pfongkye.ideas.expenses.ReceiptLineForm
 import dev.pfongkye.ideas.expenses.ReceiptOutcome
@@ -49,8 +51,8 @@ import dev.pfongkye.ideas.expenses.ReceiptProblem
 import dev.pfongkye.ideas.expenses.ScanOutcome
 import dev.pfongkye.ideas.expenses.SpeechFailure
 import kotlinx.coroutines.launch
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -69,6 +71,9 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+
+/** How long the line names rest before the "Same as X?" query runs. */
+private const val SUGGESTION_DEBOUNCE_MS = 300L
 
 /**
  * Adds an expense by typing a line such as "water 1.50", or edits [editing]. The line is read as it is typed and fills
@@ -123,7 +128,8 @@ fun AddExpenseSheet(
     // "Same as <product>?" questions for lines that look like a known product. A rejected key is not asked again in this sheet.
     var suggestions by remember { mutableStateOf<List<ProductSuggestion>>(emptyList()) }
     val rejectedKeys = remember { mutableStateListOf<String>() }
-    var suggestionsVersion by remember { mutableIntStateOf(0) }
+    // Suggestions the user accepted: line key -> product. They are written (link and alias) only when the expense is saved.
+    val accepted = remember { mutableStateMapOf<String, ProductSuggestion>() }
     // The stored lines of an expense being edited are read asynchronously: saving before that would replace them with nothing.
     var linesLoaded by remember(editing?.id) { mutableStateOf(editing == null || viewModel == null) }
     val context = LocalContext.current
@@ -218,9 +224,11 @@ fun AddExpenseSheet(
         if (!linesTouched && lineForms.isEmpty()) viewModel?.linesOf(id)?.let { stored -> lineForms.addAll(stored.map { ReceiptLineForm.of(it, digits) }) }
         linesLoaded = true
     }
-    val suggestionInput = lineForms.map { it.toLine(digits) }
-    LaunchedEffect(viewModel, suggestionInput, suggestionsVersion) {
-        suggestions = viewModel?.productSuggestions(suggestionInput).orEmpty()
+    // Only a change of a line name can change a suggestion, so quantity and price edits do not rerun it; typing is debounced.
+    val suggestionNames = lineForms.map { it.name }
+    LaunchedEffect(viewModel, suggestionNames) {
+        delay(SUGGESTION_DEBOUNCE_MS)
+        suggestions = viewModel?.productSuggestions(lineForms.map { it.toLine(digits) }).orEmpty()
     }
     // Keyed on the lines too: the lines and the state come from two flows, so DONE may be seen before its lines.
     LaunchedEffect(live?.id, live?.state, live?.lines) {
@@ -410,14 +418,11 @@ fun AddExpenseSheet(
                     amountMinor = amount?.takeIf { it > 0 },
                     currency = state.currency,
                     digits = digits,
-                    suggestions = suggestions.filter { it.key !in rejectedKeys }.associateBy { it.key },
-                    onAcceptSuggestion = { s ->
-                        scope.launch {
-                            viewModel?.acceptProductSuggestion(s.key, s.productId)
-                            suggestionsVersion++
-                        }
-                    },
+                    suggestions = suggestions.filter { it.key !in rejectedKeys && it.key !in accepted }.associateBy { it.key },
+                    onAcceptSuggestion = { s -> accepted[s.key] = s },
                     onRejectSuggestion = { s -> rejectedKeys.add(s.key) },
+                    accepted = accepted.toMap(),
+                    onUndoSuggestion = { s -> accepted.remove(s.key) },
                 )
             }
             if (viewModel != null) {
@@ -523,7 +528,9 @@ fun AddExpenseSheet(
                                 quantity = quantity,
                                 createdAt = System.currentTimeMillis(),
                             )
-                    val lines = ReceiptLineForm.linesOf(lineForms, digits)
+                    val lines = ReceiptLineForm.linesOf(lineForms, digits).map { line ->
+                        accepted[ProductNormaliser.key(line.name)]?.let { line.copy(confirmedProductId = it.productId) } ?: line
+                    }
                     if (owner != null) onSavePending(owner, result, lines) else onSave(result, lines)
                 },
                 modifier = Modifier.fillMaxWidth(),

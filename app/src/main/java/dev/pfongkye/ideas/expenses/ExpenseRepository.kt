@@ -270,7 +270,7 @@ class ExpenseRepository(
         val created = mutableListOf<Long>()
         val replaced = if (lines != null && old != null) dao.receiptLines(old.id).mapNotNull { it.productId } else emptyList()
         try {
-            dao.saveExpense(expense, lines?.toEntities(expense.id)?.withProducts(expense.barcode, created))
+            dao.saveExpense(expense, lines?.toEntities(expense.id)?.withProducts(expense.barcode, created, lines.map { it.confirmedProductId }))
         } finally {
             val candidates = (created + replaced).distinct()
             if (candidates.isNotEmpty()) withContext(NonCancellable) { dao.deleteUnusedProducts(candidates) }
@@ -282,20 +282,28 @@ class ExpenseRepository(
      * [created]). With one line and a [barcode] the product with that barcode wins, and a product without barcode gets
      * it. A name that already belongs to another product keeps that alias.
      */
-    private suspend fun List<ReceiptLineEntity>.withProducts(barcode: String?, created: MutableList<Long>): List<ReceiptLineEntity> {
+    private suspend fun List<ReceiptLineEntity>.withProducts(barcode: String?, created: MutableList<Long>, confirmed: List<Long?> = emptyList()): List<ReceiptLineEntity> {
         val code = barcode?.trim()?.takeIf { it.isNotEmpty() && size == 1 }
         var known: List<KnownProduct>? = null
-        return map { line ->
+        return mapIndexed { index, line ->
             val key = ProductNormaliser.key(line.name)
-            if (key.isEmpty()) return@map line
+            if (key.isEmpty()) return@mapIndexed line
             val byCode = code?.let { dao.productByBarcode(it) }
             val alias = dao.aliasTarget(key)
-            val fuzzy = if (byCode == null && alias == null) {
+            // A product the user confirmed in the sheet, when it still exists. Its alias is written here, with the save.
+            val chosen = if (byCode == null && alias == null) confirmed.getOrNull(index)?.takeIf { dao.product(it) != null } else null
+            val fuzzy = if (byCode == null && alias == null && chosen == null) {
                 val products = known ?: knownProducts().also { known = it }
                 ProductMatcher.best(key, line.unit.orEmpty(), line.unitPriceMinor, products)?.takeIf { it.level == MatchLevel.AUTO }
             } else null
-            val id = byCode?.id ?: alias ?: fuzzy?.product?.id ?: newProduct(line.name.trim(), key).also { created += it }
-            if (fuzzy != null) dao.putAlias(ProductAliasEntity(key, id))
+            val reused = byCode?.id ?: alias ?: chosen ?: fuzzy?.product?.id
+            val id = reused ?: newProduct(line.name.trim(), key).also { new ->
+                created += new
+                // Later lines of this receipt may be a spelling of this new product.
+                known = known?.plus(KnownProduct(new, line.name.trim(), listOf(key), line.unit, line.unitPriceMinor))
+            }
+            if (fuzzy != null || chosen != null) dao.putAlias(ProductAliasEntity(key, id))
+            if (reused != null) known = known?.map { if (it.id == id && key !in it.keys) it.copy(keys = it.keys + key) else it }
             if (code != null && byCode == null) dao.product(id)?.takeIf { it.barcode == null }?.let { dao.updateProduct(it.copy(barcode = code)) }
             if (byCode != null && alias == null) dao.putAlias(ProductAliasEntity(key, id))
             line.copy(productId = id)
@@ -315,24 +323,18 @@ class ExpenseRepository(
     /**
      * The "Same as X?" questions for receipt [lines] (null for a line the user has not finished): for each key with no exact
      * or alias product, the product [ProductMatcher] finds when it is not sure enough to link by itself. Lines that would be
-     * linked on save are left out, as the user has nothing to decide.
+     * linked on save are left out, as the user has nothing to decide. Read-only, so it does not take [productLock] and never
+     * delays a save; a save that races it only makes the answer one edit old.
      */
-    suspend fun suggestionsFor(lines: List<ReceiptLine?>): List<ProductSuggestion> = productLock.withLock {
+    suspend fun suggestionsFor(lines: List<ReceiptLine?>): List<ProductSuggestion> {
         val wanted = lines.filterNotNull().map { it to ProductNormaliser.key(it.name) }.filter { (_, key) -> key.isNotEmpty() && dao.aliasTarget(key) == null }
-        if (wanted.isEmpty()) return@withLock emptyList()
+        if (wanted.isEmpty()) return emptyList()
         val products = knownProducts()
-        wanted.mapNotNull { (line, key) ->
+        return wanted.mapNotNull { (line, key) ->
             ProductMatcher.best(key, line.quantity.unit.orEmpty(), line.unitPriceMinor, products)
                 ?.takeIf { it.level == MatchLevel.SUGGEST }
                 ?.let { ProductSuggestion(key, it.product.id, it.product.name) }
         }.distinctBy { it.key }
-    }
-
-    /** The user said a receipt name is [productId]: remembers its key, so saving links the line and later receipts match exactly. */
-    suspend fun acceptSuggestion(key: String, productId: Long): Boolean = productLock.withLock {
-        if (key.isEmpty() || dao.product(productId) == null || dao.aliasTarget(key) != null) return@withLock false
-        dao.putAlias(ProductAliasEntity(key, productId))
-        true
     }
 
     private suspend fun newProduct(name: String, key: String): Long {

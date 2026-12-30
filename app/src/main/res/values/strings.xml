@@ -995,6 +995,7 @@
     <string name="expense_line_same_as">Same as %1$s?</string>
     <string name="expense_line_same_yes">Yes</string>
     <string name="expense_line_same_no">No</string>
+    <string name="expense_line_linked_to">Will be saved as %1$s</string>
     <string name="expense_line_add">Add an item</string>
     <string name="expense_lines_check_ok">The items add up to the amount.</string>
     <string name="expense_lines_over">The items add up to %1$s more than the amount. Check the quantities and prices.</string>

@@ -86,4 +86,16 @@ class ReceiptKnownProductsTest {
         assertEquals(1, model.calls)
         assertTrue(out.byAi)
     }
+
+    @Test
+    fun modelNamesAreNotRewrittenToTheProductName() {
+        val reply = """{"merchant":"M","date":"2026-12-24","total":500,"lines":[{"name":"Mascarpqne","quantity":1,"unit":null,"unit_price":500,"total":500,"discount_amount":0,"discount_percent":null}]}"""
+        val model = CountingModel(reply)
+        val products = listOf(product(1, "Mascarpone", 500))
+        // Mascarpqne would auto-link to the product, yet the model's own wording stays.
+        val out = analyse("Monoprix\nSAUCISSON 5,00\nTOTAL TTC 5,00\n22/12/2026", model, products)
+        assertEquals(1, model.calls)
+        assertTrue(out.byAi)
+        assertEquals(listOf("Mascarpqne"), out.lines.map { it.name })
+    }
 }
