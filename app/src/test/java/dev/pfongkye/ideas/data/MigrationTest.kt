@@ -485,4 +485,64 @@ class MigrationTest {
             db.close()
         }
     }
+
+    @Test
+    fun migrate14To15_givesEveryExpenseOneSyncRecord_andCreatesTheTriggers() = runBlocking {
+        val file = context.getDatabasePath("migration-test-v14.db").apply { parentFile!!.mkdirs() }
+        createDatabase(file, 14) {
+            it.execSQL("INSERT INTO expense (id, amount_minor, currency, category_id, title, note, date_day, source, receipt_path, barcode, quantity, created_at) VALUES (1, 1250, 'EUR', NULL, 'Carrefour', '', 20000, 'TEXT', NULL, NULL, 1, 500)")
+            it.execSQL("INSERT INTO expense (id, amount_minor, currency, category_id, title, note, date_day, source, receipt_path, barcode, quantity, created_at) VALUES (2, 300, 'EUR', NULL, 'Bakery', '', 20001, 'TEXT', NULL, NULL, 1, 600)")
+            it.execSQL("INSERT INTO receipt_line (id, expense_id, position, name, quantity_milli, unit, unit_price_minor, total_minor, discount_minor, discount_percent, product_id) VALUES (1, 1, 0, 'Milk', 1000, NULL, 100, 100, 0, NULL, NULL)")
+            it.execSQL("INSERT INTO receipt_line (id, expense_id, position, name, quantity_milli, unit, unit_price_minor, total_minor, discount_minor, discount_percent, product_id) VALUES (2, 1, 1, 'Bread', 1000, NULL, 200, 200, 0, NULL, NULL)")
+        }
+        val db = Room.databaseBuilder(context, IdeasDatabase::class.java, file.path)
+            .addMigrations(*IdeasDatabase.MIGRATIONS).allowMainThreadQueries().build()
+        try {
+            // Room validates the migrated schema against 15.json when it opens the database.
+            val sqlite = db.openHelper.writableDatabase
+            val records = db.syncDao().records().sortedBy { it.expenseId }
+            assertEquals(listOf(1L, 2L), records.map { it.expenseId })
+            assertEquals(2, records.map { it.syncId }.distinct().size)
+            assertTrue(records.all { Regex("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}").matches(it.syncId) })
+            assertEquals(listOf(500L, 600L), records.map { it.dirtyAt })
+            assertTrue(records.all { it.hlc == "" && !it.deleted && !it.held && it.seq == 0L && it.fromPeer == null })
+            assertEquals(0, db.syncDao().guard())
+            val meta = db.syncDao().meta()!!
+            assertEquals(0L, meta.seq)
+            assertEquals("", meta.deviceId)
+            assertTrue(meta.epoch.isNotEmpty())
+            // Existing data is untouched, lines included.
+            assertEquals(2, db.expenseDao().receiptLines(1).size)
+            assertEquals(1250L, db.expenseDao().expense(1)?.amountMinor)
+            // The migration created the triggers (no callback here): a new expense gets a record.
+            sqlite.query("SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'sync_%'").use {
+                assertTrue(it.moveToFirst())
+                assertEquals(dev.pfongkye.ideas.sync.SyncTriggers.STATEMENTS.size, it.getInt(0))
+            }
+            db.expenseDao().upsertExpense(ExpenseEntity(amountMinor = 5, currency = "EUR", categoryId = null, title = "New", dateDay = 1, createdAt = 1))
+            assertEquals(3, db.syncDao().records().size)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun migrate14To15_withNoExpenses_seedsTheSingletonRowsOnly() = runBlocking {
+        val file = context.getDatabasePath("migration-test-v14-empty.db").apply { parentFile!!.mkdirs() }
+        createDatabase(file, 14) {}
+        val db = Room.databaseBuilder(context, IdeasDatabase::class.java, file.path)
+            .addMigrations(*IdeasDatabase.MIGRATIONS).addCallback(dev.pfongkye.ideas.sync.SyncTriggers.callback).allowMainThreadQueries().build()
+        try {
+            assertEquals(0, db.syncDao().records().size)
+            assertEquals(0, db.syncDao().guard())
+            assertEquals(1, db.syncDao().meta()!!.id)
+            // The callback after the migration did not duplicate anything.
+            db.openHelper.writableDatabase.query("SELECT COUNT(*) FROM sync_meta").use {
+                it.moveToFirst()
+                assertEquals(1, it.getInt(0))
+            }
+        } finally {
+            db.close()
+        }
+    }
 }

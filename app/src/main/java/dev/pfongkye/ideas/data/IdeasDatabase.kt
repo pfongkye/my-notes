@@ -8,6 +8,7 @@ import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import dev.pfongkye.ideas.expenses.ProductNormaliser
+import dev.pfongkye.ideas.sync.SyncTriggers
 
 @Database(
     entities = [
@@ -36,6 +37,11 @@ import dev.pfongkye.ideas.expenses.ProductNormaliser
         BankTransactionEntity::class,
         MerchantCategoryEntity::class,
         ExpenseEmbeddingEntity::class,
+        SyncRecordEntity::class,
+        SyncHeldEntity::class,
+        SyncPeerEntity::class,
+        SyncMetaEntity::class,
+        SyncGuardEntity::class,
     ],
     version = IdeasDatabase.VERSION,
     exportSchema = true,
@@ -57,13 +63,15 @@ abstract class IdeasDatabase : RoomDatabase() {
 
     abstract fun bankDao(): BankDao
 
+    abstract fun syncDao(): SyncDao
+
     abstract fun expenseEmbeddingDao(): ExpenseEmbeddingDao
 
     abstract fun expenseSearchDao(): dev.pfongkye.ideas.expenses.search.ExpenseSearchDao
 
     companion object {
         /** Schema version. A backup made by a newer version is refused, an older one is migrated. */
-        const val VERSION = 14
+        const val VERSION = 15
 
         /**
          * Adds the search index and fills it for the cards already stored. Written by hand: an
@@ -270,8 +278,42 @@ abstract class IdeasDatabase : RoomDatabase() {
             }
         }
 
+                /**
+         * Adds the household sync tables (the same statements as `schemas/.../15.json`), gives every existing expense a
+         * sync id and creates the triggers. The backfill is plain SQL: one `sync_record` per expense with a random UUID,
+         * an empty clock and `dirty_at = created_at`, so the first sync stamps and shares them in the order they were
+         * made. No expense row is touched. `sync_meta` and `sync_guard` get their single row (guard off); the device id of
+         * the meta row is empty until the first `SyncLog.capture`.
+         */
+        val MIGRATION_14_15: Migration = object : Migration(14, 15) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `sync_record` (`sync_id` TEXT NOT NULL, `expense_id` INTEGER, `hlc` TEXT NOT NULL, `deleted` INTEGER NOT NULL DEFAULT 0, `deleted_at` INTEGER, `merged_into` TEXT, `seq` INTEGER NOT NULL DEFAULT 0, `from_peer` TEXT, `dirty_at` INTEGER, `held` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`sync_id`))",
+                )
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_sync_record_expense_id` ON `sync_record` (`expense_id`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_sync_record_seq` ON `sync_record` (`seq`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_sync_record_dirty_at` ON `sync_record` (`dirty_at`)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `sync_held` (`sync_id` TEXT NOT NULL, `matches_sync_id` TEXT NOT NULL, `payload` TEXT NOT NULL, `received_at` INTEGER NOT NULL, PRIMARY KEY(`sync_id`))",
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `sync_peer` (`device_id` TEXT NOT NULL, `epoch` TEXT NOT NULL, `name` TEXT NOT NULL, `last_seen` INTEGER NOT NULL, `last_sync` INTEGER NOT NULL, `pulled_seq` INTEGER NOT NULL, PRIMARY KEY(`device_id`))",
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `sync_meta` (`id` INTEGER NOT NULL, `epoch` TEXT NOT NULL, `device_id` TEXT NOT NULL, `seq` INTEGER NOT NULL, `hlc_wall` INTEGER NOT NULL, `hlc_counter` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+                )
+                db.execSQL("CREATE TABLE IF NOT EXISTS `sync_guard` (`id` INTEGER NOT NULL, `on` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+                SyncTriggers.seed(db)
+                db.execSQL(
+                    "INSERT INTO sync_record (sync_id, expense_id, hlc, deleted, deleted_at, merged_into, seq, from_peer, dirty_at, held) " +
+                        "SELECT ${SyncTriggers.NEW_UUID_SQL}, id, '', 0, NULL, NULL, 0, NULL, created_at, 0 FROM expense ORDER BY id",
+                )
+                SyncTriggers.install(db)
+            }
+        }
+
         /** Every migration that is not automatic. Register all of them wherever Room builds the database. */
-        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14)
+        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
     }
 }
 

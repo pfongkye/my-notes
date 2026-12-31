@@ -101,7 +101,9 @@ class AppContainer(app: Application) {
     }
 
     private val database: IdeasDatabase =
-        Room.databaseBuilder(app, IdeasDatabase::class.java, "ideas.db").addMigrations(*IdeasDatabase.MIGRATIONS).build()
+        Room.databaseBuilder(app, IdeasDatabase::class.java, "ideas.db").addMigrations(*IdeasDatabase.MIGRATIONS)
+            .addCallback(dev.pfongkye.ideas.sync.SyncTriggers.callback)
+            .build()
 
     val receipts = dev.pfongkye.ideas.expenses.ReceiptStore(File(app.filesDir, "expenses/receipts"))
 
