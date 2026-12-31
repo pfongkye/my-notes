@@ -579,3 +579,11 @@ Everything below is built and covered by JVM tests with fake clients and a mock 
 - **Own table, same job.** Expense vectors sit in `expense_embedding` (polymorphic key, no foreign key, orphans swept by the runner) and are built by the existing `embed-library` work through a chained pass, so the model loads once.
 - **Separate cloud consent.** Financial text goes to a cloud provider only after a confirmation made in the expense search, stored apart from the card consent and tied to provider and model.
 - **Keyword first.** The screen shows keyword hits at once and replaces them with the fused list when the query embedding returns, so a slow or failing model never blocks the list.
+
+## Receipt import and linking
+
+- **Expense amount is the card amount.** After a link the amount is what the bank took. Meal voucher, cash and discounts are shown on the expense details only, so budgets, charts, search and sync are unchanged.
+- **Payment, store and link data stay local.** An older phone would erase them at its next edit, and the receipt file is never synced. Backups include them.
+- **Never link automatically.** The scorer only orders proposals (70 probable, 40 possible, top 3). Details in `receipt-import.md`.
+- **Own share target.** "Import as receipt" is a separate activity so Notes capture is untouched.
+

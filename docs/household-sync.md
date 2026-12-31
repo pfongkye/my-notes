@@ -99,6 +99,7 @@ Rules that follow from the code:
 - Needs Google Play services (Nearby Connections). Without it the screen says so.
 - Keeping the screen on for up to a minute uses some battery.
 - Receipt photos stay on the phone that took them.
+- The payment breakdown of a receipt (card, meal voucher, cash, discounts), its store details and the link between a receipt and a bank line stay on the phone. The synced expense carries the bank amount and the products. See `receipt-import.md`.
 - One expense must fit in one message (about 31 KB after compression, a very large note or receipt text can exceed it). Such an expense is skipped on the sending phone, the rest still syncs, and it stays on the phone that made it.
 - Protocol version 1. A phone with an incompatible version stops with a message asking to update both apps.
 
