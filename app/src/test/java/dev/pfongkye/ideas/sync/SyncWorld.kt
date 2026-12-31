@@ -20,6 +20,7 @@ class SyncDevice(val name: String, private val world: SyncWorld) {
     val db: IdeasDatabase = SyncTestDatabase.create(ApplicationProvider.getApplicationContext<Context>())
     val log = SyncLog(db, db.syncDao(), db.expenseDao())
     val repo = ExpenseRepository(db.expenseDao(), null, log) { "EUR" }
+    val review = DuplicateReview(db, repo) { now }
     val dao get() = db.expenseDao()
     val sync get() = db.syncDao()
     val transport: SyncTransport = world.transport.attach(name, PeerEndpoint("ep-$name", SyncEndpointName.of(SyncCrypto.householdTag(world.key), deviceId)))

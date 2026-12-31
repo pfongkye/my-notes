@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
+import kotlinx.coroutines.flow.Flow
 
 /** Access to the sync tables. The rules (stamping, retention, guard) are in `SyncLog`. */
 @Dao
@@ -65,6 +66,19 @@ interface SyncDao {
 
     @Query("SELECT * FROM sync_held WHERE sync_id = :syncId")
     suspend fun held(syncId: String): SyncHeldEntity?
+
+    /**
+     * The held expenses, oldest first. The join only makes Room re-run the query when the local expense a held one
+     * resembles changes, so the review list stays current.
+     */
+    @Query(
+        "SELECT h.* FROM sync_held h LEFT JOIN sync_record r ON r.sync_id = h.matches_sync_id " +
+            "LEFT JOIN expense e ON e.id = r.expense_id ORDER BY h.received_at, h.sync_id",
+    )
+    fun observeHeld(): Flow<List<SyncHeldEntity>>
+
+    @Query("SELECT COUNT(*) FROM sync_held")
+    fun observeHeldCount(): Flow<Int>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putHeld(held: SyncHeldEntity)
