@@ -14,6 +14,10 @@ data class ExpenseDraft(
     /** Category id of an item bought before with the same name, or of the active category the words point to. */
     val categoryId: Long? = null,
     val date: LocalDate? = null,
+    /** How a receipt was paid (card, vouchers, cash, discounts). Set by the receipt parsers only. */
+    val payments: ReceiptPayments? = null,
+    /** The shop block of a receipt (name, address, postcode, town, date, time). Set by the receipt parsers only. */
+    val store: ReceiptStoreInfo? = null,
 )
 
 /** An item bought before, as the parser needs it. */

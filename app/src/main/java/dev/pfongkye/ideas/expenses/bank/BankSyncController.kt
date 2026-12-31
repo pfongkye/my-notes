@@ -74,6 +74,8 @@ class BankSyncController(
     private val schedule: BankSyncSchedule,
     private val dao: BankDao,
     private val clock: Clock = Clock.systemDefaultZone(),
+    /** Runs after a manual sync imported its movements, see [BankSyncService]. */
+    private val afterSync: suspend () -> Unit = {},
     private val clientFactory: (applicationId: String) -> EnableBankingClient,
 ) {
     private val mutable = MutableStateFlow(BankSyncUiState())
@@ -189,7 +191,7 @@ class BankSyncController(
 
     /** Reads the accounts now and fills the drafts list. Never creates an expense. */
     suspend fun syncNow() = action {
-        val result = BankSyncService(client(), store, dao, clock).sync()
+        val result = BankSyncService(client(), store, dao, clock, afterSync = afterSync).sync()
         settings.lastSyncAt = clock.millis()
         mutable.update { it.copy(message = BankMessage.Synced(result.counts.created, result.counts.updated, result.accounts, result.skippedCardTotals)) }
     }

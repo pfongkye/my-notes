@@ -187,6 +187,42 @@ interface ExpenseDao {
     @Query("DELETE FROM pending_receipt")
     suspend fun clearPendingReceipts()
 
+    @Query("SELECT COUNT(*) FROM pending_receipt WHERE content_hash = :hash")
+    suspend fun pendingWithHash(hash: String): Int
+
+    @Query("SELECT COUNT(*) FROM expense_receipt_info WHERE content_hash = :hash")
+    suspend fun receiptInfoWithHash(hash: String): Int
+
+    @Query("SELECT * FROM expense_receipt_info WHERE expense_id = :expenseId")
+    suspend fun receiptInfo(expenseId: Long): ExpenseReceiptInfoEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putReceiptInfo(info: ExpenseReceiptInfoEntity)
+
+    /** Writes the receipt info of a saved expense and removes the draft it came from, in one transaction. */
+    @Transaction
+    suspend fun putReceiptInfoAndDeletePending(info: ExpenseReceiptInfoEntity?, pendingId: String) {
+        if (info != null) putReceiptInfo(info)
+        deletePendingReceipt(pendingId)
+    }
+
+    @Query("DELETE FROM expense_receipt_info WHERE expense_id = :expenseId")
+    suspend fun deleteReceiptInfo(expenseId: Long)
+
+    @Query("SELECT COUNT(*) FROM bank_transaction WHERE id = :id")
+    suspend fun bankTransactionCount(id: Long): Int
+
+    /** Read receipts with a date, waiting to be saved: the receipts a bank movement can be linked to. */
+    @Query("SELECT * FROM pending_receipt WHERE state = 'DONE' AND date_day IS NOT NULL ORDER BY created_at DESC, id")
+    suspend fun linkablePendingReceipts(): List<PendingReceiptEntity>
+
+    /** Saved receipt expenses that carry receipt info but no bank movement, and that no movement was linked to by the older dialog. */
+    @Query(
+        "SELECT e.* FROM expense e JOIN expense_receipt_info i ON i.expense_id = e.id WHERE e.source = 'RECEIPT' AND i.bank_tx_id IS NULL " +
+            "AND e.id NOT IN (SELECT expense_id FROM bank_transaction WHERE state = 'LINKED' AND expense_id IS NOT NULL) ORDER BY e.date_day DESC, e.id DESC",
+    )
+    suspend fun linkableReceiptExpenses(): List<ExpenseEntity>
+
     // Product lines of receipts
     @Query("SELECT * FROM receipt_line WHERE expense_id = :expenseId ORDER BY position, id")
     suspend fun receiptLines(expenseId: Long): List<ReceiptLineEntity>

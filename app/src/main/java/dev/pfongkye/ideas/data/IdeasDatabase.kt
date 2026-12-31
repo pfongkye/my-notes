@@ -30,6 +30,8 @@ import dev.pfongkye.ideas.sync.SyncTriggers
         BudgetAlertStateEntity::class,
         PurchasedItemEntity::class,
         PendingReceiptEntity::class,
+        ExpenseReceiptInfoEntity::class,
+        ReceiptLinkRejectionEntity::class,
         ReceiptLineEntity::class,
         PendingReceiptLineEntity::class,
         ProductEntity::class,
@@ -71,7 +73,7 @@ abstract class IdeasDatabase : RoomDatabase() {
 
     companion object {
         /** Schema version. A backup made by a newer version is refused, an older one is migrated. */
-        const val VERSION = 15
+        const val VERSION = 16
 
         /**
          * Adds the search index and fills it for the cards already stored. Written by hand: an
@@ -312,8 +314,36 @@ abstract class IdeasDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Receipt import and linking (one migration for the whole feature, unreleased). Part 1 and 2: the hash of the
+         * imported receipt file on the pending draft. Part 3: the shop block
+         * and payment columns of the pending draft, and the table `expense_receipt_info` that keeps them with the expense.
+         * Only adds nullable columns and tables, so no row is touched (the same statements as `schemas/.../16.json`).
+         */
+        val MIGRATION_15_16: Migration = object : Migration(15, 16) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `pending_receipt` ADD COLUMN `content_hash` TEXT")
+                for (column in listOf("store_name", "store_address", "store_postcode", "store_town")) {
+                    db.execSQL("ALTER TABLE `pending_receipt` ADD COLUMN `$column` TEXT")
+                }
+                db.execSQL("ALTER TABLE `pending_receipt` ADD COLUMN `receipt_minute` INTEGER")
+                for (column in listOf("receipt_total_minor", "pay_card_minor", "pay_voucher_minor", "pay_cash_minor", "pay_other_minor", "discount_minor")) {
+                    db.execSQL("ALTER TABLE `pending_receipt` ADD COLUMN `$column` INTEGER")
+                }
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `expense_receipt_info` (`expense_id` INTEGER NOT NULL, `content_hash` TEXT, `store_name` TEXT, `store_address` TEXT, `store_postcode` TEXT, `store_town` TEXT, `receipt_day` INTEGER, `receipt_minute` INTEGER, `receipt_total_minor` INTEGER, `pay_card_minor` INTEGER, `pay_voucher_minor` INTEGER, `pay_cash_minor` INTEGER, `pay_other_minor` INTEGER, `discount_minor` INTEGER, `bank_tx_id` INTEGER, `linked_at` INTEGER, PRIMARY KEY(`expense_id`), FOREIGN KEY(`expense_id`) REFERENCES `expense`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`bank_tx_id`) REFERENCES `bank_transaction`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_expense_receipt_info_content_hash` ON `expense_receipt_info` (`content_hash`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_expense_receipt_info_bank_tx_id` ON `expense_receipt_info` (`bank_tx_id`)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `receipt_link_rejection` (`receipt_key` TEXT NOT NULL, `bank_tx_id` INTEGER NOT NULL, PRIMARY KEY(`receipt_key`, `bank_tx_id`), FOREIGN KEY(`bank_tx_id`) REFERENCES `bank_transaction`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_receipt_link_rejection_bank_tx_id` ON `receipt_link_rejection` (`bank_tx_id`)")
+            }
+        }
+
         /** Every migration that is not automatic. Register all of them wherever Room builds the database. */
-        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
+        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16)
     }
 }
 

@@ -115,6 +115,10 @@ fun ExpensesHome(
     /** Held household expenses waiting for review: a banner shows while it is above 0. */
     duplicateCount: Int = 0,
     onOpenDuplicates: () -> Unit = {},
+    /** The "Receipts to link" screen. Its entry shows only while [ExpensesState.receiptLinks] is not empty. */
+    onOpenReceiptLinks: () -> Unit = {},
+    /** Links a proposed receipt to a movement from a hint (pending receipt sheet, bank draft). True when it was linked. */
+    onLinkReceipt: suspend (dev.pfongkye.ideas.expenses.links.ReceiptLinkSuggestion, Long) -> Boolean = { _, _ -> false },
     /** The id of an expense a search result asked to open: its edit sheet opens once the expense is in the shown month. */
     openExpenseRequest: Long? = null,
     onExpenseRequestHandled: () -> Unit = {},
@@ -223,6 +227,9 @@ fun ExpensesHome(
                     onSyncNow = { viewModel?.syncBank() },
                 )
             }
+            if (state.receiptLinks.isNotEmpty()) {
+                item(key = "receipt-links") { ReceiptLinksEntry(state.receiptLinks.size, onOpenReceiptLinks) }
+            }
             if (duplicateCount > 0) {
                 item(key = "household-duplicates") {
                     Card(
@@ -252,6 +259,7 @@ fun ExpensesHome(
                 items(state.bankDrafts, key = { "bank-${it.draft.id}" }) { view ->
                     BankDraftCard(
                         view = view,
+                        hint = { DraftLinkHint(state, view.draft.id) { s, tx -> scope.launch { onLinkReceipt(s, tx) } } },
                         onConfirm = { viewModel?.confirmBankDraft(view.draft.id, viewModel.bankPrefill(view.draft)) },
                         onEdit = {
                             scope.launch {
@@ -343,6 +351,7 @@ fun ExpensesHome(
                 sheetOpen = false; editingId = null; bankEditId = null
             },
             onSavePending = { id, expense, lines -> onCompletePending(id, expense, lines); sheetOpen = false; openPendingId = null },
+            onLinkReceipt = { s, tx -> scope.launch { if (onLinkReceipt(s, tx)) { sheetOpen = false; openPendingId = null } } },
             onDismiss = { sheetOpen = false; editingId = null; openPendingId = null; bankEditId = null },
         )
     }
@@ -421,7 +430,7 @@ fun ExpensesHome(
 /** A bank movement waiting for the user: what the bank says and the four things they can do with it. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun BankDraftCard(view: BankDraftView, onConfirm: () -> Unit, onEdit: () -> Unit, onLink: () -> Unit, onDismiss: () -> Unit) {
+private fun BankDraftCard(view: BankDraftView, hint: @Composable () -> Unit, onConfirm: () -> Unit, onEdit: () -> Unit, onLink: () -> Unit, onDismiss: () -> Unit) {
     val draft = view.draft
     val locale = appLocale()
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
@@ -441,6 +450,7 @@ private fun BankDraftCard(view: BankDraftView, onConfirm: () -> Unit, onEdit: ()
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
+            hint()
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (view.match != null) OutlinedButton(onClick = onLink) { Text(stringResource(R.string.bank_draft_link)) }
                 Button(onClick = onConfirm) { Text(stringResource(R.string.bank_draft_confirm)) }

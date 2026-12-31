@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -541,6 +542,45 @@ class MigrationTest {
                 it.moveToFirst()
                 assertEquals(1, it.getInt(0))
             }
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun migrate15To16_keepsPendingReceipts_andAddsTheHashColumn() = runBlocking {
+        val file = context.getDatabasePath("migration-test-v15.db").apply { parentFile!!.mkdirs() }
+        createDatabase(file, 15) {
+            it.execSQL("INSERT INTO pending_receipt (id, receipt_path, state, problem, amount_minor, title, category_id, category_key, date_day, quantity, created_at, updated_at) VALUES ('p1', 'a.jpg', 'DONE', NULL, 1250, 'Shop', NULL, NULL, 20000, 1, 5, 6)")
+        }
+        val db = Room.databaseBuilder(context, IdeasDatabase::class.java, file.path)
+            .addMigrations(*IdeasDatabase.MIGRATIONS).allowMainThreadQueries().build()
+        try {
+            // Room validates the migrated schema against 16.json when it opens the database.
+            db.openHelper.writableDatabase
+            val row = db.expenseDao().pendingReceipt("p1")!!
+            assertEquals(1250L, row.amountMinor)
+            assertEquals("Shop", row.title)
+            assertNull(row.contentHash)
+            db.expenseDao().putPendingReceipt(row.copy(contentHash = "abc"))
+            assertEquals(1, db.expenseDao().pendingWithHash("abc"))
+            // Part 3: the draft gains the payment and shop columns, and expense_receipt_info exists (cascade, bank link).
+            assertNull(row.payCardMinor)
+            db.expenseDao().putPendingReceipt(row.copy(payCardMinor = 900, payVoucherMinor = 350, storeTown = "Exempleville", receiptMinute = 767))
+            assertEquals(350L, db.expenseDao().pendingReceipt("p1")!!.payVoucherMinor)
+            val expense = ExpenseEntity(amountMinor = 900, currency = "EUR", categoryId = null, title = "Shop", dateDay = 20000, createdAt = 1)
+            val expenseId = db.expenseDao().upsertExpense(expense)
+            db.expenseDao().putReceiptInfo(ExpenseReceiptInfoEntity(expenseId = expenseId, contentHash = "abc", payCardMinor = 900))
+            assertEquals(1, db.expenseDao().receiptInfoWithHash("abc"))
+            db.expenseDao().deleteExpense(expense.copy(id = expenseId))
+            assertNull(db.expenseDao().receiptInfo(expenseId))
+            // Part 4: the rejection table exists, ignores a second insert and goes with its bank movement (cascade).
+            val txId = db.bankDao().insert(BankTransactionEntity(accountRef = "a", fingerprint = "f", status = "BOOK", amountMinor = 100, currency = "EUR", dateDay = 20000, label = "SHOP", createdAt = 1, updatedAt = 1))
+            db.bankDao().rejectLink(ReceiptLinkRejectionEntity("abc", txId))
+            db.bankDao().rejectLink(ReceiptLinkRejectionEntity("abc", txId))
+            assertEquals(1, db.bankDao().linkRejections().size)
+            db.bankDao().clear()
+            assertEquals(0, db.bankDao().linkRejections().size)
         } finally {
             db.close()
         }

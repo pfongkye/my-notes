@@ -51,6 +51,9 @@ Expenses > Bank sync lists your bank payments (read-only, through your own Enabl
 ## Household sync
 Settings > Household sync, or Expenses > More > Household sync, shares your expenses between the phones of a household over Bluetooth and Wi-Fi (Nearby Connections). Pair by scanning a QR code, then tap Sync now on each phone. There is no account and no server, data is encrypted with a key only your phones hold, and edits, deletions and possible duplicates are handled. Receipt photos, bank sync and budgets are not shared. Built and unit tested with an in-memory transport, not yet run on two real phones. See `docs/household-sync.md`.
 
+## Receipt import and linking
+Expenses can import receipts shared from a shop app (Send > "Import as receipt", for example the PDF downloaded from the Intermarche app). The app reads the payment breakdown (card, meal voucher, cash), the store and the date, and proposes the bank line that paid the receipt. You always decide: Link, Not this one, Unlink. The expense amount is what the card paid. Not yet tried on a device. See `docs/receipt-import.md`.
+
 ## Build
 Requirements: JDK 21 and the Android SDK with platform `android-37.1` and build-tools 37.
 

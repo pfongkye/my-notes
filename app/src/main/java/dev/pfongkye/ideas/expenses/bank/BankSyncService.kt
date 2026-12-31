@@ -24,6 +24,8 @@ class BankSyncService(
     private val dao: BankDao,
     private val clock: Clock = Clock.systemDefaultZone(),
     private val zone: ZoneId = ZoneId.systemDefault(),
+    /** Runs once the movements are imported, for example to refresh the receipts that may now match a movement. */
+    private val afterSync: suspend () -> Unit = {},
 ) {
     suspend fun sync(): SyncResult {
         val connection = store.load()
@@ -44,6 +46,7 @@ class BankSyncService(
             counts += importer.import(account.ref, kept)
         }
         store.save(store.load().copy(lastSyncDay = connection.lastSyncDay + connection.accounts.associate { it.ref to today.toEpochDay() }))
+        afterSync()
         return SyncResult(counts, connection.accounts.size, skipped)
     }
 

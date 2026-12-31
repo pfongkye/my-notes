@@ -154,11 +154,21 @@ class AppContainer(app: Application) {
 
     val receiptAnalysis = dev.pfongkye.ideas.expenses.ReceiptAnalysisScheduler(app, expenses)
 
+    /** The share target imports receipts through this. */
+    val receiptImporter = dev.pfongkye.ideas.expenses.imports.ReceiptImporter(expenses, receipts, receiptAnalysis::enqueue)
+
     // Bank sync. Lazy because the secret store and the HTTP client are declared further down. The session id is in the
     // secret store (never in Room, never in a backup), the key pair is in the AndroidKeyStore.
     val bankKeys = dev.pfongkye.ideas.expenses.bank.KeystoreJwtSigner()
     val bankConnection: dev.pfongkye.ideas.expenses.bank.BankConnectionStore by lazy { dev.pfongkye.ideas.expenses.bank.SecretBankConnectionStore(secrets) }
     val bankSettings: dev.pfongkye.ideas.expenses.bank.BankSyncSettings by lazy { dev.pfongkye.ideas.expenses.bank.PrefsBankSyncSettings(app) }
+    /** Proposals to link read receipts to bank movements. Refreshed after a receipt is read and after a bank sync. */
+    val receiptLinks by lazy {
+        dev.pfongkye.ideas.expenses.links.ReceiptLinkController(
+            dev.pfongkye.ideas.expenses.links.ReceiptLinkProposals(expenses, database.bankDao()),
+            dev.pfongkye.ideas.expenses.links.ReceiptLinker(expenses, database.bankDao(), database),
+        )
+    }
     val bank by lazy { dev.pfongkye.ideas.expenses.bank.BankRepository(database.bankDao(), expenses, database) }
     val bankSync by lazy {
         dev.pfongkye.ideas.expenses.bank.BankSyncController(
@@ -167,6 +177,7 @@ class AppContainer(app: Application) {
             settings = bankSettings,
             schedule = dev.pfongkye.ideas.expenses.bank.WorkManagerBankSyncSchedule(app),
             dao = database.bankDao(),
+            afterSync = { receiptLinks.refresh() },
         ) { applicationId -> dev.pfongkye.ideas.expenses.bank.OkHttpEnableBankingClient(okHttpClient, applicationId, bankKeys) }
     }
 
@@ -176,6 +187,7 @@ class AppContainer(app: Application) {
             dev.pfongkye.ideas.expenses.bank.OkHttpEnableBankingClient(okHttpClient, bankConnection.load().applicationId, bankKeys),
             bankConnection,
             database.bankDao(),
+            afterSync = { receiptLinks.refresh() },
         ).sync()
     }
 

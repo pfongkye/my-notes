@@ -116,6 +116,22 @@
     <string name="action_pick_images">Images</string>
     <string name="action_pick_files">Files</string>
     <string name="action_copy">Copy</string>
+    <string name="receipt_share_label">Import as receipt</string>
+    <plurals name="receipt_import_imported">
+        <item quantity="one">%d receipt imported, reading in background</item>
+        <item quantity="other">%d receipts imported, reading in background</item>
+    </plurals>
+    <plurals name="receipt_import_duplicates">
+        <item quantity="one">%d already imported</item>
+        <item quantity="other">%d already imported</item>
+    </plurals>
+    <plurals name="receipt_import_failed">
+        <item quantity="one">%d file could not be imported</item>
+        <item quantity="other">%d files could not be imported</item>
+    </plurals>
+    <string name="receipt_import_unsupported">Unsupported file skipped</string>
+    <string name="receipt_import_nothing">Nothing to import</string>
+    <string name="receipt_import_module_off">Turn on the Expenses module to import receipts</string>
     <string name="import_saved">Saved, waiting to be processed</string>
     <string name="import_saved_some_skipped">Saved. Some files were left out (unsupported type or over 14 MB)</string>
     <string name="import_failed">Could not import. Check that the files are images, PDFs or text and under 14 MB</string>
@@ -1378,4 +1394,54 @@
     <string name="household_error_scan">The code scanner could not start.</string>
     <string name="household_open_settings">Open app settings</string>
     <string name="household_scan_again">Scan again</string>
+    <string name="receipt_links_title">Receipts to link</string>
+    <plurals name="receipt_links_entry">
+        <item quantity="one">%d receipt may match a bank line</item>
+        <item quantity="other">%d receipts may match a bank line</item>
+    </plurals>
+    <string name="receipt_links_review">Review</string>
+    <string name="receipt_links_intro">These receipts may be the payment of a bank line. Nothing is linked until you say so.</string>
+    <string name="receipt_links_empty">No receipt to link</string>
+    <string name="receipt_link_generic_store">Receipt</string>
+    <string name="receipt_link_summary">%1$s receipt, %2$s, %3$s</string>
+    <string name="receipt_link_bank">Bank line: %1$s, %2$s, %3$s</string>
+    <string name="receipt_link_level_probable">Probable</string>
+    <string name="receipt_link_level_possible">Possible</string>
+    <string name="receipt_link_reason_merchant">Same shop</string>
+    <string name="receipt_link_reason_date_in_label">Date in bank label</string>
+    <string name="receipt_link_reason_same_day">Same day</string>
+    <plurals name="receipt_link_reason_days_after">
+        <item quantity="one">%d day after the receipt</item>
+        <item quantity="other">%d days after the receipt</item>
+    </plurals>
+    <string name="receipt_link_reason_amount_card">%1$s paid by card</string>
+    <string name="receipt_link_reason_amount_voucher">%1$s paid by lunch card</string>
+    <string name="receipt_link_reason_amount_after_others">Amount equals the total minus the other payments</string>
+    <string name="receipt_link_reason_amount_total">Same amount as the receipt total</string>
+    <string name="receipt_link_reason_amount_below">Lower than the receipt total (lunch card or discount?)</string>
+    <string name="receipt_link_reason_same_town">Same town</string>
+    <string name="receipt_link_reason_same_postcode">Same postcode</string>
+    <string name="receipt_link_reason_time_close">Close in time</string>
+    <string name="receipt_link_action">Link</string>
+    <string name="receipt_link_reject">Not this one</string>
+    <string name="receipt_link_others">Other candidates (%d)</string>
+    <string name="receipt_link_others_hide">Hide other candidates</string>
+    <string name="receipt_link_hint_pending">May be the payment of: %1$s</string>
+    <string name="receipt_link_hint_bank">May be the payment of: %1$s</string>
+    <string name="receipt_link_done">Linked</string>
+    <string name="receipt_link_gone">The receipt or the bank line changed. The list was refreshed.</string>
+    <string name="receipt_info_linked_title">Receipt linked</string>
+    <string name="receipt_info_title">Receipt details</string>
+    <string name="receipt_info_total">Receipt total</string>
+    <string name="receipt_info_card">Paid by card</string>
+    <string name="receipt_info_voucher">Meal voucher</string>
+    <string name="receipt_info_cash">Cash</string>
+    <string name="receipt_info_other">Other payment</string>
+    <string name="receipt_info_discount">Discounts</string>
+    <string name="receipt_info_store">Store</string>
+    <string name="receipt_info_date">Date and time</string>
+    <string name="receipt_info_note">The expense amount is what the card paid. Budgets use it.</string>
+    <string name="receipt_unlink">Unlink</string>
+    <string name="receipt_unlink_title">Unlink this receipt?</string>
+    <string name="receipt_unlink_message">The receipt goes back to the receipts to link. The expense keeps the amount the bank took and loses the products of the receipt.</string>
 </resources>

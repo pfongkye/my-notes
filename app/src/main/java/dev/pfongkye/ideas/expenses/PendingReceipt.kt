@@ -16,6 +16,8 @@ data class PendingReceipt(
     /** The products the reading found, in receipt order. Empty when none. */
     val lines: List<ReceiptLine> = emptyList(),
     val createdAt: Long = 0,
+    /** SHA-256 of the receipt file when it was imported by a share. */
+    val contentHash: String? = null,
 ) {
     companion object {
         fun of(e: PendingReceiptEntity, lines: List<ReceiptLine> = emptyList()) = PendingReceipt(
@@ -31,15 +33,28 @@ data class PendingReceipt(
                     categoryKey = e.categoryKey,
                     categoryId = e.categoryId,
                     date = e.dateDay?.let { LocalDate.ofEpochDay(it) },
+                    payments = e.payments(),
+                    store = e.store(),
                 )
             } else {
                 null
             },
             lines = if (e.state == PendingReceiptState.DONE) lines else emptyList(),
             createdAt = e.createdAt,
+            contentHash = e.contentHash,
         )
     }
 }
+
+private fun PendingReceiptEntity.payments(): ReceiptPayments? = ReceiptPayments(
+    totalMinor = receiptTotalMinor, cardMinor = payCardMinor, voucherMinor = payVoucherMinor, cashMinor = payCashMinor,
+    otherMinor = payOtherMinor, discountMinor = discountMinor,
+).takeUnless { it.isBlank }
+
+private fun PendingReceiptEntity.store(): ReceiptStoreInfo? = ReceiptStoreInfo(
+    name = storeName, address = storeAddress, postcode = storePostcode, town = storeTown,
+    date = dateDay?.let { LocalDate.ofEpochDay(it) }, timeMinuteOfDay = receiptMinute,
+).takeUnless { it.isBlank }
 
 /** The values the expense form starts with when a pending receipt is opened. A null field is left empty. */
 data class PrefilledForm(

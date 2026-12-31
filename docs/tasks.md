@@ -207,6 +207,8 @@ Built, device test pending.
 - Hiding archived and completed cards (R20): the screens, rotation and TalkBack on the new chips, and real Ask answers that cite hidden cards.
 - An upgrade of a real v9 install and a restore on another phone.
 
+- [x] Receipt import and linking: share target, payment and store reading, link proposals, screens (Receipts to link, linked receipt details), `docs/receipt-import.md`. Screenshots in `docs/pr-screenshots/receipt-import-linking/`. Device test pending: Intermarche share, large PDFs.
+
 ## Open questions
 1. Is a Markdown spec enough for "prototype" in v1 (A1)? Assumed yes until told otherwise.
 2. Which Android version does the Pixel 8 run? Assumed 14 or newer.

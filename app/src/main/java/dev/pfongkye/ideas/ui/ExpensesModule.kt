@@ -20,6 +20,7 @@ import dev.pfongkye.ideas.expenses.ReceiptLine
 fun ExpensesModule(viewModel: ExpensesViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val openRequest by viewModel.openPendingRequest.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { viewModel.refreshReceiptLinksOnOpen() }
     var budgetsOpen by rememberSaveable { mutableStateOf(false) }
     var categoriesOpen by rememberSaveable { mutableStateOf(false) }
     var inventoryOpen by rememberSaveable { mutableStateOf(false) }
@@ -27,6 +28,7 @@ fun ExpensesModule(viewModel: ExpensesViewModel) {
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var householdOpen by rememberSaveable { mutableStateOf(false) }
     var duplicatesOpen by rememberSaveable { mutableStateOf(false) }
+    var receiptLinksOpen by rememberSaveable { mutableStateOf(false) }
     val duplicateCount by viewModel.duplicateCount.collectAsStateWithLifecycle()
     // The expense a search result asked to open: ExpensesHome opens its edit sheet once its month is shown.
     var openExpenseRequest by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -49,7 +51,7 @@ fun ExpensesModule(viewModel: ExpensesViewModel) {
         viewModel.save(expense, lines)
     }
     // A notification asked for a draft: show the overview that lists it.
-    if (openRequest != null && (budgetsOpen || categoriesOpen || inventoryOpen || bankOpen || searchOpen || householdOpen || duplicatesOpen)) {
+    if (openRequest != null && (budgetsOpen || categoriesOpen || inventoryOpen || bankOpen || searchOpen || householdOpen || duplicatesOpen || receiptLinksOpen)) {
         budgetsOpen = false
         categoriesOpen = false
         inventoryOpen = false
@@ -57,8 +59,18 @@ fun ExpensesModule(viewModel: ExpensesViewModel) {
         searchOpen = false
         householdOpen = false
         duplicatesOpen = false
+        receiptLinksOpen = false
     }
-    if (duplicatesOpen) {
+    if (receiptLinksOpen) {
+        BackHandler { receiptLinksOpen = false }
+        ReceiptLinksScreen(
+            suggestions = state.receiptLinks,
+            currency = state.currency,
+            onLink = viewModel::linkReceipt,
+            onReject = viewModel::rejectReceiptLink,
+            onBack = { receiptLinksOpen = false },
+        )
+    } else if (duplicatesOpen) {
         BackHandler { duplicatesOpen = false }
         DuplicatesRoute(onBack = { duplicatesOpen = false })
     } else if (householdOpen) {
@@ -144,6 +156,8 @@ fun ExpensesModule(viewModel: ExpensesViewModel) {
             onOpenHousehold = { householdOpen = true },
             duplicateCount = duplicateCount,
             onOpenDuplicates = { duplicatesOpen = true },
+            onOpenReceiptLinks = { receiptLinksOpen = true },
+            onLinkReceipt = viewModel::linkReceipt,
             openExpenseRequest = openExpenseRequest,
             onExpenseRequestHandled = { openExpenseRequest = null },
             openPendingRequest = openRequest,

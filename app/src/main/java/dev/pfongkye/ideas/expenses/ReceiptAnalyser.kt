@@ -120,6 +120,11 @@ class ReceiptAnalyser(
             amountMinor = draft.amountMinor ?: ai.receipt.totalMinor,
             title = draft.title ?: ai.receipt.merchant,
             date = draft.date ?: ai.receipt.date,
+            // The model reading wins, the offline reading fills what it left out. The total of the draft is never replaced.
+            payments = (ai.receipt.payments ?: ReceiptPayments()).filledFrom(draft.payments)
+                .copy(totalMinor = draft.amountMinor ?: ai.receipt.totalMinor).takeUnless { it.isBlank },
+            store = (ai.receipt.store ?: ReceiptStoreInfo()).filledFrom(draft.store)
+                .copy(date = draft.date ?: ai.receipt.date).takeUnless { it.isBlank },
         )
         return ReceiptOutcome.Read(filled, ai.receipt.lines, ai.check, byAi = true)
     }

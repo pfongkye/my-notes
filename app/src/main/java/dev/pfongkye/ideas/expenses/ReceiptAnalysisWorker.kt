@@ -47,7 +47,7 @@ class ReceiptAnalysisWorker(context: Context, params: WorkerParameters) : Corout
         )
         showForeground()
         return try {
-            runner.run(id)
+            if (runner.run(id) == ReceiptAnalysisRunner.Result.DONE) container.receiptLinks.refresh()
             Result.success()
         } catch (e: kotlinx.coroutines.CancellationException) {
             // Stopped by the system or cancelled: the row stays RUNNING and is queued again at the next start.

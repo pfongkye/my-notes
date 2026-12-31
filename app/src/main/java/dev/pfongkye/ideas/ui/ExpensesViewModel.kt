@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.pfongkye.ideas.IdeasApp
+import dev.pfongkye.ideas.R
 import dev.pfongkye.ideas.data.BudgetEntity
 import dev.pfongkye.ideas.data.CategoryTotal
 import dev.pfongkye.ideas.data.DayTotal
@@ -90,6 +91,8 @@ data class ExpensesState(
     val categoryPropagation: CategoryPropagation? = null,
     /** How the month list is split into sections, kept in the settings. */
     val grouping: ExpenseGrouping = ExpenseGrouping.DATE,
+    /** Receipts that may be the payment of a bank line, best first. Empty when there is nothing to propose. */
+    val receiptLinks: List<dev.pfongkye.ideas.expenses.links.ReceiptLinkSuggestion> = emptyList(),
 ) {
     /** The categories the user can pick, parse into and set budgets for. [categories] also holds the removed ones, for display. */
     val activeCategories: List<ExpenseCategoryEntity> get() = categories.filter { !it.archived }
@@ -175,6 +178,7 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
             )
         }
     }.combine(grouping) { s, g -> s.copy(grouping = g) }
+        .combine(container.receiptLinks.state) { s, links -> s.copy(receiptLinks = links) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ExpensesState(currency = currency.value, grouping = grouping.value))
 
     /**
@@ -360,13 +364,20 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
     /** Product lines of the expenses just deleted, so that undo brings them back. */
     private val deletedLines = mutableMapOf<Long, List<ReceiptLine>>()
 
+    /** The receipt info (payments, shop, bank link) of the expenses just deleted: the delete cascades to it, undo puts it back. */
+    private val deletedInfo = mutableMapOf<Long, dev.pfongkye.ideas.data.ExpenseReceiptInfoEntity>()
+
     fun delete(expense: ExpenseEntity) {
-        viewModelScope.launch { deletedLines[expense.id] = repository.delete(expense) }
+        viewModelScope.launch {
+            repository.receiptInfo(expense.id)?.let { deletedInfo[expense.id] = it }
+            deletedLines[expense.id] = repository.delete(expense)
+        }
     }
 
     /** The undo time is over: deletes the receipt file of the expense. */
     fun finalizeDelete(expense: ExpenseEntity) {
         deletedLines.remove(expense.id)
+        deletedInfo.remove(expense.id)
         viewModelScope.launch(Dispatchers.IO) { repository.finalizeDelete(expense) }
     }
 
@@ -440,6 +451,30 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
         return pending.id
     }
 
+    /** Refreshes the list of receipts to link. Called when the expenses module comes to the foreground. */
+    suspend fun refreshReceiptLinksOnOpen() {
+        runCatching { container.receiptLinks.refresh() }
+    }
+
+    /** The receipt details of a saved expense: payments, store and link, or null when it has none. */
+    suspend fun receiptInfo(expenseId: Long): dev.pfongkye.ideas.data.ExpenseReceiptInfoEntity? = repository.receiptInfo(expenseId)
+
+    /** Links the receipt of [suggestion] to the movement [bankTxId] after the user said yes. Returns what happened for the message. */
+    suspend fun linkReceipt(suggestion: dev.pfongkye.ideas.expenses.links.ReceiptLinkSuggestion, bankTxId: Long): Boolean {
+        val outcome = container.receiptLinks.link(suggestion, bankTxId)
+        if (outcome is dev.pfongkye.ideas.expenses.links.LinkOutcome.Linked) notifyBudgetEvents(outcome.events)
+        return outcome is dev.pfongkye.ideas.expenses.links.LinkOutcome.Linked
+    }
+
+    /** "Not this one": the pair is not proposed again. */
+    fun rejectReceiptLink(suggestion: dev.pfongkye.ideas.expenses.links.ReceiptLinkSuggestion, bankTxId: Long) {
+        viewModelScope.launch { container.receiptLinks.reject(suggestion, bankTxId) }
+    }
+
+    fun unlinkReceipt(expenseId: Long) {
+        viewModelScope.launch { container.receiptLinks.unlink(expenseId) }
+    }
+
     /** Reads the receipt of a saved expense again in the background. The products are replaced when the reading finds some. */
     fun rereadExpense(expenseId: Long) = scheduler.enqueueReread(expenseId)
 
@@ -473,7 +508,7 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
     fun capture(speech: SpeechInput, scanner: BarcodeScanner) = ExpenseCapture(speech, scanner, repository::itemByBarcode)
 
     fun undoDelete(expense: ExpenseEntity) {
-        viewModelScope.launch { repository.restore(expense, deletedLines.remove(expense.id).orEmpty()) }
+        viewModelScope.launch { repository.restore(expense, deletedLines.remove(expense.id).orEmpty(), deletedInfo.remove(expense.id)) }
     }
 
     fun dismissAlert(event: BudgetAlertEvent) = alerts.update { list -> list.filter { it.budget.id != event.budget.id || it.level != event.level } }

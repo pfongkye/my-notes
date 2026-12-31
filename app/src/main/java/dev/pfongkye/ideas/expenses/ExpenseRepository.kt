@@ -5,6 +5,7 @@ import dev.pfongkye.ideas.data.BudgetEntity
 import dev.pfongkye.ideas.data.ExpenseCategoryEntity
 import dev.pfongkye.ideas.data.ExpenseDao
 import dev.pfongkye.ideas.data.ExpenseEntity
+import dev.pfongkye.ideas.data.ExpenseReceiptInfoEntity
 import dev.pfongkye.ideas.data.MerchantCategoryEntity
 import dev.pfongkye.ideas.data.PendingReceiptEntity
 import dev.pfongkye.ideas.data.PendingReceiptState
@@ -287,10 +288,11 @@ class ExpenseRepository(
     suspend fun pending(id: String): PendingReceipt? = dao.pendingReceipt(id)?.let { PendingReceipt.of(it, dao.pendingLines(id).map { l -> l.toLine() }) }
 
     /** Records that the receipt file [receiptPath] is being read. The file is then kept until the draft is saved or discarded. */
-    suspend fun createPending(receiptPath: String, now: Long = System.currentTimeMillis()): PendingReceipt {
+    suspend fun createPending(receiptPath: String, now: Long = System.currentTimeMillis(), contentHash: String? = null): PendingReceipt {
         val entity = PendingReceiptEntity(
             id = UUID.randomUUID().toString(),
             receiptPath = receiptPath,
+            contentHash = contentHash,
             state = PendingReceiptState.RUNNING,
             createdAt = now,
             updatedAt = now,
@@ -298,6 +300,9 @@ class ExpenseRepository(
         dao.putPendingReceipt(entity)
         return PendingReceipt.of(entity)
     }
+
+    /** Whether a receipt that is still a draft, or a saved expense, has the file hash [hash]. A discarded or deleted one no longer counts. */
+    suspend fun hasLivePendingHash(hash: String): Boolean = dao.pendingWithHash(hash) > 0 || dao.receiptInfoWithHash(hash) > 0
 
     /** Stores what the reading found, with the product [lines]. Returns the updated draft, or null when it was discarded meanwhile. */
     suspend fun markDone(id: String, draft: ExpenseDraft, lines: List<ReceiptLine> = emptyList(), now: Long = System.currentTimeMillis()): PendingReceipt? {
@@ -312,7 +317,7 @@ class ExpenseRepository(
             dateDay = draft.date?.toEpochDay(),
             quantity = draft.quantity,
             updatedAt = now,
-        )
+        ).withReading(draft.payments, draft.store)
         // A reading that finds no product keeps the ones of the previous reading.
         val kept = if (lines.isEmpty()) dao.pendingLines(id).map { it.toLine() } else lines
         return if (dao.updatePendingWithLines(done, kept.toPendingEntities(id)) > 0) PendingReceipt.of(done, kept) else null
@@ -333,7 +338,7 @@ class ExpenseRepository(
         val reset = row.copy(
             state = PendingReceiptState.RUNNING, problem = null, amountMinor = null, title = null, categoryId = null,
             categoryKey = null, dateDay = null, quantity = null, updatedAt = now,
-        )
+        ).withReading(null, null)
         return dao.updatePendingWithLines(reset, dao.pendingLines(id)) > 0
     }
 
@@ -358,13 +363,48 @@ class ExpenseRepository(
     suspend fun completePendingWithId(id: String, expense: ExpenseEntity, lines: List<ReceiptLine>? = null): Pair<Long, List<BudgetAlertEvent>> {
         val row = dao.pendingReceipt(id)
         val saved = saveWithId(if (row != null && expense.receiptPath == null) expense.copy(receiptPath = row.receiptPath) else expense, lines)
-        dao.deletePendingReceipt(id)
+        dao.putReceiptInfoAndDeletePending(row?.toReceiptInfo(saved.first), id)
         return saved
     }
 
-    /** Puts back a deleted expense with its id and its product [lines] (undo). Does not alert. */
-    suspend fun restore(expense: ExpenseEntity, lines: List<ReceiptLine> = emptyList()) {
+    /** This draft with the payments and the shop block of a reading, or with none of them. The date stays in `dateDay`. */
+    private fun PendingReceiptEntity.withReading(payments: ReceiptPayments?, store: ReceiptStoreInfo?) = copy(
+        storeName = store?.name, storeAddress = store?.address, storePostcode = store?.postcode, storeTown = store?.town,
+        receiptMinute = store?.timeMinuteOfDay,
+        receiptTotalMinor = payments?.totalMinor, payCardMinor = payments?.cardMinor, payVoucherMinor = payments?.voucherMinor,
+        payCashMinor = payments?.cashMinor, payOtherMinor = payments?.otherMinor, discountMinor = payments?.discountMinor,
+    )
+
+    /** What the draft knows about its receipt, kept with the saved expense [expenseId]. Null when it knows nothing. */
+    private fun PendingReceiptEntity.toReceiptInfo(expenseId: Long): ExpenseReceiptInfoEntity? {
+        val info = ExpenseReceiptInfoEntity(
+            expenseId = expenseId, contentHash = contentHash,
+            storeName = storeName, storeAddress = storeAddress, storePostcode = storePostcode, storeTown = storeTown,
+            receiptDay = dateDay, receiptMinute = receiptMinute, receiptTotalMinor = receiptTotalMinor,
+            payCardMinor = payCardMinor, payVoucherMinor = payVoucherMinor, payCashMinor = payCashMinor,
+            payOtherMinor = payOtherMinor, discountMinor = discountMinor,
+        )
+        val empty = info.copy(expenseId = 0, receiptDay = null) == ExpenseReceiptInfoEntity(expenseId = 0)
+        return info.takeUnless { empty }
+    }
+
+    /** What the draft [row] knows about its receipt, as the info of the expense [expenseId], for the linker. */
+    internal fun receiptInfoOf(row: PendingReceiptEntity, expenseId: Long): ExpenseReceiptInfoEntity? = row.toReceiptInfo(expenseId)
+
+    /** The receipt info kept with the expense [expenseId], or null. */
+    suspend fun receiptInfo(expenseId: Long): ExpenseReceiptInfoEntity? = dao.receiptInfo(expenseId)
+
+    /**
+     * Puts back a deleted expense with its id and its product [lines] (undo). Does not alert. The [info] the expense had
+     * (deleting the expense removed it with the cascade) comes back with it, with the bank link dropped when that
+     * movement is gone.
+     */
+    suspend fun restore(expense: ExpenseEntity, lines: List<ReceiptLine> = emptyList(), info: ExpenseReceiptInfoEntity? = null) {
         saveWithProducts(expense, lines, null)
+        if (info != null) {
+            val bank = info.bankTxId?.takeIf { dao.bankTransactionCount(it) > 0 }
+            dao.putReceiptInfo(info.copy(expenseId = expense.id, bankTxId = bank))
+        }
     }
 
 
@@ -396,6 +436,26 @@ class ExpenseRepository(
     }
 
     /**
+     * Runs [block], a local change of several expenses that must be one unit (linking a receipt to a bank movement), with
+     * the write locks held in the order of [writeSynced]. Unlike [writeSynced] the sync guard stays off, so the household
+     * sees an edit for the expense that stays and a delete (tombstone) for the one that goes. The budget alerts of the
+     * months and categories the block touched are returned, as after a save. Files named in `deletedReceipts` are removed
+     * once the block is done.
+     */
+    internal suspend fun <T> writeLocal(block: suspend (SyncedWriter) -> T): Pair<T, List<BudgetAlertEvent>> =
+        saveLock.withLock {
+            categoryLock.withLock {
+                productLock.withLock {
+                    val writer = SyncedWriter()
+                    val value = block(writer)
+                    val events = alertsSince(writer.scopes, writer.before)
+                    writer.deletedReceipts.forEach { receipts?.delete(it) }
+                    value to events
+                }
+            }
+        }
+
+    /**
      * The writes the sync engine may make inside [writeSynced]. No item is remembered, no merchant category is learned and
      * no alert is raised per expense: a received expense is somebody else's purchase.
      */
@@ -404,7 +464,7 @@ class ExpenseRepository(
         internal val before = mutableMapOf<Pair<MonthRange, Long?>, Map<BudgetEntity, BudgetStatus>>()
         internal val deletedReceipts = mutableListOf<String>()
 
-        private suspend fun touch(expense: ExpenseEntity) {
+        internal suspend fun touch(expense: ExpenseEntity) {
             val scope = MonthRange.ofEpochDay(expense.dateDay) to expense.categoryId
             if (scope in before) return
             scopes += scope

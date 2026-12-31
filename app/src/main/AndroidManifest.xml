@@ -99,6 +99,30 @@
             </intent-filter>
         </activity>
 
+        <!-- Share target "Import as receipt": PDFs and images become pending receipts of the Expenses module. -->
+        <activity
+            android:name=".capture.ReceiptShareActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/receipt_share_label"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Ideas.Transparent">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="application/pdf" />
+                <data android:mimeType="application/x-pdf" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="application/pdf" />
+                <data android:mimeType="application/x-pdf" />
+            </intent-filter>
+        </activity>
+
         <!-- Hands the camera app a private file to write the photo to. Only cache/camera is shared. -->
         <provider
             android:name="androidx.core.content.FileProvider"

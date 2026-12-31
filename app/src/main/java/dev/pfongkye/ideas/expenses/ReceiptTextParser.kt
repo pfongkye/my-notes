@@ -49,12 +49,16 @@ object ReceiptTextParser {
         val key = title?.let { ExpenseTextParser.normalize(it) }
         val fromHistory = key?.let { k -> history.firstOrNull { ExpenseTextParser.normalize(it.name) == k } }
         val matched = categories?.let { category(title, text, it) }
+        val amount = total(lines, digits)
+        val date = date(text, today)
         return ExpenseDraft(
-            amountMinor = total(lines, digits),
+            amountMinor = amount,
             title = title,
             categoryKey = if (categories == null) category(title, text) else null,
             categoryId = fromHistory?.categoryId ?: matched?.id,
-            date = date(text, today),
+            date = date,
+            payments = ReceiptPaymentParser.payments(text, digits, amount),
+            store = ReceiptPaymentParser.store(text, title, date),
         )
     }
 
@@ -64,7 +68,7 @@ object ReceiptTextParser {
         if (digits == 0) Regex("(?<![\\d.,])\\d{1,3}(?:[ .,\\u00a0\\u202f]\\d{3})+(?![\\d])|(?<![\\d.,])\\d+(?![\\d.,])")
         else Regex("(?<![\\d.,])\\d{1,3}(?:[ .,\\u00a0\\u202f]\\d{3})*[.,]\\d{1,$digits}(?!\\d|[.,]\\d)|(?<![\\d.,])\\d+[.,]\\d{1,$digits}(?!\\d|[.,]\\d)")
 
-    private fun amountsOf(line: String, digits: Int): List<Long> =
+    internal fun amountsOf(line: String, digits: Int): List<Long> =
         amountRegex(digits).findAll(line).mapNotNull { m ->
             val raw = m.value.replace(Regex("[ \\u00a0\\u202f]"), "")
             if (digits == 0) raw.filter(Char::isDigit).toLongOrNull() else Money.parse(raw, digits)
