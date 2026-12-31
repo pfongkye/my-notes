@@ -34,6 +34,16 @@ data class PeerEndpoint(val endpointId: String, val name: String) {
  * never open two links to each other at once.
  */
 interface SyncTransport {
+    /**
+     * Starts the radio: makes this phone findable and starts looking for others. Nothing is found or accepted before.
+     * @throws IOException when the radio cannot start (Bluetooth or Wi-Fi off, a permission missing).
+     */
+    @Throws(IOException::class)
+    suspend fun open() = Unit
+
+    /** Stops everything [open] started and closes every channel still open. Safe to call twice. */
+    fun close() = Unit
+
     /** The phones advertising nearby, in the order they are seen. */
     fun peers(): Flow<PeerEndpoint>
 
@@ -43,4 +53,9 @@ interface SyncTransport {
 
     /** The channels other phones opened to this one. */
     fun incoming(): Flow<SyncChannel>
+}
+
+/** Builds the transport of one sync window for the household [tag] and this phone's [deviceId]. */
+fun interface SyncTransportFactory {
+    fun create(tag: String, deviceId: String): SyncTransport
 }
