@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import dev.pfongkye.ideas.data.EmbeddingKind
+import dev.pfongkye.ideas.data.ExpenseCategoryEntity
 import dev.pfongkye.ideas.expenses.search.ExpenseSearchHit
 import dev.pfongkye.ideas.expenses.search.MatchReason
 import dev.pfongkye.ideas.expenses.search.SearchMode
@@ -101,6 +102,31 @@ class ExpenseSearchScreenTest {
     fun noResultText() {
         compose.setContent { IdeasTheme { ExpenseSearchScreen(state(SearchMode.KEYWORD_ONLY_OFF, query = "zebra", groups = emptyList())) } }
         compose.onNodeWithText("No expense, product or bank draft matches.").assertIsDisplayed()
+    }
+
+    private val food = ExpenseCategoryEntity(id = 1, name = "Food", iconKey = "x", color = 0xFFE57373.toInt(), sort = 0, builtin = false)
+    private val fun2 = ExpenseCategoryEntity(id = 2, name = "Fun", iconKey = "x", color = 0xFF64B5F6.toInt(), sort = 1, builtin = false)
+
+    @Test
+    fun categoryChipsToggleAndAllClears() {
+        val toggled = mutableListOf<Long>()
+        var cleared = 0
+        compose.setContent {
+            IdeasTheme {
+                ExpenseSearchScreen(state(null), categories = listOf(food, fun2), onToggleCategory = { toggled += it }, onClearCategories = { cleared++ })
+            }
+        }
+        compose.onNodeWithText("All categories").assertIsDisplayed()
+        compose.onNodeWithText("Fun").performClick()
+        compose.onNodeWithText("All categories").performClick()
+        assertEquals(listOf(2L), toggled)
+        assertEquals(1, cleared)
+    }
+
+    @Test
+    fun noCategoryChipsWithoutCategories() {
+        compose.setContent { IdeasTheme { ExpenseSearchScreen(state(null)) } }
+        compose.onNodeWithText("All categories").assertDoesNotExist()
     }
 
     @Test

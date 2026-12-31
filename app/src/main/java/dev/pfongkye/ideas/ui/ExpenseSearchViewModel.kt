@@ -34,10 +34,10 @@ import java.time.LocalDate
 /** The date choices of the expense search. They are resolved when the search runs, so "last 30 days" stays current. */
 enum class ExpenseDatePreset { ANY, DAYS_30, THIS_YEAR }
 
-/** The filters as the user set them: a date choice and an optional category. */
+/** The filters as the user set them: a date choice and the categories to keep (empty means all). */
 data class ExpenseSearchFilterState(
     val date: ExpenseDatePreset = ExpenseDatePreset.ANY,
-    val categoryId: Long? = null,
+    val categoryIds: Set<Long> = emptySet(),
 ) {
     fun toFilter(today: LocalDate): ExpenseSearchFilter = ExpenseSearchFilter(
         fromDay = when (date) {
@@ -45,7 +45,7 @@ data class ExpenseSearchFilterState(
             ExpenseDatePreset.DAYS_30 -> today.minusDays(29).toEpochDay()
             ExpenseDatePreset.THIS_YEAR -> today.withDayOfYear(1).toEpochDay()
         },
-        categoryId = categoryId,
+        categoryIds = categoryIds,
     )
 }
 
@@ -156,7 +156,13 @@ class ExpenseSearchController(
 
     fun setDate(date: ExpenseDatePreset) = updateFilter { it.copy(date = date) }
 
-    fun setCategory(categoryId: Long?) = updateFilter { it.copy(categoryId = categoryId) }
+    /** Adds the category to the filter, or removes it when it is already in. */
+    fun toggleCategory(categoryId: Long) = updateFilter {
+        it.copy(categoryIds = if (categoryId in it.categoryIds) it.categoryIds - categoryId else it.categoryIds + categoryId)
+    }
+
+    /** "All categories": no category filter. */
+    fun clearCategories() = updateFilter { it.copy(categoryIds = emptySet()) }
 
     /** The user allowed expense text for the cloud provider: record it, queue the index and search again. */
     fun allowCloud() {
@@ -193,12 +199,12 @@ class ExpenseSearchController(
         val next = change(filterFlow.value)
         filterFlow.value = next
         handle[KEY_DATE] = next.date.name
-        handle[KEY_CATEGORY] = next.categoryId
+        handle[KEY_CATEGORY] = next.categoryIds.sorted().toLongArray()
     }
 
     private fun readFilter() = ExpenseSearchFilterState(
         date = handle.get<String>(KEY_DATE)?.let { name -> ExpenseDatePreset.entries.firstOrNull { it.name == name } } ?: ExpenseDatePreset.ANY,
-        categoryId = handle.get<Long>(KEY_CATEGORY),
+        categoryIds = handle.get<LongArray>(KEY_CATEGORY)?.toSet().orEmpty(),
     )
 
     private fun ExpenseSearchResult.toStage(working: Boolean): Stage {
@@ -212,7 +218,7 @@ class ExpenseSearchController(
         const val DEBOUNCE_MS = 150L
         private const val KEY_QUERY = "expenseSearch.query"
         private const val KEY_DATE = "expenseSearch.date"
-        private const val KEY_CATEGORY = "expenseSearch.category"
+        private const val KEY_CATEGORY = "expenseSearch.categories"
         private const val KEY_DISMISSED = "expenseSearch.consentDismissed"
     }
 }
@@ -245,6 +251,8 @@ class ExpenseSearchViewModel(application: Application, handle: SavedStateHandle)
 
     fun setQuery(text: String) = controller.setQuery(text)
     fun setDate(date: ExpenseDatePreset) = controller.setDate(date)
+    fun toggleCategory(categoryId: Long) = controller.toggleCategory(categoryId)
+    fun clearCategories() = controller.clearCategories()
     fun allowCloud() = controller.allowCloud()
     fun keepKeywordOnly() = controller.keepKeywordOnly()
     fun reindex() = controller.reindex()

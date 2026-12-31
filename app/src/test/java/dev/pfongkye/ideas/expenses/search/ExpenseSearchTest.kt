@@ -2,6 +2,7 @@ package dev.pfongkye.ideas.expenses.search
 
 import dev.pfongkye.ideas.ai.AiException
 import dev.pfongkye.ideas.ai.EmbeddingReadiness
+import dev.pfongkye.ideas.data.EmbeddingKind
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -108,7 +109,55 @@ class ExpenseSearchTest {
         assertEquals(setOf("Starbucks Lyon", "Coffee beans"), titles(ExpenseSearchFilter(fromDay = 150)))
         assertEquals(setOf("Starbucks", "Starbucks Lyon"), titles(ExpenseSearchFilter(toDay = 250)))
         assertEquals(setOf("Starbucks Lyon"), titles(ExpenseSearchFilter(minAmountMinor = 500, maxAmountMinor = 1000)))
-        assertEquals(setOf("Starbucks", "Coffee beans"), titles(ExpenseSearchFilter(categoryId = food)))
+        assertEquals(setOf("Starbucks", "Coffee beans"), titles(ExpenseSearchFilter(categoryIds = setOf(food))))
+    }
+
+    @Test
+    fun categoryFilter_singleMultipleAndNone() = runBlocking {
+        val food = f.category("food")
+        val leisure = f.category("leisure")
+        val bills = f.category("bills")
+        f.expense("Coffee one", category = food)
+        f.expense("Coffee two", category = leisure)
+        f.expense("Coffee three", category = bills)
+        f.expense("Coffee four")
+        index()
+        fun titles(ids: Set<Long>) = runBlocking { search.search("coffee", ExpenseSearchFilter(categoryIds = ids)).titles().toSet() }
+        assertEquals(setOf("Coffee one", "Coffee two", "Coffee three", "Coffee four"), titles(emptySet()))
+        assertEquals(setOf("Coffee two"), titles(setOf(leisure)))
+        assertEquals(setOf("Coffee one", "Coffee three"), titles(setOf(food, bills)))
+    }
+
+    @Test
+    fun categoryFilter_productsFollowTheParentExpense_andDraftsWithoutCategoryAreLeftOut() = runBlocking {
+        val food = f.category("food")
+        val leisure = f.category("leisure")
+        val beans = f.product("Coffee beans")
+        f.expense("Market", category = food, lines = listOf("Coffee beans"), productIds = listOf(beans))
+        f.expense("Coffee shop", category = leisure)
+        f.draft("Coffee Corner")
+        index()
+        fun hits(ids: Set<Long>) = runBlocking { search.search("coffee", ExpenseSearchFilter(categoryIds = ids)).hits.map { it.kind to it.title }.toSet() }
+        assertEquals(
+            setOf(
+                EmbeddingKind.PRODUCT to "Coffee beans", EmbeddingKind.EXPENSE to "Coffee shop",
+                EmbeddingKind.BANK to "Coffee Corner", EmbeddingKind.EXPENSE to "Market",
+            ),
+            hits(emptySet()),
+        )
+        assertEquals(setOf(EmbeddingKind.PRODUCT to "Coffee beans", EmbeddingKind.EXPENSE to "Market"), hits(setOf(food)))
+        assertEquals(setOf(EmbeddingKind.EXPENSE to "Coffee shop"), hits(setOf(leisure)))
+    }
+
+    @Test
+    fun categoryFilter_appliesToTheMeaningHitsToo() = runBlocking {
+        val food = f.category("food")
+        val leisure = f.category("leisure")
+        f.expense("Starbucks", category = food)
+        f.expense("Starbucks Lyon", category = leisure)
+        index()
+        val titles = search.search("coffee", ExpenseSearchFilter(categoryIds = setOf(leisure))).titles()
+        assertEquals(listOf("Starbucks Lyon"), titles)
     }
 
     @Test

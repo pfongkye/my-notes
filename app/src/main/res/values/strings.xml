@@ -615,6 +615,7 @@
     <string name="expense_search_filter_any">Any time</string>
     <string name="expense_search_filter_30">Last 30 days</string>
     <string name="expense_search_filter_year">This year</string>
+    <string name="expense_search_filter_all_categories">All categories</string>
     <string name="expense_search_mode_off">Search by meaning is off. Turn it on in Settings, Providers and models, \"Search by meaning\". Keyword results only.</string>
     <string name="expense_search_mode_building">Meaning index: %1$d of %2$d. Keyword results only until it is ready.</string>
     <string name="expense_search_mode_error">Could not compare by meaning, showing keyword results.</string>

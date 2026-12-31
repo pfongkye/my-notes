@@ -11,20 +11,20 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Limits of the search. All null means no filter. Days are epoch days, amounts are minor units, both ends included. */
+/** Limits of the search. All null (and no category) means no filter. [categoryIds] empty means every category; otherwise a document must be in one of them. Days are epoch days, amounts are minor units, both ends included. */
 data class ExpenseSearchFilter(
     val fromDay: Long? = null,
     val toDay: Long? = null,
     val minAmountMinor: Long? = null,
     val maxAmountMinor: Long? = null,
-    val categoryId: Long? = null,
+    val categoryIds: Set<Long> = emptySet(),
 ) {
     fun accepts(doc: ExpenseDoc): Boolean =
         (fromDay == null || doc.dateDay >= fromDay) &&
             (toDay == null || doc.dateDay <= toDay) &&
             (minAmountMinor == null || doc.amountMinor >= minAmountMinor) &&
             (maxAmountMinor == null || doc.amountMinor <= maxAmountMinor) &&
-            (categoryId == null || doc.categoryId == categoryId)
+            (categoryIds.isEmpty() || (doc.categoryId != null && doc.categoryId in categoryIds))
 }
 
 /** Why a hit is in the list: its words ([KEYWORD]), its meaning ([MEANING]) or both. */
