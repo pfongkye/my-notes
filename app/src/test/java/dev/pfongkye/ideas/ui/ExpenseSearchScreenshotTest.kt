@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.pfongkye.ideas.data.EmbeddingKind
+import dev.pfongkye.ideas.data.ExpenseCategoryEntity
 import dev.pfongkye.ideas.expenses.MonthRange
 import dev.pfongkye.ideas.expenses.search.ExpenseSearchHit
 import dev.pfongkye.ideas.expenses.search.MatchReason
@@ -29,7 +30,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 /**
- * Renders the expense search states into docs/pr-screenshots/expenses-semantic-search, in English and French, on a
+ * Renders the expense search states into the screenshotDir (docs/pr-screenshots/expenses-semantic-search), in English and French, on a
  * 360 dp wide screen with the font at 1.3. Skipped unless Gradle is run with -Pscreenshots.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -77,12 +78,36 @@ class ExpenseSearchScreenshotTest {
         }
     }
 
-    private fun screen(state: ExpenseSearchUiState): @Composable () -> Unit = { ExpenseSearchScreen(state) }
+    private val categories = listOf(
+        ExpenseCategoryEntity(id = 1, name = "Food", iconKey = "x", color = 0xFFE57373.toInt(), sort = 0, builtin = true, key = "Food"),
+        ExpenseCategoryEntity(id = 2, name = "Groceries", iconKey = "x", color = 0xFF81C784.toInt(), sort = 1, builtin = true, key = "Groceries"),
+        ExpenseCategoryEntity(id = 3, name = "Transport", iconKey = "x", color = 0xFF64B5F6.toInt(), sort = 2, builtin = true, key = "Transport"),
+        ExpenseCategoryEntity(id = 4, name = "Leisure", iconKey = "x", color = 0xFFBA68C8.toInt(), sort = 3, builtin = true, key = "Leisure"),
+    )
+
+    private fun screen(state: ExpenseSearchUiState): @Composable () -> Unit = { ExpenseSearchScreen(state, categories = categories) }
 
     @Test
     fun hybridResultsGrouped() = shoot(
         "hybrid-results",
         screen(ExpenseSearchUiState(query = "coffee", groups = grouped, mode = SearchMode.HYBRID, loaded = true, indexed = 40, total = 40)),
+    )
+
+    @Test
+    fun categoryFilterAllCategories() = shoot(
+        "category-filter-all",
+        screen(ExpenseSearchUiState(query = "coffee", groups = grouped, mode = SearchMode.HYBRID, loaded = true, indexed = 40, total = 40)),
+    )
+
+    @Test
+    fun categoryFilterWithTwoSelected() = shoot(
+        "category-filter-selected",
+        screen(
+            ExpenseSearchUiState(
+                query = "coffee", filter = ExpenseSearchFilterState(categoryIds = setOf(1L, 4L)),
+                groups = grouped.take(1), mode = SearchMode.HYBRID, loaded = true, indexed = 40, total = 40,
+            ),
+        ),
     )
 
     @Test

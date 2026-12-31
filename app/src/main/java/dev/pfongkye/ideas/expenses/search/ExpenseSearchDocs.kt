@@ -110,7 +110,7 @@ object ExpenseSearchDocs {
                 kind = EmbeddingKind.PRODUCT, id = p.id, title = p.displayName, subtitle = "",
                 text = joinParts(listOf(p.displayName)),
                 dateDay = expense.dateDay, amountMinor = line.netMinor, currency = expense.currency,
-                categoryId = p.categoryId ?: expense.categoryId, openExpenseId = expense.id,
+                categoryId = expense.categoryId, openExpenseId = expense.id,
             )
         }
         for (d in dao.pendingDrafts()) {

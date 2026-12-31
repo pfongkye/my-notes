@@ -1,6 +1,13 @@
 package dev.pfongkye.ideas.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
+import dev.pfongkye.ideas.data.ExpenseCategoryEntity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -49,7 +56,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 /**
- * The search inside the Expenses module: a query field, date chips, a note about how meaning is used, and the hits
+ * The search inside the Expenses module: a query field, date and category chips, a note about how meaning is used, and the hits
  * grouped as expenses, products and bank drafts. Each row says why it matched. [onOpen] gets the tapped hit and the
  * module decides where it leads (an expense, a product's latest expense, the bank sync screen).
  */
@@ -59,6 +66,10 @@ fun ExpenseSearchScreen(
     state: ExpenseSearchUiState,
     onQuery: (String) -> Unit = {},
     onDate: (ExpenseDatePreset) -> Unit = {},
+    /** The categories to offer as chips, the removed ones left out by the caller. */
+    categories: List<ExpenseCategoryEntity> = emptyList(),
+    onToggleCategory: (Long) -> Unit = {},
+    onClearCategories: () -> Unit = {},
     onOpen: (ExpenseSearchHit) -> Unit = {},
     onAllowCloud: () -> Unit = {},
     onKeepKeyword: () -> Unit = {},
@@ -106,6 +117,9 @@ fun ExpenseSearchScreen(
                     DateChip(ExpenseDatePreset.THIS_YEAR, R.string.expense_search_filter_year, state, onDate)
                 }
             }
+            if (categories.isNotEmpty()) {
+                item(key = "categories") { CategoryChips(categories, state.filter.categoryIds, onToggleCategory, onClearCategories) }
+            }
             if (state.hasQuery) {
                 item(key = "note") { ModeNote(state, onAllowCloud, onKeepKeyword, onReindex, onRevokeCloud) }
             }
@@ -138,6 +152,23 @@ private fun groupTitle(kind: EmbeddingKind): Int = when (kind) {
 @Composable
 private fun DateChip(preset: ExpenseDatePreset, label: Int, state: ExpenseSearchUiState, onDate: (ExpenseDatePreset) -> Unit) {
     FilterChip(selected = state.filter.date == preset, onClick = { onDate(preset) }, label = { Text(stringResource(label)) })
+}
+
+/** "All categories" and one chip per category, in a row that scrolls sideways. A chip toggles its category. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CategoryChips(categories: List<ExpenseCategoryEntity>, selected: Set<Long>, onToggle: (Long) -> Unit, onClear: () -> Unit) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(selected = selected.isEmpty(), onClick = onClear, label = { Text(stringResource(R.string.expense_search_filter_all_categories)) })
+        for (category in categories) {
+            FilterChip(
+                selected = category.id in selected,
+                onClick = { onToggle(category.id) },
+                label = { Text(categoryName(category)) },
+                leadingIcon = { Box(Modifier.size(12.dp).background(Color(category.color), CircleShape)) },
+            )
+        }
+    }
 }
 
 /** One note under the chips for the mode the search is in: why meaning is not used, or how it is. */

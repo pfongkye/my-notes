@@ -61,6 +61,9 @@ fun ExpensesModule(viewModel: ExpensesViewModel) {
             state = searchState,
             onQuery = search::setQuery,
             onDate = search::setDate,
+            categories = state.activeCategories,
+            onToggleCategory = search::toggleCategory,
+            onClearCategories = search::clearCategories,
             onOpen = { hit ->
                 val expenseId = hit.openExpenseId
                 searchOpen = false

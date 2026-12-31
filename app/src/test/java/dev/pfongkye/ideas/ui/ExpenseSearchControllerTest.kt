@@ -137,9 +137,34 @@ class ExpenseSearchControllerTest {
         c.setDate(ExpenseDatePreset.THIS_YEAR)
         settle()
         assertEquals(LocalDate.of(2026, 1, 1).toEpochDay(), calls.last().second.fromDay)
-        c.setCategory(7)
+    }
+
+    @Test
+    fun categoriesToggleAndClear_andReachTheSearch() = runTest {
+        val c = controller()
+        c.setQuery("coffee")
         settle()
-        assertEquals(7L, calls.last().second.categoryId)
+        assertEquals(emptySet<Long>(), c.state.value.filter.categoryIds)
+        c.toggleCategory(7)
+        settle()
+        assertEquals(setOf(7L), calls.last().second.categoryIds)
+        c.toggleCategory(9)
+        settle()
+        assertEquals(setOf(7L, 9L), calls.last().second.categoryIds)
+        assertEquals(setOf(7L, 9L), c.state.value.filter.categoryIds)
+        c.toggleCategory(7)
+        settle()
+        assertEquals(setOf(9L), calls.last().second.categoryIds)
+        c.clearCategories()
+        settle()
+        assertEquals(emptySet<Long>(), calls.last().second.categoryIds)
+    }
+
+    @Test
+    fun theCategoriesSurviveARecreatedController() = runTest {
+        val handle = SavedStateHandle()
+        controller(handle).apply { toggleCategory(3); toggleCategory(5) }
+        assertEquals(setOf(3L, 5L), controller(handle).state.value.filter.categoryIds)
     }
 
     @Test

@@ -612,6 +612,7 @@
     <string name="expense_search_filter_any">Toutes dates</string>
     <string name="expense_search_filter_30">30 derniers jours</string>
     <string name="expense_search_filter_year">Cette année</string>
+    <string name="expense_search_filter_all_categories">Toutes catégories</string>
     <string name="expense_search_mode_off">La recherche par le sens est désactivée. Activez-la dans Réglages, Fournisseurs et modèles, « Recherche par le sens ». Résultats par mots seulement.</string>
     <string name="expense_search_mode_building">Index du sens : %1$d sur %2$d. Résultats par mots seulement jusqu\'à ce qu\'il soit prêt.</string>
     <string name="expense_search_mode_error">Comparaison par le sens impossible, résultats par mots affichés.</string>
