@@ -40,6 +40,8 @@ fun BudgetsScreen(
     onSetBudget: (categoryId: Long?, limitMinor: Long?, warnPercent: Int) -> Unit,
     onSetCurrency: (String) -> Unit,
     onBack: () -> Unit,
+    /** The "Receipt folder" section, passed in so this screen needs no knowledge of folders. Null in previews. */
+    receiptFolder: (@Composable () -> Unit)? = null,
 ) {
     Scaffold(
         topBar = {
@@ -55,6 +57,7 @@ fun BudgetsScreen(
         ) {
             Text(stringResource(R.string.expense_budgets_intro), style = MaterialTheme.typography.bodyMedium)
             CurrencyField(state.currency, state.currencyLocked, onSetCurrency)
+            receiptFolder?.invoke()
             BudgetCard(
                 key = "overall",
                 title = stringResource(R.string.expense_budget_overall),

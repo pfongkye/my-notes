@@ -32,6 +32,7 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -92,6 +93,8 @@ fun AddExpenseSheet(
     fromPendingId: String? = null,
     /** Saves the expense and removes the pending receipt [fromPendingId] or the one started in this sheet. */
     onSavePending: (String, ExpenseEntity, List<ReceiptLine>) -> Unit = { _, expense, lines -> onSave(expense, lines) },
+    /** Links the receipt read in this sheet to a proposed bank line. The caller closes the sheet when it worked. */
+    onLinkReceipt: (dev.pfongkye.ideas.expenses.links.ReceiptLinkSuggestion, Long) -> Unit = { _, _ -> },
     /** Adds an item bought before again, today at its last price. The sheet closes after it. */
 ) {
     val today = remember { LocalDate.now() }
@@ -425,6 +428,12 @@ fun AddExpenseSheet(
                     accepted = accepted.toMap(),
                     onUndoSuggestion = { s -> accepted.remove(s.key) },
                 )
+            }
+            // The proposal for a receipt read in the background, and the receipt details of a saved expense.
+            if (editing == null) PendingLinkHint(state, pendingId, onLinkReceipt)
+            editing?.id?.takeIf { it != 0L }?.let { id ->
+                val info by produceState<dev.pfongkye.ideas.data.ExpenseReceiptInfoEntity?>(null, id, viewModel) { value = viewModel?.receiptInfo(id) }
+                info?.let { ReceiptInfoBlock(it, state.currency, onUnlink = { viewModel?.unlinkReceipt(id); onDismiss() }) }
             }
             if (viewModel != null) {
                 val file = viewModel.receiptFile(receiptPath)
