@@ -1,6 +1,6 @@
 # Receipt import and linking
 
-Receipts can enter the Expenses module from other apps and from a folder, are read in the background like a photo, and can be linked to the bank line that paid them. Nothing is ever linked without your tap.
+Receipts can enter the Expenses module from other apps, are read in the background like a photo, and can be linked to the bank line that paid them. Nothing is ever linked without your tap.
 
 ## Importing receipts from shop apps
 
@@ -14,18 +14,11 @@ Receipts can enter the Expenses module from other apps and from a folder, are re
 
 The app shows "2 receipts imported, reading in background" (or "1 already imported"), and the receipt appears under the receipts to check in Expenses once read. Several PDFs or images can be shared at once.
 
-Instead of sharing, you can save the PDF in a folder that the app watches (see below).
-
 The same steps work for any shop app that can share a PDF or an image. PDF, JPEG, PNG, WebP and HEIC are accepted, other files are skipped with a message.
 
-### Watched folder
+A receipt is recognised by the SHA-256 of its file. Sharing a file that is still waiting to be checked, or already saved as an expense, says "already imported". Sharing a receipt that you discarded imports it again.
 
-Expenses > Budgets > **Receipt folder**: choose a folder once (Android asks for read access to that folder only). The app lists the files directly inside it (not sub-folders) and imports the PDFs and images it has not seen before.
-
-- It only reads. It never writes, renames or deletes your files.
-- It checks when the Expenses module opens (once per app start), when you tap **Check now**, and, if you switch on **Check automatically**, about every 12 hours when the battery is not low. Automatic checks are off by default.
-- If Android removes the access (folder deleted, permission revoked), the settings show a warning and nothing is imported until you choose the folder again.
-- A receipt is recognised by the SHA-256 of its file. A file already imported by the folder check is never imported again, even if you discarded the receipt. Sharing a receipt that you discarded imports it again. Sharing a receipt that is still waiting or saved says "already imported".
+A PDF already on the phone can be imported by sharing it from your file manager, or attached from the app when you add an expense with a receipt.
 
 ## What is read from a receipt
 
@@ -75,6 +68,6 @@ The amount of an expense is **what the card paid from the bank**. Budgets, chart
 
 ## Privacy
 
-Files are copied into the app's private storage. The reading uses the same on-device or cloud step as other receipts, with the choices you made in Settings. The folder access is read only and limited to the folder you chose. The link proposals are worked out on the phone from its database. Nothing about the links is sent anywhere.
+Files are copied into the app's private storage. The reading uses the same on-device or cloud step as other receipts, with the choices you made in Settings. The app only reads the files you share, it never changes them. The link proposals are worked out on the phone from its database. Nothing about the links is sent anywhere.
 
 Screenshots: `pr-screenshots/receipt-import-linking/`. Not yet tried with the real Intermarche app or on a device.

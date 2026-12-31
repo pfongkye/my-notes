@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 16,
-    "identityHash": "54e90e597f7c17c63ae28b77837b4cc8",
+    "identityHash": "76a325df840136fffdd9a268b6e4e36d",
     "entities": [
       {
         "tableName": "capture",
@@ -1369,30 +1369,6 @@
         }
       },
       {
-        "tableName": "imported_receipt_hash",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`hash` TEXT NOT NULL, `imported_at` INTEGER NOT NULL, PRIMARY KEY(`hash`))",
-        "fields": [
-          {
-            "fieldPath": "hash",
-            "columnName": "hash",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "importedAt",
-            "columnName": "imported_at",
-            "affinity": "INTEGER",
-            "notNull": true
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": false,
-          "columnNames": [
-            "hash"
-          ]
-        }
-      },
-      {
         "tableName": "expense_receipt_info",
         "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`expense_id` INTEGER NOT NULL, `content_hash` TEXT, `store_name` TEXT, `store_address` TEXT, `store_postcode` TEXT, `store_town` TEXT, `receipt_day` INTEGER, `receipt_minute` INTEGER, `receipt_total_minor` INTEGER, `pay_card_minor` INTEGER, `pay_voucher_minor` INTEGER, `pay_cash_minor` INTEGER, `pay_other_minor` INTEGER, `discount_minor` INTEGER, `bank_tx_id` INTEGER, `linked_at` INTEGER, PRIMARY KEY(`expense_id`), FOREIGN KEY(`expense_id`) REFERENCES `expense`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`bank_tx_id`) REFERENCES `bank_transaction`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
         "fields": [
@@ -2487,7 +2463,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '54e90e597f7c17c63ae28b77837b4cc8')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '76a325df840136fffdd9a268b6e4e36d')"
     ]
   }
 }

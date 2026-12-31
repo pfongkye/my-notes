@@ -16,7 +16,7 @@ data class PendingReceipt(
     /** The products the reading found, in receipt order. Empty when none. */
     val lines: List<ReceiptLine> = emptyList(),
     val createdAt: Long = 0,
-    /** SHA-256 of the receipt file when it was imported by a share or a folder check. */
+    /** SHA-256 of the receipt file when it was imported by a share. */
     val contentHash: String? = null,
 ) {
     companion object {

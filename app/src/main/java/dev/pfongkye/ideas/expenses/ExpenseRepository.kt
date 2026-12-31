@@ -304,12 +304,6 @@ class ExpenseRepository(
     /** Whether a receipt that is still a draft, or a saved expense, has the file hash [hash]. A discarded or deleted one no longer counts. */
     suspend fun hasLivePendingHash(hash: String): Boolean = dao.pendingWithHash(hash) > 0 || dao.receiptInfoWithHash(hash) > 0
 
-    /** Whether a file with this hash was ever imported by a share or a folder check, see [rememberImportedHash]. */
-    suspend fun wasImported(hash: String): Boolean = dao.importedHashCount(hash) > 0
-
-    suspend fun rememberImportedHash(hash: String, now: Long = System.currentTimeMillis()) =
-        dao.rememberImportedHash(dev.pfongkye.ideas.data.ImportedReceiptHashEntity(hash, now))
-
     /** Stores what the reading found, with the product [lines]. Returns the updated draft, or null when it was discarded meanwhile. */
     suspend fun markDone(id: String, draft: ExpenseDraft, lines: List<ReceiptLine> = emptyList(), now: Long = System.currentTimeMillis()): PendingReceipt? {
         val row = dao.pendingReceipt(id) ?: return null

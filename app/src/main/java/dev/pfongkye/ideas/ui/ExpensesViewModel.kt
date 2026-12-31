@@ -451,30 +451,9 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
         return pending.id
     }
 
-    /** Checks the watched receipt folder, once per process. Called when the expenses module comes to the foreground. */
-    suspend fun scanReceiptFolderOnOpen() {
-        val app = getApplication<Application>()
-        // The list of receipts to link is also refreshed when the module opens.
-        runCatching { (app as IdeasApp).container.receiptLinks.refresh() }
-        val result = (app as IdeasApp).container.receiptFolder.scanOnAppOpen()
-        val summary = (result as? dev.pfongkye.ideas.expenses.imports.ScanResult.Done)?.summary ?: return
-        if (summary.imported > 0) {
-            val text = app.resources.getQuantityString(R.plurals.receipt_import_imported, summary.imported, summary.imported)
-            android.widget.Toast.makeText(app, text, android.widget.Toast.LENGTH_LONG).show()
-        }
-    }
-
-    /** The watched receipt folder: its state for the settings and the actions behind the buttons. */
-    val receiptFolder: StateFlow<dev.pfongkye.ideas.expenses.imports.ReceiptFolderState> get() = container.receiptFolder.state
-
-    fun pickReceiptFolder(treeUri: String) = container.receiptFolder.pick(treeUri)
-
-    fun clearReceiptFolder() = container.receiptFolder.clear()
-
-    fun setReceiptFolderAuto(enabled: Boolean) = container.receiptFolder.setAuto(enabled)
-
-    fun checkReceiptFolderNow() {
-        viewModelScope.launch { container.receiptFolder.checkNow() }
+    /** Refreshes the list of receipts to link. Called when the expenses module comes to the foreground. */
+    suspend fun refreshReceiptLinksOnOpen() {
+        runCatching { container.receiptLinks.refresh() }
     }
 
     /** The receipt details of a saved expense: payments, store and link, or null when it has none. */

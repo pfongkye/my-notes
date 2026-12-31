@@ -55,41 +55,6 @@ class Settings(context: Context) : AiConfig, ModelPrefs, LoadMarker {
         get() = ExpenseGrouping.fromName(prefs.getString(KEY_EXPENSE_GROUPING, null))
         set(value) = prefs.edit { putString(KEY_EXPENSE_GROUPING, value.name) }
 
-    // Watched receipt folder, see `ReceiptFolderStore`.
-
-    /** The tree uri of the folder to look for new receipts in, or null. */
-    var receiptFolderUri: String?
-        get() = prefs.getString(KEY_RECEIPT_FOLDER_URI, null)
-        set(value) = prefs.edit { if (value == null) remove(KEY_RECEIPT_FOLDER_URI) else putString(KEY_RECEIPT_FOLDER_URI, value) }
-
-    /** Case-insensitive part of a file name a receipt must contain. Empty: every PDF and image. */
-    var receiptFolderFilter: String
-        get() = prefs.getString(KEY_RECEIPT_FOLDER_FILTER, "").orEmpty()
-        set(value) = prefs.edit { putString(KEY_RECEIPT_FOLDER_FILTER, value) }
-
-    /** Whether the folder is also checked every 12 hours in the background. Off by default. */
-    var receiptFolderAuto: Boolean
-        get() = prefs.getBoolean(KEY_RECEIPT_FOLDER_AUTO, false)
-        set(value) = prefs.edit { putBoolean(KEY_RECEIPT_FOLDER_AUTO, value) }
-
-    var receiptFolderLastCheck: Long
-        get() = prefs.getLong(KEY_RECEIPT_FOLDER_LAST_CHECK, 0)
-        set(value) = prefs.edit { putLong(KEY_RECEIPT_FOLDER_LAST_CHECK, value) }
-
-    /** Last result as "imported,duplicates,unsupported,failed", or null. */
-    var receiptFolderLastResult: String?
-        get() = prefs.getString(KEY_RECEIPT_FOLDER_LAST_RESULT, null)
-        set(value) = prefs.edit { if (value == null) remove(KEY_RECEIPT_FOLDER_LAST_RESULT) else putString(KEY_RECEIPT_FOLDER_LAST_RESULT, value) }
-
-    /** Name of a `ReceiptFolderStatus`. */
-    var receiptFolderStatus: String?
-        get() = prefs.getString(KEY_RECEIPT_FOLDER_STATUS, null)
-        set(value) = prefs.edit { if (value == null) remove(KEY_RECEIPT_FOLDER_STATUS) else putString(KEY_RECEIPT_FOLDER_STATUS, value) }
-
-    var receiptFolderSeen: Set<String>
-        get() = prefs.getStringSet(KEY_RECEIPT_FOLDER_SEEN, emptySet()).orEmpty().toSet()
-        set(value) = prefs.edit { putStringSet(KEY_RECEIPT_FOLDER_SEEN, value) }
-
     /** Language the speech-to-text step should expect. Stored now, used from M2. */
     var speechLanguage: LanguageChoice
         get() = LanguageChoice.fromName(prefs.getString(KEY_SPEECH_LANGUAGE, null))
@@ -248,13 +213,6 @@ class Settings(context: Context) : AiConfig, ModelPrefs, LoadMarker {
         const val KEY_MODULES = "enabled_modules"
         const val KEY_EXPENSE_CURRENCY = "expense_currency"
         const val KEY_EXPENSE_GROUPING = "expense_grouping"
-        const val KEY_RECEIPT_FOLDER_URI = "receipt_folder_uri"
-        const val KEY_RECEIPT_FOLDER_FILTER = "receipt_folder_filter"
-        const val KEY_RECEIPT_FOLDER_AUTO = "receipt_folder_auto"
-        const val KEY_RECEIPT_FOLDER_LAST_CHECK = "receipt_folder_last_check"
-        const val KEY_RECEIPT_FOLDER_LAST_RESULT = "receipt_folder_last_result"
-        const val KEY_RECEIPT_FOLDER_STATUS = "receipt_folder_status"
-        const val KEY_RECEIPT_FOLDER_SEEN = "receipt_folder_seen"
         const val KEY_HEADSET_TRIGGER = "headset_trigger_enabled"
     }
 }

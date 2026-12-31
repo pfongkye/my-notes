@@ -10,8 +10,6 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import dev.pfongkye.ideas.expenses.imports.ReceiptFolderState
-import dev.pfongkye.ideas.expenses.imports.ReceiptFolderStatus
 import dev.pfongkye.ideas.expenses.links.ReceiptLinkSuggestion
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -21,7 +19,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** The actions of the receipt link screens: Link, Not this one, another candidate, Unlink, and the folder settings buttons. */
+/** The actions of the receipt link screens: Link, Not this one, another candidate and Unlink. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "en-w411dp-h891dp-xxhdpi")
 class ReceiptImportUiTest {
@@ -105,39 +103,5 @@ class ReceiptImportUiTest {
         compose.setContent { IdeasTheme { ReceiptInfoBlock(ReceiptImportFixtures.info.copy(bankTxId = null), "EUR", onUnlink = {}) } }
         compose.onNodeWithText("Receipt details").assertIsDisplayed()
         assertTrue(compose.onAllNodes(hasText("Unlink")).fetchSemanticsNodes().isEmpty())
-    }
-
-    @Test
-    fun folderSettingsDriveTheirActions() {
-        val calls = mutableListOf<String>()
-        var state by androidx.compose.runtime.mutableStateOf(ReceiptFolderState(treeUri = "content://x/tree/primary%3AReceipts", status = ReceiptFolderStatus.OK))
-        compose.setContent {
-            IdeasTheme {
-                ReceiptFolderSection(
-                    state = state,
-                    onPick = { calls += "pick" },
-                    onRemove = { calls += "remove" },
-                    onCheckNow = { calls += "check" },
-                    onAuto = { calls += "auto:$it"; state = state.copy(autoCheck = it) },
-                )
-            }
-        }
-        compose.onNodeWithText("Watching: Receipts").assertIsDisplayed()
-        compose.onNodeWithText("Change folder").performClick()
-        compose.onNodeWithText("Check now").performClick()
-        compose.onNodeWithText("Check automatically").performClick()
-        compose.onNodeWithText("Stop watching").performClick()
-        assertEquals(listOf("pick", "check", "remove"), calls.filter { !it.startsWith("auto") })
-    }
-
-    @Test
-    fun aLostFolderShowsTheWarningAndCannotBeChecked() {
-        compose.setContent {
-            IdeasTheme {
-                ReceiptFolderSection(ReceiptFolderState(treeUri = "content://x/tree/primary%3AReceipts", status = ReceiptFolderStatus.NEEDS_REPICK), {}, {}, {}, {})
-            }
-        }
-        compose.onNodeWithText("Access to the folder was lost", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("Check now").assertIsNotEnabled()
     }
 }

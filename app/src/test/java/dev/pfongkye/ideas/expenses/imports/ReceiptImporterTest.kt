@@ -45,20 +45,19 @@ class ReceiptImporterTest {
 
     @Test
     fun singlePdfBecomesAPendingReceiptWithItsHashAndIsQueued() = runBlocking {
-        val summary = importer.import(listOf(FakeSource("ticket.pdf", "application/pdf", pdfBytes("a"))), ImportDedup.LIVE_ONLY)
+        val summary = importer.import(listOf(FakeSource("ticket.pdf", "application/pdf", pdfBytes("a"))))
         assertEquals(ImportSummary(imported = 1), summary)
         val pending = db.expenseDao().runningPendingReceipts().single()
         assertEquals(PendingReceiptState.RUNNING, pending.state)
         assertEquals(64, pending.contentHash!!.length)
         assertEquals(listOf(pending.id), queued)
         assertNotNull(store.file(pending.receiptPath))
-        assertTrue(repo.wasImported(pending.contentHash))
     }
 
     @Test
     fun aFailureAfterThePendingRowExistsKeepsTheFileTheRowPointsTo() = runBlocking {
         val failing = ReceiptImporter(repo, store, { error("queue is down") })
-        val out = failing.importOne(FakeSource("a.pdf", "application/pdf", pdfBytes("a")), ImportDedup.LIVE_ONLY)
+        val out = failing.importOne(FakeSource("a.pdf", "application/pdf", pdfBytes("a")))
         assertEquals(ImportOutcome.FAILED, out)
         val pending = db.expenseDao().runningPendingReceipts().single()
         assertNotNull(store.file(pending.receiptPath))
@@ -73,7 +72,6 @@ class ReceiptImporterTest {
                 FakeSource("b.jpg", "image/jpeg", imageBytes("b")),
                 FakeSource("c", "application/x-pdf", pdfBytes("c")),
             ),
-            ImportDedup.LIVE_ONLY,
         )
         assertEquals(ImportSummary(imported = 3), summary)
         assertEquals(3, queued.size)
@@ -88,7 +86,6 @@ class ReceiptImporterTest {
                 FakeSource("pic.gif", "image/gif", imageBytes("g")),
                 FakeSource("fake.pdf", "application/pdf", "not a pdf".toByteArray()),
             ),
-            ImportDedup.LIVE_ONLY,
         )
         assertEquals(ImportSummary(unsupported = 3), summary)
         assertEquals(0, files())
@@ -97,8 +94,8 @@ class ReceiptImporterTest {
 
     @Test
     fun theSameFileTwiceIsADuplicateAndItsTemporaryCopyIsDeleted() = runBlocking {
-        val first = importer.import(listOf(FakeSource("a.pdf", "application/pdf", pdfBytes("same"))), ImportDedup.LIVE_ONLY)
-        val second = importer.import(listOf(FakeSource("copy of a.pdf", "application/pdf", pdfBytes("same"))), ImportDedup.LIVE_ONLY)
+        val first = importer.import(listOf(FakeSource("a.pdf", "application/pdf", pdfBytes("same"))))
+        val second = importer.import(listOf(FakeSource("copy of a.pdf", "application/pdf", pdfBytes("same"))))
         assertEquals(1, first.imported)
         assertEquals(ImportSummary(duplicates = 1), second)
         assertEquals(1, files())
@@ -108,23 +105,22 @@ class ReceiptImporterTest {
     @Test
     fun sameFileTwiceInOneShareImportsOnce() = runBlocking {
         val s = FakeSource("a.pdf", "application/pdf", pdfBytes("twice"))
-        assertEquals(ImportSummary(imported = 1, duplicates = 1), importer.import(listOf(s, s), ImportDedup.LIVE_ONLY))
+        assertEquals(ImportSummary(imported = 1, duplicates = 1), importer.import(listOf(s, s)))
     }
 
     @Test
-    fun aDiscardedReceiptCanBeSharedAgainButNotFoundAgainByTheFolder() = runBlocking {
+    fun aDiscardedReceiptCanBeSharedAgain() = runBlocking {
         val bytes = pdfBytes("discarded")
-        importer.import(listOf(FakeSource("a.pdf", "application/pdf", bytes)), ImportDedup.LIVE_ONLY)
+        importer.import(listOf(FakeSource("a.pdf", "application/pdf", bytes)))
         val id = db.expenseDao().runningPendingReceipts().single().id
         db.expenseDao().deletePendingReceipt(id)
-        assertEquals(ImportSummary(duplicates = 1), importer.import(listOf(FakeSource("a.pdf", "application/pdf", bytes)), ImportDedup.REMEMBERED))
-        assertEquals(ImportSummary(imported = 1), importer.import(listOf(FakeSource("a.pdf", "application/pdf", bytes)), ImportDedup.LIVE_ONLY))
+        assertEquals(ImportSummary(imported = 1), importer.import(listOf(FakeSource("a.pdf", "application/pdf", bytes))))
     }
 
     @Test
     fun aFileOverTheLimitFailsAndKeepsNothing() = runBlocking {
         val big = ByteArray(14 * 1024 * 1024 + 1) { 1 }
-        val summary = importer.import(listOf(FakeSource("big.jpg", "image/jpeg", big)), ImportDedup.LIVE_ONLY)
+        val summary = importer.import(listOf(FakeSource("big.jpg", "image/jpeg", big)))
         assertEquals(ImportSummary(failed = 1), summary)
         assertEquals(0, files())
         assertTrue(queued.isEmpty())
@@ -134,7 +130,6 @@ class ReceiptImporterTest {
     fun aSourceThatCannotBeOpenedFailsAndTheOthersStillImport() = runBlocking {
         val summary = importer.import(
             listOf(FakeSource("gone.pdf", "application/pdf", pdfBytes("x"), failOpen = true), FakeSource("ok.pdf", "application/pdf", pdfBytes("ok"))),
-            ImportDedup.LIVE_ONLY,
         )
         assertEquals(ImportSummary(imported = 1, failed = 1), summary)
         assertEquals(1, files())
@@ -142,7 +137,7 @@ class ReceiptImporterTest {
 
     @Test
     fun theTypeCanComeFromTheFileNameWhenTheProviderGivesNone() = runBlocking {
-        val summary = importer.import(listOf(FakeSource("ticket.PDF", "application/octet-stream", pdfBytes("n")), FakeSource("x.png", null, imageBytes("n"))), ImportDedup.LIVE_ONLY)
+        val summary = importer.import(listOf(FakeSource("ticket.PDF", "application/octet-stream", pdfBytes("n")), FakeSource("x.png", null, imageBytes("n"))))
         assertEquals(2, summary.imported)
     }
 }

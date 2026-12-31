@@ -13,7 +13,7 @@ import java.io.InputStream
 import java.security.MessageDigest
 
 /**
- * A file offered for import: a shared uri or a file of the watched folder. Behind an interface so the importer does not
+ * A file offered for import: a shared uri. Behind an interface so the importer does not
  * depend on Android and tests use fakes. [open] may throw (the file vanished, the permission is gone).
  */
 interface ReceiptSource {
@@ -47,14 +47,7 @@ data class ImportSummary(val imported: Int = 0, val duplicates: Int = 0, val uns
 enum class ImportOutcome { IMPORTED, DUPLICATE, UNSUPPORTED, FAILED }
 
 /**
- * What counts as "already imported". A share is an explicit request, so only a receipt that is still a draft blocks it
- * (sharing again a receipt the user discarded imports it again). A folder check runs without being asked, so it
- * remembers every hash forever: a receipt the user discarded must not come back on the next check.
- */
-enum class ImportDedup { LIVE_ONLY, REMEMBERED }
-
-/**
- * The one import path of the share target and the watched folder. Each file is copied to the receipt store at once,
+ * The import path of the share target. Each file is copied to the receipt store at once,
  * hashed (SHA-256 of the bytes), and kept as a pending receipt that the existing background reading ([enqueue]) picks
  * up, exactly like a photo taken in the app. A duplicate deletes its copy. The user's original is only read.
  */
@@ -65,17 +58,17 @@ class ReceiptImporter(
     private val enqueue: (String) -> Unit,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
-    /** One file at a time: a share and a folder check must not both import the same new file. */
+    /** One file at a time: two shares must not both import the same new file. */
     private val lock = Mutex()
 
-    suspend fun import(sources: List<ReceiptSource>, dedup: ImportDedup): ImportSummary =
-        sources.fold(ImportSummary()) { total, source -> total + ImportSummary.of(importOne(source, dedup)) }
+    suspend fun import(sources: List<ReceiptSource>): ImportSummary =
+        sources.fold(ImportSummary()) { total, source -> total + ImportSummary.of(importOne(source)) }
 
-    suspend fun importOne(source: ReceiptSource, dedup: ImportDedup): ImportOutcome = lock.withLock {
-        withContext(Dispatchers.IO) { run(source, dedup) }
+    suspend fun importOne(source: ReceiptSource): ImportOutcome = lock.withLock {
+        withContext(Dispatchers.IO) { run(source) }
     }
 
-    private suspend fun run(source: ReceiptSource, dedup: ImportDedup): ImportOutcome {
+    private suspend fun run(source: ReceiptSource): ImportOutcome {
         val extension = extensionOf(source) ?: return ImportOutcome.UNSUPPORTED
         var name: String? = null
         // Once the pending row exists it owns the file, so a later failure must not delete it.
@@ -88,14 +81,13 @@ class ReceiptImporter(
                 return ImportOutcome.UNSUPPORTED
             }
             val hash = sha256(file.inputStream())
-            val duplicate = repository.hasLivePendingHash(hash) || (dedup == ImportDedup.REMEMBERED && repository.wasImported(hash))
-            if (duplicate) {
+            // Only a draft or a saved receipt with this hash blocks it: a receipt the user discarded can be shared again.
+            if (repository.hasLivePendingHash(hash)) {
                 store.delete(name)
                 return ImportOutcome.DUPLICATE
             }
             val pending = repository.createPending(name, now(), hash)
             pendingCreated = true
-            repository.rememberImportedHash(hash, now())
             enqueue(pending.id)
             return ImportOutcome.IMPORTED
         } catch (e: ImportException) {

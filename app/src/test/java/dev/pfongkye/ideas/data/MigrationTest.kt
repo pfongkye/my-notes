@@ -548,7 +548,7 @@ class MigrationTest {
     }
 
     @Test
-    fun migrate15To16_keepsPendingReceipts_andAddsTheHashColumnAndTable() = runBlocking {
+    fun migrate15To16_keepsPendingReceipts_andAddsTheHashColumn() = runBlocking {
         val file = context.getDatabasePath("migration-test-v15.db").apply { parentFile!!.mkdirs() }
         createDatabase(file, 15) {
             it.execSQL("INSERT INTO pending_receipt (id, receipt_path, state, problem, amount_minor, title, category_id, category_key, date_day, quantity, created_at, updated_at) VALUES ('p1', 'a.jpg', 'DONE', NULL, 1250, 'Shop', NULL, NULL, 20000, 1, 5, 6)")
@@ -564,11 +564,6 @@ class MigrationTest {
             assertNull(row.contentHash)
             db.expenseDao().putPendingReceipt(row.copy(contentHash = "abc"))
             assertEquals(1, db.expenseDao().pendingWithHash("abc"))
-            // The new table is usable and ignores a second insert of the same hash.
-            db.expenseDao().rememberImportedHash(ImportedReceiptHashEntity("abc", 1))
-            db.expenseDao().rememberImportedHash(ImportedReceiptHashEntity("abc", 2))
-            assertEquals(1, db.expenseDao().importedHashCount("abc"))
-            assertEquals(0, db.expenseDao().importedHashCount("other"))
             // Part 3: the draft gains the payment and shop columns, and expense_receipt_info exists (cascade, bank link).
             assertNull(row.payCardMinor)
             db.expenseDao().putPendingReceipt(row.copy(payCardMinor = 900, payVoucherMinor = 350, storeTown = "Exempleville", receiptMinute = 767))

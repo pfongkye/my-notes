@@ -11,7 +11,6 @@ import androidx.lifecycle.lifecycleScope
 import dev.pfongkye.ideas.IdeasApp
 import dev.pfongkye.ideas.R
 import dev.pfongkye.ideas.data.MediaFiles
-import dev.pfongkye.ideas.expenses.imports.ImportDedup
 import dev.pfongkye.ideas.expenses.imports.ImportSummary
 import dev.pfongkye.ideas.expenses.imports.ReceiptSource
 import dev.pfongkye.ideas.modules.AppModule
@@ -40,7 +39,7 @@ class ReceiptShareActivity : ComponentActivity() {
         }
         val sources = uris.map { UriReceiptSource(applicationContext, it) }
         lifecycleScope.launch {
-            val summary = container.receiptImporter.import(sources, ImportDedup.LIVE_ONLY)
+            val summary = container.receiptImporter.import(sources)
             toast(summaryText(this@ReceiptShareActivity, summary))
             finish()
         }

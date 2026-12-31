@@ -20,7 +20,7 @@ import dev.pfongkye.ideas.expenses.ReceiptLine
 fun ExpensesModule(viewModel: ExpensesViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val openRequest by viewModel.openPendingRequest.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { viewModel.scanReceiptFolderOnOpen() }
+    LaunchedEffect(Unit) { viewModel.refreshReceiptLinksOnOpen() }
     var budgetsOpen by rememberSaveable { mutableStateOf(false) }
     var categoriesOpen by rememberSaveable { mutableStateOf(false) }
     var inventoryOpen by rememberSaveable { mutableStateOf(false) }
@@ -29,10 +29,6 @@ fun ExpensesModule(viewModel: ExpensesViewModel) {
     var householdOpen by rememberSaveable { mutableStateOf(false) }
     var duplicatesOpen by rememberSaveable { mutableStateOf(false) }
     var receiptLinksOpen by rememberSaveable { mutableStateOf(false) }
-    val folder by viewModel.receiptFolder.collectAsStateWithLifecycle()
-    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        uri?.let { viewModel.pickReceiptFolder(it.toString()) }
-    }
     val duplicateCount by viewModel.duplicateCount.collectAsStateWithLifecycle()
     // The expense a search result asked to open: ExpensesHome opens its edit sheet once its month is shown.
     var openExpenseRequest by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -139,15 +135,6 @@ fun ExpensesModule(viewModel: ExpensesViewModel) {
             onSetBudget = viewModel::setBudget,
             onSetCurrency = viewModel::setCurrency,
             onBack = { budgetsOpen = false },
-            receiptFolder = {
-                ReceiptFolderSection(
-                    state = folder,
-                    onPick = { pickFolder.launch(null) },
-                    onRemove = viewModel::clearReceiptFolder,
-                    onCheckNow = viewModel::checkReceiptFolderNow,
-                    onAuto = viewModel::setReceiptFolderAuto,
-                )
-            },
         )
     } else {
         ExpensesHome(

@@ -223,15 +223,6 @@ interface ExpenseDao {
     )
     suspend fun linkableReceiptExpenses(): List<ExpenseEntity>
 
-    @Query("SELECT COUNT(*) FROM imported_receipt_hash WHERE hash = :hash")
-    suspend fun importedHashCount(hash: String): Int
-
-    @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun rememberImportedHash(entity: ImportedReceiptHashEntity)
-
-    @Query("DELETE FROM imported_receipt_hash")
-    suspend fun clearImportedHashes()
-
     // Product lines of receipts
     @Query("SELECT * FROM receipt_line WHERE expense_id = :expenseId ORDER BY position, id")
     suspend fun receiptLines(expenseId: Long): List<ReceiptLineEntity>
@@ -451,6 +442,5 @@ interface ExpenseDao {
         clearBudgets()
         clearCategories()
         clearPendingReceipts()
-        clearImportedHashes()
     }
 }

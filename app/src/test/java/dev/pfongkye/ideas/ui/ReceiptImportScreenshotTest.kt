@@ -2,12 +2,14 @@ package dev.pfongkye.ideas.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -18,9 +20,8 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
+import dev.pfongkye.ideas.capture.ReceiptShareActivity
 import dev.pfongkye.ideas.expenses.imports.ImportSummary
-import dev.pfongkye.ideas.expenses.imports.ReceiptFolderState
-import dev.pfongkye.ideas.expenses.imports.ReceiptFolderStatus
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -30,12 +31,10 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
-import java.time.LocalDateTime
-import java.time.ZoneId
 
 /**
  * Renders the receipt import screens into docs/pr-screenshots/receipt-import-linking, in English and French: the
- * confirmation after a share import, the folder settings, a proposal with its reasons (lunch card case) and the details
+ * confirmation after a share import, a proposal with its reasons (lunch card case) and the details
  * of a linked expense. Skipped unless Gradle is run with -Pscreenshots. All data is made up.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -62,23 +61,11 @@ class ReceiptImportScreenshotTest {
     }
 
     private fun share(lang: String) = shoot("share-import-feedback", lang, 110) {
-        // The share target shows this sentence as a toast, the card shows the same sentence.
-        ImportFeedback(importFeedbackText(LocalContext.current, ImportSummary(imported = 2, duplicates = 1)))
-    }
-
-    private fun folder(lang: String) = shoot("folder-settings", lang, 820) {
-        val checked = LocalDateTime.of(2025, 3, 12, 18, 30).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        ReceiptFolderSection(
-            state = ReceiptFolderState(
-                treeUri = "content://com.android.externalstorage.documents/tree/primary%3ADownload%2FReceipts",
-                status = ReceiptFolderStatus.OK, autoCheck = true, lastCheckAt = checked, lastResult = ImportSummary(imported = 2, duplicates = 1),
-            ),
-            onPick = {}, onRemove = {}, onCheckNow = {}, onAuto = {},
-        )
-        ReceiptFolderSection(
-            state = ReceiptFolderState(treeUri = "content://com.android.externalstorage.documents/tree/primary%3ADownload%2FReceipts", status = ReceiptFolderStatus.NEEDS_REPICK),
-            onPick = {}, onRemove = {}, onCheckNow = {}, onAuto = {},
-        )
+        // The share target shows this sentence as a toast, this card shows the same sentence.
+        val text = ReceiptShareActivity.summaryText(LocalContext.current, ImportSummary(imported = 2, duplicates = 1))
+        Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.inverseSurface) {
+            Text(text, Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.inverseOnSurface)
+        }
     }
 
     private fun proposal(lang: String) = shoot("receipt-proposal", lang, 450, click = null) {
@@ -96,8 +83,6 @@ class ReceiptImportScreenshotTest {
 
     @Test fun shareEn() = share("en")
     @Test fun shareFr() = share("fr")
-    @Test fun folderEn() = folder("en")
-    @Test fun folderFr() = folder("fr")
     @Test fun proposalEn() = proposal("en")
     @Test fun proposalFr() = proposal("fr")
     @Test fun proposalOthersEn() = proposalOthers("en")

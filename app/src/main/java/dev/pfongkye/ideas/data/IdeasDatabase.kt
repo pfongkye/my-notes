@@ -30,7 +30,6 @@ import dev.pfongkye.ideas.sync.SyncTriggers
         BudgetAlertStateEntity::class,
         PurchasedItemEntity::class,
         PendingReceiptEntity::class,
-        ImportedReceiptHashEntity::class,
         ExpenseReceiptInfoEntity::class,
         ReceiptLinkRejectionEntity::class,
         ReceiptLineEntity::class,
@@ -317,7 +316,7 @@ abstract class IdeasDatabase : RoomDatabase() {
 
         /**
          * Receipt import and linking (one migration for the whole feature, unreleased). Part 1 and 2: the hash of the
-         * imported receipt file on the pending draft, and the table that remembers every imported hash. Part 3: the shop block
+         * imported receipt file on the pending draft. Part 3: the shop block
          * and payment columns of the pending draft, and the table `expense_receipt_info` that keeps them with the expense.
          * Only adds nullable columns and tables, so no row is touched (the same statements as `schemas/.../16.json`).
          */
@@ -336,7 +335,6 @@ abstract class IdeasDatabase : RoomDatabase() {
                 )
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_expense_receipt_info_content_hash` ON `expense_receipt_info` (`content_hash`)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_expense_receipt_info_bank_tx_id` ON `expense_receipt_info` (`bank_tx_id`)")
-                db.execSQL("CREATE TABLE IF NOT EXISTS `imported_receipt_hash` (`hash` TEXT NOT NULL, `imported_at` INTEGER NOT NULL, PRIMARY KEY(`hash`))")
                 db.execSQL(
                     "CREATE TABLE IF NOT EXISTS `receipt_link_rejection` (`receipt_key` TEXT NOT NULL, `bank_tx_id` INTEGER NOT NULL, PRIMARY KEY(`receipt_key`, `bank_tx_id`), FOREIGN KEY(`bank_tx_id`) REFERENCES `bank_transaction`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
                 )
