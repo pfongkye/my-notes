@@ -111,6 +111,29 @@ class AppContainer(app: Application) {
         dev.pfongkye.ideas.sync.SecretHouseholdStore(secrets, defaultName = { android.os.Build.MODEL })
     }
 
+    /** The household sync: state machine of the household screen. Lazy, it needs the secret store. */
+    val household: dev.pfongkye.ideas.sync.HouseholdController by lazy {
+        dev.pfongkye.ideas.sync.HouseholdController(
+            store = householdStore,
+            data = dev.pfongkye.ideas.sync.RoomHouseholdData(syncLog, database.syncDao()),
+            sessions = dev.pfongkye.ideas.sync.DatabaseSyncSessionRunner(database, expenses, syncLog, syncRestoreFlag),
+            transports = dev.pfongkye.ideas.sync.nearby.NearbySyncTransportFactory(app),
+            permissions = { dev.pfongkye.ideas.sync.HouseholdPermissions.missing(app) },
+            playServices = dev.pfongkye.ideas.sync.nearby.GmsPlayServicesCheck(app),
+            // Budget alerts raised by expenses received from the household are posted like those of a local save.
+            alerts = { events ->
+                val notifier = dev.pfongkye.ideas.expenses.ExpenseNotifier(app)
+                val categories = database.expenseDao().categories()
+                events.forEach { event ->
+                    val name = event.budget.categoryId?.let { id ->
+                        categories.firstOrNull { it.id == id }?.let { dev.pfongkye.ideas.expenses.categoryLabel(app.resources, it) }
+                    }
+                    notifier.notify(event, name, expenses.currency())
+                }
+            },
+        )
+    }
+
     /** Set by a restore; the next sync then starts a new epoch (see `SyncRestoreFlag`). */
     val syncRestoreFlag: dev.pfongkye.ideas.sync.SyncRestoreFlag = dev.pfongkye.ideas.sync.PrefsSyncRestoreFlag(app)
 

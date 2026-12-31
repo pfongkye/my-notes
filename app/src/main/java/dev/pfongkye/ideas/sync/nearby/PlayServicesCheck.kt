@@ -5,7 +5,7 @@ import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
 
 /** Whether Nearby Connections can work on this phone: it is part of Google Play services. */
-interface PlayServicesCheck {
+fun interface PlayServicesCheck {
     fun isAvailable(): Boolean
 }
 
