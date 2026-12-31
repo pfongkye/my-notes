@@ -190,6 +190,22 @@ interface ExpenseDao {
     @Query("SELECT COUNT(*) FROM pending_receipt WHERE content_hash = :hash")
     suspend fun pendingWithHash(hash: String): Int
 
+    @Query("SELECT COUNT(*) FROM expense_receipt_info WHERE content_hash = :hash")
+    suspend fun receiptInfoWithHash(hash: String): Int
+
+    @Query("SELECT * FROM expense_receipt_info WHERE expense_id = :expenseId")
+    suspend fun receiptInfo(expenseId: Long): ExpenseReceiptInfoEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putReceiptInfo(info: ExpenseReceiptInfoEntity)
+
+    /** Writes the receipt info of a saved expense and removes the draft it came from, in one transaction. */
+    @Transaction
+    suspend fun putReceiptInfoAndDeletePending(info: ExpenseReceiptInfoEntity?, pendingId: String) {
+        if (info != null) putReceiptInfo(info)
+        deletePendingReceipt(pendingId)
+    }
+
     @Query("SELECT COUNT(*) FROM imported_receipt_hash WHERE hash = :hash")
     suspend fun importedHashCount(hash: String): Int
 

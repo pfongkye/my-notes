@@ -31,6 +31,7 @@ import dev.pfongkye.ideas.sync.SyncTriggers
         PurchasedItemEntity::class,
         PendingReceiptEntity::class,
         ImportedReceiptHashEntity::class,
+        ExpenseReceiptInfoEntity::class,
         ReceiptLineEntity::class,
         PendingReceiptLineEntity::class,
         ProductEntity::class,
@@ -315,12 +316,25 @@ abstract class IdeasDatabase : RoomDatabase() {
 
         /**
          * Receipt import and linking (one migration for the whole feature, unreleased). Part 1 and 2: the hash of the
-         * imported receipt file on the pending draft, and the table that remembers every imported hash. Only adds a nullable
-         * column and a table, so no row is touched (the same statements as `schemas/.../16.json`).
+         * imported receipt file on the pending draft, and the table that remembers every imported hash. Part 3: the shop block
+         * and payment columns of the pending draft, and the table `expense_receipt_info` that keeps them with the expense.
+         * Only adds nullable columns and tables, so no row is touched (the same statements as `schemas/.../16.json`).
          */
         val MIGRATION_15_16: Migration = object : Migration(15, 16) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `pending_receipt` ADD COLUMN `content_hash` TEXT")
+                for (column in listOf("store_name", "store_address", "store_postcode", "store_town")) {
+                    db.execSQL("ALTER TABLE `pending_receipt` ADD COLUMN `$column` TEXT")
+                }
+                db.execSQL("ALTER TABLE `pending_receipt` ADD COLUMN `receipt_minute` INTEGER")
+                for (column in listOf("receipt_total_minor", "pay_card_minor", "pay_voucher_minor", "pay_cash_minor", "pay_other_minor", "discount_minor")) {
+                    db.execSQL("ALTER TABLE `pending_receipt` ADD COLUMN `$column` INTEGER")
+                }
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `expense_receipt_info` (`expense_id` INTEGER NOT NULL, `content_hash` TEXT, `store_name` TEXT, `store_address` TEXT, `store_postcode` TEXT, `store_town` TEXT, `receipt_day` INTEGER, `receipt_minute` INTEGER, `receipt_total_minor` INTEGER, `pay_card_minor` INTEGER, `pay_voucher_minor` INTEGER, `pay_cash_minor` INTEGER, `pay_other_minor` INTEGER, `discount_minor` INTEGER, `bank_tx_id` INTEGER, `linked_at` INTEGER, PRIMARY KEY(`expense_id`), FOREIGN KEY(`expense_id`) REFERENCES `expense`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`bank_tx_id`) REFERENCES `bank_transaction`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_expense_receipt_info_content_hash` ON `expense_receipt_info` (`content_hash`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_expense_receipt_info_bank_tx_id` ON `expense_receipt_info` (`bank_tx_id`)")
                 db.execSQL("CREATE TABLE IF NOT EXISTS `imported_receipt_hash` (`hash` TEXT NOT NULL, `imported_at` INTEGER NOT NULL, PRIMARY KEY(`hash`))")
             }
         }

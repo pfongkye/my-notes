@@ -265,3 +265,38 @@ data class PendingReceiptLineEntity(
     @ColumnInfo(name = "discount_minor", defaultValue = "0") val discountMinor: Long = 0,
     @ColumnInfo(name = "discount_percent") val discountPercent: Int? = null,
 )
+
+/**
+ * What was read from the receipt of an expense: the file hash (so the same receipt is not imported again), the shop block
+ * and how it was paid. It is kept next to the expense and not in it so that the household sync, which carries the expense
+ * only, is unchanged (see the sync mapping). [bankTxId] is the bank movement the receipt was linked to, null when the
+ * user saved the receipt on its own. The amount of the expense stays what the user confirmed or the bank paid, never
+ * [receiptTotalMinor]. Removed with the expense (cascade).
+ */
+@Entity(
+    tableName = "expense_receipt_info",
+    foreignKeys = [
+        ForeignKey(entity = ExpenseEntity::class, parentColumns = ["id"], childColumns = ["expense_id"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(entity = BankTransactionEntity::class, parentColumns = ["id"], childColumns = ["bank_tx_id"], onDelete = ForeignKey.SET_NULL),
+    ],
+    indices = [Index("content_hash"), Index("bank_tx_id")],
+)
+data class ExpenseReceiptInfoEntity(
+    @PrimaryKey @ColumnInfo(name = "expense_id") val expenseId: Long,
+    @ColumnInfo(name = "content_hash") val contentHash: String? = null,
+    @ColumnInfo(name = "store_name") val storeName: String? = null,
+    @ColumnInfo(name = "store_address") val storeAddress: String? = null,
+    @ColumnInfo(name = "store_postcode") val storePostcode: String? = null,
+    @ColumnInfo(name = "store_town") val storeTown: String? = null,
+    /** Epoch day printed on the receipt. The expense date may differ (a bank booking date). */
+    @ColumnInfo(name = "receipt_day") val receiptDay: Long? = null,
+    @ColumnInfo(name = "receipt_minute") val receiptMinute: Int? = null,
+    @ColumnInfo(name = "receipt_total_minor") val receiptTotalMinor: Long? = null,
+    @ColumnInfo(name = "pay_card_minor") val payCardMinor: Long? = null,
+    @ColumnInfo(name = "pay_voucher_minor") val payVoucherMinor: Long? = null,
+    @ColumnInfo(name = "pay_cash_minor") val payCashMinor: Long? = null,
+    @ColumnInfo(name = "pay_other_minor") val payOtherMinor: Long? = null,
+    @ColumnInfo(name = "discount_minor") val discountMinor: Long? = null,
+    @ColumnInfo(name = "bank_tx_id") val bankTxId: Long? = null,
+    @ColumnInfo(name = "linked_at") val linkedAt: Long? = null,
+)

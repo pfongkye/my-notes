@@ -569,6 +569,16 @@ class MigrationTest {
             db.expenseDao().rememberImportedHash(ImportedReceiptHashEntity("abc", 2))
             assertEquals(1, db.expenseDao().importedHashCount("abc"))
             assertEquals(0, db.expenseDao().importedHashCount("other"))
+            // Part 3: the draft gains the payment and shop columns, and expense_receipt_info exists (cascade, bank link).
+            assertNull(row.payCardMinor)
+            db.expenseDao().putPendingReceipt(row.copy(payCardMinor = 900, payVoucherMinor = 350, storeTown = "Exempleville", receiptMinute = 767))
+            assertEquals(350L, db.expenseDao().pendingReceipt("p1")!!.payVoucherMinor)
+            val expense = ExpenseEntity(amountMinor = 900, currency = "EUR", categoryId = null, title = "Shop", dateDay = 20000, createdAt = 1)
+            val expenseId = db.expenseDao().upsertExpense(expense)
+            db.expenseDao().putReceiptInfo(ExpenseReceiptInfoEntity(expenseId = expenseId, contentHash = "abc", payCardMinor = 900))
+            assertEquals(1, db.expenseDao().receiptInfoWithHash("abc"))
+            db.expenseDao().deleteExpense(expense.copy(id = expenseId))
+            assertNull(db.expenseDao().receiptInfo(expenseId))
         } finally {
             db.close()
         }

@@ -5,6 +5,7 @@ import dev.pfongkye.ideas.data.BudgetEntity
 import dev.pfongkye.ideas.data.ExpenseCategoryEntity
 import dev.pfongkye.ideas.data.ExpenseDao
 import dev.pfongkye.ideas.data.ExpenseEntity
+import dev.pfongkye.ideas.data.ExpenseReceiptInfoEntity
 import dev.pfongkye.ideas.data.MerchantCategoryEntity
 import dev.pfongkye.ideas.data.PendingReceiptEntity
 import dev.pfongkye.ideas.data.PendingReceiptState
@@ -300,8 +301,8 @@ class ExpenseRepository(
         return PendingReceipt.of(entity)
     }
 
-    /** Whether a receipt that is still a draft has the file hash [hash]. A discarded or saved one no longer counts. */
-    suspend fun hasLivePendingHash(hash: String): Boolean = dao.pendingWithHash(hash) > 0
+    /** Whether a receipt that is still a draft, or a saved expense, has the file hash [hash]. A discarded or deleted one no longer counts. */
+    suspend fun hasLivePendingHash(hash: String): Boolean = dao.pendingWithHash(hash) > 0 || dao.receiptInfoWithHash(hash) > 0
 
     /** Whether a file with this hash was ever imported by a share or a folder check, see [rememberImportedHash]. */
     suspend fun wasImported(hash: String): Boolean = dao.importedHashCount(hash) > 0
@@ -322,7 +323,7 @@ class ExpenseRepository(
             dateDay = draft.date?.toEpochDay(),
             quantity = draft.quantity,
             updatedAt = now,
-        )
+        ).withReading(draft.payments, draft.store)
         // A reading that finds no product keeps the ones of the previous reading.
         val kept = if (lines.isEmpty()) dao.pendingLines(id).map { it.toLine() } else lines
         return if (dao.updatePendingWithLines(done, kept.toPendingEntities(id)) > 0) PendingReceipt.of(done, kept) else null
@@ -343,7 +344,7 @@ class ExpenseRepository(
         val reset = row.copy(
             state = PendingReceiptState.RUNNING, problem = null, amountMinor = null, title = null, categoryId = null,
             categoryKey = null, dateDay = null, quantity = null, updatedAt = now,
-        )
+        ).withReading(null, null)
         return dao.updatePendingWithLines(reset, dao.pendingLines(id)) > 0
     }
 
@@ -368,9 +369,33 @@ class ExpenseRepository(
     suspend fun completePendingWithId(id: String, expense: ExpenseEntity, lines: List<ReceiptLine>? = null): Pair<Long, List<BudgetAlertEvent>> {
         val row = dao.pendingReceipt(id)
         val saved = saveWithId(if (row != null && expense.receiptPath == null) expense.copy(receiptPath = row.receiptPath) else expense, lines)
-        dao.deletePendingReceipt(id)
+        dao.putReceiptInfoAndDeletePending(row?.toReceiptInfo(saved.first), id)
         return saved
     }
+
+    /** This draft with the payments and the shop block of a reading, or with none of them. The date stays in `dateDay`. */
+    private fun PendingReceiptEntity.withReading(payments: ReceiptPayments?, store: ReceiptStoreInfo?) = copy(
+        storeName = store?.name, storeAddress = store?.address, storePostcode = store?.postcode, storeTown = store?.town,
+        receiptMinute = store?.timeMinuteOfDay,
+        receiptTotalMinor = payments?.totalMinor, payCardMinor = payments?.cardMinor, payVoucherMinor = payments?.voucherMinor,
+        payCashMinor = payments?.cashMinor, payOtherMinor = payments?.otherMinor, discountMinor = payments?.discountMinor,
+    )
+
+    /** What the draft knows about its receipt, kept with the saved expense [expenseId]. Null when it knows nothing. */
+    private fun PendingReceiptEntity.toReceiptInfo(expenseId: Long): ExpenseReceiptInfoEntity? {
+        val info = ExpenseReceiptInfoEntity(
+            expenseId = expenseId, contentHash = contentHash,
+            storeName = storeName, storeAddress = storeAddress, storePostcode = storePostcode, storeTown = storeTown,
+            receiptDay = dateDay, receiptMinute = receiptMinute, receiptTotalMinor = receiptTotalMinor,
+            payCardMinor = payCardMinor, payVoucherMinor = payVoucherMinor, payCashMinor = payCashMinor,
+            payOtherMinor = payOtherMinor, discountMinor = discountMinor,
+        )
+        val empty = info.copy(expenseId = 0, receiptDay = null) == ExpenseReceiptInfoEntity(expenseId = 0)
+        return info.takeUnless { empty }
+    }
+
+    /** The receipt info kept with the expense [expenseId], or null. */
+    suspend fun receiptInfo(expenseId: Long): ExpenseReceiptInfoEntity? = dao.receiptInfo(expenseId)
 
     /** Puts back a deleted expense with its id and its product [lines] (undo). Does not alert. */
     suspend fun restore(expense: ExpenseEntity, lines: List<ReceiptLine> = emptyList()) {

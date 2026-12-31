@@ -36,6 +36,20 @@ data class PendingReceiptEntity(
     val quantity: Int? = null,
     /** SHA-256 (hex) of the receipt file, set by the import paths so the same file is not imported twice. */
     @ColumnInfo(name = "content_hash") val contentHash: String? = null,
+    /** The shop block read from the receipt. The date is [dateDay]. */
+    @ColumnInfo(name = "store_name") val storeName: String? = null,
+    @ColumnInfo(name = "store_address") val storeAddress: String? = null,
+    @ColumnInfo(name = "store_postcode") val storePostcode: String? = null,
+    @ColumnInfo(name = "store_town") val storeTown: String? = null,
+    /** Time of day of the purchase in minutes from midnight. */
+    @ColumnInfo(name = "receipt_minute") val receiptMinute: Int? = null,
+    /** How the receipt was paid, in minor units. [receiptTotalMinor] is the amount paid in all, see `ReceiptPayments`. */
+    @ColumnInfo(name = "receipt_total_minor") val receiptTotalMinor: Long? = null,
+    @ColumnInfo(name = "pay_card_minor") val payCardMinor: Long? = null,
+    @ColumnInfo(name = "pay_voucher_minor") val payVoucherMinor: Long? = null,
+    @ColumnInfo(name = "pay_cash_minor") val payCashMinor: Long? = null,
+    @ColumnInfo(name = "pay_other_minor") val payOtherMinor: Long? = null,
+    @ColumnInfo(name = "discount_minor") val discountMinor: Long? = null,
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
 )
