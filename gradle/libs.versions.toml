@@ -19,6 +19,8 @@ webkit = "1.18.0"
 litertlm = "0.21.0"
 fragment = "1.9.2"
 codeScanner = "16.1.0"
+nearby = "19.5.1"
+zxing = "3.5.4"
 # Latest stable on Google Maven (no alpha, beta or rc). BiometricPrompt with the device credential fallback.
 biometric = "1.4.0"
 
@@ -38,6 +40,8 @@ okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 okhttp-mockwebserver = { module = "com.squareup.okhttp3:mockwebserver3", version.ref = "okhttp" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serializationJson" }
 play-services-code-scanner = { module = "com.google.android.gms:play-services-code-scanner", version.ref = "codeScanner" }
+play-services-nearby = { module = "com.google.android.gms:play-services-nearby", version.ref = "nearby" }
+zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 androidx-work-testing = { module = "androidx.work:work-testing", version.ref = "work" }
 androidx-webkit = { module = "androidx.webkit:webkit", version.ref = "webkit" }

@@ -255,6 +255,7 @@ class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         workDir = workDir,
         settings = PrefsSettingsBackup(applicationContext.getSharedPreferences("settings", Context.MODE_PRIVATE)),
         appSchemaVersion = IdeasDatabase.VERSION,
+        syncRestoreFlag = dev.pfongkye.ideas.sync.PrefsSyncRestoreFlag(applicationContext),
         closeDatabase = {
             onClosed()
             container.closeDatabase()

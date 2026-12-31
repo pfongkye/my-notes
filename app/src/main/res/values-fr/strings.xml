@@ -1305,4 +1305,90 @@
         <item quantity="other">%d dépenses similaires sans catégorie suivront votre choix.</item>
     </plurals>
     <string name="category_conflict_keep">Laisser telles quelles</string>
+
+    <!-- Synchro du foyer -->
+    <string name="household_title">Synchro du foyer</string>
+    <string name="household_menu">Plus</string>
+    <string name="household_intro">Partagez vos dépenses avec les téléphones de votre foyer. Les téléphones se connectent directement en Bluetooth et en Wi-Fi, sans compte ni serveur, et tout est chiffré avec une clé que seuls vos téléphones connaissent.</string>
+    <string name="household_not_synced">Non partagé : photos de tickets, synchro bancaire, budgets et réglages.</string>
+    <string name="household_create">Créer un foyer</string>
+    <string name="household_join">Rejoindre en scannant un code</string>
+    <string name="household_qr_title">Ajouter un téléphone</string>
+    <string name="household_qr_body">Sur l\'autre téléphone, ouvrez Synchro du foyer, choisissez « Rejoindre en scannant un code » et scannez ce code.</string>
+    <string name="household_qr_warning">Toute personne qui scanne ce code peut lire et ajouter vos dépenses. Ne le montrez qu\'à des personnes de confiance, jamais sur une photo ou un enregistrement d\'écran.</string>
+    <string name="household_qr_hidden">Touchez pour afficher le code</string>
+    <string name="household_qr_hide">Masquer le code</string>
+    <string name="household_qr_description">QR code pour rejoindre le foyer</string>
+    <string name="household_qr_auto_hide">Le code se masque tout seul après 2 minutes.</string>
+    <string name="household_qr_done">Terminé</string>
+    <string name="household_key_changed">La clé a été changée. Chaque téléphone qui reste dans le foyer doit scanner ce nouveau code. Tant qu\'un téléphone ne l\'a pas scanné, il se synchronise encore avec le téléphone que vous avez retiré.</string>
+    <string name="household_devices_title">Téléphones de ce foyer</string>
+    <string name="household_devices_none">Aucun téléphone synchronisé pour l\'instant. Touchez Synchroniser maintenant sur ce téléphone et sur l\'autre, à moins de 45 secondes d\'intervalle.</string>
+    <string name="household_device_last">Dernière synchro : %1$s</string>
+    <string name="household_device_never">Jamais synchronisé</string>
+    <string name="household_sync_now">Synchroniser maintenant</string>
+    <string name="household_add_phone">Ajouter un téléphone</string>
+    <string name="household_remove_devices">Retirer des appareils et changer la clé</string>
+    <string name="household_remove_title">Changer la clé ?</string>
+    <string name="household_remove_body">Une nouvelle clé et un nouveau code sont créés. Un téléphone qui ne scanne pas le nouveau code ne peut plus se synchroniser avec celui-ci. Les téléphones qui ont encore l\'ancienne clé continuent de se synchroniser avec un téléphone retiré tant qu\'ils ne l\'ont pas scanné.</string>
+    <string name="household_remove_confirm">Changer la clé</string>
+    <string name="household_leave">Quitter le foyer</string>
+    <string name="household_leave_title">Quitter le foyer ?</string>
+    <string name="household_leave_body">Ce téléphone oublie la clé et la liste des téléphones. Vos dépenses restent sur ce téléphone et ne sont pas supprimées sur les autres. Vous pourrez rejoindre le foyer plus tard sans doublons.</string>
+    <string name="household_leave_confirm">Quitter</string>
+    <string name="household_syncing_search">Recherche des téléphones du foyer à proximité…</string>
+    <string name="household_syncing_with">Synchronisation avec %1$s…</string>
+    <string name="household_syncing_hint">Gardez l\'écran allumé, et gardez les autres téléphones sur cet écran aussi. Cela prend jusqu\'à 45 secondes.</string>
+    <string name="household_syncing_counts">Jusqu\'ici : ajoutées %1$d, modifiées %2$d, supprimées %3$d</string>
+    <string name="household_done_title">Synchronisation terminée</string>
+    <plurals name="household_done_devices">
+        <item quantity="one">Synchronisé avec %d téléphone</item>
+        <item quantity="many">Synchronisé avec %d de téléphones</item>
+        <item quantity="other">Synchronisé avec %d téléphones</item>
+    </plurals>
+    <string name="household_done_received">Reçu : ajoutées %1$d, modifiées %2$d, supprimées %3$d</string>
+    <string name="household_done_sent">Envoyé : %1$d</string>
+    <plurals name="household_done_duplicates">
+        <item quantity="one">%d doublon possible à examiner</item>
+        <item quantity="many">%d de doublons possibles à examiner</item>
+        <item quantity="other">%d doublons possibles à examiner</item>
+    </plurals>
+    <plurals name="household_duplicates_banner">
+        <item quantity="one">%d doublon possible venant du foyer</item>
+        <item quantity="many">%d de doublons possibles venant du foyer</item>
+        <item quantity="other">%d doublons possibles venant du foyer</item>
+    </plurals>
+    <string name="household_duplicates_review">Examiner</string>
+    <string name="household_duplicates_title">Doublons possibles</string>
+    <string name="household_duplicates_intro">Ces dépenses viennent d\'un autre téléphone et ressemblent à des dépenses que vous avez déjà. Elles n\'ont pas encore été ajoutées.</string>
+    <string name="household_duplicates_empty">Aucun doublon possible.</string>
+    <string name="household_duplicates_local">Sur ce téléphone</string>
+    <string name="household_duplicates_incoming">Du foyer</string>
+    <string name="household_duplicates_gone">Supprimée sur ce téléphone</string>
+    <plurals name="household_duplicates_lines">
+        <item quantity="one">%d ligne de produit</item>
+        <item quantity="many">%d de lignes de produit</item>
+        <item quantity="other">%d lignes de produit</item>
+    </plurals>
+    <string name="household_duplicates_merge">Fusionner</string>
+    <string name="household_duplicates_keep_both">Garder les deux</string>
+    <string name="household_duplicates_merge_hint">Fusionner garde celle qui a le plus de lignes de produit et supprime l\'autre sur tous les téléphones.</string>
+    <string name="household_permission_title">Appareils à proximité</string>
+    <string name="household_permission_body">Pour trouver les autres téléphones, Android vous demande d\'autoriser les appareils à proximité (Bluetooth et Wi-Fi). Cette autorisation ne sert pas à vous localiser.</string>
+    <string name="household_permission_continue">Continuer</string>
+    <string name="household_permission_skip">Pas maintenant</string>
+    <string name="household_error_permission">L\'autorisation « Appareils à proximité » est nécessaire pour trouver les autres téléphones. Accordez-la dans les réglages de l\'application, puis réessayez.</string>
+    <string name="household_error_play_services">Les services Google Play sont absents ou à mettre à jour. La synchro du foyer en a besoin pour trouver les téléphones proches.</string>
+    <string name="household_error_radio">Le Bluetooth ou le Wi-Fi n\'a pas pu démarrer. Activez-les et réessayez.</string>
+    <string name="household_error_nothing">Aucun autre téléphone trouvé. Ouvrez Synchro du foyer sur l\'autre téléphone et touchez Synchroniser maintenant là aussi, à moins de 45 secondes d\'intervalle.</string>
+    <string name="household_error_wrong">Un téléphone d\'un autre foyer a essayé de se connecter. Rien n\'a été partagé.</string>
+    <string name="household_error_version">L\'autre téléphone utilise une autre version de la synchro. Mettez l\'application à jour sur les deux téléphones.</string>
+    <string name="household_error_auth">L\'autre téléphone n\'a pas la même clé. Si la clé a été changée, scannez le nouveau code sur ce téléphone.</string>
+    <string name="household_error_interrupted">La connexion a été interrompue. Réessayez : ce qui a déjà été reçu est conservé.</string>
+    <string name="household_error_corrupt">Un message de l\'autre téléphone n\'a pas pu être lu. Réessayez.</string>
+    <string name="household_error_qr">Ce n\'est pas un code de foyer.</string>
+    <string name="household_error_qr_version">Ce code vient d\'une version plus récente de l\'application. Mettez l\'application à jour et scannez à nouveau.</string>
+    <string name="household_error_scan">Le lecteur de codes n\'a pas pu démarrer.</string>
+    <string name="household_open_settings">Ouvrir les réglages de l\'application</string>
+    <string name="household_scan_again">Scanner à nouveau</string>
 </resources>

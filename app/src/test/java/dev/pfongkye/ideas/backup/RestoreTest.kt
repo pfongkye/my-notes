@@ -126,6 +126,38 @@ class RestoreTest {
         assertTrue("$r", r is ValidationResult.Rejected && r.reason == RejectReason.TOO_LARGE)
     }
 
+    private class FakeFlag : dev.pfongkye.ideas.sync.SyncRestoreFlag {
+        var requested = false
+
+        override fun request() {
+            requested = true
+        }
+
+        override fun isRequested() = requested
+
+        override fun clear() {
+            requested = false
+        }
+    }
+
+    @Test
+    fun aSuccessfulRestore_asksHouseholdSyncForANewEpoch() {
+        val flag = FakeFlag()
+        val result = RestoreApplier(lib.targets(syncRestoreFlag = flag)).apply(zip, now = 99)
+        assertTrue("$result", result is RestoreResult.Success)
+        assertTrue(flag.requested)
+    }
+
+    @Test
+    fun aRejectedRestore_doesNotTouchTheEpochFlag() {
+        val flag = FakeFlag()
+        val bad = tmp.newFile("bad-flag.zip")
+        rewriteZip(zip, bad) { n, b -> if (n == "files/media/c1/audio.m4a") b.copyOf().also { it[0] = (it[0] + 1).toByte() } else b }
+        val result = RestoreApplier(lib.targets(syncRestoreFlag = flag)).apply(bad, now = 99)
+        assertTrue("$result", result is RestoreResult.Rejected)
+        assertFalse(flag.requested)
+    }
+
     @Test
     fun schemaDecision_newerRefused_olderAccepted() {
         assertEquals(SchemaDecision.NEWER_REFUSED, SchemaCompatibility.decide(4, 3))

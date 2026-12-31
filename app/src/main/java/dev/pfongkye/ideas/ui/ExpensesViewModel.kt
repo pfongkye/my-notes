@@ -138,6 +138,10 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
         container.bankSync.refresh()
     }
 
+    /** Held household expenses waiting for review, for the banner. */
+    val duplicateCount: StateFlow<Int> = container.duplicateReview.count()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
     val state: StateFlow<ExpensesState> = month.flatMapLatest { m ->
         val monthly = combine(dao.observeRange(m.startDay, m.endDay), dao.observeTotalsByCategory(m.startDay, m.endDay), dao.observeTotalsByDay(ChartData.firstDay(m), m.endDay)) { list, cats, trend ->
             Triple(list, cats, trend)
@@ -521,10 +525,14 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch { repository.setProductBarcode(id, barcode) }
     }
 
-    /** Deletes all the data of the module (Settings > Modules). */
-    fun deleteAll(onDone: () -> Unit) {
+    /**
+     * Deletes all the data of the module (Settings > Modules). The deletion does not propagate to a household, so
+     * [leaveHousehold] forgets the household key (the sync tables were already cleared by the repository).
+     */
+    fun deleteAll(leaveHousehold: suspend () -> Unit = { container.household.leave() }, onDone: () -> Unit) {
         viewModelScope.launch {
             repository.deleteAll()
+            leaveHousehold()
             // The bank link goes with the data: session, key, periodic work and the sync settings.
             try {
                 container.bankSync.disconnect(deleteKey = true)

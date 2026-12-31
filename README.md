@@ -10,6 +10,7 @@ Status: to-dos, notes, AI task suggestions, calendar hand-off, library filters, 
 - `docs/tasks.md`: build order and progress.
 - `docs/decisions.md`: provider and hardware recommendations.
 - `docs/bank-sync.md`: bank sync with Enable Banking (phone-only setup, security, limits).
+- `docs/household-sync.md`: sharing expenses between phones (pairing, security, conflicts, limits).
 - `docs/install.md`: how to download a test build from GitHub Actions and install it safely.
 
 ## What works now (M1 to M3)
@@ -46,6 +47,9 @@ Status: to-dos, notes, AI task suggestions, calendar hand-off, library filters, 
 
 ## Bank sync (Enable Banking)
 Expenses > Bank sync lists your bank payments (read-only, through your own Enable Banking application) as drafts that you confirm, edit, link to an expense you already saved, or dismiss. Setup needs no computer: the key is generated in the Android Keystore and only its public certificate is shared. Periodic sync runs up to 4 times a day and posts a notification for new drafts or an ended consent. Credits are not imported. Built and unit tested with fakes, not yet run against a real bank or on a device. See `docs/bank-sync.md` for the steps, the security model and the limits.
+
+## Household sync
+Settings > Household sync, or Expenses > More > Household sync, shares your expenses between the phones of a household over Bluetooth and Wi-Fi (Nearby Connections). Pair by scanning a QR code, then tap Sync now on each phone. There is no account and no server, data is encrypted with a key only your phones hold, and edits, deletions and possible duplicates are handled. Receipt photos, bank sync and budgets are not shared. Built and unit tested with an in-memory transport, not yet run on two real phones. See `docs/household-sync.md`.
 
 ## Build
 Requirements: JDK 21 and the Android SDK with platform `android-37.1` and build-tools 37.

@@ -101,11 +101,56 @@ class AppContainer(app: Application) {
     }
 
     private val database: IdeasDatabase =
-        Room.databaseBuilder(app, IdeasDatabase::class.java, "ideas.db").addMigrations(*IdeasDatabase.MIGRATIONS).build()
+        Room.databaseBuilder(app, IdeasDatabase::class.java, "ideas.db")
+            .addMigrations(*IdeasDatabase.MIGRATIONS)
+            .addCallback(dev.pfongkye.ideas.sync.SyncTriggers.callback)
+            .build()
+
+    /** The household key and this phone's sync identity. Lazy because the secret store is declared further down. */
+    val householdStore: dev.pfongkye.ideas.sync.HouseholdStore by lazy {
+        dev.pfongkye.ideas.sync.SecretHouseholdStore(secrets, defaultName = { android.os.Build.MODEL })
+    }
+
+    /** The household sync: state machine of the household screen. Lazy, it needs the secret store. */
+    val household: dev.pfongkye.ideas.sync.HouseholdController by lazy {
+        dev.pfongkye.ideas.sync.HouseholdController(
+            store = householdStore,
+            data = dev.pfongkye.ideas.sync.RoomHouseholdData(syncLog, database.syncDao()),
+            sessions = dev.pfongkye.ideas.sync.DatabaseSyncSessionRunner(database, expenses, syncLog, syncRestoreFlag),
+            transports = dev.pfongkye.ideas.sync.nearby.NearbySyncTransportFactory(app),
+            permissions = { dev.pfongkye.ideas.sync.HouseholdPermissions.missing(app) },
+            playServices = dev.pfongkye.ideas.sync.nearby.GmsPlayServicesCheck(app),
+            // Budget alerts raised by expenses received from the household are posted like those of a local save.
+            alerts = { events ->
+                val notifier = dev.pfongkye.ideas.expenses.ExpenseNotifier(app)
+                val categories = database.expenseDao().categories()
+                events.forEach { event ->
+                    val name = event.budget.categoryId?.let { id ->
+                        categories.firstOrNull { it.id == id }?.let { dev.pfongkye.ideas.expenses.categoryLabel(app.resources, it) }
+                    }
+                    notifier.notify(event, name, expenses.currency())
+                }
+            },
+        )
+    }
+
+    /** The held expenses that look like local ones, and the two ways to settle each. */
+    val duplicateReview: dev.pfongkye.ideas.sync.DuplicateReview by lazy {
+        dev.pfongkye.ideas.sync.DuplicateReview(database, expenses) { System.currentTimeMillis() }
+    }
+
+    /** Set by a restore; the next sync then starts a new epoch (see `SyncRestoreFlag`). */
+    val syncRestoreFlag: dev.pfongkye.ideas.sync.SyncRestoreFlag = dev.pfongkye.ideas.sync.PrefsSyncRestoreFlag(app)
 
     val receipts = dev.pfongkye.ideas.expenses.ReceiptStore(File(app.filesDir, "expenses/receipts"))
 
-    val expenses = dev.pfongkye.ideas.expenses.ExpenseRepository(database.expenseDao(), receipts) { settings.expenseCurrency ?: dev.pfongkye.ideas.expenses.ExpenseRepository.defaultCurrency() }
+    val syncLog = dev.pfongkye.ideas.sync.SyncLog(database, database.syncDao(), database.expenseDao())
+
+    val expenses = dev.pfongkye.ideas.expenses.ExpenseRepository(
+        database.expenseDao(),
+        receipts,
+        syncLog,
+    ) { settings.expenseCurrency ?: dev.pfongkye.ideas.expenses.ExpenseRepository.defaultCurrency() }
 
     val receiptAnalysis = dev.pfongkye.ideas.expenses.ReceiptAnalysisScheduler(app, expenses)
 

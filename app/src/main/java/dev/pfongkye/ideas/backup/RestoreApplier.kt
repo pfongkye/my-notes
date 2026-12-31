@@ -16,6 +16,12 @@ class RestoreTargets(
     val appSchemaVersion: Int,
     /** Closes the Room database. Called once, after the backup is validated and unpacked, before the swap. */
     val closeDatabase: () -> Unit,
+    /**
+     * Told that the database was replaced, so household sync starts a new epoch (a restored log may be behind what
+     * other phones saw). The restored file needs no other change: the sync tables are part of the database, and an
+     * older backup (schema 14 or less) gets them from the migrations when Room opens it.
+     */
+    val syncRestoreFlag: dev.pfongkye.ideas.sync.SyncRestoreFlag = dev.pfongkye.ideas.sync.SyncRestoreFlag.None,
 )
 
 sealed interface RestoreResult {
@@ -118,6 +124,7 @@ class RestoreApplier(private val targets: RestoreTargets) {
                 move(staged, current)
                 installed += current
             }
+            targets.syncRestoreFlag.request()
             beforeStep("settings")
             File(staging, BackupPaths.SETTINGS).takeIf { it.exists() }?.let {
                 settingsApplied = true
