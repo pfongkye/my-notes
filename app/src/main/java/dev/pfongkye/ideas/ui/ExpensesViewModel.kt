@@ -13,12 +13,12 @@ import dev.pfongkye.ideas.data.ExpenseEntity
 import dev.pfongkye.ideas.data.ExpenseSource
 import dev.pfongkye.ideas.data.MediaFiles
 import dev.pfongkye.ideas.data.ImportException
-import dev.pfongkye.ideas.data.PurchasedItemEntity
 import dev.pfongkye.ideas.expenses.BudgetAlertEvent
 import dev.pfongkye.ideas.expenses.BudgetStatus
 import dev.pfongkye.ideas.expenses.BarcodeScanner
 import dev.pfongkye.ideas.expenses.ChartData
 import dev.pfongkye.ideas.expenses.ExpenseCapture
+import dev.pfongkye.ideas.expenses.ExpenseGrouping
 import dev.pfongkye.ideas.expenses.ExpenseNotifier
 import dev.pfongkye.ideas.expenses.ExpenseRepository
 import dev.pfongkye.ideas.expenses.HistoryItem
@@ -72,7 +72,6 @@ data class ExpensesState(
     val overall: BudgetStatus? = null,
     /** Status of the category budgets of the month by category id. */
     val categoryStatus: Map<Long, BudgetStatus> = emptyMap(),
-    val items: List<PurchasedItemEntity> = emptyList(),
     val history: List<HistoryItem> = emptyList(),
     /** Budgets that crossed a threshold in this session and were not dismissed yet: the in-app banner. */
     val alerts: List<BudgetAlertEvent> = emptyList(),
@@ -89,6 +88,8 @@ data class ExpensesState(
     val bankEntry: BankEntryState = BankEntryState(),
     /** Set after the user gave an expense a category that similar expenses do not have: the screen asks what to do. */
     val categoryPropagation: CategoryPropagation? = null,
+    /** How the month list is split into sections, kept in the settings. */
+    val grouping: ExpenseGrouping = ExpenseGrouping.DATE,
 ) {
     /** The categories the user can pick, parse into and set budgets for. [categories] also holds the removed ones, for display. */
     val activeCategories: List<ExpenseCategoryEntity> get() = categories.filter { !it.archived }
@@ -125,6 +126,7 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
     private val currency = MutableStateFlow(repository.currency())
     private val container = (application as IdeasApp).container
     private val bank = container.bank
+    private val grouping = MutableStateFlow(container.settings.expenseGrouping)
     private val linkOffer = MutableStateFlow<BankLinkOffer?>(null)
     private val propagation = MutableStateFlow<CategoryPropagation?>(null)
     private val syncMessage = MutableStateFlow<BankMessage?>(null)
@@ -157,7 +159,6 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
                 budgets = budgets,
                 overall = effective.firstOrNull { it.categoryId == null }?.let { BudgetStatus(it.limitMinor, total, it.warnPercent) },
                 categoryStatus = effective.filter { it.categoryId != null }.associate { it.categoryId!! to BudgetStatus(it.limitMinor, totals[it.categoryId] ?: 0, it.warnPercent) },
-                items = items,
                 history = items.map { HistoryItem(it.name, it.categoryId?.takeIf { id -> categories.any { c -> c.id == id && !c.archived } }) },
                 alerts = alertList,
                 notificationsGranted = notifier.hasPermission(),
@@ -169,7 +170,8 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
                 categoryPropagation = bankPair.propagation,
             )
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ExpensesState(currency = currency.value))
+    }.combine(grouping) { s, g -> s.copy(grouping = g) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ExpensesState(currency = currency.value, grouping = grouping.value))
 
     /**
      * The product inventory of the selected month and the forecast for the next one. Follows [month], like [state].
@@ -197,6 +199,12 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
             repository.ensureSeeded()
             repository.sweepReceipts()
         }
+    }
+
+    /** Splits the month list by day or by category, and remembers the choice for the next start. */
+    fun setGrouping(value: ExpenseGrouping) {
+        container.settings.expenseGrouping = value
+        grouping.value = value
     }
 
     fun previousMonth() = month.update { it.previous() }
@@ -462,22 +470,6 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
 
     fun undoDelete(expense: ExpenseEntity) {
         viewModelScope.launch { repository.restore(expense, deletedLines.remove(expense.id).orEmpty()) }
-    }
-
-    /** Adds the item again today at its last unit price. */
-    fun buyAgain(item: PurchasedItemEntity) {
-        save(
-            ExpenseEntity(
-                amountMinor = item.lastUnitPrice,
-                currency = currency.value,
-                categoryId = item.categoryId,
-                title = item.name,
-                dateDay = LocalDate.now().toEpochDay(),
-                source = if (item.barcode != null) ExpenseSource.BARCODE else ExpenseSource.TEXT,
-                barcode = item.barcode,
-                createdAt = System.currentTimeMillis(),
-            ),
-        )
     }
 
     fun dismissAlert(event: BudgetAlertEvent) = alerts.update { list -> list.filter { it.budget.id != event.budget.id || it.level != event.level } }

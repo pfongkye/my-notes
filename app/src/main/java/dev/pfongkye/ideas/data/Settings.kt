@@ -10,6 +10,7 @@ import dev.pfongkye.ideas.ai.Provider
 import dev.pfongkye.ideas.ai.ondevice.ImageSizing
 import dev.pfongkye.ideas.ai.ondevice.LoadMarker
 import dev.pfongkye.ideas.ai.ondevice.ModelPrefs
+import dev.pfongkye.ideas.expenses.ExpenseGrouping
 
 /** A language preference. [tag] is a BCP-47 tag, or null to follow the device language. */
 enum class LanguageChoice(val tag: String?) {
@@ -48,6 +49,11 @@ class Settings(context: Context) : AiConfig, ModelPrefs, LoadMarker {
     var expenseCurrency: String?
         get() = prefs.getString(KEY_EXPENSE_CURRENCY, null)
         set(value) = prefs.edit { if (value == null) remove(KEY_EXPENSE_CURRENCY) else putString(KEY_EXPENSE_CURRENCY, value) }
+
+    /** How the expenses home groups the month list: by day or by category. */
+    var expenseGrouping: ExpenseGrouping
+        get() = ExpenseGrouping.fromName(prefs.getString(KEY_EXPENSE_GROUPING, null))
+        set(value) = prefs.edit { putString(KEY_EXPENSE_GROUPING, value.name) }
 
     /** Language the speech-to-text step should expect. Stored now, used from M2. */
     var speechLanguage: LanguageChoice
@@ -206,6 +212,7 @@ class Settings(context: Context) : AiConfig, ModelPrefs, LoadMarker {
         const val KEY_EMBEDDING_PAUSED = "embeddings_paused"
         const val KEY_MODULES = "enabled_modules"
         const val KEY_EXPENSE_CURRENCY = "expense_currency"
+        const val KEY_EXPENSE_GROUPING = "expense_grouping"
         const val KEY_HEADSET_TRIGGER = "headset_trigger_enabled"
     }
 }

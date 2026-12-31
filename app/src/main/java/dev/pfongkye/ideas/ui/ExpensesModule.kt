@@ -123,7 +123,7 @@ fun ExpensesModule(viewModel: ExpensesViewModel) {
             onUndoDelete = viewModel::undoDelete,
             onFinalizeDelete = viewModel::finalizeDelete,
             viewModel = viewModel,
-            onBuyAgain = viewModel::buyAgain,
+            onGroupingChange = viewModel::setGrouping,
             onDismissAlert = viewModel::dismissAlert,
             onOpenBudgets = { budgetsOpen = true },
             onOpenCategories = { categoriesOpen = true },

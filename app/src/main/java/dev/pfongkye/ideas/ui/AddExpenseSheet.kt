@@ -92,6 +92,7 @@ fun AddExpenseSheet(
     fromPendingId: String? = null,
     /** Saves the expense and removes the pending receipt [fromPendingId] or the one started in this sheet. */
     onSavePending: (String, ExpenseEntity, List<ReceiptLine>) -> Unit = { _, expense, lines -> onSave(expense, lines) },
+    /** Adds an item bought before again, today at its last price. The sheet closes after it. */
 ) {
     val today = remember { LocalDate.now() }
     val digits = Money.digitsOf(state.currency)
