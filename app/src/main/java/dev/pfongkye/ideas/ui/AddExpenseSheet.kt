@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -38,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import dev.pfongkye.ideas.IdeasApp
 import dev.pfongkye.ideas.data.PendingReceiptState
+import dev.pfongkye.ideas.data.PurchasedItemEntity
 import dev.pfongkye.ideas.expenses.CategoryMatcher
 import dev.pfongkye.ideas.expenses.ExpenseDraft
 import dev.pfongkye.ideas.expenses.ReceiptImport
@@ -92,6 +94,8 @@ fun AddExpenseSheet(
     fromPendingId: String? = null,
     /** Saves the expense and removes the pending receipt [fromPendingId] or the one started in this sheet. */
     onSavePending: (String, ExpenseEntity, List<ReceiptLine>) -> Unit = { _, expense, lines -> onSave(expense, lines) },
+    /** Adds an item bought before again, today at its last price. The sheet closes after it. */
+    onBuyAgain: (PurchasedItemEntity) -> Unit = {},
 ) {
     val today = remember { LocalDate.now() }
     val digits = Money.digitsOf(state.currency)
@@ -344,6 +348,9 @@ fun AddExpenseSheet(
                 stringResource(if (editing == null) R.string.expense_add else R.string.expense_edit),
                 style = MaterialTheme.typography.titleMedium,
             )
+            if (editing == null && fromPendingId == null && state.items.isNotEmpty()) {
+                BoughtBeforeRow(state.items, state.currency) { item -> onBuyAgain(item); close() }
+            }
             if (editing == null) {
                 OutlinedTextField(
                     value = line,
@@ -561,5 +568,26 @@ fun AddExpenseSheet(
             },
             dismissButton = { TextButton(onClick = { pickingDate = false }) { Text(stringResource(R.string.action_cancel)) } },
         ) { DatePicker(state = picker) }
+    }
+}
+
+/**
+ * The items bought before, as chips: a tap adds the item again today at its last price. It lives in the sheet of a new
+ * expense because that is where the user decides what they bought; the month list is only for reading.
+ */
+@Composable
+internal fun BoughtBeforeRow(items: List<PurchasedItemEntity>, currency: String, onBuyAgain: (PurchasedItemEntity) -> Unit) {
+    val locale = appLocale()
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(R.string.expense_bought_before), style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.expense_bought_before_hint), style = MaterialTheme.typography.bodySmall)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(items, key = { it.key }) { item ->
+                AssistChip(
+                    onClick = { onBuyAgain(item) },
+                    label = { Text("${item.name} · ${Money.format(item.lastUnitPrice, currency, locale)}") },
+                )
+            }
+        }
     }
 }

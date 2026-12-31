@@ -929,6 +929,15 @@
     <string name="expense_budget_overall">Budget global</string>
     <string name="expense_bought_before">Déjà acheté</string>
     <string name="expense_bought_before_hint">Touchez pour l\'ajouter à nouveau aujourd\'hui.</string>
+    <string name="expense_group_by_category">Par catégorie</string>
+    <string name="expense_group_by_date">Par date</string>
+    <string name="expense_group_expand">Déplier</string>
+    <string name="expense_group_collapse">Replier</string>
+    <plurals name="expense_group_count">
+        <item quantity="one">%d dépense</item>
+        <item quantity="many">%d dépenses</item>
+        <item quantity="other">%d dépenses</item>
+    </plurals>
     <string name="expense_empty">Aucune dépense ce mois-ci. Touchez Ajouter et saisissez par exemple : eau 1,50</string>
     <string name="expense_deleted">Dépense supprimée</string>
     <string name="expense_line_hint">Saisissez ou dites : eau 1,50</string>

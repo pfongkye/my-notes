@@ -19,6 +19,7 @@ import dev.pfongkye.ideas.expenses.BudgetStatus
 import dev.pfongkye.ideas.expenses.BarcodeScanner
 import dev.pfongkye.ideas.expenses.ChartData
 import dev.pfongkye.ideas.expenses.ExpenseCapture
+import dev.pfongkye.ideas.expenses.ExpenseGrouping
 import dev.pfongkye.ideas.expenses.ExpenseNotifier
 import dev.pfongkye.ideas.expenses.ExpenseRepository
 import dev.pfongkye.ideas.expenses.HistoryItem
@@ -89,6 +90,8 @@ data class ExpensesState(
     val bankEntry: BankEntryState = BankEntryState(),
     /** Set after the user gave an expense a category that similar expenses do not have: the screen asks what to do. */
     val categoryPropagation: CategoryPropagation? = null,
+    /** How the month list is split into sections, kept in the settings. */
+    val grouping: ExpenseGrouping = ExpenseGrouping.DATE,
 ) {
     /** The categories the user can pick, parse into and set budgets for. [categories] also holds the removed ones, for display. */
     val activeCategories: List<ExpenseCategoryEntity> get() = categories.filter { !it.archived }
@@ -125,6 +128,7 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
     private val currency = MutableStateFlow(repository.currency())
     private val container = (application as IdeasApp).container
     private val bank = container.bank
+    private val grouping = MutableStateFlow(container.settings.expenseGrouping)
     private val linkOffer = MutableStateFlow<BankLinkOffer?>(null)
     private val propagation = MutableStateFlow<CategoryPropagation?>(null)
     private val syncMessage = MutableStateFlow<BankMessage?>(null)
@@ -169,7 +173,8 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
                 categoryPropagation = bankPair.propagation,
             )
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ExpensesState(currency = currency.value))
+    }.combine(grouping) { s, g -> s.copy(grouping = g) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ExpensesState(currency = currency.value, grouping = grouping.value))
 
     /**
      * The product inventory of the selected month and the forecast for the next one. Follows [month], like [state].
@@ -197,6 +202,12 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
             repository.ensureSeeded()
             repository.sweepReceipts()
         }
+    }
+
+    /** Splits the month list by day or by category, and remembers the choice for the next start. */
+    fun setGrouping(value: ExpenseGrouping) {
+        container.settings.expenseGrouping = value
+        grouping.value = value
     }
 
     fun previousMonth() = month.update { it.previous() }

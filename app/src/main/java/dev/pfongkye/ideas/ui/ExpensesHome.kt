@@ -11,16 +11,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -56,7 +57,10 @@ import dev.pfongkye.ideas.expenses.BudgetAlertEvent
 import dev.pfongkye.ideas.expenses.BudgetLevel
 import dev.pfongkye.ideas.expenses.BudgetStatus
 import dev.pfongkye.ideas.data.PendingReceiptState
+import dev.pfongkye.ideas.expenses.ExpenseGrouping
+import dev.pfongkye.ideas.expenses.ExpenseGroup
 import dev.pfongkye.ideas.expenses.Money
+import dev.pfongkye.ideas.expenses.groupExpenses
 import dev.pfongkye.ideas.expenses.PendingReceipt
 import dev.pfongkye.ideas.expenses.categoryLabel
 import kotlinx.coroutines.launch
@@ -84,7 +88,7 @@ internal fun categoryName(category: ExpenseCategoryEntity?): String {
     return categoryLabel(resources, category)
 }
 
-/** The month overview: month header, summary, budget alerts, items bought before and the list grouped by day. */
+/** The month overview: month header, summary, budget alerts and the month list in collapsible sections, by day or by category. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExpensesHome(
@@ -97,7 +101,9 @@ fun ExpensesHome(
     onFinalizeDelete: (ExpenseEntity) -> Unit = {},
     /** Gives the add sheet receipts, voice and barcode. Null in previews and screenshots: the sheet then offers text entry only. */
     viewModel: ExpensesViewModel? = null,
+    /** Adds an item bought before again, from the chips of the add sheet. */
     onBuyAgain: (dev.pfongkye.ideas.data.PurchasedItemEntity) -> Unit = {},
+    onGroupingChange: (ExpenseGrouping) -> Unit = {},
     onDismissAlert: (BudgetAlertEvent) -> Unit = {},
     onOpenBudgets: () -> Unit = {},
     onOpenCategories: () -> Unit = {},
@@ -157,6 +163,13 @@ fun ExpensesHome(
     val resources = androidx.compose.ui.platform.LocalResources.current
     val locale = appLocale()
     val categories = state.categories.associateBy { it.id }
+    // Optimistic: the screen shows the choice at once, and works without a ViewModel (tests, previews).
+    var grouping by remember(state.grouping) { mutableStateOf(state.grouping) }
+    val collapsedSections = rememberCollapsedSections()
+    val categoryLabels = androidx.compose.ui.platform.LocalResources.current
+    val groups = remember(state.expenses, state.categories, grouping, categoryLabels) {
+        groupExpenses(state.expenses, grouping, state.categories) { categoryLabel(categoryLabels, it) }
+    }
 
     Scaffold(
         topBar = {
@@ -243,51 +256,42 @@ fun ExpensesHome(
                     )
                 }
             }
-            if (state.items.isNotEmpty()) {
-                item {
-                    Text(stringResource(R.string.expense_bought_before), style = MaterialTheme.typography.titleSmall)
-                    Text(stringResource(R.string.expense_bought_before_hint), style = MaterialTheme.typography.bodySmall)
-                }
-                item {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(state.items, key = { it.key }) { item ->
-                            AssistChip(
-                                onClick = { onBuyAgain(item) },
-                                label = { Text("${item.name} · ${Money.format(item.lastUnitPrice, state.currency, locale)}") },
-                            )
-                        }
-                    }
-                }
-            }
             if (state.expenses.isEmpty()) {
                 item { Text(stringResource(R.string.expense_empty), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 16.dp)) }
+            } else {
+                item(key = "grouping") { GroupingControl(grouping) { grouping = it; onGroupingChange(it) } }
             }
-            val byDay = state.expenses.groupBy { it.dateDay }
-            byDay.forEach { (day, list) ->
-                item(key = "day-$day") {
-                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(
-                            LocalDate.ofEpochDay(day).format(DateTimeFormatter.ofPattern("EEEE d MMMM", locale)).replaceFirstChar { it.uppercase() },
-                            style = MaterialTheme.typography.labelLarge,
-                        )
-                        Text(Money.format(list.sumOf { it.amountMinor }, state.currency, locale), style = MaterialTheme.typography.labelLarge)
-                    }
-                }
-                items(list, key = { it.id }) { expense ->
-                    ExpenseRow(
-                        expense = expense,
-                        category = categories[expense.categoryId],
+            groups.forEach { group ->
+                val collapsed = collapsedSections.isCollapsed(group.key)
+                item(key = group.key) {
+                    GroupHeader(
+                        group = group,
+                        category = group.categoryId?.let { categories[it] },
                         currency = state.currency,
-                        onClick = { editingId = expense.id; sheetOpen = true },
-                        onDelete = {
-                            onDelete(expense)
-                            scope.launch {
-                                snackbar.currentSnackbarData?.dismiss()
-                                val result = snackbar.showSnackbar(deletedMessage, undoLabel, duration = SnackbarDuration.Long)
-                                if (result == SnackbarResult.ActionPerformed) onUndoDelete(expense) else onFinalizeDelete(expense)
-                            }
-                        },
+                        collapsed = collapsed,
+                        onToggle = { collapsedSections.toggle(group.key) },
+                        modifier = Modifier.animateItem(),
                     )
+                }
+                if (!collapsed) {
+                    items(group.expenses, key = { "${group.key}-${it.id}" }) { expense ->
+                        ExpenseRow(
+                            expense = expense,
+                            category = categories[expense.categoryId],
+                            currency = state.currency,
+                            showDate = grouping == ExpenseGrouping.CATEGORY,
+                            onClick = { editingId = expense.id; sheetOpen = true },
+                            onDelete = {
+                                onDelete(expense)
+                                scope.launch {
+                                    snackbar.currentSnackbarData?.dismiss()
+                                    val result = snackbar.showSnackbar(deletedMessage, undoLabel, duration = SnackbarDuration.Long)
+                                    if (result == SnackbarResult.ActionPerformed) onUndoDelete(expense) else onFinalizeDelete(expense)
+                                }
+                            },
+                            modifier = Modifier.animateItem(),
+                        )
+                    }
                 }
             }
             item { Box(Modifier.size(72.dp)) }
@@ -305,6 +309,7 @@ fun ExpensesHome(
                 sheetOpen = false; editingId = null; bankEditId = null
             },
             onSavePending = { id, expense, lines -> onCompletePending(id, expense, lines); sheetOpen = false; openPendingId = null },
+            onBuyAgain = onBuyAgain,
             onDismiss = { sheetOpen = false; editingId = null; openPendingId = null; bankEditId = null },
         )
     }
@@ -479,9 +484,9 @@ private fun AlertBanner(event: BudgetAlertEvent, state: ExpensesState, categorie
 }
 
 @Composable
-private fun ExpenseRow(expense: ExpenseEntity, category: ExpenseCategoryEntity?, currency: String, onClick: () -> Unit, onDelete: () -> Unit) {
+private fun ExpenseRow(expense: ExpenseEntity, category: ExpenseCategoryEntity?, currency: String, onClick: () -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier, showDate: Boolean = false) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 6.dp),
+        modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -489,7 +494,8 @@ private fun ExpenseRow(expense: ExpenseEntity, category: ExpenseCategoryEntity?,
         Column(Modifier.weight(1f)) {
             Text(expense.title, style = MaterialTheme.typography.bodyLarge)
             Text(
-                categoryName(category) + (if (expense.quantity > 1) " · ×${expense.quantity}" else "") +
+                // In a category section the header already names the category, so the row shows the date instead.
+                (if (showDate) shortDate(expense.dateDay) else categoryName(category)) + (if (expense.quantity > 1) " · ×${expense.quantity}" else "") +
                     (if (expense.receiptPath != null) " · " + stringResource(R.string.expense_receipt) else ""),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -497,6 +503,64 @@ private fun ExpenseRow(expense: ExpenseEntity, category: ExpenseCategoryEntity?,
         }
         Text(Money.format(expense.amountMinor, expense.currency, appLocale()), style = MaterialTheme.typography.bodyLarge)
         TextButton(onClick = onDelete) { Text(stringResource(R.string.action_delete)) }
+    }
+}
+
+@Composable
+private fun shortDate(day: Long): String = LocalDate.ofEpochDay(day).format(DateTimeFormatter.ofPattern("d MMM", appLocale()))
+
+/** The choice between the two groupings of the month list. */
+@Composable
+private fun GroupingControl(selected: ExpenseGrouping, onSelect: (ExpenseGrouping) -> Unit) {
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        ExpenseGrouping.entries.reversed().forEachIndexed { index, option ->
+            SegmentedButton(
+                selected = selected == option,
+                onClick = { onSelect(option) },
+                shape = SegmentedButtonDefaults.itemShape(index, ExpenseGrouping.entries.size),
+            ) {
+                Text(stringResource(if (option == ExpenseGrouping.CATEGORY) R.string.expense_group_by_category else R.string.expense_group_by_date))
+            }
+        }
+    }
+}
+
+/** The header of a section: the whole row folds or unfolds it. */
+@Composable
+private fun GroupHeader(
+    group: ExpenseGroup,
+    category: ExpenseCategoryEntity?,
+    currency: String,
+    collapsed: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val locale = appLocale()
+    val action = stringResource(if (collapsed) R.string.expense_group_expand else R.string.expense_group_collapse)
+    Row(
+        modifier.fillMaxWidth().clickable(onClickLabel = action, onClick = onToggle).padding(top = 8.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(if (collapsed) "▸" else "▾", style = MaterialTheme.typography.titleMedium)
+        if (group.day != null) {
+            Text(
+                LocalDate.ofEpochDay(group.day).format(DateTimeFormatter.ofPattern("EEEE d MMMM", locale)).replaceFirstChar { it.uppercase() },
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.weight(1f),
+            )
+        } else {
+            Box(Modifier.size(12.dp).background(category?.let { Color(it.color) } ?: Color.Gray, CircleShape))
+            Column(Modifier.weight(1f)) {
+                Text(categoryName(category), style = MaterialTheme.typography.labelLarge)
+                Text(
+                    pluralStringResource(R.plurals.expense_group_count, group.expenses.size, group.expenses.size),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Text(Money.format(group.total, currency, locale), style = MaterialTheme.typography.labelLarge)
     }
 }
 
