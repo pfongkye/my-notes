@@ -8,11 +8,6 @@ import androidx.room.PrimaryKey
 enum class PendingReceiptState { RUNNING, DONE, FAILED }
 
 /**
- * A receipt photo that is being read, or was read, and waits for the user to check it. The photo stays in the receipt
- * store under [receiptPath] until the user saves or discards the draft. The draft fields are the ones the reading found,
- * all of them may be null. [problem] is the name of a `ReceiptProblem` when [state] is FAILED.
- */
-/**
  * The SHA-256 of a receipt file that was imported from a share or the watched folder, remembered forever. The folder
  * scan uses it so a receipt the user discarded does not come back on the next check.
  */
@@ -22,6 +17,11 @@ data class ImportedReceiptHashEntity(
     @ColumnInfo(name = "imported_at") val importedAt: Long,
 )
 
+/**
+ * A receipt photo that is being read, or was read, and waits for the user to check it. The photo stays in the receipt
+ * store under [receiptPath] until the user saves or discards the draft. The draft fields are the ones the reading found,
+ * all of them may be null. [problem] is the name of a `ReceiptProblem` when [state] is FAILED.
+ */
 @Entity(tableName = "pending_receipt")
 data class PendingReceiptEntity(
     @PrimaryKey val id: String,

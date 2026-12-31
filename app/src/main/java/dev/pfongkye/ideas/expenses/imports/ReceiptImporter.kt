@@ -78,6 +78,8 @@ class ReceiptImporter(
     private suspend fun run(source: ReceiptSource, dedup: ImportDedup): ImportOutcome {
         val extension = extensionOf(source) ?: return ImportOutcome.UNSUPPORTED
         var name: String? = null
+        // Once the pending row exists it owns the file, so a later failure must not delete it.
+        var pendingCreated = false
         try {
             name = source.open()?.use { store.import(it, extension) } ?: return ImportOutcome.FAILED
             val file = store.file(name) ?: return ImportOutcome.FAILED
@@ -92,6 +94,7 @@ class ReceiptImporter(
                 return ImportOutcome.DUPLICATE
             }
             val pending = repository.createPending(name, now(), hash)
+            pendingCreated = true
             repository.rememberImportedHash(hash, now())
             enqueue(pending.id)
             return ImportOutcome.IMPORTED
@@ -99,10 +102,10 @@ class ReceiptImporter(
             // Too large: the store already removed the partial file.
             return ImportOutcome.FAILED
         } catch (e: kotlinx.coroutines.CancellationException) {
-            name?.let(store::delete)
+            if (!pendingCreated) name?.let(store::delete)
             throw e
         } catch (e: Exception) {
-            name?.let(store::delete)
+            if (!pendingCreated) name?.let(store::delete)
             return ImportOutcome.FAILED
         }
     }

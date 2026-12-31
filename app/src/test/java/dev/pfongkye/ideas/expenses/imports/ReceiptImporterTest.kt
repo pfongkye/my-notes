@@ -56,6 +56,16 @@ class ReceiptImporterTest {
     }
 
     @Test
+    fun aFailureAfterThePendingRowExistsKeepsTheFileTheRowPointsTo() = runBlocking {
+        val failing = ReceiptImporter(repo, store, { error("queue is down") })
+        val out = failing.importOne(FakeSource("a.pdf", "application/pdf", pdfBytes("a")), ImportDedup.LIVE_ONLY)
+        assertEquals(ImportOutcome.FAILED, out)
+        val pending = db.expenseDao().runningPendingReceipts().single()
+        assertNotNull(store.file(pending.receiptPath))
+        assertEquals(1, files())
+    }
+
+    @Test
     fun severalFilesAreAllImported() = runBlocking {
         val summary = importer.import(
             listOf(

@@ -114,7 +114,10 @@ class ReceiptLinker(
                         if (old.receiptPath != null && old.receiptPath != src.receiptPath) writer.deletedReceipts += old.receiptPath
                         // A receipt that read no product keeps the lines the expense already has, as a new reading does.
                         val lines = src.lines.ifEmpty { expenses.linesOf(old.id) }
-                        writer.save(old.copy(receiptPath = src.receiptPath, categoryId = category), lines, emptyList(), old)
+                        val id = writer.save(old.copy(receiptPath = src.receiptPath, categoryId = category), lines, emptyList(), old)
+                        // The save replaces the expense row, which sets the movement's expense columns to null.
+                        bankDao.update(tx.copy(expenseId = id))
+                        id
                     }
                     else -> return@inTransaction LinkOutcome.BankGone
                 }
@@ -131,7 +134,11 @@ class ReceiptLinker(
         return if (outcome is LinkOutcome.Linked) outcome.copy(events = events) else outcome
     }
 
-    /** Remembers that [receiptKey] and the movement [bankTxId] are not the same purchase. */
+    /**
+     * Remembers that [receiptKey] and the movement [bankTxId] are not the same purchase. The key is the content hash, so
+     * it survives saving the receipt. A receipt without a hash (a camera photo) is keyed by its draft id and then by
+     * `expense:<id>`, so a rejection of such a receipt is forgotten once it is saved. Accepted: imports always have a hash.
+     */
     suspend fun reject(receiptKey: String, bankTxId: Long) = bankDao.rejectLink(ReceiptLinkRejectionEntity(receiptKey, bankTxId))
 
     /**
@@ -159,7 +166,10 @@ class ReceiptLinker(
                 ),
             )
             dao.insertPendingLines(lines.toPendingEntities(id))
+            val movement = info.bankTxId?.let { bankDao.transaction(it) }
             writer.save(expense.copy(receiptPath = null), emptyList(), emptyList(), expense)
+            // The save replaces the expense row, which sets the movement's expense columns to null: put them back.
+            movement?.let { bankDao.update(it) }
             dao.deleteReceiptInfo(expenseId)
             info.bankTxId?.let { bankDao.rejectLink(ReceiptLinkRejectionEntity(info.contentHash ?: id, it)) }
             UnlinkOutcome.Unlinked(id)

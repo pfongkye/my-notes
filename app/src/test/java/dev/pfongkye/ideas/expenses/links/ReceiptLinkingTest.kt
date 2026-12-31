@@ -242,6 +242,31 @@ class ReceiptLinkingTest {
         assertEquals(2, repo.linesOf(e.id).size)
         assertNotNull(e.receiptPath)
         assertEquals(tx, repo.receiptInfo(e.id)!!.bankTxId)
+        // The movement still points at the surviving expense, and the info row agrees with it.
+        assertEquals(expenseId, db.bankDao().transaction(tx)!!.expenseId)
+        assertEquals(BankTxState.CONFIRMED, db.bankDao().transaction(tx)!!.state)
+        assertEquals(tx, repo.receiptInfo(expenseId)!!.bankTxId)
+    }
+
+    @Test
+    fun unlinkingAnExpenseThatCameFromTheBankKeepsTheMovementAttachedAndLinkableAgain() = runBlocking {
+        val tx = draft()
+        bank.confirm(tx, bank.prefill(bank.draft(tx)!!, null))
+        val expenseId = bank.expenseIdOf(tx)!!
+        linker.link(ReceiptRef.Pending(pending()), tx)
+        assertEquals(expenseId, db.bankDao().transaction(tx)!!.expenseId)
+        val out = linker.unlink(expenseId) as UnlinkOutcome.Unlinked
+        assertEquals(expenseId, db.bankDao().transaction(tx)!!.expenseId)
+        assertEquals(BankTxState.CONFIRMED, db.bankDao().transaction(tx)!!.state)
+        assertNull(repo.receiptInfo(expenseId))
+        // The freed movement is a candidate again, for another receipt.
+        val other = pending(hash = "h2")
+        assertEquals(listOf(tx), proposals.compute().single { it.receipt.ref == ReceiptRef.Pending(other) }.banks.map { it.tx.id })
+        val again = linker.link(ReceiptRef.Pending(other), tx) as LinkOutcome.Linked
+        assertEquals(expenseId, again.expenseId)
+        assertEquals(expenseId, db.bankDao().transaction(tx)!!.expenseId)
+        assertEquals(tx, repo.receiptInfo(expenseId)!!.bankTxId)
+        assertNotNull(repo.pending(out.pendingId))
     }
 
     @Test
@@ -315,6 +340,7 @@ class ReceiptLinkingTest {
         val file = repo.pending(pid)!!.receiptPath
         val linked = (linker.link(ReceiptRef.Pending(pid), tx) as LinkOutcome.Linked).expenseId
         val out = linker.unlink(linked) as UnlinkOutcome.Unlinked
+        assertEquals(linked, db.bankDao().transaction(tx)!!.expenseId)
         val e = expenses().single()
         assertEquals(linked, e.id)
         assertEquals(3280L, e.amountMinor)
