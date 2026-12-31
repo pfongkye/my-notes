@@ -1296,4 +1296,86 @@
         <item quantity="other">%d similar expenses without a category will follow your choice.</item>
     </plurals>
     <string name="category_conflict_keep">Keep as they are</string>
+
+    <!-- Household sync -->
+    <string name="household_title">Household sync</string>
+    <string name="household_menu">More</string>
+    <string name="household_intro">Share your expenses with the phones of your household. The phones connect directly over Bluetooth and Wi-Fi, with no account and no server, and everything is encrypted with a key that only your phones know.</string>
+    <string name="household_not_synced">Not shared: receipt photos, bank sync, budgets and settings.</string>
+    <string name="household_create">Create a household</string>
+    <string name="household_join">Join by scanning a code</string>
+    <string name="household_qr_title">Add a phone</string>
+    <string name="household_qr_body">On the other phone, open Household sync, choose Join by scanning a code, and scan this code.</string>
+    <string name="household_qr_warning">Anyone who scans this code can read and add your expenses. Show it only to people you trust, and never in a photo or a screen recording.</string>
+    <string name="household_qr_hidden">Tap to show the code</string>
+    <string name="household_qr_hide">Hide the code</string>
+    <string name="household_qr_description">QR code to join the household</string>
+    <string name="household_qr_auto_hide">The code hides itself after 2 minutes.</string>
+    <string name="household_qr_done">Done</string>
+    <string name="household_key_changed">The key was changed. Every phone that stays in the household must scan this new code. Until a phone has scanned it, it still syncs with the phone you removed.</string>
+    <string name="household_devices_title">Phones in this household</string>
+    <string name="household_devices_none">No phone synced yet. Tap Sync now on this phone and on the other one within 45 seconds.</string>
+    <string name="household_device_last">Last sync: %1$s</string>
+    <string name="household_device_never">Never synced</string>
+    <string name="household_sync_now">Sync now</string>
+    <string name="household_add_phone">Add a phone</string>
+    <string name="household_remove_devices">Remove devices and change the key</string>
+    <string name="household_remove_title">Change the key?</string>
+    <string name="household_remove_body">A new key and a new code are made. A phone that does not scan the new code can no longer sync with this one. Phones that still have the old key keep syncing with a removed phone until they scan it.</string>
+    <string name="household_remove_confirm">Change the key</string>
+    <string name="household_leave">Leave household</string>
+    <string name="household_leave_title">Leave the household?</string>
+    <string name="household_leave_body">This phone forgets the key and the list of phones. Your expenses stay on this phone and are not deleted on the others. You can join again later without duplicates.</string>
+    <string name="household_leave_confirm">Leave</string>
+    <string name="household_syncing_search">Looking for phones of the household nearby…</string>
+    <string name="household_syncing_with">Syncing with %1$s…</string>
+    <string name="household_syncing_hint">Keep the screen on, and keep the other phones on this screen too. This takes up to 45 seconds.</string>
+    <string name="household_syncing_counts">So far: added %1$d, updated %2$d, deleted %3$d</string>
+    <string name="household_done_title">Sync finished</string>
+    <plurals name="household_done_devices">
+        <item quantity="one">Synced with %d phone</item>
+        <item quantity="other">Synced with %d phones</item>
+    </plurals>
+    <string name="household_done_received">Received: added %1$d, updated %2$d, deleted %3$d</string>
+    <string name="household_done_sent">Sent: %1$d</string>
+    <plurals name="household_done_duplicates">
+        <item quantity="one">%d possible duplicate to review</item>
+        <item quantity="other">%d possible duplicates to review</item>
+    </plurals>
+    <plurals name="household_duplicates_banner">
+        <item quantity="one">%d possible duplicate from the household</item>
+        <item quantity="other">%d possible duplicates from the household</item>
+    </plurals>
+    <string name="household_duplicates_review">Review</string>
+    <string name="household_duplicates_title">Possible duplicates</string>
+    <string name="household_duplicates_intro">These expenses came from another phone and look like ones you already have. They were not added yet.</string>
+    <string name="household_duplicates_empty">No possible duplicates.</string>
+    <string name="household_duplicates_local">On this phone</string>
+    <string name="household_duplicates_incoming">From the household</string>
+    <string name="household_duplicates_gone">Deleted on this phone</string>
+    <plurals name="household_duplicates_lines">
+        <item quantity="one">%d product line</item>
+        <item quantity="other">%d product lines</item>
+    </plurals>
+    <string name="household_duplicates_merge">Merge</string>
+    <string name="household_duplicates_keep_both">Keep both</string>
+    <string name="household_duplicates_merge_hint">Merge keeps the one with more product lines and deletes the other on every phone.</string>
+    <string name="household_permission_title">Nearby devices</string>
+    <string name="household_permission_body">To find the other phones, Android asks you to allow Nearby devices (Bluetooth and Wi-Fi). It is not used to find your location.</string>
+    <string name="household_permission_continue">Continue</string>
+    <string name="household_permission_skip">Not now</string>
+    <string name="household_error_permission">The Nearby devices permission is needed to find the other phones. Allow it in the app settings, then try again.</string>
+    <string name="household_error_play_services">Google Play services is missing or needs an update. Household sync needs it to find nearby phones.</string>
+    <string name="household_error_radio">Bluetooth or Wi-Fi could not start. Turn them on and try again.</string>
+    <string name="household_error_nothing">No other phone found. Open Household sync on the other phone and tap Sync now there too, within 45 seconds.</string>
+    <string name="household_error_wrong">A phone of another household tried to connect. Nothing was shared.</string>
+    <string name="household_error_version">The other phone uses a different version of the sync. Update the app on both phones.</string>
+    <string name="household_error_auth">The other phone does not have the same key. If the key was changed, scan the new code on that phone.</string>
+    <string name="household_error_interrupted">The connection was interrupted. Try again: what was already received is kept.</string>
+    <string name="household_error_corrupt">A message from the other phone could not be read. Try again.</string>
+    <string name="household_error_qr">This is not a household code.</string>
+    <string name="household_error_qr_version">This code comes from a newer version of the app. Update the app and scan again.</string>
+    <string name="household_error_scan">The code scanner could not start.</string>
+    <string name="household_open_settings">Open app settings</string>
+    <string name="household_scan_again">Scan again</string>
 </resources>

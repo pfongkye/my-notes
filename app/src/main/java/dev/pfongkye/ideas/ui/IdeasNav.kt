@@ -23,6 +23,12 @@ sealed interface Route {
     /** Bank sync, the same screen as in Expenses. Reached from Settings. */
     data object BankSync : Route
 
+    /** Household sync: key, QR pairing and "Sync now". Reached from Settings. */
+    data object Household : Route
+
+    /** The received expenses that look like local ones. Back returns to [Household]. */
+    data object HouseholdDuplicates : Route
+
     /** Mixed capture composer: images or PDFs plus an optional voice note. */
     data object Composer : Route
 
@@ -59,6 +65,8 @@ val RouteSaver: Saver<Route, String> = Saver(
             Route.Modules -> "modules"
             Route.Backup -> "backup"
             Route.BankSync -> "banksync"
+            Route.Household -> "household"
+            Route.HouseholdDuplicates -> "household_duplicates"
             Route.Composer -> "composer"
             Route.Ask -> "ask"
             is Route.CardDetail -> (if (route.fromAsk) "askcard:" else "card:") + route.cardId
@@ -77,6 +85,8 @@ val RouteSaver: Saver<Route, String> = Saver(
             saved == "modules" -> Route.Modules
             saved == "backup" -> Route.Backup
             saved == "banksync" -> Route.BankSync
+            saved == "household" -> Route.Household
+            saved == "household_duplicates" -> Route.HouseholdDuplicates
             saved == "composer" -> Route.Composer
             saved == "ask" -> Route.Ask
             saved.startsWith("askcard:") -> Route.CardDetail(saved.removePrefix("askcard:"), fromAsk = true)

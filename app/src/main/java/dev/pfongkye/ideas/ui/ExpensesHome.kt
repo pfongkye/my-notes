@@ -16,6 +16,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
@@ -109,6 +111,10 @@ fun ExpensesHome(
     onOpenInventory: () -> Unit = {},
     onOpenBank: () -> Unit = {},
     onOpenSearch: () -> Unit = {},
+    onOpenHousehold: () -> Unit = {},
+    /** Held household expenses waiting for review: a banner shows while it is above 0. */
+    duplicateCount: Int = 0,
+    onOpenDuplicates: () -> Unit = {},
     /** The id of an expense a search result asked to open: its edit sheet opens once the expense is in the shown month. */
     openExpenseRequest: Long? = null,
     onExpenseRequestHandled: () -> Unit = {},
@@ -182,6 +188,18 @@ fun ExpensesHome(
                     TextButton(onClick = onOpenInventory) { Text(stringResource(R.string.inventory_title)) }
                     TextButton(onClick = onOpenCategories) { Text(stringResource(R.string.expense_categories)) }
                     TextButton(onClick = onOpenBudgets) { Text(stringResource(R.string.expense_budgets)) }
+                    var menuOpen by remember { mutableStateOf(false) }
+                    Box {
+                        IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(32.dp)) {
+                            Icon(SearchIcons.More, contentDescription = stringResource(R.string.household_menu))
+                        }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.household_title)) },
+                                onClick = { menuOpen = false; onOpenHousehold() },
+                            )
+                        }
+                    }
                 },
             )
         },
@@ -204,6 +222,23 @@ fun ExpensesHome(
                     onOpen = onOpenBank,
                     onSyncNow = { viewModel?.syncBank() },
                 )
+            }
+            if (duplicateCount > 0) {
+                item(key = "household-duplicates") {
+                    Card(
+                        Modifier.fillMaxWidth().clickable(onClick = onOpenDuplicates),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                    ) {
+                        Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                pluralStringResource(R.plurals.household_duplicates_banner, duplicateCount, duplicateCount),
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(onClick = onOpenDuplicates) { Text(stringResource(R.string.household_duplicates_review)) }
+                        }
+                    }
+                }
             }
             if (state.bankDrafts.isNotEmpty()) {
                 item(key = "bank-title") {

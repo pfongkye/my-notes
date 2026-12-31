@@ -138,6 +138,10 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
         container.bankSync.refresh()
     }
 
+    /** Held household expenses waiting for review, for the banner. */
+    val duplicateCount: StateFlow<Int> = container.duplicateReview.count()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
     val state: StateFlow<ExpensesState> = month.flatMapLatest { m ->
         val monthly = combine(dao.observeRange(m.startDay, m.endDay), dao.observeTotalsByCategory(m.startDay, m.endDay), dao.observeTotalsByDay(ChartData.firstDay(m), m.endDay)) { list, cats, trend ->
             Triple(list, cats, trend)

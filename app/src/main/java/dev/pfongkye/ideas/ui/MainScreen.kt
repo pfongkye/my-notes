@@ -88,6 +88,8 @@ fun MainScreen(
             Route.Modules -> Route.Settings
             Route.Backup -> Route.Settings
             Route.BankSync -> Route.Settings
+            Route.Household -> Route.Settings
+            Route.HouseholdDuplicates -> Route.Household
             is Route.CardDetail -> if (current.fromAsk) Route.Ask else Route.Library
             else -> Route.Library
         }
@@ -253,6 +255,7 @@ fun MainScreen(
                     onOpenModules = { route = Route.Modules },
                     onOpenBackup = { route = Route.Backup },
                     onOpenBank = { route = Route.BankSync },
+                    onOpenHousehold = { route = Route.Household },
                     onOnDeviceOnly = settingsViewModel::setOnDeviceOnly,
                     onMode = settingsViewModel::setMode,
                     onImageModel = settingsViewModel::setImageModel,
@@ -310,6 +313,13 @@ fun MainScreen(
         Route.Backup -> BackupRoute(onBack = { route = Route.Settings })
 
         Route.BankSync -> BankSyncRoute(onBack = { route = Route.Settings })
+
+        Route.Household -> HouseholdRoute(
+            onBack = { route = Route.Settings },
+            onOpenDuplicates = { route = Route.HouseholdDuplicates },
+        )
+
+        Route.HouseholdDuplicates -> DuplicatesRoute(onBack = { route = Route.Household })
 
         Route.Models -> {
             val modelsViewModel: ModelsViewModel = viewModel()

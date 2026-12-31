@@ -134,6 +134,11 @@ class AppContainer(app: Application) {
         )
     }
 
+    /** The held expenses that look like local ones, and the two ways to settle each. */
+    val duplicateReview: dev.pfongkye.ideas.sync.DuplicateReview by lazy {
+        dev.pfongkye.ideas.sync.DuplicateReview(database, expenses) { System.currentTimeMillis() }
+    }
+
     /** Set by a restore; the next sync then starts a new epoch (see `SyncRestoreFlag`). */
     val syncRestoreFlag: dev.pfongkye.ideas.sync.SyncRestoreFlag = dev.pfongkye.ideas.sync.PrefsSyncRestoreFlag(app)
 

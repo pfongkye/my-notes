@@ -25,6 +25,9 @@ fun ExpensesModule(viewModel: ExpensesViewModel) {
     var inventoryOpen by rememberSaveable { mutableStateOf(false) }
     var bankOpen by rememberSaveable { mutableStateOf(false) }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var householdOpen by rememberSaveable { mutableStateOf(false) }
+    var duplicatesOpen by rememberSaveable { mutableStateOf(false) }
+    val duplicateCount by viewModel.duplicateCount.collectAsStateWithLifecycle()
     // The expense a search result asked to open: ExpensesHome opens its edit sheet once its month is shown.
     var openExpenseRequest by rememberSaveable { mutableStateOf<Long?>(null) }
     // Alerts come as notifications. Ask for the permission once, the in-app banner works without it.
@@ -46,14 +49,22 @@ fun ExpensesModule(viewModel: ExpensesViewModel) {
         viewModel.save(expense, lines)
     }
     // A notification asked for a draft: show the overview that lists it.
-    if (openRequest != null && (budgetsOpen || categoriesOpen || inventoryOpen || bankOpen || searchOpen)) {
+    if (openRequest != null && (budgetsOpen || categoriesOpen || inventoryOpen || bankOpen || searchOpen || householdOpen || duplicatesOpen)) {
         budgetsOpen = false
         categoriesOpen = false
         inventoryOpen = false
         bankOpen = false
         searchOpen = false
+        householdOpen = false
+        duplicatesOpen = false
     }
-    if (searchOpen) {
+    if (duplicatesOpen) {
+        BackHandler { duplicatesOpen = false }
+        DuplicatesRoute(onBack = { duplicatesOpen = false })
+    } else if (householdOpen) {
+        BackHandler { householdOpen = false }
+        HouseholdRoute(onBack = { householdOpen = false }, onOpenDuplicates = { householdOpen = false; duplicatesOpen = true })
+    } else if (searchOpen) {
         BackHandler { searchOpen = false }
         val search: ExpenseSearchViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
         val searchState by search.state.collectAsStateWithLifecycle()
@@ -130,6 +141,9 @@ fun ExpensesModule(viewModel: ExpensesViewModel) {
             onOpenInventory = { inventoryOpen = true },
             onOpenBank = { bankOpen = true },
             onOpenSearch = { searchOpen = true },
+            onOpenHousehold = { householdOpen = true },
+            duplicateCount = duplicateCount,
+            onOpenDuplicates = { duplicatesOpen = true },
             openExpenseRequest = openExpenseRequest,
             onExpenseRequestHandled = { openExpenseRequest = null },
             openPendingRequest = openRequest,
