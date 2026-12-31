@@ -206,6 +206,23 @@ interface ExpenseDao {
         deletePendingReceipt(pendingId)
     }
 
+    @Query("DELETE FROM expense_receipt_info WHERE expense_id = :expenseId")
+    suspend fun deleteReceiptInfo(expenseId: Long)
+
+    @Query("SELECT COUNT(*) FROM bank_transaction WHERE id = :id")
+    suspend fun bankTransactionCount(id: Long): Int
+
+    /** Read receipts with a date, waiting to be saved: the receipts a bank movement can be linked to. */
+    @Query("SELECT * FROM pending_receipt WHERE state = 'DONE' AND date_day IS NOT NULL ORDER BY created_at DESC, id")
+    suspend fun linkablePendingReceipts(): List<PendingReceiptEntity>
+
+    /** Saved receipt expenses that carry receipt info but no bank movement, and that no movement was linked to by the older dialog. */
+    @Query(
+        "SELECT e.* FROM expense e JOIN expense_receipt_info i ON i.expense_id = e.id WHERE e.source = 'RECEIPT' AND i.bank_tx_id IS NULL " +
+            "AND e.id NOT IN (SELECT expense_id FROM bank_transaction WHERE state = 'LINKED' AND expense_id IS NOT NULL) ORDER BY e.date_day DESC, e.id DESC",
+    )
+    suspend fun linkableReceiptExpenses(): List<ExpenseEntity>
+
     @Query("SELECT COUNT(*) FROM imported_receipt_hash WHERE hash = :hash")
     suspend fun importedHashCount(hash: String): Int
 

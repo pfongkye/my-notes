@@ -361,13 +361,20 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
     /** Product lines of the expenses just deleted, so that undo brings them back. */
     private val deletedLines = mutableMapOf<Long, List<ReceiptLine>>()
 
+    /** The receipt info (payments, shop, bank link) of the expenses just deleted: the delete cascades to it, undo puts it back. */
+    private val deletedInfo = mutableMapOf<Long, dev.pfongkye.ideas.data.ExpenseReceiptInfoEntity>()
+
     fun delete(expense: ExpenseEntity) {
-        viewModelScope.launch { deletedLines[expense.id] = repository.delete(expense) }
+        viewModelScope.launch {
+            repository.receiptInfo(expense.id)?.let { deletedInfo[expense.id] = it }
+            deletedLines[expense.id] = repository.delete(expense)
+        }
     }
 
     /** The undo time is over: deletes the receipt file of the expense. */
     fun finalizeDelete(expense: ExpenseEntity) {
         deletedLines.remove(expense.id)
+        deletedInfo.remove(expense.id)
         viewModelScope.launch(Dispatchers.IO) { repository.finalizeDelete(expense) }
     }
 
@@ -444,6 +451,8 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
     /** Checks the watched receipt folder, once per process. Called when the expenses module comes to the foreground. */
     suspend fun scanReceiptFolderOnOpen() {
         val app = getApplication<Application>()
+        // The list of receipts to link is also refreshed when the module opens.
+        runCatching { (app as IdeasApp).container.receiptLinks.refresh() }
         val result = (app as IdeasApp).container.receiptFolder.scanOnAppOpen()
         val summary = (result as? dev.pfongkye.ideas.expenses.imports.ScanResult.Done)?.summary ?: return
         if (summary.imported > 0) {
@@ -485,7 +494,7 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
     fun capture(speech: SpeechInput, scanner: BarcodeScanner) = ExpenseCapture(speech, scanner, repository::itemByBarcode)
 
     fun undoDelete(expense: ExpenseEntity) {
-        viewModelScope.launch { repository.restore(expense, deletedLines.remove(expense.id).orEmpty()) }
+        viewModelScope.launch { repository.restore(expense, deletedLines.remove(expense.id).orEmpty(), deletedInfo.remove(expense.id)) }
     }
 
     fun dismissAlert(event: BudgetAlertEvent) = alerts.update { list -> list.filter { it.budget.id != event.budget.id || it.level != event.level } }

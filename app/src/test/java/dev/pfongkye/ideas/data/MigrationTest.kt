@@ -579,6 +579,13 @@ class MigrationTest {
             assertEquals(1, db.expenseDao().receiptInfoWithHash("abc"))
             db.expenseDao().deleteExpense(expense.copy(id = expenseId))
             assertNull(db.expenseDao().receiptInfo(expenseId))
+            // Part 4: the rejection table exists, ignores a second insert and goes with its bank movement (cascade).
+            val txId = db.bankDao().insert(BankTransactionEntity(accountRef = "a", fingerprint = "f", status = "BOOK", amountMinor = 100, currency = "EUR", dateDay = 20000, label = "SHOP", createdAt = 1, updatedAt = 1))
+            db.bankDao().rejectLink(ReceiptLinkRejectionEntity("abc", txId))
+            db.bankDao().rejectLink(ReceiptLinkRejectionEntity("abc", txId))
+            assertEquals(1, db.bankDao().linkRejections().size)
+            db.bankDao().clear()
+            assertEquals(0, db.bankDao().linkRejections().size)
         } finally {
             db.close()
         }

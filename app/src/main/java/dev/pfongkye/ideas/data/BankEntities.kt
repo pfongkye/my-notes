@@ -54,3 +54,19 @@ data class BankTransactionEntity(
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
 )
+
+/**
+ * A receipt and a bank movement the user said are not the same purchase, so [ReceiptLinkProposals] never offers the pair
+ * again. [receiptKey] is the receipt file hash, or the id of the draft when the receipt has no hash. Removed with the
+ * movement (cascade).
+ */
+@Entity(
+    tableName = "receipt_link_rejection",
+    primaryKeys = ["receipt_key", "bank_tx_id"],
+    foreignKeys = [ForeignKey(entity = BankTransactionEntity::class, parentColumns = ["id"], childColumns = ["bank_tx_id"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("bank_tx_id")],
+)
+data class ReceiptLinkRejectionEntity(
+    @ColumnInfo(name = "receipt_key") val receiptKey: String,
+    @ColumnInfo(name = "bank_tx_id") val bankTxId: Long,
+)

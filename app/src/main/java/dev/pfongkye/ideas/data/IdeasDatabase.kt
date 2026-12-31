@@ -32,6 +32,7 @@ import dev.pfongkye.ideas.sync.SyncTriggers
         PendingReceiptEntity::class,
         ImportedReceiptHashEntity::class,
         ExpenseReceiptInfoEntity::class,
+        ReceiptLinkRejectionEntity::class,
         ReceiptLineEntity::class,
         PendingReceiptLineEntity::class,
         ProductEntity::class,
@@ -336,6 +337,10 @@ abstract class IdeasDatabase : RoomDatabase() {
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_expense_receipt_info_content_hash` ON `expense_receipt_info` (`content_hash`)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_expense_receipt_info_bank_tx_id` ON `expense_receipt_info` (`bank_tx_id`)")
                 db.execSQL("CREATE TABLE IF NOT EXISTS `imported_receipt_hash` (`hash` TEXT NOT NULL, `imported_at` INTEGER NOT NULL, PRIMARY KEY(`hash`))")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `receipt_link_rejection` (`receipt_key` TEXT NOT NULL, `bank_tx_id` INTEGER NOT NULL, PRIMARY KEY(`receipt_key`, `bank_tx_id`), FOREIGN KEY(`bank_tx_id`) REFERENCES `bank_transaction`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_receipt_link_rejection_bank_tx_id` ON `receipt_link_rejection` (`bank_tx_id`)")
             }
         }
 

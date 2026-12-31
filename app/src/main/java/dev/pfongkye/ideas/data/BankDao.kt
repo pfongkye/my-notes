@@ -2,6 +2,7 @@ package dev.pfongkye.ideas.data
 
 import androidx.room.Dao
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
@@ -53,6 +54,23 @@ interface BankDao {
     /** How many bank movements already point at this expense (made from it or linked to it). */
     @Query("SELECT COUNT(*) FROM bank_transaction WHERE expense_id = :expenseId")
     suspend fun attachedCount(expenseId: Long): Int
+
+    /**
+     * The movements a receipt can be linked to: drafts, and confirmed ones whose expense came from the bank and has no
+     * receipt yet. Linked and dismissed movements are never candidates.
+     */
+    @Query(
+        "SELECT * FROM bank_transaction WHERE state = 'PENDING' OR (state = 'CONFIRMED' AND expense_id IN " +
+            "(SELECT id FROM expense WHERE source = 'BANK' AND id NOT IN (SELECT expense_id FROM expense_receipt_info))) " +
+            "ORDER BY date_day DESC, id DESC",
+    )
+    suspend fun receiptLinkCandidates(): List<BankTransactionEntity>
+
+    @Query("SELECT * FROM receipt_link_rejection")
+    suspend fun linkRejections(): List<ReceiptLinkRejectionEntity>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun rejectLink(rejection: ReceiptLinkRejectionEntity)
 
     @Query("DELETE FROM bank_transaction")
     suspend fun clear()

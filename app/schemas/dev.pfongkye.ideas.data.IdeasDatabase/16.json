@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 16,
-    "identityHash": "f4bebb5af298f0a4b51bc1c03aba49b1",
+    "identityHash": "54e90e597f7c17c63ae28b77837b4cc8",
     "entities": [
       {
         "tableName": "capture",
@@ -1530,6 +1530,55 @@
         ]
       },
       {
+        "tableName": "receipt_link_rejection",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`receipt_key` TEXT NOT NULL, `bank_tx_id` INTEGER NOT NULL, PRIMARY KEY(`receipt_key`, `bank_tx_id`), FOREIGN KEY(`bank_tx_id`) REFERENCES `bank_transaction`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "receiptKey",
+            "columnName": "receipt_key",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bankTxId",
+            "columnName": "bank_tx_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "receipt_key",
+            "bank_tx_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_receipt_link_rejection_bank_tx_id",
+            "unique": false,
+            "columnNames": [
+              "bank_tx_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_receipt_link_rejection_bank_tx_id` ON `${TABLE_NAME}` (`bank_tx_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "bank_transaction",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "bank_tx_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
         "tableName": "receipt_line",
         "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `expense_id` INTEGER NOT NULL, `position` INTEGER NOT NULL, `name` TEXT NOT NULL, `quantity_milli` INTEGER NOT NULL, `unit` TEXT, `unit_price_minor` INTEGER NOT NULL, `total_minor` INTEGER NOT NULL, `discount_minor` INTEGER NOT NULL DEFAULT 0, `discount_percent` INTEGER, `product_id` INTEGER, FOREIGN KEY(`expense_id`) REFERENCES `expense`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`product_id`) REFERENCES `product`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
         "fields": [
@@ -2438,7 +2487,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'f4bebb5af298f0a4b51bc1c03aba49b1')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '54e90e597f7c17c63ae28b77837b4cc8')"
     ]
   }
 }
