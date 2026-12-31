@@ -154,6 +154,19 @@ class AppContainer(app: Application) {
 
     val receiptAnalysis = dev.pfongkye.ideas.expenses.ReceiptAnalysisScheduler(app, expenses)
 
+    /** Share target and watched folder import receipts through this one path. */
+    val receiptImporter = dev.pfongkye.ideas.expenses.imports.ReceiptImporter(expenses, receipts, receiptAnalysis::enqueue)
+    val receiptFolder: dev.pfongkye.ideas.expenses.imports.ReceiptFolderController by lazy {
+        val lister = dev.pfongkye.ideas.expenses.imports.AndroidFolderLister(app)
+        val store = dev.pfongkye.ideas.expenses.imports.SettingsReceiptFolderStore(settings)
+        dev.pfongkye.ideas.expenses.imports.ReceiptFolderController(
+            store = store,
+            scanner = dev.pfongkye.ideas.expenses.imports.ReceiptFolderScanner(store, lister, receiptImporter),
+            lister = lister,
+            schedule = dev.pfongkye.ideas.expenses.imports.WorkManagerReceiptFolderSchedule(app),
+        )
+    }
+
     // Bank sync. Lazy because the secret store and the HTTP client are declared further down. The session id is in the
     // secret store (never in Room, never in a backup), the key pair is in the AndroidKeyStore.
     val bankKeys = dev.pfongkye.ideas.expenses.bank.KeystoreJwtSigner()

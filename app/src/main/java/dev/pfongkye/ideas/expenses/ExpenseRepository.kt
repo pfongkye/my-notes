@@ -287,10 +287,11 @@ class ExpenseRepository(
     suspend fun pending(id: String): PendingReceipt? = dao.pendingReceipt(id)?.let { PendingReceipt.of(it, dao.pendingLines(id).map { l -> l.toLine() }) }
 
     /** Records that the receipt file [receiptPath] is being read. The file is then kept until the draft is saved or discarded. */
-    suspend fun createPending(receiptPath: String, now: Long = System.currentTimeMillis()): PendingReceipt {
+    suspend fun createPending(receiptPath: String, now: Long = System.currentTimeMillis(), contentHash: String? = null): PendingReceipt {
         val entity = PendingReceiptEntity(
             id = UUID.randomUUID().toString(),
             receiptPath = receiptPath,
+            contentHash = contentHash,
             state = PendingReceiptState.RUNNING,
             createdAt = now,
             updatedAt = now,
@@ -298,6 +299,15 @@ class ExpenseRepository(
         dao.putPendingReceipt(entity)
         return PendingReceipt.of(entity)
     }
+
+    /** Whether a receipt that is still a draft has the file hash [hash]. A discarded or saved one no longer counts. */
+    suspend fun hasLivePendingHash(hash: String): Boolean = dao.pendingWithHash(hash) > 0
+
+    /** Whether a file with this hash was ever imported by a share or a folder check, see [rememberImportedHash]. */
+    suspend fun wasImported(hash: String): Boolean = dao.importedHashCount(hash) > 0
+
+    suspend fun rememberImportedHash(hash: String, now: Long = System.currentTimeMillis()) =
+        dao.rememberImportedHash(dev.pfongkye.ideas.data.ImportedReceiptHashEntity(hash, now))
 
     /** Stores what the reading found, with the product [lines]. Returns the updated draft, or null when it was discarded meanwhile. */
     suspend fun markDone(id: String, draft: ExpenseDraft, lines: List<ReceiptLine> = emptyList(), now: Long = System.currentTimeMillis()): PendingReceipt? {

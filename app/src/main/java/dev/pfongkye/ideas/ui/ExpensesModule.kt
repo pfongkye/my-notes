@@ -20,6 +20,7 @@ import dev.pfongkye.ideas.expenses.ReceiptLine
 fun ExpensesModule(viewModel: ExpensesViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val openRequest by viewModel.openPendingRequest.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { viewModel.scanReceiptFolderOnOpen() }
     var budgetsOpen by rememberSaveable { mutableStateOf(false) }
     var categoriesOpen by rememberSaveable { mutableStateOf(false) }
     var inventoryOpen by rememberSaveable { mutableStateOf(false) }

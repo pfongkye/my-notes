@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.pfongkye.ideas.IdeasApp
+import dev.pfongkye.ideas.R
 import dev.pfongkye.ideas.data.BudgetEntity
 import dev.pfongkye.ideas.data.CategoryTotal
 import dev.pfongkye.ideas.data.DayTotal
@@ -438,6 +439,17 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
         val pending = repository.createPending(name)
         scheduler.enqueue(pending.id)
         return pending.id
+    }
+
+    /** Checks the watched receipt folder, once per process. Called when the expenses module comes to the foreground. */
+    suspend fun scanReceiptFolderOnOpen() {
+        val app = getApplication<Application>()
+        val result = (app as IdeasApp).container.receiptFolder.scanOnAppOpen()
+        val summary = (result as? dev.pfongkye.ideas.expenses.imports.ScanResult.Done)?.summary ?: return
+        if (summary.imported > 0) {
+            val text = app.resources.getQuantityString(R.plurals.receipt_import_imported, summary.imported, summary.imported)
+            android.widget.Toast.makeText(app, text, android.widget.Toast.LENGTH_LONG).show()
+        }
     }
 
     /** Reads the receipt of a saved expense again in the background. The products are replaced when the reading finds some. */

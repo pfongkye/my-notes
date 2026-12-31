@@ -30,6 +30,7 @@ import dev.pfongkye.ideas.sync.SyncTriggers
         BudgetAlertStateEntity::class,
         PurchasedItemEntity::class,
         PendingReceiptEntity::class,
+        ImportedReceiptHashEntity::class,
         ReceiptLineEntity::class,
         PendingReceiptLineEntity::class,
         ProductEntity::class,
@@ -71,7 +72,7 @@ abstract class IdeasDatabase : RoomDatabase() {
 
     companion object {
         /** Schema version. A backup made by a newer version is refused, an older one is migrated. */
-        const val VERSION = 15
+        const val VERSION = 16
 
         /**
          * Adds the search index and fills it for the cards already stored. Written by hand: an
@@ -312,8 +313,20 @@ abstract class IdeasDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Receipt import and linking (one migration for the whole feature, unreleased). Part 1 and 2: the hash of the
+         * imported receipt file on the pending draft, and the table that remembers every imported hash. Only adds a nullable
+         * column and a table, so no row is touched (the same statements as `schemas/.../16.json`).
+         */
+        val MIGRATION_15_16: Migration = object : Migration(15, 16) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `pending_receipt` ADD COLUMN `content_hash` TEXT")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `imported_receipt_hash` (`hash` TEXT NOT NULL, `imported_at` INTEGER NOT NULL, PRIMARY KEY(`hash`))")
+            }
+        }
+
         /** Every migration that is not automatic. Register all of them wherever Room builds the database. */
-        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
+        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16)
     }
 }
 

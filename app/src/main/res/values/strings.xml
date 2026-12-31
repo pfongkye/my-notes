@@ -116,6 +116,22 @@
     <string name="action_pick_images">Images</string>
     <string name="action_pick_files">Files</string>
     <string name="action_copy">Copy</string>
+    <string name="receipt_share_label">Import as receipt</string>
+    <plurals name="receipt_import_imported">
+        <item quantity="one">%d receipt imported, reading in background</item>
+        <item quantity="other">%d receipts imported, reading in background</item>
+    </plurals>
+    <plurals name="receipt_import_duplicates">
+        <item quantity="one">%d already imported</item>
+        <item quantity="other">%d already imported</item>
+    </plurals>
+    <plurals name="receipt_import_failed">
+        <item quantity="one">%d file could not be imported</item>
+        <item quantity="other">%d files could not be imported</item>
+    </plurals>
+    <string name="receipt_import_unsupported">Unsupported file skipped</string>
+    <string name="receipt_import_nothing">Nothing to import</string>
+    <string name="receipt_import_module_off">Turn on the Expenses module to import receipts</string>
     <string name="import_saved">Saved, waiting to be processed</string>
     <string name="import_saved_some_skipped">Saved. Some files were left out (unsupported type or over 14 MB)</string>
     <string name="import_failed">Could not import. Check that the files are images, PDFs or text and under 14 MB</string>

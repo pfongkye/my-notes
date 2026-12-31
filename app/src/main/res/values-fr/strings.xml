@@ -113,6 +113,25 @@
     <string name="action_pick_images">Images</string>
     <string name="action_pick_files">Fichiers</string>
     <string name="action_copy">Copier</string>
+    <string name="receipt_share_label">Importer comme ticket</string>
+    <plurals name="receipt_import_imported">
+        <item quantity="one">%d ticket importé, lecture en arrière-plan</item>
+        <item quantity="many">%d tickets importés, lecture en arrière-plan</item>
+        <item quantity="other">%d tickets importés, lecture en arrière-plan</item>
+    </plurals>
+    <plurals name="receipt_import_duplicates">
+        <item quantity="one">%d déjà importé</item>
+        <item quantity="many">%d déjà importés</item>
+        <item quantity="other">%d déjà importés</item>
+    </plurals>
+    <plurals name="receipt_import_failed">
+        <item quantity="one">%d fichier n\'a pas pu être importé</item>
+        <item quantity="many">%d fichiers n\'ont pas pu être importés</item>
+        <item quantity="other">%d fichiers n\'ont pas pu être importés</item>
+    </plurals>
+    <string name="receipt_import_unsupported">Fichier non pris en charge ignoré</string>
+    <string name="receipt_import_nothing">Rien à importer</string>
+    <string name="receipt_import_module_off">Activez le module Dépenses pour importer des tickets</string>
     <string name="import_saved">Enregistré, en attente de traitement</string>
     <string name="import_saved_some_skipped">Enregistré. Certains fichiers ont été ignorés (type non pris en charge ou plus de 14 Mo)</string>
     <string name="import_failed">Import impossible. Vérifiez que les fichiers sont des images, des PDF ou du texte de moins de 14 Mo</string>
