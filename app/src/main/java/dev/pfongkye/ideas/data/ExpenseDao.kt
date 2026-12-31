@@ -81,6 +81,10 @@ interface ExpenseDao {
     @Query("SELECT * FROM expense WHERE id = :id")
     suspend fun expense(id: Long): ExpenseEntity?
 
+    /** The expenses with this amount and currency in a date window: the candidates for "is this received expense one we have". */
+    @Query("SELECT * FROM expense WHERE currency = :currency AND amount_minor = :amountMinor AND date_day BETWEEN :fromDay AND :toDay ORDER BY id")
+    suspend fun expensesLike(currency: String, amountMinor: Long, fromDay: Long, toDay: Long): List<ExpenseEntity>
+
     /** Every expense, for finding the ones that look like another. */
     @Query("SELECT * FROM expense")
     suspend fun allExpenses(): List<ExpenseEntity>

@@ -40,6 +40,12 @@ data class CategoryPropagation(
     val similar: List<ExpenseEntity>,
 )
 
+/**
+ * What a household phone knows about the product of a received line: its [name] and [barcode]. They only name a product
+ * this phone has to create; a product that already matches the line keeps its own.
+ */
+data class ProductSeed(val name: String?, val barcode: String?)
+
 /** What happened to an add, rename or remove of a category. */
 enum class CategoryResult { OK, EMPTY, DUPLICATE, LAST_ACTIVE, NOT_FOUND }
 
@@ -134,11 +140,27 @@ class ExpenseRepository(
         val expense = if (given.id == 0L && given.categoryId == null) given.copy(categoryId = rememberedCategory(given.title)) else given
         val old = if (expense.id != 0L) dao.expense(expense.id) else null
         val scopes = listOfNotNull(MonthRange.ofEpochDay(expense.dateDay) to expense.categoryId, old?.let { MonthRange.ofEpochDay(it.dateDay) to it.categoryId }).distinct()
-        val before = scopes.associateWith { statuses(it.first, it.second) }
+        val before = statusesOf(scopes)
         val id = saveWithProducts(expense, lines, old)
         if (old == null) rememberItem(expense.copy(id = id))
         // A receipt that was replaced or removed in the edit is no longer needed.
         if (old?.receiptPath != null && old.receiptPath != expense.receiptPath) receipts?.delete(old.receiptPath)
+        id to alertsSince(scopes, before)
+    }
+
+    /** The budget statuses of each (month, category) scope, read now. */
+    private suspend fun statusesOf(scopes: List<Pair<MonthRange, Long?>>): Map<Pair<MonthRange, Long?>, Map<BudgetEntity, BudgetStatus>> =
+        scopes.associateWith { statuses(it.first, it.second) }
+
+    /**
+     * The alerts to raise now that the scopes changed from [before]: for each budget that rose to a level not yet
+     * notified this month, the event, and the alert state is stored. Shared by a local save and by a household sync, so
+     * both alert the same way.
+     */
+    private suspend fun alertsSince(
+        scopes: List<Pair<MonthRange, Long?>>,
+        before: Map<Pair<MonthRange, Long?>, Map<BudgetEntity, BudgetStatus>>,
+    ): List<BudgetAlertEvent> {
         val events = mutableListOf<BudgetAlertEvent>()
         for (scope in scopes) {
             val after = statuses(scope.first, scope.second)
@@ -151,7 +173,7 @@ class ExpenseRepository(
                 events += BudgetAlertEvent(budget, month, notify, status)
             }
         }
-        id to events
+        return events
     }
 
     // Categories shared by the expenses of a merchant
@@ -345,17 +367,79 @@ class ExpenseRepository(
         saveWithProducts(expense, lines, null)
     }
 
+
+    // Household sync
+
+    /**
+     * Runs [block], which applies data received from another phone, with every write lock of this repository held and
+     * inside one transaction with the sync guard on (the triggers write no "changed here" marks for it). The locks are
+     * taken before the transaction starts, in the order every save uses (save, category, product), so a local save and
+     * a sync cannot wait for each other. Afterwards the budgets of the months and categories the block touched are
+     * checked like after a local save, and the events are returned for the notifier. Receipt files of expenses the
+     * block deleted are removed once the transaction is committed.
+     */
+    internal suspend fun <T> writeSynced(block: suspend (SyncedWriter) -> T): Pair<T, List<BudgetAlertEvent>> {
+        val log = checkNotNull(syncLog) { "The repository was built without a sync log" }
+        return saveLock.withLock {
+            categoryLock.withLock {
+                productLock.withLock {
+                    val writer = SyncedWriter()
+                    val result = log.withGuard {
+                        val value = block(writer)
+                        value to alertsSince(writer.scopes, writer.before)
+                    }
+                    writer.deletedReceipts.forEach { receipts?.delete(it) }
+                    result
+                }
+            }
+        }
+    }
+
+    /**
+     * The writes the sync engine may make inside [writeSynced]. No item is remembered, no merchant category is learned and
+     * no alert is raised per expense: a received expense is somebody else's purchase.
+     */
+    internal inner class SyncedWriter {
+        internal val scopes = mutableListOf<Pair<MonthRange, Long?>>()
+        internal val before = mutableMapOf<Pair<MonthRange, Long?>, Map<BudgetEntity, BudgetStatus>>()
+        internal val deletedReceipts = mutableListOf<String>()
+
+        private suspend fun touch(expense: ExpenseEntity) {
+            val scope = MonthRange.ofEpochDay(expense.dateDay) to expense.categoryId
+            if (scope in before) return
+            scopes += scope
+            before[scope] = statuses(scope.first, scope.second)
+        }
+
+        /** Inserts ([old] null, the id of [expense] is ignored) or replaces [old] with [expense] and its [lines]. Returns the row id. */
+        suspend fun save(expense: ExpenseEntity, lines: List<ReceiptLine>, seeds: List<ProductSeed?>, old: ExpenseEntity?): Long {
+            old?.let { touch(it) }
+            touch(expense)
+            return writeWithProducts(if (old != null) expense.copy(id = old.id) else expense.copy(id = 0), lines, old, seeds)
+        }
+
+        suspend fun delete(expense: ExpenseEntity) {
+            touch(expense)
+            dao.deleteExpense(expense)
+            expense.receiptPath?.let { deletedReceipts += it }
+        }
+    }
+
     // Product inventory
 
     /**
      * Saves the expense with its product [lines] (null keeps the stored ones). Products made for the save, and those the
      * [old] lines had, go again when no line refers to them, so a failed save or an edit leaves none behind.
      */
-    private suspend fun saveWithProducts(expense: ExpenseEntity, lines: List<ReceiptLine>?, old: ExpenseEntity?): Long = productLock.withLock {
+    private suspend fun saveWithProducts(expense: ExpenseEntity, lines: List<ReceiptLine>?, old: ExpenseEntity?): Long =
+        productLock.withLock { writeWithProducts(expense, lines, old) }
+
+    /** The body of [saveWithProducts], for a caller that already holds [productLock]. [seeds] are per line, see [ProductSeed]. */
+    private suspend fun writeWithProducts(expense: ExpenseEntity, lines: List<ReceiptLine>?, old: ExpenseEntity?, seeds: List<ProductSeed?> = emptyList()): Long {
         val created = mutableListOf<Long>()
         val replaced = if (lines != null && old != null) dao.receiptLines(old.id).mapNotNull { it.productId } else emptyList()
         try {
-            dao.saveExpense(expense, lines?.toEntities(expense.id)?.withProducts(expense.barcode, created, lines.map { it.confirmedProductId }))
+            return dao.saveExpense(expense, lines?.toEntities(expense.id)?.withProducts(expense.barcode, created, lines.map { it.confirmedProductId }, seeds))
         } finally {
             val candidates = (created + replaced).distinct()
             if (candidates.isNotEmpty()) withContext(NonCancellable) { dao.deleteUnusedProducts(candidates) }
@@ -367,7 +451,7 @@ class ExpenseRepository(
      * [created]). With one line and a [barcode] the product with that barcode wins, and a product without barcode gets
      * it. A name that already belongs to another product keeps that alias.
      */
-    private suspend fun List<ReceiptLineEntity>.withProducts(barcode: String?, created: MutableList<Long>, confirmed: List<Long?> = emptyList()): List<ReceiptLineEntity> {
+    private suspend fun List<ReceiptLineEntity>.withProducts(barcode: String?, created: MutableList<Long>, confirmed: List<Long?> = emptyList(), seeds: List<ProductSeed?> = emptyList()): List<ReceiptLineEntity> {
         val code = barcode?.trim()?.takeIf { it.isNotEmpty() && size == 1 }
         var known: List<KnownProduct>? = null
         return mapIndexed { index, line ->
@@ -382,7 +466,8 @@ class ExpenseRepository(
                 ProductMatcher.best(key, line.unit.orEmpty(), line.unitPriceMinor, products)?.takeIf { it.level == MatchLevel.AUTO }
             } else null
             val reused = byCode?.id ?: alias ?: chosen ?: fuzzy?.product?.id
-            val id = reused ?: newProduct(line.name.trim(), key).also { new ->
+            val seed = seeds.getOrNull(index)
+            val id = reused ?: newProduct(seed?.name?.trim()?.takeIf { it.isNotEmpty() } ?: line.name.trim(), key, seed?.barcode).also { new ->
                 created += new
                 // Later lines of this receipt may be a spelling of this new product.
                 known = known?.plus(KnownProduct(new, line.name.trim(), listOf(key), line.unit, line.unitPriceMinor))
@@ -422,8 +507,9 @@ class ExpenseRepository(
         }.distinctBy { it.key }
     }
 
-    private suspend fun newProduct(name: String, key: String): Long {
-        val id = dao.insertProduct(ProductEntity(displayName = name, normalisedKey = key, createdAt = System.currentTimeMillis()))
+    private suspend fun newProduct(name: String, key: String, barcode: String? = null): Long {
+        val code = barcode?.trim()?.takeIf { it.isNotEmpty() && dao.productByBarcode(it) == null }
+        val id = dao.insertProduct(ProductEntity(displayName = name, normalisedKey = key, barcode = code, createdAt = System.currentTimeMillis()))
         dao.putAlias(ProductAliasEntity(key, id))
         return id
     }
