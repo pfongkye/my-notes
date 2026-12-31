@@ -297,7 +297,7 @@ abstract class IdeasDatabase : RoomDatabase() {
                     "CREATE TABLE IF NOT EXISTS `sync_held` (`sync_id` TEXT NOT NULL, `matches_sync_id` TEXT NOT NULL, `payload` TEXT NOT NULL, `received_at` INTEGER NOT NULL, PRIMARY KEY(`sync_id`))",
                 )
                 db.execSQL(
-                    "CREATE TABLE IF NOT EXISTS `sync_peer` (`device_id` TEXT NOT NULL, `epoch` TEXT NOT NULL, `name` TEXT NOT NULL, `last_seen` INTEGER NOT NULL, `last_sync` INTEGER NOT NULL, `pulled_seq` INTEGER NOT NULL, PRIMARY KEY(`device_id`))",
+                    "CREATE TABLE IF NOT EXISTS `sync_peer` (`device_id` TEXT NOT NULL, `epoch` TEXT NOT NULL, `name` TEXT NOT NULL, `last_seen` INTEGER NOT NULL, `last_sync` INTEGER NOT NULL, `pulled_seq` INTEGER NOT NULL, `reset_seq` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`device_id`))",
                 )
                 db.execSQL(
                     "CREATE TABLE IF NOT EXISTS `sync_meta` (`id` INTEGER NOT NULL, `epoch` TEXT NOT NULL, `device_id` TEXT NOT NULL, `seq` INTEGER NOT NULL, `hlc_wall` INTEGER NOT NULL, `hlc_counter` INTEGER NOT NULL, PRIMARY KEY(`id`))",

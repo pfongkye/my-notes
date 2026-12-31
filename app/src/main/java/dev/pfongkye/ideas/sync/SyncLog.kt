@@ -8,6 +8,7 @@ import dev.pfongkye.ideas.data.ExpenseCategoryEntity
 import dev.pfongkye.ideas.data.ReceiptLineEntity
 import dev.pfongkye.ideas.data.SyncDao
 import dev.pfongkye.ideas.data.SyncMetaEntity
+import dev.pfongkye.ideas.data.SyncPeerEntity
 import dev.pfongkye.ideas.data.SyncRecordEntity
 import java.util.UUID
 
@@ -67,11 +68,12 @@ class SyncLog(
         }
 
     /**
-     * Stamped changes after [seq], in log order, for the phone [excludePeer] (it is not sent what came from it). At most
-     * [limit] records. Held records are not shared.
+     * Stamped changes after [seq], in log order, for the phone [excludePeer] (it is not sent what came from it, except
+     * what we held when its current epoch began, see [SyncPeerEntity.resetSeq]). At most [limit] records. Held records
+     * are not shared.
      */
     suspend fun changesAfter(seq: Long, excludePeer: String, limit: Int): List<SyncChange> =
-        dao.recordsAfter(seq, excludePeer, limit).let { records ->
+        dao.recordsAfter(seq, excludePeer, dao.peer(excludePeer)?.resetSeq ?: 0, limit).let { records ->
             val categories = expenses.categories().associateBy { it.id }
             records.map { record ->
             val expense = if (record.deleted) null else record.expenseId?.let { expenses.expense(it) }

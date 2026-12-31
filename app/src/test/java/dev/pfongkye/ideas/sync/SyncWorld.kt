@@ -34,10 +34,11 @@ class SyncDevice(val name: String, private val world: SyncWorld) {
     var minProtocol = SyncProtocol.MIN_PROTOCOL
     var maxRecords = SyncProtocol.MAX_RECORDS
     var maxBytes = SyncProtocol.MAX_BYTES
+    var handshakeMs = 10_000L
     val restoreFlag = FakeRestoreFlag()
 
     fun session() = SyncSession(
-        db, repo, log, key, deviceId, name, { now }, restoreFlag, protocol, minProtocol, maxRecords, maxBytes,
+        db, repo, log, key, deviceId, name, { now }, restoreFlag, protocol, minProtocol, maxRecords, maxBytes, handshakeMs,
         randomBytes = { n -> ByteArray(n) { (name[0].code * 3 + it).toByte() } },
     )
 

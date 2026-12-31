@@ -116,6 +116,9 @@ object SyncProtocol {
     /** ...and about this many bytes of JSON, so a sealed frame stays well under the 32 KB of a Nearby payload. */
     const val MAX_BYTES = 24 * 1024
 
+    /** What one sealed message may weigh: the Nearby payload limit (32 KB) minus the transport header and the tag. */
+    const val MAX_SEALED = 31 * 1024
+
     /** Largest message accepted from the other phone, before and after decompression. */
     const val MAX_MESSAGE = 256 * 1024
 }
@@ -154,6 +157,13 @@ object SyncCodec {
      * How many of the first [records] go into one batch: at most [maxRecords] and as many as keep the JSON under
      * [maxBytes], but always at least one, so a single big receipt cannot block the log.
      */
+    /** The size of a batch of the one [record] after gzip (more than the other phone accepts counts as infinite), as [SyncCipher.seal] would make it (the tag is in the margin). */
+    fun sealedSize(record: WireExpense): Int {
+        val plain = encode(Batch(listOf(record), 0, false))
+        if (plain.size > SyncProtocol.MAX_MESSAGE) return Int.MAX_VALUE
+        return if (plain.size >= 128) minOf(plain.size, SyncCrypto.gzip(plain).size) else plain.size
+    }
+
     fun fit(records: List<WireExpense>, maxRecords: Int = SyncProtocol.MAX_RECORDS, maxBytes: Int = SyncProtocol.MAX_BYTES): Int {
         var size = 0
         var count = 0

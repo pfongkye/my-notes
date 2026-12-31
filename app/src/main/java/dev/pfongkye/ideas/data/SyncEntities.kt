@@ -56,7 +56,9 @@ data class SyncHeldEntity(
 /**
  * A phone of the household this phone has met. [pulledSeq] is the highest log position of that phone, in its [epoch],
  * that was already applied here: the next session asks for what comes after it, so an interrupted session resumes
- * where it stopped. [lastSeen] and [lastSync] are ms, shown in the UI.
+ * where it stopped. [lastSeen] and [lastSync] are ms, shown in the UI. [resetSeq] is this phone's log number when that
+ * phone started a new epoch (restore, delete all, or first met): what we hold from it up to there is sent back to it,
+ * because it may have lost it. Later records from it are not.
  */
 @Entity(tableName = "sync_peer")
 data class SyncPeerEntity(
@@ -66,6 +68,7 @@ data class SyncPeerEntity(
     @ColumnInfo(name = "last_seen") val lastSeen: Long,
     @ColumnInfo(name = "last_sync") val lastSync: Long,
     @ColumnInfo(name = "pulled_seq") val pulledSeq: Long,
+    @ColumnInfo(name = "reset_seq", defaultValue = "0") val resetSeq: Long = 0,
 )
 
 /**

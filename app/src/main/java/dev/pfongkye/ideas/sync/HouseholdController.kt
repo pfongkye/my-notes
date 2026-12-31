@@ -3,7 +3,9 @@ package dev.pfongkye.ideas.sync
 import dev.pfongkye.ideas.expenses.BudgetAlertEvent
 import dev.pfongkye.ideas.sync.nearby.PlayServicesCheck
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
+import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -148,6 +150,10 @@ class HouseholdController(
     private val window = Mutex()
     private val sessionLock = Mutex()
 
+    /** The scope of the open window, so that [leave] can end it. */
+    @Volatile
+    private var windowJob: Job? = null
+
     /** Reads the stored household. Hides a shown QR, ends a result screen, and leaves a running sync alone. */
     suspend fun refresh() {
         if (mutableState.value is HouseholdUiState.Syncing) return
@@ -205,11 +211,18 @@ class HouseholdController(
         mutableState.value = HouseholdUiState.ShowingQr(store.qrText().orEmpty(), keyChanged = true)
     }
 
-    /** Forgets the key and the devices. The expenses stay (see [SyncLog.leave]). Also used by "delete all data". */
+    /**
+     * Forgets the key and the devices. The expenses stay (see [SyncLog.leave]). Also used by "delete all data". An
+     * open window is cancelled and awaited first, so no session keeps the key or writes sync rows after the household
+     * was left.
+     */
     suspend fun leave() {
-        store.leave()
-        data.leave()
-        mutableState.value = HouseholdUiState.NotSetUp
+        windowJob?.cancel()
+        window.withLock {
+            store.leave()
+            data.leave()
+            mutableState.value = HouseholdUiState.NotSetUp
+        }
     }
 
     suspend fun dismiss() {
@@ -290,6 +303,7 @@ class HouseholdController(
         deviceName: String,
         known: Map<String, HouseholdDevice>,
     ): Outcome = coroutineScope {
+        windowJob = coroutineContext[Job]
         val reports = CopyOnWriteArrayList<SyncReport>()
         val errors = CopyOnWriteArrayList<SyncError>()
         val started = ConcurrentHashMap.newKeySet<String>()
@@ -308,9 +322,9 @@ class HouseholdController(
                             errors += SyncError.Interrupted(e)
                             return@withLock
                         }
+                        var report: SyncReport? = null
                         try {
-                            val report = sessions.run(channel, role, key, deviceId, deviceName)
-                            reports += report
+                            report = sessions.run(channel, role, key, deviceId, deviceName).also { reports += it }
                             updateProgress {
                                 it.copy(
                                     peerName = report.peerName,
@@ -329,9 +343,10 @@ class HouseholdController(
                         } finally {
                             channel.close()
                         }
-                        // After the session: a notification that fails must not turn a finished sync into an error.
+                        // After the session: a notification that fails must not turn a finished sync into an error. Only the
+                        // report of this session counts: after a failed one the last report belongs to an earlier session.
                         try {
-                            reports.lastOrNull()?.let { postAlerts(it.alerts) }
+                            report?.let { postAlerts(it.alerts) }
                         } catch (e: CancellationException) {
                             throw e
                         } catch (_: Exception) {

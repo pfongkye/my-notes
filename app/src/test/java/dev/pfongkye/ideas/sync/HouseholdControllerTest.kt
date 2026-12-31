@@ -412,6 +412,41 @@ class HouseholdControllerTest {
     }
 
     @Test
+    fun aFailedSessionDoesNotPostTheAlertsOfAnEarlierOne() = runTest {
+        store.create()
+        transport = FakeTransport(found = listOf(peer("z-one"), peer("z-two")))
+        val event = dev.pfongkye.ideas.expenses.BudgetAlertEvent(
+            dev.pfongkye.ideas.data.BudgetEntity(1, null, null, 1000),
+            "2026-01", dev.pfongkye.ideas.expenses.BudgetLevel.OVER,
+            dev.pfongkye.ideas.expenses.BudgetStatus(limit = 1000, spent = 1200),
+        )
+        sessionResults += { report("z-one").copy(alerts = listOf(event)) }
+        sessionResults += failing(SyncError.Interrupted())
+        controller().syncNow()
+        assertEquals("the alert is posted once, not again after the failed session", listOf(1), alertCalls)
+    }
+
+    @Test
+    fun leavingDuringASyncEndsTheSessionBeforeTheKeyIsForgotten() = runTest {
+        store.create()
+        transport = FakeTransport(found = listOf(peer("z-other")))
+        sessionTimeMs = 20_000
+        val c = controller()
+        val sync = launch { c.syncNow() }
+        testScheduler.advanceTimeBy(1_000)
+        runCurrent()
+        assertEquals(1, running.get())
+        c.leave()
+        sync.join()
+        assertEquals(0, running.get())
+        assertEquals(HouseholdUiState.NotSetUp, c.state.value)
+        assertFalse(store.joined)
+        assertEquals(1, data.leaves)
+        assertTrue(transport.closed)
+        assertTrue("the session was cancelled, not waited for", testScheduler.currentTime < 20_000)
+    }
+
+    @Test
     fun aSessionWithNoAlertsPostsNothing() = runTest {
         store.create()
         transport = FakeTransport(found = listOf(peer("z-other")))

@@ -336,17 +336,56 @@ class SyncEngineTest {
         a.restoreFlag.request()
         val fresh1 = a.add("After restore 1", amount = 11)
         val fresh2 = a.add("After restore 2", amount = 22)
-        val (_, reportB) = world.syncOk(a, b)
+        val (reportA, reportB) = world.syncOk(a, b)
         assertEquals(2, reportB.added)
+        assertEquals("the 2 expenses the backup lost come back from B", 2, reportA.added)
         assertTrue(a.sync.meta()!!.epoch != oldEpoch)
-        assertEquals("the log of the restored phone has the same length as the old cursor, only the epoch tells", 7L, a.sync.meta()!!.seq)
+        assertEquals("5 of the backup, 2 new ones and the 2 that came back", 9L, a.sync.meta()!!.seq)
         assertNotNull(b.expense(fresh1))
         assertNotNull(b.expense(fresh2))
         assertEquals(a.sync.meta()!!.epoch, b.sync.peer(a.deviceId)!!.epoch)
-        // The 5 known expenses came again and were not duplicated; the 2 lost to the backup stay on B.
+        // The 5 known expenses came again and were not duplicated; the 2 lost to the backup came back to A.
         assertEquals(9, b.dao.expenseCount())
+        assertEquals(9, a.dao.expenseCount())
+        assertNotNull(a.expense(ids[5]))
+        assertNotNull(a.expense(ids[6]))
+        world.assertConverged(a, b)
+        // What A makes after that is not sent back to it again.
+        a.add("Later", amount = 33)
+        val (again, _) = world.syncOk(a, b)
+        assertEquals(0, again.added)
         assertEquals(b.snapshot().size, b.snapshot().map { it.substringBefore('|') }.toSet().size)
         assertTrue(!a.restoreFlag.requested)
+    }
+
+    @Test
+    fun aPhoneThatDeletedAllItsDataAndRejoinsGetsItsOwnExpensesBack() = runBlocking {
+        val ids = (1..3).map { a.add("Mine $it", amount = 100L * it, day = 20000L + it * 10) }
+        world.syncOk(a, b)
+        // Delete all data on A: expenses and sync bookkeeping go, a new epoch starts, the key is forgotten and given again.
+        a.sync.setGuard(1)
+        a.dao.allExpenses().forEach { a.dao.deleteExpense(it) }
+        a.sync.setGuard(0)
+        a.log.clearAll()
+        world.sync(a, b).report(a)
+        assertEquals(3, a.dao.expenseCount())
+        for (id in ids) assertNotNull(a.expense(id))
+        world.assertConverged(a, b)
+    }
+
+    @Test
+    fun aRecordTooBigForOneMessageIsSkippedAndTheRestStillSyncs() = runBlocking {
+        val random = java.util.Random(7)
+        val noise = String(CharArray(60_000) { ('a' + random.nextInt(26)) })
+        val big = a.add("Huge", amount = 5, note = noise)
+        val small = a.add("Small", amount = 6, day = 20100)
+        val (reportA, reportB) = world.syncOk(a, b)
+        assertEquals(1, reportA.skipped)
+        assertEquals(1, reportA.sent)
+        assertEquals(1, reportB.added)
+        assertNull(b.expense(big))
+        assertNotNull(b.expense(small))
+        assertEquals("the cursor moved past the record that cannot travel", 2L, b.sync.peer(a.deviceId)!!.pulledSeq)
     }
 
     @Test

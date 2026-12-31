@@ -189,6 +189,27 @@ class SyncDuplicateTest {
     }
 
     @Test
+    fun twoPhonesMergingTheSamePairInOppositeDirectionsEndWithTheSmallerSyncIdEverywhere() = runBlocking {
+        val (x1, x2) = twoTypings(aLines = listOf("Milk"), bLines = emptyList())
+        world.syncOk(a, b)
+        // B adds lines to its copy before it decides, so the line count says B's x2 wins while A's says x1 wins.
+        b.edit { b.repo.saveWithId(b.expense(x2)!!, listOf(b.line("Milk"), b.line("Eggs"))) }
+        a.review.merge(x2)
+        b.review.merge(x1)
+        assertEquals(listOf(x1), liveIds(a))
+        assertEquals(listOf(x2), liveIds(b))
+        world.syncOk(a, b)
+        world.syncOk(b, c)
+        world.syncOk(a, c)
+        world.syncOk(a, b)
+        world.syncOk(b, c)
+        val winner = minOf(x1, x2)
+        for (p in listOf(a, b, c)) assertEquals(p.name, listOf(winner), liveIds(p))
+        world.assertConverged(a, b, c)
+        for (p in listOf(a, b, c)) assertEquals(p.name, maxOf(x1, x2).let { p.sync.record(it)!!.mergedInto }, winner)
+    }
+
+    @Test
     fun aMergeTombstoneIsFinalWhateverTheClocksSay() = runBlocking {
         val (x1, x2) = twoTypings(aLines = listOf("Milk"), bLines = emptyList())
         world.syncOk(a, b)

@@ -29,12 +29,15 @@ interface SyncDao {
     @Query("SELECT * FROM sync_record WHERE dirty_at IS NOT NULL ORDER BY dirty_at, sync_id")
     suspend fun dirtyRecords(): List<SyncRecordEntity>
 
-    /** Stamped records after [seq] that did not come from [excludePeer], in log order. Held ones are not shared. */
+    /**
+     * Stamped records after [seq] that did not come from [excludePeer], in log order. Held ones are not shared. Records
+     * from [excludePeer] up to [resetSeq] are included: they were received before its current epoch began.
+     */
     @Query(
-        "SELECT * FROM sync_record WHERE seq > :seq AND held = 0 AND (from_peer IS NULL OR from_peer != :excludePeer) " +
+        "SELECT * FROM sync_record WHERE seq > :seq AND held = 0 AND (from_peer IS NULL OR from_peer != :excludePeer OR seq <= :resetSeq) " +
             "ORDER BY seq LIMIT :limit",
     )
-    suspend fun recordsAfter(seq: Long, excludePeer: String, limit: Int): List<SyncRecordEntity>
+    suspend fun recordsAfter(seq: Long, excludePeer: String, resetSeq: Long, limit: Int): List<SyncRecordEntity>
 
     /** Drops tombstones deleted before [before] (ms) that nothing waits to stamp. Returns how many. */
     @Query("DELETE FROM sync_record WHERE deleted = 1 AND held = 0 AND dirty_at IS NULL AND deleted_at < :before")

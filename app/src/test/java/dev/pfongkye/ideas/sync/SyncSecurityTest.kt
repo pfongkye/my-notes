@@ -45,6 +45,44 @@ class SyncSecurityTest {
     }
 
     @Test
+    fun aSilentPeerThatConnectedIsDroppedAfterTheHandshakeDeadline() = runBlocking {
+        seed()
+        a.handshakeMs = 200
+        val silent = object : SyncChannel {
+            override suspend fun send(bytes: ByteArray) = Unit
+
+            override suspend fun receive(): ByteArray? = kotlinx.coroutines.awaitCancellation()
+
+            override fun close() = Unit
+        }
+        val started = System.currentTimeMillis()
+        val result = runCatching { kotlinx.coroutines.withTimeout(5_000) { a.session().run(silent, SyncRole.RESPONDER) } }
+        assertTrue("${result.exceptionOrNull()}", result.exceptionOrNull() is SyncError.Interrupted)
+        assertTrue(System.currentTimeMillis() - started < 3_000)
+    }
+
+    @Test
+    fun aPeerThatSaysHelloAndThenStaysSilentIsDroppedToo() = runBlocking {
+        seed()
+        a.handshakeMs = 200
+        val hello = SyncCodec.encode(
+            Hello(1, 1, b.deviceId, "B", "epoch-b", 0, SyncCrypto.householdTag(world.key), Base64.getEncoder().encodeToString(ByteArray(16) { 1 })),
+        )
+        val halfSilent = object : SyncChannel {
+            var received = 0
+
+            override suspend fun send(bytes: ByteArray) = Unit
+
+            override suspend fun receive(): ByteArray? =
+                if (received++ == 0) hello else kotlinx.coroutines.awaitCancellation()
+
+            override fun close() = Unit
+        }
+        val result = runCatching { kotlinx.coroutines.withTimeout(5_000) { a.session().run(halfSilent, SyncRole.INITIATOR) } }
+        assertTrue("${result.exceptionOrNull()}", result.exceptionOrNull() is SyncError.Interrupted)
+    }
+
+    @Test
     fun aPhoneWithAnUnknownProtocolIsRejectedByBothSides() = runBlocking {
         seed()
         b.protocol = 99

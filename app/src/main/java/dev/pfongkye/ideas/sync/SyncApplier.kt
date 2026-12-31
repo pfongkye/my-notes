@@ -87,6 +87,12 @@ internal class LogCursor private constructor(private val dao: SyncDao, private v
  * - Every applied version gets the next local log number and `from_peer`, which is what lets A reach C through B.
  * - Categories are matched by builtin key, then by comparable name, else created. Product lines go through the
  *   repository, so they link to products like a local receipt does. The receipt file is never synced.
+ * - Known limit, categories: they travel by builtin key or name. A rename or recolour sends nothing (no expense row
+ *   changes), so a later edit of an expense in the renamed category creates a second category on the other phones.
+ *   Matching by a stable category id would need a new column on `expense_category`; not done in v1, documented.
+ * - Known limit, clocks: the stored version is the sender's `wire.hlc`, not clamped, so every phone holds the same
+ *   string and the comparison stays the same everywhere. Only the local clock is clamped (see [Hlc.receive]). A phone
+ *   with a clock far ahead wins concurrent edits until the expense is edited again, which is stamped above it.
  * - A received expense never prompts for a merchant category, never learns one, and never feeds "things already bought".
  */
 class SyncApplier(
@@ -180,9 +186,21 @@ class SyncApplier(
 
     /** Turns the local expense of [local] into a tombstone with the version of [wire]. */
     private suspend fun remove(c: Ctx, wire: WireExpense, local: SyncRecordEntity) {
-        if (wire.mergedInto != null && sync.record(wire.mergedInto)?.mergedInto == wire.syncId) {
-            // Two phones merged the same pair in opposite directions: applying both would delete both copies.
-            // The one this phone made stays, nothing is lost. Same winner rule on both phones avoids this (see merge).
+        val winner = wire.mergedInto?.let { sync.record(it) }?.takeIf { it.mergedInto == wire.syncId }
+        if (winner != null) {
+            // Two phones merged the same pair in opposite directions (line counts changed between the two decisions):
+            // applying both would delete both copies. The smaller sync id survives on every phone, as in merge().
+            if (wire.syncId < winner.syncId) return // this phone's tombstone follows the rule, the incoming one does not
+            // The local tombstone is the one that breaks the rule: the survivor here is the expense that is now merged
+            // away by the incoming tombstone. It takes the identity of the smaller id, and the next capture stamps it.
+            val live = local.expenseId?.takeIf { !local.deleted }?.let { expenses.expense(it) } ?: return
+            sync.putRecord(
+                local.copy(
+                    hlc = wire.hlc, expenseId = null, deleted = true, deletedAt = c.now, mergedInto = wire.mergedInto,
+                    seq = c.cursor.nextSeq(), fromPeer = c.peerId, dirtyAt = null, held = false,
+                ),
+            )
+            sync.putRecord(winner.copy(expenseId = live.id, deleted = false, deletedAt = null, mergedInto = null, fromPeer = null, dirtyAt = c.now, held = false))
             return
         }
         if (local.held) sync.deleteHeld(local.syncId)
