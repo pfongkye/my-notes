@@ -106,6 +106,14 @@ class AppContainer(app: Application) {
             .addCallback(dev.pfongkye.ideas.sync.SyncTriggers.callback)
             .build()
 
+    /** The household key and this phone's sync identity. Lazy because the secret store is declared further down. */
+    val householdStore: dev.pfongkye.ideas.sync.HouseholdStore by lazy {
+        dev.pfongkye.ideas.sync.SecretHouseholdStore(secrets, defaultName = { android.os.Build.MODEL })
+    }
+
+    /** Set by a restore; the next sync then starts a new epoch (see `SyncRestoreFlag`). */
+    val syncRestoreFlag: dev.pfongkye.ideas.sync.SyncRestoreFlag = dev.pfongkye.ideas.sync.PrefsSyncRestoreFlag(app)
+
     val receipts = dev.pfongkye.ideas.expenses.ReceiptStore(File(app.filesDir, "expenses/receipts"))
 
     val syncLog = dev.pfongkye.ideas.sync.SyncLog(database, database.syncDao(), database.expenseDao())

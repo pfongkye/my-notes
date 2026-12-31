@@ -109,6 +109,21 @@ class SyncLog(
         }
     }
 
+    /**
+     * Leaving a household: forgets the peers and the held expenses (with their records, so that joining again offers
+     * them once more). The other records stay, so joining a household again does not duplicate the expenses.
+     */
+    suspend fun leave() {
+        database.withTransaction {
+            dao.clearHeld()
+            dao.clearHeldRecords()
+            dao.clearPeers()
+        }
+    }
+
+    /** The key changed: the cursors and the device list belong to the old household, so they are dropped. Idempotent. */
+    suspend fun forgetPeers() = dao.clearPeers()
+
     companion object {
         /** Tombstones are kept this long (180 days). */
         const val RETENTION_MS = 180L * 24 * 60 * 60 * 1000

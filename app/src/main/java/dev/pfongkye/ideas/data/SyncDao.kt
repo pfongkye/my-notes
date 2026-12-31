@@ -94,4 +94,8 @@ interface SyncDao {
 
     @Query("DELETE FROM sync_peer")
     suspend fun clearPeers()
+
+    /** The records of held expenses (no local expense behind them), for leaving a household. */
+    @Query("DELETE FROM sync_record WHERE held = 1")
+    suspend fun clearHeldRecords()
 }

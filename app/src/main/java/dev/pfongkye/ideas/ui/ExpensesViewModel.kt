@@ -523,9 +523,9 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
 
     /**
      * Deletes all the data of the module (Settings > Modules). The deletion does not propagate to a household, so
-     * [leaveHousehold] must forget the household key; the household store arrives with the sync UI.
+     * [leaveHousehold] forgets the household key (the sync tables were already cleared by the repository).
      */
-    fun deleteAll(leaveHousehold: suspend () -> Unit = {}, onDone: () -> Unit) {
+    fun deleteAll(leaveHousehold: suspend () -> Unit = { container.householdStore.leave() }, onDone: () -> Unit) {
         viewModelScope.launch {
             repository.deleteAll()
             leaveHousehold()
