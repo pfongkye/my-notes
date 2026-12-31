@@ -117,6 +117,8 @@ dependencies {
     implementation(libs.androidx.fragment)
     implementation(libs.androidx.biometric)
     implementation(libs.play.services.code.scanner)
+    implementation(libs.play.services.nearby)
+    implementation(libs.zxing.core)
 
     testImplementation(libs.junit)
     testImplementation(libs.androidx.work.testing)
