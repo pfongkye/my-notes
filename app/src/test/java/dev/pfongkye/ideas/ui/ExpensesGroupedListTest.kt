@@ -7,12 +7,9 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import dev.pfongkye.ideas.data.ExpenseCategoryEntity
 import dev.pfongkye.ideas.data.ExpenseEntity
-import dev.pfongkye.ideas.data.PurchasedItemEntity
 import dev.pfongkye.ideas.expenses.ExpenseGrouping
 import dev.pfongkye.ideas.expenses.MonthRange
 import org.junit.Assert.assertEquals
@@ -40,8 +37,8 @@ class ExpensesGroupedListTest {
         ExpenseEntity(1, 500, "EUR", 1, "Apple", dateDay = day6, createdAt = 1),
         ExpenseEntity(3, 300, "EUR", 1, "Cherry", dateDay = day5, createdAt = 3),
     )
-    private fun state(items: List<PurchasedItemEntity> = emptyList(), grouping: ExpenseGrouping = ExpenseGrouping.DATE) = ExpensesState(
-        month = MonthRange(YearMonth.of(2025, 3)), categories = listOf(alpha, beta), expenses = expenses, total = 1_800, items = items, grouping = grouping,
+    private fun state(grouping: ExpenseGrouping = ExpenseGrouping.DATE) = ExpensesState(
+        month = MonthRange(YearMonth.of(2025, 3)), categories = listOf(alpha, beta), expenses = expenses, total = 1_800, grouping = grouping,
     )
 
     // The overview above the list also names categories and top items, so only what can be tapped is looked at.
@@ -104,30 +101,5 @@ class ExpensesGroupedListTest {
         tester.emulateSavedInstanceStateRestore()
         n("Apple").assertDoesNotExist()
         n("Cherry").assertIsDisplayed()
-    }
-
-    @Test
-    fun theBoughtBeforeChipsAreNotOnTheHomeScreenButInTheAddSheet() {
-        val milk = PurchasedItemEntity("milk", "Milk", 150, 1, 3, 1)
-        val bought = mutableListOf<PurchasedItemEntity>()
-        compose.setContent { IdeasTheme { ExpensesHome(state(items = listOf(milk)), onBuyAgain = { bought += it }) } }
-        compose.onNodeWithText("Bought before").assertDoesNotExist()
-        assertEquals(0, compose.onAllNodesWithText("Milk", substring = true).fetchSemanticsNodes().size)
-        n("Add").performClick()
-        compose.waitForIdle()
-        compose.onNodeWithText("Bought before").assertIsDisplayed()
-        n("Milk", substring = true).performClick()
-        assertEquals(listOf(milk), bought)
-        // The sheet closes once the item is added.
-        compose.waitForIdle()
-        compose.onNodeWithText("Bought before").assertDoesNotExist()
-    }
-
-    @Test
-    fun theSheetOfANewExpenseWithoutItemsHasNoBoughtBeforeRow() {
-        compose.setContent { IdeasTheme { ExpensesHome(state()) } }
-        n("Add").performClick()
-        compose.waitForIdle()
-        assertEquals(0, compose.onAllNodesWithText("Bought before").fetchSemanticsNodes().size)
     }
 }

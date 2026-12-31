@@ -102,7 +102,6 @@ fun ExpensesHome(
     /** Gives the add sheet receipts, voice and barcode. Null in previews and screenshots: the sheet then offers text entry only. */
     viewModel: ExpensesViewModel? = null,
     /** Adds an item bought before again, from the chips of the add sheet. */
-    onBuyAgain: (dev.pfongkye.ideas.data.PurchasedItemEntity) -> Unit = {},
     onGroupingChange: (ExpenseGrouping) -> Unit = {},
     onDismissAlert: (BudgetAlertEvent) -> Unit = {},
     onOpenBudgets: () -> Unit = {},
@@ -309,7 +308,6 @@ fun ExpensesHome(
                 sheetOpen = false; editingId = null; bankEditId = null
             },
             onSavePending = { id, expense, lines -> onCompletePending(id, expense, lines); sheetOpen = false; openPendingId = null },
-            onBuyAgain = onBuyAgain,
             onDismiss = { sheetOpen = false; editingId = null; openPendingId = null; bankEditId = null },
         )
     }

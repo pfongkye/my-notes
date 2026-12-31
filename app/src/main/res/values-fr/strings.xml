@@ -927,8 +927,6 @@
     <string name="expense_remaining">Il reste %1$s</string>
     <string name="expense_over_by">Dépassement de %1$s</string>
     <string name="expense_budget_overall">Budget global</string>
-    <string name="expense_bought_before">Déjà acheté</string>
-    <string name="expense_bought_before_hint">Touchez pour l\'ajouter à nouveau aujourd\'hui.</string>
     <string name="expense_group_by_category">Par catégorie</string>
     <string name="expense_group_by_date">Par date</string>
     <string name="expense_group_expand">Déplier</string>

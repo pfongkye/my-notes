@@ -13,7 +13,6 @@ import dev.pfongkye.ideas.data.ExpenseEntity
 import dev.pfongkye.ideas.data.ExpenseSource
 import dev.pfongkye.ideas.data.MediaFiles
 import dev.pfongkye.ideas.data.ImportException
-import dev.pfongkye.ideas.data.PurchasedItemEntity
 import dev.pfongkye.ideas.expenses.BudgetAlertEvent
 import dev.pfongkye.ideas.expenses.BudgetStatus
 import dev.pfongkye.ideas.expenses.BarcodeScanner
@@ -73,7 +72,6 @@ data class ExpensesState(
     val overall: BudgetStatus? = null,
     /** Status of the category budgets of the month by category id. */
     val categoryStatus: Map<Long, BudgetStatus> = emptyMap(),
-    val items: List<PurchasedItemEntity> = emptyList(),
     val history: List<HistoryItem> = emptyList(),
     /** Budgets that crossed a threshold in this session and were not dismissed yet: the in-app banner. */
     val alerts: List<BudgetAlertEvent> = emptyList(),
@@ -161,7 +159,6 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
                 budgets = budgets,
                 overall = effective.firstOrNull { it.categoryId == null }?.let { BudgetStatus(it.limitMinor, total, it.warnPercent) },
                 categoryStatus = effective.filter { it.categoryId != null }.associate { it.categoryId!! to BudgetStatus(it.limitMinor, totals[it.categoryId] ?: 0, it.warnPercent) },
-                items = items,
                 history = items.map { HistoryItem(it.name, it.categoryId?.takeIf { id -> categories.any { c -> c.id == id && !c.archived } }) },
                 alerts = alertList,
                 notificationsGranted = notifier.hasPermission(),
@@ -473,22 +470,6 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
 
     fun undoDelete(expense: ExpenseEntity) {
         viewModelScope.launch { repository.restore(expense, deletedLines.remove(expense.id).orEmpty()) }
-    }
-
-    /** Adds the item again today at its last unit price. */
-    fun buyAgain(item: PurchasedItemEntity) {
-        save(
-            ExpenseEntity(
-                amountMinor = item.lastUnitPrice,
-                currency = currency.value,
-                categoryId = item.categoryId,
-                title = item.name,
-                dateDay = LocalDate.now().toEpochDay(),
-                source = if (item.barcode != null) ExpenseSource.BARCODE else ExpenseSource.TEXT,
-                barcode = item.barcode,
-                createdAt = System.currentTimeMillis(),
-            ),
-        )
     }
 
     fun dismissAlert(event: BudgetAlertEvent) = alerts.update { list -> list.filter { it.budget.id != event.budget.id || it.level != event.level } }

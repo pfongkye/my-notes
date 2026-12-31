@@ -1,10 +1,7 @@
 package dev.pfongkye.ideas.ui
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -18,7 +15,6 @@ import dev.pfongkye.ideas.data.CategoryTotal
 import dev.pfongkye.ideas.data.DayTotal
 import dev.pfongkye.ideas.data.ExpenseCategoryEntity
 import dev.pfongkye.ideas.data.ExpenseEntity
-import dev.pfongkye.ideas.data.PurchasedItemEntity
 import dev.pfongkye.ideas.expenses.BudgetStatus
 import dev.pfongkye.ideas.expenses.ExpenseCategories
 import dev.pfongkye.ideas.expenses.ExpenseGrouping
@@ -37,8 +33,7 @@ import java.time.YearMonth
 
 /**
  * Renders the grouped expense list into docs/pr-screenshots/expenses-grouped-list, in English and French. Skipped unless
- * Gradle is run with -Pscreenshots. The add sheet is a dialog window that onRoot cannot capture, so its Bought before row is
- * drawn on its own in a column with the sheet title.
+ * Gradle is run with -Pscreenshots.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -82,12 +77,6 @@ class ExpensesGroupedScreenshotTest {
         grouping = grouping,
     )
 
-    private val items = listOf(
-        PurchasedItemEntity("milk", "Milk", 150, 2, 12, 3),
-        PurchasedItemEntity("bread", "Bread", 150, 2, 9, 2),
-        PurchasedItemEntity("coffee", "Coffee beans", 899, 1, 4, 1),
-    )
-
     // One language per test: the folded sections are saved state, which a second setContent in the same test would restore and toggle back.
     private fun shoot(name: String, lang: String, grouping: ExpenseGrouping, fold: String? = null) {
         assumeTrue(System.getProperty("screenshots") == "true")
@@ -107,28 +96,4 @@ class ExpensesGroupedScreenshotTest {
     @Test fun byCategoryExpandedFr() = shoot("by-category-expanded", "fr", ExpenseGrouping.CATEGORY)
     @Test fun byCategoryCollapsedEn() = shoot("by-category-collapsed", "en", ExpenseGrouping.CATEGORY, "Housing")
     @Test fun byCategoryCollapsedFr() = shoot("by-category-collapsed", "fr", ExpenseGrouping.CATEGORY, "Logement")
-
-    @Test
-    fun buyAgainInTheAddSheetEn() = shootSheet("en")
-
-    @Test
-    fun buyAgainInTheAddSheetFr() = shootSheet("fr")
-
-    private fun shootSheet(lang: String) {
-        assumeTrue(System.getProperty("screenshots") == "true")
-        val out = File(System.getProperty("screenshotDir")!!).apply { mkdirs() }
-        RuntimeEnvironment.setQualifiers("+$lang-w360dp-h400dp")
-        compose.setContent {
-            IdeasTheme { Box(Modifier.size(360.dp, 200.dp).padding(horizontal = 16.dp, vertical = 8.dp)) { SheetTop() } }
-        }
-        compose.onRoot().captureRoboImage(File(out, "buy-again-in-add-sheet-$lang.png").path)
-    }
-
-    @Composable
-    private fun SheetTop() {
-        Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
-            androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(dev.pfongkye.ideas.R.string.expense_add), style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
-            BoughtBeforeRow(items, "EUR") {}
-        }
-    }
 }

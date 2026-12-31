@@ -926,8 +926,6 @@
     <string name="expense_remaining">%1$s left</string>
     <string name="expense_over_by">Over by %1$s</string>
     <string name="expense_budget_overall">Overall budget</string>
-    <string name="expense_bought_before">Bought before</string>
-    <string name="expense_bought_before_hint">Tap to add it again today.</string>
     <string name="expense_group_by_category">By category</string>
     <string name="expense_group_by_date">By date</string>
     <string name="expense_group_expand">Expand</string>
