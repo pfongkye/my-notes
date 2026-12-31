@@ -4,6 +4,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import dev.pfongkye.ideas.embedding.VectorCodec
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
@@ -457,6 +458,29 @@ class MigrationTest {
             dao.clearExpenses()
             dao.clearCategories()
             assertEquals(null, dao.merchantCategory("carrefour"))
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun migrate13To14_addsTheEmptyExpenseEmbeddingTable_andKeepsExpenses() = runBlocking {
+        val file = context.getDatabasePath("migration-test-v13.db").apply { parentFile!!.mkdirs() }
+        createDatabase(file, 13) {
+            it.execSQL("INSERT INTO expense (id, amount_minor, currency, category_id, title, note, date_day, source, receipt_path, barcode, quantity, created_at) VALUES (1, 1250, 'EUR', NULL, 'Carrefour', '', 20000, 'TEXT', NULL, NULL, 1, 5)")
+        }
+        val db = Room.databaseBuilder(context, IdeasDatabase::class.java, file.path)
+            .addMigrations(*IdeasDatabase.MIGRATIONS).allowMainThreadQueries().build()
+        try {
+            // Room validates the migrated schema against 14.json when it opens the database.
+            db.openHelper.writableDatabase.query("SELECT COUNT(*) FROM expense_embedding").use {
+                assertTrue(it.moveToFirst())
+                assertEquals(0, it.getInt(0))
+            }
+            assertEquals(1250L, db.expenseDao().expense(1)?.amountMinor)
+            val dao = db.expenseEmbeddingDao()
+            dao.putAll(listOf(ExpenseEmbeddingEntity(EmbeddingKind.EXPENSE, 1, "device|m", 2, VectorCodec.encode(floatArrayOf(1f, 0f))!!, "h", 1)))
+            assertEquals(listOf("EXPENSE:1"), dao.vectors("device|m").map { it.cardId })
         } finally {
             db.close()
         }

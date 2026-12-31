@@ -24,6 +24,9 @@ fun ExpensesModule(viewModel: ExpensesViewModel) {
     var categoriesOpen by rememberSaveable { mutableStateOf(false) }
     var inventoryOpen by rememberSaveable { mutableStateOf(false) }
     var bankOpen by rememberSaveable { mutableStateOf(false) }
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    // The expense a search result asked to open: ExpensesHome opens its edit sheet once its month is shown.
+    var openExpenseRequest by rememberSaveable { mutableStateOf<Long?>(null) }
     // Alerts come as notifications. Ask for the permission once, the in-app banner works without it.
     var askedForNotifications by rememberSaveable { mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -43,13 +46,38 @@ fun ExpensesModule(viewModel: ExpensesViewModel) {
         viewModel.save(expense, lines)
     }
     // A notification asked for a draft: show the overview that lists it.
-    if (openRequest != null && (budgetsOpen || categoriesOpen || inventoryOpen || bankOpen)) {
+    if (openRequest != null && (budgetsOpen || categoriesOpen || inventoryOpen || bankOpen || searchOpen)) {
         budgetsOpen = false
         categoriesOpen = false
         inventoryOpen = false
         bankOpen = false
+        searchOpen = false
     }
-    if (bankOpen) {
+    if (searchOpen) {
+        BackHandler { searchOpen = false }
+        val search: ExpenseSearchViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+        val searchState by search.state.collectAsStateWithLifecycle()
+        ExpenseSearchScreen(
+            state = searchState,
+            onQuery = search::setQuery,
+            onDate = search::setDate,
+            onOpen = { hit ->
+                val expenseId = hit.openExpenseId
+                searchOpen = false
+                if (expenseId == null) {
+                    bankOpen = true
+                } else {
+                    viewModel.goToMonth(hit.dateDay)
+                    openExpenseRequest = expenseId
+                }
+            },
+            onAllowCloud = search::allowCloud,
+            onKeepKeyword = search::keepKeywordOnly,
+            onReindex = search::reindex,
+            onRevokeCloud = search::revokeCloud,
+            onBack = { searchOpen = false },
+        )
+    } else if (bankOpen) {
         BackHandler { bankOpen = false }
         BankSyncRoute(onBack = { bankOpen = false })
     } else if (inventoryOpen) {
@@ -98,6 +126,9 @@ fun ExpensesModule(viewModel: ExpensesViewModel) {
             onOpenCategories = { categoriesOpen = true },
             onOpenInventory = { inventoryOpen = true },
             onOpenBank = { bankOpen = true },
+            onOpenSearch = { searchOpen = true },
+            openExpenseRequest = openExpenseRequest,
+            onExpenseRequestHandled = { openExpenseRequest = null },
             openPendingRequest = openRequest,
             onCompletePending = viewModel::completePending,
         )
