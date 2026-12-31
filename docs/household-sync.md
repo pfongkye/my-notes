@@ -6,7 +6,7 @@ Built and unit tested with an in-memory transport. The real Nearby code, the per
 
 ## Setup
 
-1. On the first phone open the More menu on the Expenses screen and choose Household sync (there is no Settings row) and choose **Create a household**. The app makes a secret key and shows a QR code.
+1. On the first phone open the More menu on the Expenses screen and choose Household sync, then **Create a household**. The app makes a secret key and shows a QR code.
 2. Tap the code area to reveal it. On the second phone open Household sync, choose **Join by scanning a code** and scan it.
 3. On both phones tap **Sync now**, within 45 seconds of each other, and keep both on the Household sync screen.
 4. For a third phone, tap **Add a phone** on any paired phone to show the code again.
