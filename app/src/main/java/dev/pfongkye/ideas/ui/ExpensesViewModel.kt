@@ -521,10 +521,14 @@ class ExpensesViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch { repository.setProductBarcode(id, barcode) }
     }
 
-    /** Deletes all the data of the module (Settings > Modules). */
-    fun deleteAll(onDone: () -> Unit) {
+    /**
+     * Deletes all the data of the module (Settings > Modules). The deletion does not propagate to a household, so
+     * [leaveHousehold] must forget the household key; the household store arrives with the sync UI.
+     */
+    fun deleteAll(leaveHousehold: suspend () -> Unit = {}, onDone: () -> Unit) {
         viewModelScope.launch {
             repository.deleteAll()
+            leaveHousehold()
             // The bank link goes with the data: session, key, periodic work and the sync settings.
             try {
                 container.bankSync.disconnect(deleteKey = true)

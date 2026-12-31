@@ -101,13 +101,20 @@ class AppContainer(app: Application) {
     }
 
     private val database: IdeasDatabase =
-        Room.databaseBuilder(app, IdeasDatabase::class.java, "ideas.db").addMigrations(*IdeasDatabase.MIGRATIONS)
+        Room.databaseBuilder(app, IdeasDatabase::class.java, "ideas.db")
+            .addMigrations(*IdeasDatabase.MIGRATIONS)
             .addCallback(dev.pfongkye.ideas.sync.SyncTriggers.callback)
             .build()
 
     val receipts = dev.pfongkye.ideas.expenses.ReceiptStore(File(app.filesDir, "expenses/receipts"))
 
-    val expenses = dev.pfongkye.ideas.expenses.ExpenseRepository(database.expenseDao(), receipts) { settings.expenseCurrency ?: dev.pfongkye.ideas.expenses.ExpenseRepository.defaultCurrency() }
+    val syncLog = dev.pfongkye.ideas.sync.SyncLog(database, database.syncDao(), database.expenseDao())
+
+    val expenses = dev.pfongkye.ideas.expenses.ExpenseRepository(
+        database.expenseDao(),
+        receipts,
+        syncLog,
+    ) { settings.expenseCurrency ?: dev.pfongkye.ideas.expenses.ExpenseRepository.defaultCurrency() }
 
     val receiptAnalysis = dev.pfongkye.ideas.expenses.ReceiptAnalysisScheduler(app, expenses)
 

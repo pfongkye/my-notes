@@ -53,9 +53,11 @@ class Library(val context: Context, val root: File) {
         secrets.edit().putString("key_gemini", SECRET_VALUE).putString("named_huggingface", SECRET_VALUE).putString("named_bank_connection", SECRET_VALUE).commit()
     }
 
-    fun targets(closeDatabase: () -> Unit = {}, settings: SettingsBackup = this.settings, appSchemaVersion: Int = 3) = RestoreTargets(
+    fun targets(closeDatabase: () -> Unit = {}, settings: SettingsBackup = this.settings, appSchemaVersion: Int = 3,
+        syncRestoreFlag: dev.pfongkye.ideas.sync.SyncRestoreFlag = dev.pfongkye.ideas.sync.SyncRestoreFlag.None,
+    ) = RestoreTargets(
         databaseFile = dbFile, mediaDir = mediaDir, pdfDir = pdfDir, receiptsDir = receiptsDir, workDir = workDir,
-        settings = settings, appSchemaVersion = appSchemaVersion, closeDatabase = closeDatabase,
+        settings = settings, appSchemaVersion = appSchemaVersion, closeDatabase = closeDatabase, syncRestoreFlag = syncRestoreFlag,
     )
 
     fun source(settings: SettingsBackup = this.settings) = BackupSource(

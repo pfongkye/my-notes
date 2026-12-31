@@ -47,6 +47,8 @@ enum class CategoryResult { OK, EMPTY, DUPLICATE, LAST_ACTIVE, NOT_FOUND }
 class ExpenseRepository(
     val dao: ExpenseDao,
     val receipts: ReceiptStore? = null,
+    /** The household sync log. Null in tests that do not sync: then nothing but the expense tables is touched. */
+    private val syncLog: dev.pfongkye.ideas.sync.SyncLog? = null,
     /** The currency code new expenses use. */
     val currency: () -> String = { defaultCurrency() },
 ) {
@@ -509,9 +511,21 @@ class ExpenseRepository(
      * Water). The bank rows go too: they point at expenses, and without them the remembered confirmed and dismissed
      * movements would hide purchases the user now has no record of. The bank connection itself (session, key) is not in
      * Room, so it is ended by the caller, see `BankSyncController.disconnect`.
+     *
+     * Deleting everything does not reach the other phones of a household: the rows are removed with the sync guard on,
+     * so the triggers write no tombstones, and the sync tables are cleared with them. The caller must also leave the
+     * household (see `ExpensesViewModel.deleteAll`), otherwise the next sync would bring the data back.
      */
     suspend fun deleteAll() {
-        dao.clearAll()
+        val log = syncLog
+        if (log == null) {
+            dao.clearAll()
+        } else {
+            log.withGuard {
+                dao.clearAll()
+                log.clearAll()
+            }
+        }
         receipts?.clear()
         ensureSeeded()
     }
