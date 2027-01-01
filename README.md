@@ -75,3 +75,5 @@ This repository is public. Never commit API keys. Keys are entered in the app an
 Model licences are listed in `docs/decisions.md` (Gemma terms); the models are downloaded by the user, not bundled. LiteRT-LM runs the Gemma models (licence to be confirmed by the maintainer).
 
 The app bundles [mermaid](https://github.com/mermaid-js/mermaid) 12.4.1 (MIT) to draw diagrams offline. The licence text is in `app/src/main/assets/licenses/mermaid-LICENSE.txt`.
+
+The Learn scheduler in `app/src/main/java/dev/pfongkye/ideas/learn/srs` is our own Kotlin port of the FSRS-6 algorithm from [py-fsrs](https://github.com/open-spaced-repetition/py-fsrs) (MIT, Copyright (c) 2022 Open Spaced Repetition). The licence text is in `app/src/main/assets/licenses/py-fsrs-LICENSE.txt`.
