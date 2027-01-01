@@ -14,7 +14,10 @@ Learn is an optional native module for learning with flashcards, spaced repetiti
   - Tests are JVM unit tests. Roborazzi screenshots go in `docs/pr-screenshots/learn/`.
   - Everything is marked "device test pending" until it has run on a phone.
 - Licensing:
-  - The book "Learning How to Learn", the Coursera course, and their text and diagrams are treated as all rights reserved. The book page could not be fetched (HTTP 403), so its terms are unverified.
+  - The book "Learning How to Learn", the Coursera course, and their text and diagrams are treated as all rights reserved.
+  - The page https://barbaraoakley.com/books/learning-how-to-learn/ was read on its date of review. Its footer says "© Barbara Oakley." It gives no license, no Creative Commons mention and no reuse terms. It offers free PDF downloads: a book excerpt, "My Learning Journal", "Test preparation checklist" and "10 Top Ideas to Help Your Learning and 10 Pitfalls", with Japanese and traditional Chinese versions.
+  - Three of the four English PDFs were opened: "10 Top Ideas ... 10 Pitfalls", "My Learning Journal" and "Test preparation checklist". None contains a license or reuse terms. The journal carries only a credit line: "From Learning How to Learn: How to Succeed in School Without Spending All Your Time Studying; A Guide for Kids and Teens, by Barbara Oakley & Terrence Sejnowski, with Alistair McConville, (TarcherPerigee, 2018). Download this form from" the page URL. The checklist text could not be extracted because it is mostly images. The book excerpt PDF (3 MB) was not read.
+  - Free to download is not a reuse license. The module copies no text, layout, form or diagram from these PDFs. Only ideas and facts are used, written in our own words. Anything more needs written permission from the author, through the contact form on her site.
   - Only the ideas are used: retrieval practice, spaced repetition, interleaving, chunking, focused and diffuse modes, and the Pomodoro technique.
   - No text, diagrams, name or branding from the source is used. The book is cited as "inspired by" at most.
   - The license of every content source is verified before anything is bundled.
@@ -173,7 +176,20 @@ Settings > Modules > Learn > Settings is a separate screen with its own keys and
 - **Badges and boss quizzes.** Badges cover calibration accuracy, interleaved sessions and comebacks. Boss quizzes cover a whole subtree.
 - Scheduling and XP are plain Kotlin with no AI calls. They are fully unit-testable on the JVM.
 
-## 8. Content ingestion
+## 8. Ideas taken from the source review
+These are general learning-science ideas. The sentences below are original, and the PDFs were used for review only. Each idea maps to a feature.
+- **Rereading and highlighting are weak, active recall works.** The contents view nudges the user to start a quiz after a long read with no quiz. There is no highlight tool.
+- **Glancing at a solution is not understanding.** A worked example is shown only after the user attempts the problem. The "Apply" level hides the solution until an attempt is submitted.
+- **Cramming does not build lasting memory, and sleep consolidates it.** The next-day review bonus (section 7) covers this. A "shutdown time" reminder is added, off by default.
+- **Practice what is hardest.** The session builder weights lapsed and low-stability cards up. A "hard first" option puts the hardest skill first, on by default for adults.
+- **Preview before study.** A "preview" step shows the headings and the generated summary of a source before its cards are created.
+- **Clear up points of confusion.** An "I don't get this" button on a card flags it and opens the tutor and hint step.
+- **Teaching someone else.** A "teach-back" prompt asks the user to explain a skill in their own words. The grading step marks it, on-device by default.
+- **Focus sessions with a counter (Pomodoro).** Session length already covers the focus session. A per-day session counter is added.
+- **Study in different places, and record what was new versus recalled.** An optional daily learning log, our own design and not the journal form, holds: what I learned today, what I recalled, sessions done, sleep hours and an optional place. It is stored per profile and never sent to a cloud provider.
+- **Study groups help only if they study.** An optional family challenge runs between profiles on the same phone. It is a shared quiz with no chat.
+
+## 9. Content ingestion
 - Inputs: share a PDF, image or text to Learn, pick a file, scan with the camera (reuse the M3 camera code), or paste a URL.
 - Learn reuses `PdfImporter` and `PdfEngine`. Known limit: Android 14 has no PDF text layer, so PDFs are read as scans there.
 - URLs: the app fetches the page and extracts the main text (Jsoup plus a readability-style pass). It respects robots.txt. The privacy setting and child profiles can block URL import.
@@ -182,7 +198,7 @@ Settings > Modules > Learn > Settings is a separate screen with its own keys and
 - Scaffolding for a new field: the model proposes a tree (skills, prerequisites, 3 to 4 levels) and reusable sources. The user approves before anything is created.
 - Uploads stay on the phone. Derived cards keep a citation. Source text is not republished.
 
-## 9. Data model
+## 10. Data model
 Tables of `LearnDatabase`:
 - `learner_profile`
 - `domain`
@@ -197,17 +213,17 @@ Tables of `LearnDatabase`:
 - `learn_settings`
 - `curriculum_pack_ref`
 
-## 10. Build order
+## 11. Build order
 1. Module shell, learner profiles, Learn settings, empty database.
 2. Cards, FSRS, review sessions, XP (flat skill list).
 3. Detail screen (Contents, Quizzes, XP, Summary).
 4. Ingestion (PDF, text, URL, camera) with the review screen.
 5. Wheel navigation, then the domain map (Compose Canvas).
-6. Interleaving and difficulty levels.
+6. Interleaving and difficulty levels, teach-back, the "I don't get this" button and the "hard first" option.
 7. Curriculum pack (French), tree scaffolding, field language and translation with verification, parent PIN, backup integration.
-8. Badges, boss quizzes, accessibility list view, polish. Decide here whether to move to real 3D.
+8. Badges, boss quizzes, daily learning log, family challenge, accessibility list view, polish. Decide here whether to move to real 3D.
 
-## 11. Risks and not verified
+## 12. Risks and not verified
 
 ### Risks
 - LLM cards can be wrong. Mitigation: citation plus user review.
@@ -216,7 +232,7 @@ Tables of `LearnDatabase`:
 - XP farming. Mitigation: retention-weighted XP.
 
 ### Not verified
-- The terms of the Oakley book page (HTTP 403).
+- The book excerpt PDF and the checklist PDF were not read in full. No reuse license exists on the page or in the three PDFs read.
 - The licenses of all sources listed in section 4.
 - The license of the FSRS library.
 - Current model names.
