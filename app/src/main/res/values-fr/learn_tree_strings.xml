@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="learn_tree_title">Arbre de compétences</string>
+    <string name="learn_tree_view_map">Carte</string>
+    <string name="learn_tree_view_wheel">Roue</string>
+    <string name="learn_tree_view_list">Liste</string>
+    <string name="learn_tree_search_hint">Chercher une compétence</string>
+    <string name="learn_tree_search_clear">Effacer la recherche</string>
+    <string name="learn_tree_search_none">Aucune compétence trouvée</string>
+    <string name="learn_tree_jump_to">Aller à %1$s</string>
+    <string name="learn_tree_breadcrumb_home">Tous les domaines</string>
+    <string name="learn_tree_up">Monter d\'un niveau</string>
+    <string name="learn_tree_hub_desc">%1$s, centre de la roue. Appuyez deux fois pour monter d\'un niveau.</string>
+    <string name="learn_tree_node_desc">%1$s, %2$d pour cent maîtrisé</string>
+    <string name="learn_tree_level">Niveau %1$d</string>
+    <string name="learn_tree_locked">Verrouillé</string>
+    <string name="learn_tree_overdue">Révisions en retard</string>
+    <string name="learn_tree_selected">Sélectionné</string>
+    <plurals name="learn_tree_due">
+        <item quantity="one">%1$d carte à revoir</item>
+        <item quantity="many">%1$d cartes à revoir</item>
+        <item quantity="other">%1$d cartes à revoir</item>
+    </plurals>
+    <string name="learn_tree_action_open">Ouvrir la compétence</string>
+    <string name="learn_tree_action_recentre">Afficher les sous-compétences</string>
+    <string name="learn_tree_action_list">Ouvrir la vue liste</string>
+    <string name="learn_tree_map_desc">Carte des domaines avec %1$d compétences. La vue liste montre les mêmes compétences dans l\'ordre de lecture.</string>
+    <string name="learn_tree_wheel_desc">Roue de %1$s avec %2$d secteurs</string>
+    <string name="learn_tree_list_desc">Liste de %1$d compétences</string>
+    <string name="learn_tree_empty">Aucune compétence pour l\'instant</string>
+</resources>

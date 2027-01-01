@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="learn_tree_title">Skill tree</string>
+    <string name="learn_tree_view_map">Map</string>
+    <string name="learn_tree_view_wheel">Wheel</string>
+    <string name="learn_tree_view_list">List</string>
+    <string name="learn_tree_search_hint">Search a skill</string>
+    <string name="learn_tree_search_clear">Clear search</string>
+    <string name="learn_tree_search_none">No skill found</string>
+    <string name="learn_tree_jump_to">Jump to %1$s</string>
+    <string name="learn_tree_breadcrumb_home">All domains</string>
+    <string name="learn_tree_up">Up one level</string>
+    <string name="learn_tree_hub_desc">%1$s, centre of the wheel. Double tap to go up one level.</string>
+    <string name="learn_tree_node_desc">%1$s, %2$d percent mastered</string>
+    <string name="learn_tree_level">Level %1$d</string>
+    <string name="learn_tree_locked">Locked</string>
+    <string name="learn_tree_overdue">Reviews overdue</string>
+    <string name="learn_tree_selected">Selected</string>
+    <plurals name="learn_tree_due">
+        <item quantity="one">%1$d card due</item>
+        <item quantity="other">%1$d cards due</item>
+    </plurals>
+    <string name="learn_tree_action_open">Open skill</string>
+    <string name="learn_tree_action_recentre">Show sub-skills</string>
+    <string name="learn_tree_action_list">Open the list view</string>
+    <string name="learn_tree_map_desc">Domain map with %1$d skills. The list view shows the same skills in reading order.</string>
+    <string name="learn_tree_wheel_desc">Wheel of %1$s with %2$d sectors</string>
+    <string name="learn_tree_list_desc">Skill list with %1$d skills</string>
+    <string name="learn_tree_empty">No skills yet</string>
+</resources>
