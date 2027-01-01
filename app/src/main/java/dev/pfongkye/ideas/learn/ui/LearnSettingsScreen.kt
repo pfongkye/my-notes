@@ -62,7 +62,7 @@ import dev.pfongkye.ideas.ui.text
 @Composable
 fun LearnSettingsScreen(state: LearnState, actions: LearnSettingsActions) {
     state.browser?.let { browser ->
-        LearnModelBrowser(browser, actions)
+        LearnModelBrowser(browser, state.settings?.cloud, actions)
         return
     }
     var confirmDeleteAll by rememberSaveable { mutableStateOf(false) }
@@ -299,16 +299,25 @@ private fun KeysSection(state: LearnState, actions: LearnSettingsActions) {
             saved = state.keySaved[provider] == true,
             testing = provider in state.keyTesting,
             result = state.keyTest[provider],
+            cloud = state.settings?.cloud,
             canTest = state.activeId != null,
             actions = actions,
         )
     }
 }
 
+/** The Learn reason, not the global-switch text of Notes: the module value decides here. */
+private fun keyTestBlockedText(cloud: CloudAllowed?): Int = when ((cloud as? CloudAllowed.No)?.reason) {
+    CloudBlockReason.MODULE_ON_DEVICE_ONLY -> R.string.learn_key_test_blocked_module
+    CloudBlockReason.NEEDS_CONFIRMATION -> R.string.learn_key_test_blocked_confirm
+    else -> R.string.learn_key_test_blocked_global
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LearnKeyCard(
-    provider: Provider, saved: Boolean, testing: Boolean, result: KeyTestResult?, canTest: Boolean, actions: LearnSettingsActions,
+    provider: Provider, saved: Boolean, testing: Boolean, result: KeyTestResult?, cloud: CloudAllowed?, canTest: Boolean,
+    actions: LearnSettingsActions,
 ) {
     // Never persisted by rememberSaveable and cleared after save, so a key is not kept in UI state.
     var input by remember(provider) { mutableStateOf("") }
@@ -343,7 +352,7 @@ private fun LearnKeyCard(
             }
             if (result != null) {
                 Text(
-                    result.text(context),
+                    if (result == KeyTestResult.Blocked) stringResource(keyTestBlockedText(cloud)) else result.text(context),
                     style = MaterialTheme.typography.bodySmall,
                     color = if (result == KeyTestResult.Valid) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                 )

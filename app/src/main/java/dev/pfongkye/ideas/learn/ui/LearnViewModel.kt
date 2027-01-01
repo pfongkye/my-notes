@@ -9,7 +9,6 @@ import dev.pfongkye.ideas.ai.KeyTestResult
 import dev.pfongkye.ideas.ai.Provider
 import dev.pfongkye.ideas.ai.openrouter.CloudModel
 import dev.pfongkye.ideas.ai.openrouter.ModelFilter
-import dev.pfongkye.ideas.ai.openrouter.ModelKind
 import dev.pfongkye.ideas.ai.openrouter.ModelList
 import dev.pfongkye.ideas.learn.LearnComponents
 import dev.pfongkye.ideas.learn.profile.ContentLanguage
@@ -223,7 +222,7 @@ class LearnViewModel(application: Application) : AndroidViewModel(application) {
         val id = activeId ?: return@act
         val decision = learn.gate.decide(id, step) as? LearnAiDecision.NeedsFirstUse ?: return@act
         val price = if (decision.provider == Provider.OPENROUTER) {
-            container.openRouterModels.cached(ModelKind.TEXT)?.models?.firstOrNull { it.id == decision.model }
+            learn.models.cached()?.models?.firstOrNull { it.id == decision.model }
         } else {
             null
         }
@@ -250,11 +249,12 @@ class LearnViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun loadBrowser(refresh: Boolean) {
         val step = browserStep ?: return
+        val profileId = activeId ?: return
         browser = browser?.copy(loading = true, error = null, refreshFailed = false)
         refresh()
         viewModelScope.launch {
             val result = try {
-                Result.success(container.openRouterModels.load(ModelKind.TEXT, refresh))
+                Result.success(learn.models.load(profileId, refresh))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

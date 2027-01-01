@@ -29,6 +29,8 @@ import androidx.compose.ui.unit.dp
 import dev.pfongkye.ideas.R
 import dev.pfongkye.ideas.ai.openrouter.CloudModel
 import dev.pfongkye.ideas.ai.openrouter.PriceFormat
+import dev.pfongkye.ideas.learn.settings.CloudAllowed
+import dev.pfongkye.ideas.learn.settings.CloudBlockReason
 import dev.pfongkye.ideas.ui.BrowserError
 import dev.pfongkye.ideas.ui.BrowserState
 import java.text.DateFormat
@@ -37,12 +39,13 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * The OpenRouter model list for a Learn step. It reads the list at run time through the existing cache (public, no key,
- * no user data), so no model id is fixed in code. Labels reuse the strings of the providers screen.
+ * The OpenRouter model list for a Learn step. It reads the list at run time from the Learn cache (public, no key, no user
+ * data; whether it may be fetched is decided by the module privacy value, see `LearnModelAccess`), so no model id is fixed
+ * in code. Labels reuse the strings of the providers screen.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LearnModelBrowser(browser: BrowserState, actions: LearnSettingsActions) {
+fun LearnModelBrowser(browser: BrowserState, cloud: CloudAllowed?, actions: LearnSettingsActions) {
     val locale = LocalConfiguration.current.locales[0]
     Scaffold(
         topBar = {
@@ -66,7 +69,8 @@ fun LearnModelBrowser(browser: BrowserState, actions: LearnSettingsActions) {
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-            item { Status(browser, locale, actions) }
+            item { Text(stringResource(R.string.learn_browser_public_note), style = MaterialTheme.typography.bodySmall) }
+            item { Status(browser, cloud, locale, actions) }
             items(browser.models, key = { it.id }) { model -> ModelRow(model, locale) { actions.onPickBrowserModel(model.id) } }
             if (browser.models.isEmpty() && !browser.loading && browser.error == null) {
                 item { Text(stringResource(R.string.providers_browser_empty), style = MaterialTheme.typography.bodyMedium) }
@@ -77,12 +81,12 @@ fun LearnModelBrowser(browser: BrowserState, actions: LearnSettingsActions) {
 }
 
 @Composable
-private fun Status(browser: BrowserState, locale: Locale, actions: LearnSettingsActions) {
+private fun Status(browser: BrowserState, cloud: CloudAllowed?, locale: Locale, actions: LearnSettingsActions) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         when {
             browser.loading -> Text(stringResource(R.string.providers_browser_loading), style = MaterialTheme.typography.bodySmall)
             browser.error == BrowserError.BLOCKED ->
-                Text(stringResource(R.string.providers_browser_blocked), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                Text(stringResource(blockedText(cloud)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             browser.error != null ->
                 Text(stringResource(R.string.providers_browser_error), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             else -> {
@@ -100,6 +104,13 @@ private fun Status(browser: BrowserState, locale: Locale, actions: LearnSettings
         }
         OutlinedButton(enabled = !browser.loading, onClick = actions.onBrowserRefresh) { Text(stringResource(R.string.providers_browser_refresh)) }
     }
+}
+
+/** The Learn reason, not the global-switch text of the providers screen: the module value decides here. */
+private fun blockedText(cloud: CloudAllowed?): Int = when ((cloud as? CloudAllowed.No)?.reason) {
+    CloudBlockReason.MODULE_ON_DEVICE_ONLY -> R.string.learn_browser_blocked_module
+    CloudBlockReason.NEEDS_CONFIRMATION -> R.string.learn_browser_blocked_confirm
+    else -> R.string.learn_browser_blocked_global
 }
 
 @Composable
