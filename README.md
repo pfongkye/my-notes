@@ -12,6 +12,7 @@ Status: to-dos, notes, AI task suggestions, calendar hand-off, library filters, 
 - `docs/bank-sync.md`: bank sync with Enable Banking (phone-only setup, security, limits).
 - `docs/household-sync.md`: sharing expenses between phones (pairing, security, conflicts, limits).
 - `docs/install.md`: how to download a test build from GitHub Actions and install it safely.
+- docs/learn.md: specification of the optional Learn module (flashcards, skill tree, learner profiles).
 
 ## What works now (M1 to M3)
 - Record a voice note from the app, a home-screen widget, a quick-settings tile, or a headset button.
