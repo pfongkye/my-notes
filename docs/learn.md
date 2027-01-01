@@ -98,13 +98,13 @@ The first curriculum system is the French one. Other systems can be added later.
 }
 ```
 
-- A pack ships structure only (titles and prerequisites), not textbook text, until the license of each source is verified (official programmes, open textbooks).
+- The French pack contains only titles, cycle and grade, subject, prerequisites and suggested difficulty, all written by the project. No text is copied from the official programmes. The reuse terms of the official programmes are not verified (section 12). To settle them, the user reads the "mentions légales" of the site in a browser and pastes the licence wording here. The spec is then updated.
 - Candidate open sources. Licences read on the review date are in section 12:
   - Wikipedia (CC BY-SA, verified)
   - MDN (CC BY-SA 2.5 or later for prose, verified)
   - MIT OpenCourseWare (CC BY-NC-SA 4.0, non-commercial, verified)
   - OpenStax (each book carries its own licence. CC BY-NC-SA 4.0 for the six book repositories read, other books not checked)
-  - Eduscol and education.gouv.fr programmes (not verified)
+  - Eduscol and education.gouv.fr programmes (not verified, section 12)
 - The license is stored on every source and shown in the UI.
 - The review date is 2027-01-01. "The review date" in this file always means this date.
 
@@ -234,7 +234,11 @@ The licences below were read on the review date (2027-01-01) on the sites themse
 - **MIT OpenCourseWare** (Privacy and terms of use, last updated 2026-08-11 per the page). CC BY-NC-SA 4.0. Non-commercial is judged by the use, not the user. Selling or profiting from OCW material or derivatives is prohibited. The MIT name and logos may not be used. The page also states an AI rule: content may be used to train or improve AI models if attribution, non-commercial use and share-alike are respected.
 
 ### Not verified
-- **Eduscol and education.gouv.fr** (French programmes). eduscol.education.fr is in the allowlist but did not answer: the connection timed out after 30 s on a second attempt. education.gouv.fr redirects to www.education.gouv.fr, which the sandbox proxy refuses (HTTP 403 on the CONNECT). `www.education.gouv.fr` must be added to the allowlist.
+- **Eduscol and education.gouv.fr** (French programmes). Checked on 2027-01-01, second check.
+  - www.education.gouv.fr is reachable through the sandbox proxy. The site's own Cloudflare protection answers HTTP 403 with a "Sorry, you have been blocked" page to the sandbox, so allowlisting does not help. It stays not verified.
+  - eduscol.education.fr timed out after 40 s on every attempt (three checks over the session), also on /mentions-legales. Not verified.
+  - data.education.gouv.fr, www.data.gouv.fr, www.etalab.gouv.fr, www.legifrance.gouv.fr and eduscol.education.gouv.fr did not answer (not in the allowlist or blocked). They were not read.
+  - Consequence: the French curriculum pack holds only titles, cycle and grade, subject, prerequisites and suggested difficulty written by the project, with no text copied from official programmes. The user can read the "mentions légales" of the site in a browser and paste the licence wording. The spec is then updated.
 
 ### Partly verified
 - **OpenStax.** The LICENSE file of six book repositories on GitHub was read through raw.githubusercontent.com. Each is "Attribution-NonCommercial-ShareAlike 4.0 International": osbooks-college-algebra-bundle, osbooks-biology-bundle, osbooks-chemistry-bundle, osbooks-university-physics-bundle, osbooks-prealgebra-bundle and osbooks-contemporary-math. The README of osbooks-college-algebra-bundle states that College Algebra 2e, Precalculus 2e, Algebra and Trigonometry 2e and College Algebra with Corequisite Support 2e are available under CC BY-NC-SA. The openstax.org pages return no readable licence text (client-side rendering). OpenStax books are therefore not assumed to be CC BY. The licence is read per book and stored in the `source` row. OpenStax material is treated as CC BY-NC-SA (non-commercial, share-alike) unless the book's own page shows a less restrictive licence. Other OpenStax books were not checked.
@@ -299,7 +303,7 @@ Paid-tier prices from aistudio.google.com/docs/pricing (ai.google.dev redirects 
 - The recommended cheap default is unchanged: `qwen/qwen3.7-flash` through OpenRouter, or `gemini-2.5-flash-lite` direct.
 
 ### OpenAI
-OpenAI model ids and prices are not verified. platform.openai.com redirects to developers.openai.com, which the sandbox proxy refuses (HTTP 403). `developers.openai.com` must be added to the allowlist.
+OpenAI model ids and prices: skipped by decision. OpenAI models are reached through OpenRouter, whose list and prices are verified. Direct OpenAI stays an allowed provider in the settings, with model ids typed by the user.
 
 ## 15. Risks and not verified
 
@@ -311,8 +315,8 @@ OpenAI model ids and prices are not verified. platform.openai.com redirects to d
 
 ### Not verified
 - The book excerpt PDF and the checklist PDF were not read in full. No reuse license exists on the page or in the three PDFs read.
-- The terms of Eduscol and education.gouv.fr. Hostnames to allow: `www.education.gouv.fr` (the apex redirects to it and the proxy refuses it). eduscol.education.fr is allowed but timed out after 30 s on a second attempt.
-- OpenAI model ids and prices. Hostname to allow: `developers.openai.com` (platform.openai.com redirects to it and the proxy refuses it).
+- The reuse terms of Eduscol and education.gouv.fr (section 12). Allowlisting does not help: www.education.gouv.fr blocks the sandbox with HTTP 403 (Cloudflare), and eduscol.education.fr times out. The pack avoids the question by copying no official text.
+- OpenAI model ids and prices: skipped by decision. OpenAI models are reached through OpenRouter, whose list and prices are verified.
 - OpenStax books other than the six repositories read. The Gemini free-tier limits and data-use terms.
 - The performance of Compose Canvas with 200 nodes.
 - Any on-device behavior.
