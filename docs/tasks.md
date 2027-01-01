@@ -182,6 +182,59 @@ Built, device test pending: only JVM tests and Robolectric screenshots ran. (R15
 - [ ] Device test of the fixes (Galaxy S23, French UI): Speak with the microphone permission granted, refused once and refused for good; Stop after a phrase; French with and without the on-device language pack; a receipt photo read with a Gemini key, with no key, with "on-device only" on and with an on-device image model; the sheet kept after the camera app returns (also with "Don't keep activities" on) and after a swipe down; the date shown on the day of the test.
 - [ ] Device test: camera and photo picker for receipts, the microphone permission and the recogniser (on-device and fallback screen) in English and French, the Google code scanner (first use downloads the module through Play services; EAN-13, QR), the budget notification and the POST_NOTIFICATIONS prompt, the date picker and bottom sheet, backup then restore on another phone with receipts, TalkBack on the charts and the add sheet.
 
+## Learn module (M10, docs/learn-module-spec)
+Specified in `docs/learn.md`. Requirements R21 to R51 in `docs/requirements.md`. Nothing is built. All steps are not started, and every step is "device test pending". Screenshots for step N go in `docs/pr-screenshots/learn/<step>/`, and every step adds its EN and FR strings (R51).
+
+- [ ] Step 1, module shell and scheduler (`docs/pr-screenshots/learn/step1-shell/`).
+  - Goal: the module switch, learner profiles, Learn settings and an empty database, plus the FSRS-6 port.
+  - Requirements: R21, R22, R23, R25, R26, R27, R28, R29, R51.
+  - Build: module entry in `AppModules.kt`, tab, share target choice, `LearnDatabase` with `learner_profile` and `learn_settings`, profile picker, settings screen with per-step providers, the three-value on-device setting and its dialogs, FSRS-6 Kotlin code, licence notice entries.
+  - JVM tests: FSRS-6 against py-fsrs reference values, precedence of the module privacy value over the global switch (all 3 values, both global states), defaults per adult and child, delete-all leaves `IdeasDatabase` unchanged, schema export.
+  - Device test pending.
+- [ ] Step 2, cards and review sessions (`docs/pr-screenshots/learn/step2-review/`).
+  - Goal: a flat list of skills with cards, review sessions and XP.
+  - Requirements: R30, R33, R51.
+  - Build: `skill`, `card`, `review_state`, `review_log`, `xp_event` tables, session builder with daily caps, active-recall screen with confidence rating, XP and streak rules, break prompt.
+  - JVM tests: session caps, due ordering, confidence calibration note, XP weighting and diminishing repeats, streak with and without a freeze, mastery unlock.
+  - Device test pending.
+- [ ] Step 3, skill detail screen (`docs/pr-screenshots/learn/step3-detail/`).
+  - Goal: the detail screen with Contents, Quizzes, XP and Summary.
+  - Requirements: R34, R51.
+  - Build: the screen from learn.md section 2, item states, review and quiz buttons, quiz nudge, source and licence lines (empty until step 4).
+  - JVM tests: item state derivation, due count, nudge rule, state survives rotation.
+  - Device test pending.
+- [ ] Step 4, ingestion (`docs/pr-screenshots/learn/step4-ingestion/`).
+  - Goal: turn a PDF, image, text or URL into reviewed cards, with licences and attribution.
+  - Requirements: R38, R39, R40, R51.
+  - Build: share target, picker, camera, URL fetch with robots.txt, cleaning and splitting, preview step, generation with citations, review screen, `source` table with licence fields, attribution on the card detail.
+  - JVM tests: splitting by heading, robots.txt handling, child profile blocks URL, pending cards stay out of sessions, unknown licence blocks export, flags for OCW and OpenStax, fake providers for generation failure and retry.
+  - Device test pending.
+- [ ] Step 5, wheel and domain map (`docs/pr-screenshots/learn/step5-navigation/`).
+  - Goal: navigate the tree with the wheel, then the domain map.
+  - Requirements: R35, R36, R51.
+  - Build: wheel with sectors, fill levels, decay ring, outer rings, re-centering, breadcrumb and back gesture, then the domain map on Compose Canvas with perspective, parallax and fly-in, search and "jump to skill".
+  - JVM tests: sunburst layout maths, hit testing, projection and depth scaling, navigation state restore, a 200-node layout test.
+  - Decision gate: run the acceptance check of learn.md section 2 (smooth scrolling and rotation with 200 nodes on a Galaxy S23). If it passes, keep Compose Canvas. If it fails, open a new task for Filament or SceneView. The tree data and navigation state stay the same.
+  - Device test pending.
+- [ ] Step 6, interleaving and learning aids (`docs/pr-screenshots/learn/step6-sessions/`).
+  - Goal: richer sessions.
+  - Requirements: R31, R32, R44, R45, R46, R51.
+  - Build: interleaving mix of 2 to 4 sibling skills, four difficulty levels with unlock rules, teach-back, the "I don't get this" button, "hard first", session counter, optional shutdown reminder.
+  - JVM tests: mix size and fewer-sibling case, level unlock, hard-first order, flag clearing after two correct answers, grading step with a fake provider.
+  - Device test pending.
+- [ ] Step 7, curriculum, languages, PIN and backup (`docs/pr-screenshots/learn/step7-curriculum/`).
+  - Goal: the French pack, scaffolding, translation, the parent PIN and backup.
+  - Requirements: R24, R41, R42, R43, R50, R51.
+  - Build: pack loader and French pack JSON, tree scaffolding with approval, field language and side-by-side translation review, parent PIN and biometric prompt, backup and restore of `LearnDatabase`.
+  - JVM tests: pack validation (missing prerequisite, cycle), second sample pack loads with no code change, translation accept and reject, only accepted translations in sessions, PIN hash and lockout, backup round trip with row counts.
+  - Device test pending.
+- [ ] Step 8, badges, challenges and polish (`docs/pr-screenshots/learn/step8-polish/`).
+  - Goal: badges, boss quizzes, the daily log, the family challenge, the accessible list view and polish.
+  - Requirements: R37, R47, R48, R49, R51.
+  - Build: `badge` table and rules, boss quizzes, daily learning log, family challenge, list view of the map and wheel, reduced-motion setting, text descriptions. Decide here whether to move to real 3D.
+  - JVM tests: badge rules, boss quiz unlock, log never passed to a provider, challenge with a child needs the PIN, list view has the same nodes as the tree.
+  - Device test pending (including TalkBack).
+
 ## To-dos and notes (feat/todo-notes-calendar)
 Built, device test pending.
 - [x] Step 1 (R16): card kind (Idea, To-do, Note), checklist tasks with due dates, event dates, Room v11 with migration 10 to 11, kind selector in the composer and on the card, manual checklist UI, kind badge and progress in the library, search, merge and undo, backup of a v9 file, EN and FR strings, tests and screenshots in `docs/pr-screenshots/todo-notes/`.
