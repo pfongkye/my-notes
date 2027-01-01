@@ -9,7 +9,6 @@
     <string name="learn_tree_search_none">No skill found</string>
     <string name="learn_tree_jump_to">Jump to %1$s</string>
     <string name="learn_tree_breadcrumb_home">All domains</string>
-    <string name="learn_tree_up">Up one level</string>
     <string name="learn_tree_hub_desc">%1$s, centre of the wheel. Double tap to go up one level.</string>
     <string name="learn_tree_node_desc">%1$s, %2$d percent mastered</string>
     <string name="learn_tree_level">Level %1$d</string>

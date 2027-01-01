@@ -28,7 +28,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -99,7 +99,9 @@ private class WheelShapes(
             centerY[i] = mr * sin(mid)
             // Label when the sector is wide enough to read. The text is cut to the chord of the sector.
             val chord = 2f * mr * sin(sweep / 2f * PI.toFloat() / 180f)
-            val room = min(chord, (r1 - r0) * 3.2f) - density * 6f
+            // Text is horizontal: near the top or bottom the chord limits its width, at the sides the ring thickness does.
+            val th = (s.midDeg * PI.toFloat() / 180f)
+            val room = chord * kotlin.math.abs(cos(th)) + (r1 - r0) * kotlin.math.abs(sin(th)) - density * 8f
             if (room > density * 34f) {
                 val count = labelPaint.breakText(node.title, true, room, null)
                 labels[i] = if (count >= node.title.length) node.title else node.title.take(maxOf(count - 1, 1)).trimEnd() + "\u2026"
@@ -132,7 +134,7 @@ fun WheelView(
     modifier: Modifier = Modifier,
     maxRings: Int = 3,
 ) {
-    val res = LocalContext.current.resources
+    val res = LocalResources.current
     val density = LocalDensity.current
     val layout = remember(tree, centerId, maxRings) { SunburstLayout.build(tree, centerId, maxRings) }
     val center = tree[centerId]
