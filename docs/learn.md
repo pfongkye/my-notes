@@ -103,7 +103,7 @@ The first curriculum system is the French one. Other systems can be added later.
   - Wikipedia (CC BY-SA, verified)
   - MDN (CC BY-SA 2.5 or later for prose, verified)
   - MIT OpenCourseWare (CC BY-NC-SA 4.0, non-commercial, verified)
-  - OpenStax (not verified)
+  - OpenStax (each book carries its own licence. CC BY-NC-SA 4.0 for the six book repositories read, other books not checked)
   - Eduscol and education.gouv.fr programmes (not verified)
 - The license is stored on every source and shown in the UI.
 - The review date is 2027-01-01. "The review date" in this file always means this date.
@@ -234,8 +234,10 @@ The licences below were read on the review date (2027-01-01) on the sites themse
 - **MIT OpenCourseWare** (Privacy and terms of use, last updated 2026-08-11 per the page). CC BY-NC-SA 4.0. Non-commercial is judged by the use, not the user. Selling or profiting from OCW material or derivatives is prohibited. The MIT name and logos may not be used. The page also states an AI rule: content may be used to train or improve AI models if attribution, non-commercial use and share-alike are respected.
 
 ### Not verified
-- **OpenStax.** The site pages returned no readable text to the fetch tool, which suggests client-side rendering. Its licence is not stated as verified.
-- **Eduscol and education.gouv.fr** (French programmes). eduscol.education.fr timed out after 25 s from the sandbox. education.gouv.fr is not in the sandbox allowlist (the proxy answered 403). www.education.gouv.fr timed out.
+- **Eduscol and education.gouv.fr** (French programmes). eduscol.education.fr is in the allowlist but did not answer: the connection timed out after 30 s on a second attempt. education.gouv.fr redirects to www.education.gouv.fr, which the sandbox proxy refuses (HTTP 403 on the CONNECT). `www.education.gouv.fr` must be added to the allowlist.
+
+### Partly verified
+- **OpenStax.** The LICENSE file of six book repositories on GitHub was read through raw.githubusercontent.com. Each is "Attribution-NonCommercial-ShareAlike 4.0 International": osbooks-college-algebra-bundle, osbooks-biology-bundle, osbooks-chemistry-bundle, osbooks-university-physics-bundle, osbooks-prealgebra-bundle and osbooks-contemporary-math. The README of osbooks-college-algebra-bundle states that College Algebra 2e, Precalculus 2e, Algebra and Trigonometry 2e and College Algebra with Corequisite Support 2e are available under CC BY-NC-SA. The openstax.org pages return no readable licence text (client-side rendering). OpenStax books are therefore not assumed to be CC BY. The licence is read per book and stored in the `source` row. OpenStax material is treated as CC BY-NC-SA (non-commercial, share-alike) unless the book's own page shows a less restrictive licence. Other OpenStax books were not checked.
 
 ### Design consequences
 - Every `source` row stores: licence id (for example `CC-BY-SA-4.0`, `CC-BY-NC-SA-4.0`, `unknown`), attribution text, URL, retrieval date, a "changed" note, a `share_alike` flag and a `non_commercial` flag.
@@ -244,7 +246,7 @@ The licences below were read on the review date (2027-01-01) on the sites themse
 - No third-party text is bundled in the repository. Content is fetched at run time and stored on the phone with its citation, so the repository licence does not have to match CC BY-SA or CC BY-NC-SA. A curriculum pack contains only titles and prerequisites written by the project.
 - Exported decks from CC BY-SA or CC BY-NC-SA sources carry the same licence and the attribution list.
 - MDN code samples are never copied into cards. MDN prose is allowed with attribution.
-- OCW-derived cards are flagged non-commercial.
+- OCW-derived cards are flagged non-commercial. OpenStax-derived cards are flagged non-commercial and share-alike unless the book's own licence says otherwise.
 
 ## 13. Scheduler: FSRS-6
 Source: the awesome-fsrs README and the LICENSE files of the open-spaced-repetition repositories, read on the review date.
@@ -261,7 +263,7 @@ Source: the awesome-fsrs README and the LICENSE files of the open-spaced-repetit
 - No optimizer in v1. An on-device optimizer that fits the 21 weights after enough reviews is a later option.
 
 ## 14. Cloud models
-Source: the OpenRouter `/api/v1/models` list, 489 models on the review date. Prices are in USD per million tokens, input / output. Model ids and prices are a snapshot of the review date.
+Sources: the OpenRouter `/api/v1/models` list (489 models on the review date) and the Gemini API pages https://aistudio.google.com/docs/pricing and https://aistudio.google.com/docs/models, read on the review date. Prices are in USD per million tokens, input / output. Model ids and prices are a snapshot of the review date.
 
 | Tier | Model id | Price | Notes |
 | --- | --- | --- | --- |
@@ -279,7 +281,25 @@ Source: the OpenRouter `/api/v1/models` list, 489 models on the review date. Pri
 
 - Worked cost estimate. Assumption: a 50-page PDF is about 25,000 input tokens and 8,000 output tokens. With `qwen/qwen3.7-flash` it costs about $0.0018. With `google/gemini-2.5-flash-lite` it costs about $0.0057.
 - Defaults per step are in section 6. Generation, translation, grading and hints use the cheap tier. Document reading uses an image-capable cheap model. Tree scaffolding uses the higher quality tier. On-device Gemma serves child profiles and the "on-device only" case.
-- Official Gemini and OpenAI documentation was not read. ai.google.dev redirects to aistudio.google.com, which needs its own approval, and platform.openai.com was not fetched. Direct Gemini and OpenAI model ids and prices are therefore not verified. OpenRouter data is the only price source.
+### Gemini API direct
+Paid-tier prices from aistudio.google.com/docs/pricing (ai.google.dev redirects there). Input / output, USD per million tokens.
+
+| Model id | Input / output | Notes |
+| --- | --- | --- |
+| `gemini-2.5-flash-lite` | 0.10 / 0.40 | Audio input 0.30 |
+| `gemini-3.1-flash-lite` | 0.25 / 1.50 | Audio input 0.50 |
+| `gemini-3.5-flash-lite` | 0.30 / 2.50 | |
+| `gemini-3-flash-preview` | 0.50 / 3.00 | Audio input 1.00 |
+| `gemini-3.6-flash`, `gemini-3.8-flash` | 1.50 / 7.50 | 0.75 / 3.75 through 2026-12-31, 1.50 / 7.50 from 2027-01-01 |
+
+- Text, image and video input share one price. Audio input is priced separately where shown.
+- A free tier exists for several of these models. Its limits and its data-use terms were not read.
+- The direct prices of `gemini-2.5-flash-lite`, `gemini-3.1-flash-lite`, `gemini-3.5-flash-lite`, `gemini-3-flash-preview` and `gemini-3.6-flash` match the OpenRouter prices above. OpenRouter adds no price difference for these models.
+- The models page also lists `gemini-3.5-transcribe` (speech to text). Learn v1 does not need it.
+- The recommended cheap default is unchanged: `qwen/qwen3.7-flash` through OpenRouter, or `gemini-2.5-flash-lite` direct.
+
+### OpenAI
+OpenAI model ids and prices are not verified. platform.openai.com redirects to developers.openai.com, which the sandbox proxy refuses (HTTP 403). `developers.openai.com` must be added to the allowlist.
 
 ## 15. Risks and not verified
 
@@ -291,11 +311,11 @@ Source: the OpenRouter `/api/v1/models` list, 489 models on the review date. Pri
 
 ### Not verified
 - The book excerpt PDF and the checklist PDF were not read in full. No reuse license exists on the page or in the three PDFs read.
-- The OpenStax licence.
-- The terms of Eduscol and education.gouv.fr.
-- Official Gemini and OpenAI documentation, and direct Gemini and OpenAI model ids and prices.
+- The terms of Eduscol and education.gouv.fr. Hostnames to allow: `www.education.gouv.fr` (the apex redirects to it and the proxy refuses it). eduscol.education.fr is allowed but timed out after 30 s on a second attempt.
+- OpenAI model ids and prices. Hostname to allow: `developers.openai.com` (platform.openai.com redirects to it and the proxy refuses it).
+- OpenStax books other than the six repositories read. The Gemini free-tier limits and data-use terms.
 - The performance of Compose Canvas with 200 nodes.
 - Any on-device behavior.
 
 ### Snapshot
-- Model ids and prices are a snapshot of the review date (2027-01-01). Licences of Wikipedia, MDN and MIT OpenCourseWare, and the FSRS licences, were read on the same date and can change.
+- Model ids and prices are a snapshot of the review date (2027-01-01). Gemini direct prices were read on the same date, and the 3.6 and 3.8 flash prices changed on 2027-01-01. Licences of Wikipedia, MDN, MIT OpenCourseWare and the six OpenStax repositories, and the FSRS licences, were read on the same date and can change.
