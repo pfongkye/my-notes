@@ -99,12 +99,14 @@ The first curriculum system is the French one. Other systems can be added later.
 ```
 
 - A pack ships structure only (titles and prerequisites), not textbook text, until the license of each source is verified (official programmes, open textbooks).
-- Candidate open sources to verify:
-  - Wikipedia (CC BY-SA)
-  - OpenStax (CC BY)
-  - MDN (CC BY-SA)
-  - MIT OpenCourseWare (CC BY-NC-SA, non-commercial)
+- Candidate open sources. Licences read on the review date are in section 12:
+  - Wikipedia (CC BY-SA, verified)
+  - MDN (CC BY-SA 2.5 or later for prose, verified)
+  - MIT OpenCourseWare (CC BY-NC-SA 4.0, non-commercial, verified)
+  - OpenStax (not verified)
+  - Eduscol and education.gouv.fr programmes (not verified)
 - The license is stored on every source and shown in the UI.
+- The review date is 2027-01-01. "The review date" in this file always means this date.
 
 ## 5. Language of a field
 - Each field (domain tree) has a content language, French or English. The user chooses it and can change it later.
@@ -120,17 +122,17 @@ Settings > Modules > Learn > Settings is a separate screen with its own keys and
 
 | Step | Recommended default |
 | --- | --- |
-| Card and quiz generation | Cheap cloud model through OpenRouter or Gemini, small tier from `CloudRecommended.kt`. On-device Gemma when installed and the profile is a child. |
-| Document reading | On-device if a Gemma model is installed, otherwise cloud. |
-| Answer grading | On-device. |
-| Tree scaffolding | Cloud (rare and quality-sensitive). |
+| Card and quiz generation | Cheap tier through OpenRouter (`qwen/qwen3.7-flash` or `google/gemini-2.5-flash-lite`). On-device Gemma for child profiles and when "on-device only" applies. |
+| Document reading | Image-capable cheap model (same two ids, both accept text and image input). On-device Gemma when installed and "on-device only" applies. |
+| Answer grading | Cheap tier, or on-device Gemma when "on-device only" applies. |
+| Tree scaffolding | Higher quality tier (`google/gemini-3.6-flash`). Rare and quality-sensitive. |
 | Tutor and hint | Same as grading. |
-| Translation | Same as generation. |
+| Translation | Cheap tier, same as generation. |
 | Embeddings | Off. Optional de-duplication. |
 
 ### Providers and keys
 - Providers: on-device Gemma models (managed in the existing AI models screen), OpenRouter (with its model browser), OpenAI and Gemini. An optional custom OpenAI-compatible endpoint is a later addition.
-- Model names are not fixed here. They are checked against `CloudRecommended.kt` when building.
+- The Learn module never hard-codes a single model id. It reads the list at run time through the existing OpenRouter model browser. `CloudRecommended.kt` holds the recommended ids per step, with the review date in a comment. Section 14 has the data.
 - Keys are stored under separate aliases in `SecretStore` and are never backed up. A "Copy keys from Notes" button saves retyping.
 
 ### Privacy
@@ -159,7 +161,7 @@ Settings > Modules > Learn > Settings is a separate screen with its own keys and
 
 ## 7. Learning engine and gamification
 - **Active recall.** The answer stays hidden until the user commits.
-- **Scheduling.** FSRS. The reference algorithm is ported, or a library is used after its license and current version are verified. Each card stores stability, difficulty, due date and lapses.
+- **Scheduling.** FSRS-6, implemented in our own Kotlin code (section 13). Each card stores stability, difficulty, due date and lapses.
 - **Interleaving.** The session builder mixes cards from 2 to 4 sibling skills. The mix grows with level.
 - **Chunking.** Each skill has 5 to 9 atomic cards. A skill is mastered when its chunk is stable. Mastery unlocks the parent skill.
 - **Difficulty levels.**
@@ -203,7 +205,7 @@ Tables of `LearnDatabase`:
 - `learner_profile`
 - `domain`
 - `skill` (`parent_id`, prerequisites, `profile_id`, `language`)
-- `source` (type, uri, license)
+- `source` (type, uri, `license_id`, `attribution`, `retrieved_on`, `changed_note`, `share_alike`, `non_commercial`; see section 12)
 - `card` (`translation_of`, status)
 - `review_state` (FSRS fields)
 - `review_log`
@@ -214,16 +216,72 @@ Tables of `LearnDatabase`:
 - `curriculum_pack_ref`
 
 ## 11. Build order
-1. Module shell, learner profiles, Learn settings, empty database.
-2. Cards, FSRS, review sessions, XP (flat skill list).
+1. Module shell, learner profiles, Learn settings, empty database. Includes the FSRS-6 Kotlin port with reference-value tests, and the licence notice entries (section 13).
+2. Cards, FSRS review sessions, XP (flat skill list).
 3. Detail screen (Contents, Quizzes, XP, Summary).
-4. Ingestion (PDF, text, URL, camera) with the review screen.
+4. Ingestion (PDF, text, URL, camera) with the review screen. Includes the source licence fields and the attribution display (section 12).
 5. Wheel navigation, then the domain map (Compose Canvas).
 6. Interleaving and difficulty levels, teach-back, the "I don't get this" button and the "hard first" option.
 7. Curriculum pack (French), tree scaffolding, field language and translation with verification, parent PIN, backup integration.
 8. Badges, boss quizzes, daily learning log, family challenge, accessibility list view, polish. Decide here whether to move to real 3D.
 
-## 12. Risks and not verified
+## 12. Content licences and attribution
+The licences below were read on the review date (2027-01-01) on the sites themselves.
+
+### Verified
+- **Wikipedia** (page "Wikipedia:Reusing Wikipedia content"). Text is CC BY-SA, and GFDL for older text. Reuse needs a link or URL to the page (or an author list), a licence notice with a link to https://creativecommons.org/licenses/by-sa/4.0/, an indication of changes, and modified or added material licensed CC BY-SA 4.0 or later. Media files carry their own licence on their own page and are checked one by one. The page says the reuser is responsible for checking how a licence applies.
+- **MDN Web Docs** (page "Attributions and copyright licensing"). Documentation is CC BY-SA 2.5 or any later version. The attribution format is: "Title" by Mozilla Contributors, licensed under CC-BY-SA 2.5, with a link to the page and a note of changes. Code samples added on or after 2010-08-20 are CC0. Older ones are MIT. The page says there is currently no way to tell which applies, so MDN code samples are never copied into cards. Mozilla logos and trademarks are not licensed.
+- **MIT OpenCourseWare** (Privacy and terms of use, last updated 2026-08-11 per the page). CC BY-NC-SA 4.0. Non-commercial is judged by the use, not the user. Selling or profiting from OCW material or derivatives is prohibited. The MIT name and logos may not be used. The page also states an AI rule: content may be used to train or improve AI models if attribution, non-commercial use and share-alike are respected.
+
+### Not verified
+- **OpenStax.** The site pages returned no readable text to the fetch tool, which suggests client-side rendering. Its licence is not stated as verified.
+- **Eduscol and education.gouv.fr** (French programmes). eduscol.education.fr timed out after 25 s from the sandbox. education.gouv.fr is not in the sandbox allowlist (the proxy answered 403). www.education.gouv.fr timed out.
+
+### Design consequences
+- Every `source` row stores: licence id (for example `CC-BY-SA-4.0`, `CC-BY-NC-SA-4.0`, `unknown`), attribution text, URL, retrieval date, a "changed" note, a `share_alike` flag and a `non_commercial` flag.
+- The card detail screen shows the attribution and licence.
+- Cards from unknown-licence sources are private to the profile and cannot be exported.
+- No third-party text is bundled in the repository. Content is fetched at run time and stored on the phone with its citation, so the repository licence does not have to match CC BY-SA or CC BY-NC-SA. A curriculum pack contains only titles and prerequisites written by the project.
+- Exported decks from CC BY-SA or CC BY-NC-SA sources carry the same licence and the attribution list.
+- MDN code samples are never copied into cards. MDN prose is allowed with attribution.
+- OCW-derived cards are flagged non-commercial.
+
+## 13. Scheduler: FSRS-6
+Source: the awesome-fsrs README and the LICENSE files of the open-spaced-repetition repositories, read on the review date.
+
+- FSRS-6 is the current version used by the apps in the list. It has 21 default parameters and a default desired retention of 90% (0.9). Ratings are Again, Hard, Good and Easy. One listed app mentions FSRS-7 through ts-fsrs. It is not adopted here.
+- Licences:
+  - fsrs-rs: BSD-3-Clause (Copyright 2023 Open Spaced Repetition).
+  - py-fsrs: MIT (2022).
+  - ts-fsrs: MIT (2026).
+  - FSRS-Kotlin (v6, listed in awesome-fsrs): its README says MIT, but the repository has no LICENSE file (LICENSE, LICENSE.md, LICENSE.txt, license and COPYING all return 404). Its code is not copied.
+- Decision: write our own Kotlin implementation of the FSRS-6 scheduler from the py-fsrs (MIT) or fsrs-rs (BSD-3-Clause) algorithm. Keep the copyright and licence notice, and add it to the third-party licences (`app/src/main/assets/licenses` and the README "Third-party licences" section).
+- Tests: JVM unit tests verify the port against reference values produced by py-fsrs. This replays recorded reference outputs, the same approach as other apps in the list.
+- Settings: desired retention 0.9, four ratings, optional fuzz, configurable maximum interval. Same-day short-term scheduling is optional and is a setting.
+- No optimizer in v1. An on-device optimizer that fits the 21 weights after enough reviews is a later option.
+
+## 14. Cloud models
+Source: the OpenRouter `/api/v1/models` list, 489 models on the review date. Prices are in USD per million tokens, input / output. Model ids and prices are a snapshot of the review date.
+
+| Tier | Model id | Price | Notes |
+| --- | --- | --- | --- |
+| Free | `google/gemma-4-26b-a4b-it:free`, `google/gemma-4-31b-it:free` | 0 | Text, image and video input, 262,144 context. Free-tier limits were not read. |
+| Cheap, text and image | `qwen/qwen3.7-flash` | 0.03 / 0.13 | 1M context |
+| | `qwen/qwen4-35b-a3b` | 0.02 / 0.15 | Open weight |
+| | `mistralai/mistral-5-nano` | 0.042 / 0.12 | |
+| | `google/gemma-3-4b-it` | 0.04 / 0.05 | |
+| | `google/gemini-2.5-flash-lite` | 0.10 / 0.40 | Cheapest non-preview Gemini listed |
+| | `anthropic/claude-haiku-5.5` | 0.10 / 0.50 | |
+| Cheap, text only | `meta-llama/llama-3.1-8b-instruct` | 0.02 / 0.04 | |
+| | `mistralai/mistral-nemo` | 0.029 / 0.03 | |
+| Higher quality | `google/gemini-3.6-flash` | 1.50 / 7.50 | Tree scaffolding |
+| | `google/gemini-3-flash-preview` | 0.50 / 3.00 | Preview |
+
+- Worked cost estimate. Assumption: a 50-page PDF is about 25,000 input tokens and 8,000 output tokens. With `qwen/qwen3.7-flash` it costs about $0.0018. With `google/gemini-2.5-flash-lite` it costs about $0.0057.
+- Defaults per step are in section 6. Generation, translation, grading and hints use the cheap tier. Document reading uses an image-capable cheap model. Tree scaffolding uses the higher quality tier. On-device Gemma serves child profiles and the "on-device only" case.
+- Official Gemini and OpenAI documentation was not read. ai.google.dev redirects to aistudio.google.com, which needs its own approval, and platform.openai.com was not fetched. Direct Gemini and OpenAI model ids and prices are therefore not verified. OpenRouter data is the only price source.
+
+## 15. Risks and not verified
 
 ### Risks
 - LLM cards can be wrong. Mitigation: citation plus user review.
@@ -233,8 +291,11 @@ Tables of `LearnDatabase`:
 
 ### Not verified
 - The book excerpt PDF and the checklist PDF were not read in full. No reuse license exists on the page or in the three PDFs read.
-- The licenses of all sources listed in section 4.
-- The license of the FSRS library.
-- Current model names.
+- The OpenStax licence.
+- The terms of Eduscol and education.gouv.fr.
+- Official Gemini and OpenAI documentation, and direct Gemini and OpenAI model ids and prices.
 - The performance of Compose Canvas with 200 nodes.
 - Any on-device behavior.
+
+### Snapshot
+- Model ids and prices are a snapshot of the review date (2027-01-01). Licences of Wikipedia, MDN and MIT OpenCourseWare, and the FSRS licences, were read on the same date and can change.
