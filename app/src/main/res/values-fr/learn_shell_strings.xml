@@ -163,5 +163,6 @@
     <string name="learn_default_difficulty_mode">Difficulté</string>
     <string name="learn_value_fixed">Fixe</string>
     <string name="learn_value_level">Niveau %1$d</string>
-    <string name="learn_value_none_cap">0 = sans plafond</string>
+    <string name="learn_unit_minutes">min</string>
+    <string name="learn_unit_per_week">par semaine</string>
 </resources>

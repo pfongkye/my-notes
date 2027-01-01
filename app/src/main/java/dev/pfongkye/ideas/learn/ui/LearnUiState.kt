@@ -64,6 +64,10 @@ data class LearnState(
     /** Number of keys the last "Copy keys from Notes" copied, or null before the first tap. */
     val copiedKeys: Int? = null,
     val dataDeleted: Boolean = false,
+    /** True while the learning defaults edit screen is open. */
+    val editingDefaults: Boolean = false,
+    /** True when the last save or reset of the defaults was refused by the parent gate. */
+    val defaultsDenied: Boolean = false,
 ) {
     val active: LearnProfileItem? get() = profiles.firstOrNull { it.id == activeId }
 
@@ -105,4 +109,8 @@ class LearnSettingsActions(
     val onTestKey: (Provider) -> Unit = {},
     val onCopyKeys: () -> Unit = {},
     val onDeleteAll: () -> Unit = {},
+    val onEditDefaults: () -> Unit = {},
+    val onCloseDefaults: () -> Unit = {},
+    val onSaveDefaults: (LearningDefaults) -> Unit = {},
+    val onResetDefaults: () -> Unit = {},
 )

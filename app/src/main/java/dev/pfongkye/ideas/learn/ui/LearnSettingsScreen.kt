@@ -65,6 +65,18 @@ fun LearnSettingsScreen(state: LearnState, actions: LearnSettingsActions) {
         LearnModelBrowser(browser, state.settings?.cloud, actions)
         return
     }
+    val editable = state.settings
+    if (state.editingDefaults && editable != null) {
+        LearnDefaultsEditScreen(
+            kind = state.active?.kind ?: LearnerKind.ADULT,
+            current = editable.defaults,
+            denied = state.defaultsDenied,
+            onSave = actions.onSaveDefaults,
+            onReset = actions.onResetDefaults,
+            onClose = actions.onCloseDefaults,
+        )
+        return
+    }
     var confirmDeleteAll by rememberSaveable { mutableStateOf(false) }
     Scaffold(
         topBar = {
@@ -101,7 +113,7 @@ fun LearnSettingsScreen(state: LearnState, actions: LearnSettingsActions) {
                 settings.steps.forEach { StepCard(it, actions) }
             }
             KeysSection(state, actions)
-            settings?.let { DefaultsCard(it.defaults, state.active?.kind ?: LearnerKind.ADULT) }
+            settings?.let { DefaultsCard(it.defaults, state.active?.kind ?: LearnerKind.ADULT, actions.onEditDefaults) }
             OutlinedButton(onClick = { confirmDeleteAll = true }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.learn_delete_all_button))
             }
@@ -362,7 +374,7 @@ private fun LearnKeyCard(
 }
 
 @Composable
-private fun DefaultsCard(defaults: LearningDefaults, kind: LearnerKind) {
+private fun DefaultsCard(defaults: LearningDefaults, kind: LearnerKind, onEdit: () -> Unit) {
     val yes = stringResource(R.string.learn_value_on)
     val no = stringResource(R.string.learn_value_off)
     Text(stringResource(R.string.learn_defaults_title), style = MaterialTheme.typography.titleMedium)
@@ -373,9 +385,13 @@ private fun DefaultsCard(defaults: LearningDefaults, kind: LearnerKind) {
             DefaultRow(R.string.learn_default_new_cards, stringResource(R.string.learn_value_count, defaults.newCardsPerDay))
             DefaultRow(R.string.learn_default_reviews, stringResource(R.string.learn_value_count, defaults.maxReviewsPerDay))
             DefaultRow(R.string.learn_default_session, stringResource(R.string.learn_value_minutes, defaults.sessionMinutes))
-            DefaultRow(R.string.learn_default_interleaving, stringResource(R.string.learn_value_count, defaults.interleavingMix))
+            DefaultRow(
+                R.string.learn_default_interleaving,
+                if (defaults.interleavingEnabled) stringResource(R.string.learn_value_count, defaults.interleavingMix) else no,
+            )
             DefaultRow(R.string.learn_default_quiz, stringResource(R.string.learn_value_count, defaults.quizSize))
-            DefaultRow(R.string.learn_default_difficulty, if (defaults.difficultyAuto) stringResource(R.string.learn_value_auto) else "")
+            DefaultRow(R.string.learn_default_difficulty, if (defaults.difficultyAuto) stringResource(R.string.learn_value_auto) else stringResource(R.string.learn_value_level, defaults.fixedDifficultyLevel))
+            DefaultRow(R.string.learn_default_hard_first, if (defaults.hardFirst) yes else no)
             DefaultRow(
                 R.string.learn_default_generated,
                 stringResource(
@@ -390,11 +406,12 @@ private fun DefaultsCard(defaults: LearningDefaults, kind: LearnerKind) {
                     R.string.learn_default_url,
                     stringResource(if (defaults.urlImportAllowed) R.string.learn_value_allowed else R.string.learn_value_blocked),
                 )
-                DefaultRow(
-                    R.string.learn_default_cap,
-                    if (defaults.dailyTimeCapMinutes == 0) stringResource(R.string.learn_value_none) else stringResource(R.string.learn_value_minutes, defaults.dailyTimeCapMinutes),
-                )
             }
+            DefaultRow(
+                R.string.learn_default_cap,
+                if (defaults.dailyTimeCapMinutes == 0) stringResource(R.string.learn_value_none) else stringResource(R.string.learn_value_minutes, defaults.dailyTimeCapMinutes),
+            )
+            OutlinedButton(onClick = onEdit) { Text(stringResource(R.string.learn_defaults_edit)) }
         }
     }
 }

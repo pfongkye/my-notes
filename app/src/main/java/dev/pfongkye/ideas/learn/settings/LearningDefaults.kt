@@ -29,7 +29,16 @@ data class LearningDefaults(
     val urlImportAllowed: Boolean,
     /** Daily time cap in minutes, 0 for none. */
     val dailyTimeCapMinutes: Int,
+    /** Interleaving on or off (R31.3). [interleavingMix] is used only while it is on. */
+    val interleavingEnabled: Boolean = true,
+    /** The level used when [difficultyAuto] is false, 1 (Recognition) to 4 (Transfer). */
+    val fixedDifficultyLevel: Int = 1,
+    /** Puts the hardest skill first in a session (R46.1). On for adults. */
+    val hardFirst: Boolean = false,
 ) {
+    /** The fields whose value is outside its allowed range. Empty means the values can be saved. */
+    fun invalidFields(): List<DefaultsField> = DefaultsField.entries.filter { !it.accepts(it.valueOf(this)) }
+
     fun toRows(): Map<String, String> = mapOf(
         K_RETENTION to targetRetentionPercent.toString(),
         K_NEW to newCardsPerDay.toString(),
@@ -44,6 +53,9 @@ data class LearningDefaults(
         K_SIMPLER to simplerExplanations.toString(),
         K_URL to urlImportAllowed.toString(),
         K_CAP to dailyTimeCapMinutes.toString(),
+        K_INTERLEAVING to interleavingEnabled.toString(),
+        K_LEVEL to fixedDifficultyLevel.toString(),
+        K_HARD_FIRST to hardFirst.toString(),
     ).mapKeys { PREFIX + it.key }
 
     companion object {
@@ -61,24 +73,28 @@ data class LearningDefaults(
         private const val K_SIMPLER = "simpler_explanations"
         private const val K_URL = "url_import_allowed"
         private const val K_CAP = "daily_time_cap_minutes"
+        private const val K_INTERLEAVING = "interleaving_enabled"
+        private const val K_LEVEL = "fixed_difficulty_level"
+        private const val K_HARD_FIRST = "hard_first"
 
         /**
          * The table of learn.md section 6. The child column adds what R23.4 lists: simpler explanations, a daily time
-         * cap, no URL import, and cards reviewed by a parent. The spec gives no number for the daily cap: 30 minutes is a
-         * placeholder to confirm.
+         * cap, no URL import, and cards reviewed by a parent. The spec gives no number for the daily cap. The user confirmed
+         * 30 minutes for the child default (it is a default, not a fixed limit: it can be edited per profile).
+         * Hard first is on for adults (R46.1) and off for children.
          */
         fun forKind(kind: LearnerKind): LearningDefaults = when (kind) {
             LearnerKind.ADULT -> LearningDefaults(
                 targetRetentionPercent = 90, newCardsPerDay = 10, maxReviewsPerDay = 100, sessionMinutes = 25,
                 interleavingMix = 3, quizSize = 10, difficultyAuto = true, generatedCardsReview = GeneratedCardsReview.OWNER,
                 remindersEnabled = false, streakFreezePerWeek = 1, simplerExplanations = false, urlImportAllowed = true,
-                dailyTimeCapMinutes = 0,
+                dailyTimeCapMinutes = 0, hardFirst = true,
             )
             LearnerKind.CHILD -> LearningDefaults(
                 targetRetentionPercent = 90, newCardsPerDay = 5, maxReviewsPerDay = 40, sessionMinutes = 15,
                 interleavingMix = 2, quizSize = 8, difficultyAuto = true, generatedCardsReview = GeneratedCardsReview.PARENT,
                 remindersEnabled = false, streakFreezePerWeek = 2, simplerExplanations = true, urlImportAllowed = false,
-                dailyTimeCapMinutes = 30,
+                dailyTimeCapMinutes = 30, hardFirst = false,
             )
         }
 
@@ -101,7 +117,34 @@ data class LearningDefaults(
                 simplerExplanations = bool(K_SIMPLER, d.simplerExplanations),
                 urlImportAllowed = bool(K_URL, d.urlImportAllowed),
                 dailyTimeCapMinutes = int(K_CAP, d.dailyTimeCapMinutes),
+                interleavingEnabled = bool(K_INTERLEAVING, d.interleavingEnabled),
+                fixedDifficultyLevel = int(K_LEVEL, d.fixedDifficultyLevel),
+                hardFirst = bool(K_HARD_FIRST, d.hardFirst),
             )
         }
     }
+}
+
+/**
+ * The numeric values of the defaults that the edit screen validates, with their allowed range. Ranges are my choice,
+ * not from the spec: wide enough for a real plan, narrow enough to refuse a typo such as 9000 new cards. The mix size
+ * follows the session builder (2 to 4 sibling skills, R31.1).
+ */
+enum class DefaultsField(val min: Int, val max: Int, private val read: (LearningDefaults) -> Int) {
+    RETENTION(70, 99, { it.targetRetentionPercent }),
+    NEW_CARDS(0, 200, { it.newCardsPerDay }),
+    MAX_REVIEWS(1, 1000, { it.maxReviewsPerDay }),
+    SESSION_MINUTES(5, 120, { it.sessionMinutes }),
+    MIX(2, 4, { it.interleavingMix }),
+    QUIZ_SIZE(3, 50, { it.quizSize }),
+    FIXED_LEVEL(1, 4, { it.fixedDifficultyLevel }),
+    STREAK_FREEZE(0, 7, { it.streakFreezePerWeek }),
+
+    /** 0 means no cap. Any other value must be at least 5 minutes. */
+    DAILY_CAP(5, 480, { it.dailyTimeCapMinutes }),
+    ;
+
+    fun valueOf(defaults: LearningDefaults): Int = read(defaults)
+
+    fun accepts(value: Int): Boolean = value in min..max || (this == DAILY_CAP && value == 0)
 }

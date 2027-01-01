@@ -10,6 +10,7 @@ import dev.pfongkye.ideas.learn.profile.AlwaysAllowParentGate
 import dev.pfongkye.ideas.learn.profile.LearnProfiles
 import dev.pfongkye.ideas.learn.profile.ParentGate
 import dev.pfongkye.ideas.learn.settings.LearnAiGate
+import dev.pfongkye.ideas.learn.settings.LearnDefaultsEditor
 import dev.pfongkye.ideas.learn.settings.LearnModelAccess
 import dev.pfongkye.ideas.learn.settings.LearnSecrets
 import dev.pfongkye.ideas.learn.settings.LearnSettingsStore
@@ -33,6 +34,7 @@ class LearnComponents(
     val settings = LearnSettingsStore(db.dao())
     val profiles = LearnProfiles(db, settings)
     val secrets = LearnSecrets(notesSecrets)
+    val defaultsEditor = LearnDefaultsEditor(settings, parentGate)
     val gate = LearnAiGate(settings, readGlobalOnDeviceOnly, hasKey = { secrets.has(it) })
 
     fun globalOnDeviceOnly(): Boolean = readGlobalOnDeviceOnly()

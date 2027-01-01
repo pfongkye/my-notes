@@ -16,12 +16,14 @@ import dev.pfongkye.ideas.learn.profile.LearnAvatar
 import dev.pfongkye.ideas.learn.profile.LearnerKind
 import dev.pfongkye.ideas.learn.profile.LearnerProfile
 import dev.pfongkye.ideas.learn.profile.ParentAction
+import dev.pfongkye.ideas.learn.settings.DefaultsEdit
 import dev.pfongkye.ideas.learn.settings.LearnAiDecision
 import dev.pfongkye.ideas.learn.settings.LearnCostEstimate
 import dev.pfongkye.ideas.learn.settings.LearnPrivacy
 import dev.pfongkye.ideas.learn.settings.LearnProvider
 import dev.pfongkye.ideas.learn.settings.LearnRecommended
 import dev.pfongkye.ideas.learn.settings.LearnStep
+import dev.pfongkye.ideas.learn.settings.LearningDefaults
 import dev.pfongkye.ideas.learn.settings.ModulePrivacy
 import dev.pfongkye.ideas.learn.settings.PrivacyChange
 import dev.pfongkye.ideas.learn.settings.StepChoice
@@ -57,6 +59,8 @@ class LearnViewModel(application: Application) : AndroidViewModel(application) {
     private var browserList: List<CloudModel> = emptyList()
     private var copiedKeys: Int? = null
     private var dataDeleted = false
+    private var editingDefaults = false
+    private var defaultsDenied = false
 
     private val _state = MutableStateFlow(LearnState())
     val state: StateFlow<LearnState> = _state.asStateFlow()
@@ -100,6 +104,10 @@ class LearnViewModel(application: Application) : AndroidViewModel(application) {
         onTestKey = ::testKey,
         onCopyKeys = { act { copiedKeys = learn.copyKeysFromNotes() } },
         onDeleteAll = ::deleteAll,
+        onEditDefaults = { act { editingDefaults = true; defaultsDenied = false } },
+        onCloseDefaults = { act { editingDefaults = false; defaultsDenied = false } },
+        onSaveDefaults = ::saveDefaults,
+        onResetDefaults = ::resetDefaults,
     )
 
     /** Runs [block] one at a time, then publishes the state. */
@@ -129,6 +137,7 @@ class LearnViewModel(application: Application) : AndroidViewModel(application) {
         // Switching needs no password. Only opening an adult profile asks the parent gate (step 7).
         if (profile.kind == LearnerKind.ADULT && !learn.parentGate.allow(ParentAction.OPEN_ADULT_PROFILE, profile)) return@act
         activeId = id
+        editingDefaults = false
         confirmAllowCloud = false
         firstUse = null
     }
@@ -283,9 +292,23 @@ class LearnViewModel(application: Application) : AndroidViewModel(application) {
         browserStep = null
     }
 
+    /** The editor checks the ranges again and asks the parent gate for a child profile. The screen closes only on success. */
+    private fun saveDefaults(values: LearningDefaults) = act {
+        val id = activeId ?: return@act
+        val result = learn.defaultsEditor.save(id, values)
+        defaultsDenied = result == DefaultsEdit.Denied
+        if (result == DefaultsEdit.Saved) editingDefaults = false
+    }
+
+    private fun resetDefaults() = act {
+        val id = activeId ?: return@act
+        defaultsDenied = learn.defaultsEditor.reset(id) == DefaultsEdit.Denied
+    }
+
     private fun deleteAll() = act {
         learn.deleteAllData()
         activeId = null
+        editingDefaults = false
         editor = null
         confirmAllowCloud = false
         firstUse = null
@@ -325,6 +348,8 @@ class LearnViewModel(application: Application) : AndroidViewModel(application) {
             browser = shownBrowser,
             copiedKeys = copiedKeys,
             dataDeleted = dataDeleted,
+            editingDefaults = editingDefaults && settings != null,
+            defaultsDenied = defaultsDenied,
         )
     }
 }
