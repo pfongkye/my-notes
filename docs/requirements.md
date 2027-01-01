@@ -254,6 +254,156 @@ Built, device test pending: only JVM tests and Robolectric screenshots ran. Noth
   - R20.5 No stored flag, no new status and no database migration (version stays 11). Nothing leaves the phone because of this feature.
   - Status: built and unit tested. Not run on a device: see docs/tasks.md.
 
+### Learn module (R21 to R51)
+Specified in `docs/learn.md`. Status: not started. Nothing is built and nothing is tested on a device. Every requirement below is "device test pending" once built.
+
+- R21 Module switch and tab (learn.md section 1).
+  - R21.1 Settings > Modules lists "Learn" with a switch and a one-line description, like PDF forms and Expenses (R10.1).
+  - R21.2 With the switch on, the bottom bar shows a Learn tab next to Notes. The bar shows only on the top-level Learn screen (R10.4).
+  - R21.3 With the switch off, the tab is hidden, the app behaves as before, and the Learn data is kept (R10.7).
+  - R21.4 The share target offers a third choice, "Learn", next to Notes and Forms, only while the module is on.
+- R22 Own database and deletion (sections 1 and 10).
+  - R22.1 Learn stores its data in `LearnDatabase`, a Room database separate from `IdeasDatabase`. Every table has a `profile_id`.
+  - R22.2 Settings > Learn has a "Delete all Learn data" button. After a confirmation it deletes every Learn row and file, and leaves Notes, Forms and Expenses untouched.
+  - R22.3 The database has exported schemas and a migration test for every version after the first.
+- R23 Learner profiles (section 3).
+  - R23.1 A profile has a name, avatar, level (school grade), XP, streak, review history and setting overrides. Each profile has its own skill trees.
+  - R23.2 A profile picker opens with Learn. Switching profiles needs no password.
+  - R23.3 A profile is separate from the encrypted "My details" profile of R14. A link between the two is optional and off by default.
+  - R23.4 A child profile starts with: on-device only, simpler explanations, a daily time cap, no URL import, generated cards reviewed by a parent.
+- R24 Parent PIN (section 3).
+  - R24.1 A parent PIN, or the phone's biometric prompt, is required to open a profile marked adult, to change a child's settings and to delete a profile.
+  - R24.2 The PIN is stored hashed with a salt and is never backed up or logged.
+  - R24.3 Five wrong PINs in a row lock the prompt for 5 minutes.
+- R25 Module settings per AI step (section 6).
+  - R25.1 Settings > Modules > Learn > Settings is a separate screen. It has its own provider, model and key for each step: card and quiz generation, document reading, answer grading, tree scaffolding, tutor and hint, translation, embeddings.
+  - R25.2 The screen never reads or changes the settings of Notes, Forms or Expenses. "Copy keys from Notes" is the one action that reads them, and it runs only when the user taps it.
+  - R25.3 Keys use separate `SecretStore` aliases and are never backed up.
+  - R25.4 Providers are on-device Gemma, OpenRouter, OpenAI and Gemini. OpenAI model ids are typed by the user. No model id is hard-coded: the OpenRouter list is read at run time, and `CloudRecommended.kt` holds the recommended ids per step with the review date in a comment.
+  - R25.5 Defaults match the table in learn.md section 6. Embeddings are off.
+- R26 On-device setting (section 6).
+  - R26.1 The module has a setting with three values: Follow app setting, On-device only, Allow cloud. Adult profiles default to Follow app setting. Child profiles default to On-device only.
+  - R26.2 The module value takes precedence over the global "Privacy: on-device only" switch in both directions. With On-device only, no Learn step reaches a cloud provider even when the global switch is off. With Allow cloud, Learn steps may reach a cloud provider even when the global switch is on.
+  - R26.3 The value applies only to Learn. Notes, Forms and Expenses behave as before.
+- R27 Privacy confirmations (section 6).
+  - R27.1 Choosing Allow cloud while the global switch is on opens a dialog that names what is sent and to whom. Nothing changes until the user confirms.
+  - R27.2 Before the first cloud use, a dialog shows what is sent, to whom and the estimated cost. It appears again when the provider changes.
+  - R27.3 A child profile cannot choose Allow cloud without the parent PIN (R24.1).
+- R28 Learning defaults (section 6).
+  - R28.1 The defaults for adult and child profiles match the table in learn.md section 6: target retention, new cards per day, max reviews per day, session length, interleaving mix, quiz size, difficulty, generated cards review, reminders, streak freeze.
+  - R28.2 Each value can be changed per profile. Reminders stay off until enabled.
+- R29 FSRS-6 scheduler (section 13).
+  - R29.1 The scheduler is our own Kotlin code, written from py-fsrs (MIT) or fsrs-rs (BSD-3-Clause). No code is copied from FSRS-Kotlin.
+  - R29.2 It uses the 21 default parameters, four ratings (Again, Hard, Good, Easy) and a default desired retention of 0.9. Fuzz, the maximum interval and same-day short-term scheduling are settings.
+  - R29.3 Each card stores stability, difficulty, due date and lapses.
+  - R29.4 JVM tests replay recorded py-fsrs reference outputs and match them within 1e-6 on stability and difficulty.
+  - R29.5 The copyright and licence notices are in `app/src/main/assets/licenses` and in the README "Third-party licences" section.
+  - R29.6 There is no optimizer in v1.
+- R30 Review sessions (section 7).
+  - R30.1 The answer stays hidden until the user commits.
+  - R30.2 The user rates confidence before the answer shows. An overconfident miss shows a calibration note.
+  - R30.3 A session stops at the session length or the daily caps of R28. It then shows a break prompt. A review on the day after a session earns a bonus.
+  - R30.4 Each skill has 5 to 9 atomic cards. A skill is mastered when its chunk is stable, and mastery unlocks the parent skill.
+  - R30.5 A worked example shows only after the user submits an attempt.
+  - R30.6 Scheduling, sessions and XP make no AI call.
+- R31 Interleaving (section 7).
+  - R31.1 The session builder mixes cards from 2 to 4 sibling skills. The default mix is 3 for adults and 2 for children.
+  - R31.2 A session with fewer sibling skills than the mix uses the skills available.
+  - R31.3 Interleaving can be turned off in the profile settings.
+- R32 Difficulty levels (section 7).
+  - R32.1 The levels are Recognition (multiple choice), Recall (free text), Apply (scenario) and Transfer (new context).
+  - R32.2 A level unlocks on a success rate and a minimum stability. The values are constants in one place and are tuned after device use.
+  - R32.3 With difficulty set to Auto the app picks the level. The user can fix a level.
+- R33 XP and streaks (section 7).
+  - R33.1 A review earns XP weighted by its difficulty level and by how overdue the card was.
+  - R33.2 Repeating the same quiz on the same day gives diminishing XP. The third repeat earns less than the second.
+  - R33.3 Skill levels run from 0 to 5.
+  - R33.4 A streak counts days with at least one completed session. A missed day uses a streak freeze when one is left (1 per week for adults, 2 for children). Without a freeze the streak resets to 0.
+- R34 Skill detail screen (section 2).
+  - R34.1 A leaf skill opens a screen with Contents and Quizzes on the left, XP on the right and a summary at the bottom, in portrait on a phone.
+  - R34.2 Each content item shows its state: done, in progress or locked.
+  - R34.3 The screen shows "Review N due" and a Quiz button. The Summary lists the sources with their licence (R40.3).
+  - R34.4 After a long read with no quiz, the screen nudges the user to start a quiz. There is no highlight tool.
+- R35 Wheel navigation (section 2).
+  - R35.1 A domain shows as a circle of sectors. Each sector shows mastery as a fill level and a decay ring when reviews are overdue.
+  - R35.2 Deeper levels are outer rings. Tapping a sector with children re-centers the wheel on it. Tapping a leaf opens the detail screen (R34).
+  - R35.3 A breadcrumb and the back gesture go up one level.
+  - R35.4 The selected sector and level survive rotation and process death.
+- R36 Domain map (section 2).
+  - R36.1 The map is drawn with Compose Canvas and a perspective projection. Each domain is a shaded orb scaled by depth with an XP ring.
+  - R36.2 Dragging rotates the map and layers move with parallax. Tapping an orb flies the camera in and opens the wheel (R35).
+  - R36.3 Acceptance check: smooth scrolling and rotation with 200 nodes on a Galaxy S23. The 200-node threshold is a starting value to confirm. If the check fails, a new task opens for Filament or SceneView. The tree data and navigation state stay the same.
+  - R36.4 Search and "jump to skill" reach any node without navigating the map.
+- R37 Accessibility of the map (section 2).
+  - R37.1 The map and the wheel have a list view with the same nodes, readable with TalkBack.
+  - R37.2 A reduced-motion setting turns off the fly-in, the parallax and the rotation inertia. It follows the system animation setting by default.
+  - R37.3 Charts and rings have a text description.
+- R38 Ingestion (section 9).
+  - R38.1 Inputs are: share target (PDF, image, text), file picker, camera scan (reusing the M3 camera code), pasted URL and pasted text.
+  - R38.2 PDFs use `PdfImporter` and `PdfEngine`. On Android 14 a PDF is read as scans.
+  - R38.3 A URL is fetched, its main text extracted, and robots.txt respected. The privacy setting and child profiles can block URL import.
+  - R38.4 The pipeline is: extract, clean, split by heading, propose atomic facts, generate cards and quizzes, review screen.
+  - R38.5 A preview step shows the headings and generated summary of a source before its cards are created.
+  - R38.6 Every card keeps a citation to its source passage. The prompt forbids facts absent from the source.
+  - R38.7 Uploads stay on the phone. Source text is not republished.
+- R39 Review before cards go live (sections 6 and 9).
+  - R39.1 Generated cards have the status "pending" and do not enter review sessions until accepted.
+  - R39.2 The review screen lets the user accept, edit or reject each card, with "accept all".
+  - R39.3 For a child profile, only a parent (PIN, R24.1) can accept.
+  - R39.4 A failed generation leaves the source with an error and a retry button, and creates no card.
+- R40 Source licences and attribution (section 12).
+  - R40.1 Every source row stores: licence id, attribution text, URL, retrieval date, a "changed" note, a `share_alike` flag and a `non_commercial` flag.
+  - R40.2 A source with an unknown licence makes its cards private to the profile, and they cannot be exported.
+  - R40.3 The card detail shows the attribution and licence. Licences are read per source, and never assumed from the site.
+  - R40.4 MDN code samples are never copied into cards.
+  - R40.5 OCW-derived cards are flagged non-commercial. OpenStax-derived cards are flagged non-commercial and share-alike unless the book's own licence says otherwise.
+  - R40.6 An exported deck from a CC BY-SA or CC BY-NC-SA source carries the same licence and the attribution list.
+  - R40.7 No third-party text is bundled in the repository.
+- R41 Field language and translation (section 5).
+  - R41.1 Each field has a content language, French or English, that the user can change.
+  - R41.2 After a language change, or an import in the other language, the AI proposes translations of titles, summaries, cards and quizzes with the Translation step.
+  - R41.3 A side-by-side review shows the original and the translation. Each item is accepted, edited or rejected, with "accept all".
+  - R41.4 The original is kept. A translated card links to it with `translation_of`. Only accepted translations enter review sessions, and review history is kept per card version.
+  - R41.5 The privacy rules of R26 and R27 apply to translation.
+- R42 French curriculum pack (section 4).
+  - R42.1 A curriculum pack is a JSON file in assets with an id, country, language, levels, subjects and skills with prerequisites and suggested difficulty levels.
+  - R42.2 The French pack covers école élémentaire (cycles 2 and 3), collège (cycle 4) and lycée. Subjects are domains and chapters are skills.
+  - R42.3 The pack holds only titles, cycle and grade, subject, prerequisites and suggested difficulty written by the project. No text is copied from official programmes.
+  - R42.4 Adding another country is adding a pack file, with no code change. A test loads a second sample pack to show this.
+  - R42.5 A pack with a missing prerequisite or a cycle in its prerequisites is rejected with an error that names the skill.
+  - R42.6 Not verified: the reuse terms of the official programmes (learn.md section 12). They do not block this requirement.
+- R43 Tree scaffolding (section 9).
+  - R43.1 For a new field, the Tree scaffolding step proposes a tree of skills with prerequisites over 3 to 4 levels, and reusable sources.
+  - R43.2 Nothing is created until the user approves. The user can edit or remove any proposed node first.
+- R44 Teach-back (section 8).
+  - R44.1 A "teach-back" prompt asks the user to explain a skill in their own words.
+  - R44.2 The Answer grading step marks it, on-device by default, and the result feeds the skill's review state.
+- R45 Confusion button (section 8).
+  - R45.1 An "I don't get this" button on a card flags the card and opens the Tutor and hint step.
+  - R45.2 A flagged card stays flagged until the user clears it or answers it correctly twice.
+- R46 Session options (section 8).
+  - R46.1 A "hard first" option puts the hardest skill first. It is on by default for adults.
+  - R46.2 Lapsed and low-stability cards weigh more in the session builder.
+  - R46.3 A per-day session counter is shown.
+  - R46.4 An optional "shutdown time" reminder is off by default.
+- R47 Daily learning log (section 8).
+  - R47.1 An optional log per profile holds: what I learned today, what I recalled, sessions done, sleep hours and an optional place.
+  - R47.2 The log is never sent to a cloud provider and is not shown to any AI step.
+- R48 Family challenge (section 8).
+  - R48.1 An optional challenge runs between profiles on the same phone as a shared quiz. There is no chat.
+  - R48.2 A child profile joins only with the parent PIN (R24.1).
+- R49 Badges and boss quizzes (section 7).
+  - R49.1 Badges cover calibration accuracy, interleaved sessions and comebacks.
+  - R49.2 A boss quiz covers a whole subtree and unlocks on the mastery of its leaves.
+- R50 Backup inclusion (section 1).
+  - R50.1 `LearnDatabase` is included in backup and restore, for all profiles.
+  - R50.2 Keys and the parent PIN hash are not backed up (R25.3, R24.2). After a restore the user sets the PIN again.
+  - R50.3 A test restores a backup taken with Learn data and compares row counts.
+- R51 Translations (section 1).
+  - R51.1 Every Learn UI string exists in English and French in the string resources.
+  - R51.2 A test fails when a Learn string is missing in one language.
+  - R51.3 Roborazzi screenshots exist in both languages in `docs/pr-screenshots/learn/`.
+
 ## Non-functional requirements
 - N1 Time from trigger to recording: under 2 seconds on a mid-range phone.
 - N2 Search results appear in under 500 ms for 5,000 cards.
