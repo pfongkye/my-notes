@@ -254,7 +254,7 @@ Built, device test pending: only JVM tests and Robolectric screenshots ran. Noth
   - R20.5 No stored flag, no new status and no database migration (version stays 11). Nothing leaves the phone because of this feature.
   - Status: built and unit tested. Not run on a device: see docs/tasks.md.
 
-### Learn module (R21 to R51)
+### Learn module (R21 to R52)
 Specified in `docs/learn.md`. Status: not started. Nothing is built and nothing is tested on a device. Every requirement below is "device test pending" once built.
 
 - R21 Module switch and tab (learn.md section 1).
@@ -270,7 +270,7 @@ Specified in `docs/learn.md`. Status: not started. Nothing is built and nothing 
   - R23.1 A profile has a name, avatar, level (school grade), XP, streak, review history and setting overrides. Each profile has its own skill trees.
   - R23.2 A profile picker opens with Learn. Switching profiles needs no password.
   - R23.3 A profile is separate from the encrypted "My details" profile of R14. A link between the two is optional and off by default.
-  - R23.4 A child profile starts with: on-device only, simpler explanations, a daily time cap, no URL import, generated cards reviewed by a parent.
+  - R23.4 A child profile starts with: on-device only, simpler explanations, a daily time cap of 30 minutes (confirmed), no URL import, generated cards reviewed by a parent.
 - R24 Parent PIN (section 3).
   - R24.1 A parent PIN, or the phone's biometric prompt, is required to open a profile marked adult, to change a child's settings and to delete a profile.
   - R24.2 The PIN is stored hashed with a salt and is never backed up or logged.
@@ -365,16 +365,17 @@ Specified in `docs/learn.md`. Status: not started. Nothing is built and nothing 
   - R41.3 A side-by-side review shows the original and the translation. Each item is accepted, edited or rejected, with "accept all".
   - R41.4 The original is kept. A translated card links to it with `translation_of`. Only accepted translations enter review sessions, and review history is kept per card version.
   - R41.5 The privacy rules of R26 and R27 apply to translation.
-- R42 French curriculum pack (section 4).
-  - R42.1 A curriculum pack is a JSON file in assets with an id, country, language, levels, subjects and skills with prerequisites and suggested difficulty levels.
-  - R42.2 The French pack covers école élémentaire (cycles 2 and 3), collège (cycle 4) and lycée. Subjects are domains and chapters are skills.
-  - R42.3 The pack holds only titles, cycle and grade, subject, prerequisites and suggested difficulty written by the project. No text is copied from official programmes.
-  - R42.4 Adding another country is adding a pack file, with no code change. A test loads a second sample pack to show this.
+- R42 Curriculum packs (section 4).
+  - R42.1 A curriculum pack is a JSON file with an id, country, language, levels, subjects and skills with prerequisites and suggested difficulty levels. Its meta says where it comes from. `meta.kind` is optional. A pack without it loads.
+  - R42.2 The French pack is an indicative example, not the French system. Its `meta.kind` is `indicative-example`, and the UI shows the label "Indicative example" wherever it is listed or chosen. It covers école élémentaire (cycles 2 and 3), collège (cycle 4) and lycée, with subjects as domains and chapters as skills.
+  - R42.3 The bundled example holds only titles, cycle and grade, subject, prerequisites and suggested difficulty written by the project. No text is copied from official programmes.
+  - R42.4 Adding another education system is importing a pack file, with no code change. A test loads a second sample pack to show this.
   - R42.5 A pack with a missing prerequisite or a cycle in its prerequisites is rejected with an error that names the skill.
   - R42.6 Not verified: the reuse terms of the official programmes (learn.md section 12). They do not block this requirement.
 - R43 Tree scaffolding (section 9).
   - R43.1 For a new field, the Tree scaffolding step proposes a tree of skills with prerequisites over 3 to 4 levels, and reusable sources.
   - R43.2 Nothing is created until the user approves. The user can edit or remove any proposed node first.
+  - R43.3 The tree can be proposed from a document text given by the user or tutor (R52.3). The prompt contains that text, the level, the subject and the language, and tells the model to add no structure that the document does not contain.
 - R44 Teach-back (section 8).
   - R44.1 A "teach-back" prompt asks the user to explain a skill in their own words.
   - R44.2 The Answer grading step marks it, on-device by default, and the result feeds the skill's review state.
@@ -403,6 +404,14 @@ Specified in `docs/learn.md`. Status: not started. Nothing is built and nothing 
   - R51.1 Every Learn UI string exists in English and French in the string resources.
   - R51.2 A test fails when a Learn string is missing in one language.
   - R51.3 Roborazzi screenshots exist in both languages in `docs/pr-screenshots/learn/`.
+- R52 Curriculum provided by the user or tutor (section 4).
+  - R52.1 A profile starts with no curriculum. No pack is applied unless the user, a parent or a tutor chooses one.
+  - R52.2 Import: the user picks a JSON pack file. Files over 2 MB are rejected. A file that fails validation shows one message per problem and stores nothing. A valid pack is stored in `files/learn/curriculum/user/`, listed next to the bundled examples and can be deleted. A user pack id that equals a bundled id, or an id already used by another user pack, is rejected, and the stored id never collides with a bundled one.
+  - R52.3 Propose from a document: given the extracted text of a document, a level, a subject and a language, the Tree scaffolding step (through `LearnAiGate`, so the module privacy value applies) returns a draft tree. An invalid reply (bad JSON, missing prerequisite, cycle, duplicate id) is retried once. A second invalid reply shows an error and creates nothing. The prompt holds only the document text and the three parameters, never data of another profile.
+  - R52.4 Draft review: the user renames, moves, deletes and adds skills, adds or removes prerequisites (a cycle is refused), sets the level and the suggested difficulty, accepts all or rejects per node, and can undo and redo. Validation messages show on the screen. Approve creates the flat skill list and nothing earlier does.
+  - R52.5 Export: an edited tree can be exported as a pack file that the importer of R52.2 accepts again, with the same skills.
+  - R52.6 Start empty, and copy the indicative example as an editable starting point.
+  - R52.7 Changing the curriculum of a child profile goes through the parent gate (R24.1).
 
 ## Non-functional requirements
 - N1 Time from trigger to recording: under 2 seconds on a mid-range phone.
