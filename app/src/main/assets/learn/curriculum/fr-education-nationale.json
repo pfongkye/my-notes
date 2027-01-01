@@ -1,0 +1,4073 @@
+{
+ "meta": {
+  "note": "Project-written curriculum structure. It is not a copy of the official French programmes (Éducation nationale, Eduscol). Only titles, levels, subjects, prerequisites and suggested difficulty are included, all written by the project. The structure needs a human review for pedagogical accuracy against the official programmes before it is relied on.",
+  "source": "project-written",
+  "attribution": "project-written",
+  "licence": "Project repository licence",
+  "reviewStatus": "needs-human-review",
+  "officialProgrammesReadOnReviewDate": false
+ },
+ "id": "fr-education-nationale",
+ "schemaVersion": 1,
+ "country": "FR",
+ "language": "fr",
+ "name": {
+  "fr": "Système éducatif français",
+  "en": "French education system"
+ },
+ "levels": [
+  {
+   "id": "cp",
+   "label": "CP",
+   "stage": "elementary",
+   "order": 1,
+   "cycle": 2
+  },
+  {
+   "id": "ce1",
+   "label": "CE1",
+   "stage": "elementary",
+   "order": 2,
+   "cycle": 2
+  },
+  {
+   "id": "ce2",
+   "label": "CE2",
+   "stage": "elementary",
+   "order": 3,
+   "cycle": 2
+  },
+  {
+   "id": "cm1",
+   "label": "CM1",
+   "stage": "elementary",
+   "order": 4,
+   "cycle": 3
+  },
+  {
+   "id": "cm2",
+   "label": "CM2",
+   "stage": "elementary",
+   "order": 5,
+   "cycle": 3
+  },
+  {
+   "id": "6e",
+   "label": "6e",
+   "stage": "college",
+   "order": 6,
+   "cycle": 3
+  },
+  {
+   "id": "5e",
+   "label": "5e",
+   "stage": "college",
+   "order": 7,
+   "cycle": 4
+  },
+  {
+   "id": "4e",
+   "label": "4e",
+   "stage": "college",
+   "order": 8,
+   "cycle": 4
+  },
+  {
+   "id": "3e",
+   "label": "3e",
+   "stage": "college",
+   "order": 9,
+   "cycle": 4
+  },
+  {
+   "id": "2nde",
+   "label": "Seconde",
+   "stage": "lycee",
+   "order": 10
+  },
+  {
+   "id": "1re",
+   "label": "Première",
+   "stage": "lycee",
+   "order": 11
+  },
+  {
+   "id": "tle",
+   "label": "Terminale",
+   "stage": "lycee",
+   "order": 12
+  }
+ ],
+ "subjects": [
+  {
+   "id": "math",
+   "title": {
+    "fr": "Mathématiques",
+    "en": "Mathematics"
+   }
+  },
+  {
+   "id": "french",
+   "title": {
+    "fr": "Français",
+    "en": "French language and literature"
+   }
+  },
+  {
+   "id": "histgeo",
+   "title": {
+    "fr": "Histoire-Géographie",
+    "en": "History and Geography"
+   }
+  },
+  {
+   "id": "svt",
+   "title": {
+    "fr": "Sciences de la vie et de la Terre",
+    "en": "Life and Earth Sciences (SVT)"
+   }
+  },
+  {
+   "id": "physchem",
+   "title": {
+    "fr": "Physique-Chimie",
+    "en": "Physics and Chemistry"
+   }
+  },
+  {
+   "id": "techno",
+   "title": {
+    "fr": "Technologie et Informatique",
+    "en": "Technology and Computer Science"
+   }
+  },
+  {
+   "id": "english",
+   "title": {
+    "fr": "Langues vivantes : anglais",
+    "en": "Modern languages: English"
+   }
+  }
+ ],
+ "skills": [
+  {
+   "id": "fr.math.c2.num100",
+   "subject": "math",
+   "level": "cp",
+   "title": {
+    "fr": "Nombres jusqu'à 100",
+    "en": "Numbers up to 100"
+   },
+   "prerequisites": [],
+   "difficulty": [
+    "recognition"
+   ]
+  },
+  {
+   "id": "fr.math.c2.addsub",
+   "subject": "math",
+   "level": "cp",
+   "title": {
+    "fr": "Additions et soustractions simples",
+    "en": "Simple addition and subtraction"
+   },
+   "prerequisites": [
+    "fr.math.c2.num100"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.math.c2.shapes",
+   "subject": "math",
+   "level": "cp",
+   "title": {
+    "fr": "Formes géométriques simples",
+    "en": "Simple geometric shapes"
+   },
+   "prerequisites": [],
+   "difficulty": [
+    "recognition"
+   ]
+  },
+  {
+   "id": "fr.math.c2.compare",
+   "subject": "math",
+   "level": "cp",
+   "title": {
+    "fr": "Comparer et ranger des nombres",
+    "en": "Comparing and ordering numbers"
+   },
+   "prerequisites": [
+    "fr.math.c2.num100"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.math.c2.num1000",
+   "subject": "math",
+   "level": "ce1",
+   "title": {
+    "fr": "Nombres jusqu'à 1 000",
+    "en": "Numbers up to 1,000"
+   },
+   "prerequisites": [
+    "fr.math.c2.num100"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.math.c2.multintro",
+   "subject": "math",
+   "level": "ce1",
+   "title": {
+    "fr": "Découvrir la multiplication",
+    "en": "Introduction to multiplication"
+   },
+   "prerequisites": [
+    "fr.math.c2.addsub"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.math.c2.lengths",
+   "subject": "math",
+   "level": "ce1",
+   "title": {
+    "fr": "Mesurer des longueurs",
+    "en": "Measuring lengths"
+   },
+   "prerequisites": [],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.math.c2.timeread",
+   "subject": "math",
+   "level": "ce1",
+   "title": {
+    "fr": "Lire l'heure",
+    "en": "Telling the time"
+   },
+   "prerequisites": [],
+   "difficulty": [
+    "recognition"
+   ]
+  },
+  {
+   "id": "fr.math.c2.rightangle",
+   "subject": "math",
+   "level": "ce1",
+   "title": {
+    "fr": "Angle droit et tracés à la règle",
+    "en": "Right angles and ruler drawing"
+   },
+   "prerequisites": [
+    "fr.math.c2.shapes"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.math.c2.multtables",
+   "subject": "math",
+   "level": "ce2",
+   "title": {
+    "fr": "Tables de multiplication",
+    "en": "Multiplication tables"
+   },
+   "prerequisites": [
+    "fr.math.c2.multintro"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.math.c2.divintro",
+   "subject": "math",
+   "level": "ce2",
+   "title": {
+    "fr": "Découvrir la division",
+    "en": "Introduction to division"
+   },
+   "prerequisites": [
+    "fr.math.c2.multtables"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.math.c2.money",
+   "subject": "math",
+   "level": "ce2",
+   "title": {
+    "fr": "Monnaie et petits problèmes",
+    "en": "Money and simple word problems"
+   },
+   "prerequisites": [
+    "fr.math.c2.addsub"
+   ],
+   "difficulty": [
+    "recognition",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.math.c2.symmetry",
+   "subject": "math",
+   "level": "ce2",
+   "title": {
+    "fr": "Symétrie axiale simple",
+    "en": "Simple line symmetry"
+   },
+   "prerequisites": [
+    "fr.math.c2.shapes"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.math.c2.bigmult",
+   "subject": "math",
+   "level": "ce2",
+   "title": {
+    "fr": "Multiplier des grands nombres",
+    "en": "Multiplying larger numbers"
+   },
+   "prerequisites": [
+    "fr.math.c2.multtables",
+    "fr.math.c2.num1000"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.math.c3.bignum",
+   "subject": "math",
+   "level": "cm1",
+   "title": {
+    "fr": "Grands nombres jusqu'au million",
+    "en": "Large numbers up to one million"
+   },
+   "prerequisites": [
+    "fr.math.c2.num1000"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.math.c3.fractions",
+   "subject": "math",
+   "level": "cm1",
+   "title": {
+    "fr": "Fractions simples",
+    "en": "Simple fractions"
+   },
+   "prerequisites": [
+    "fr.math.c2.divintro"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.math.c3.decimals",
+   "subject": "math",
+   "level": "cm1",
+   "title": {
+    "fr": "Nombres décimaux",
+    "en": "Decimal numbers"
+   },
+   "prerequisites": [
+    "fr.math.c3.fractions"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.math.c3.perimeter",
+   "subject": "math",
+   "level": "cm1",
+   "title": {
+    "fr": "Périmètres",
+    "en": "Perimeters"
+   },
+   "prerequisites": [
+    "fr.math.c2.lengths"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.math.c3.angles",
+   "subject": "math",
+   "level": "cm1",
+   "title": {
+    "fr": "Mesurer et tracer des angles",
+    "en": "Measuring and drawing angles"
+   },
+   "prerequisites": [
+    "fr.math.c2.rightangle"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.math.c3.eucldiv",
+   "subject": "math",
+   "level": "cm2",
+   "title": {
+    "fr": "Division euclidienne",
+    "en": "Long division with remainder"
+   },
+   "prerequisites": [
+    "fr.math.c2.divintro",
+    "fr.math.c2.bigmult"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.math.c3.decimalops",
+   "subject": "math",
+   "level": "cm2",
+   "title": {
+    "fr": "Opérations sur les décimaux",
+    "en": "Operations with decimals"
+   },
+   "prerequisites": [
+    "fr.math.c3.decimals"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.math.c3.area",
+   "subject": "math",
+   "level": "cm2",
+   "title": {
+    "fr": "Aires de figures simples",
+    "en": "Areas of simple figures"
+   },
+   "prerequisites": [
+    "fr.math.c3.perimeter"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.math.c3.graphs",
+   "subject": "math",
+   "level": "cm2",
+   "title": {
+    "fr": "Lire des tableaux et des graphiques",
+    "en": "Reading tables and charts"
+   },
+   "prerequisites": [
+    "fr.math.c2.num1000"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.math.c3.fractionsmore",
+   "subject": "math",
+   "level": "6e",
+   "title": {
+    "fr": "Fractions, comparaison et somme",
+    "en": "Fractions: comparing and adding"
+   },
+   "prerequisites": [
+    "fr.math.c3.fractions",
+    "fr.math.c3.decimals"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.math.c3.proportion",
+   "subject": "math",
+   "level": "6e",
+   "title": {
+    "fr": "Proportionnalité, premières situations",
+    "en": "Proportionality, first situations"
+   },
+   "prerequisites": [
+    "fr.math.c3.fractionsmore"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.math.c3.circle",
+   "subject": "math",
+   "level": "6e",
+   "title": {
+    "fr": "Cercle et figures usuelles",
+    "en": "Circle and common figures"
+   },
+   "prerequisites": [
+    "fr.math.c3.angles",
+    "fr.math.c3.perimeter"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.math.c3.volumes",
+   "subject": "math",
+   "level": "6e",
+   "title": {
+    "fr": "Volumes simples",
+    "en": "Simple volumes"
+   },
+   "prerequisites": [
+    "fr.math.c3.area"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.math.c3.primes",
+   "subject": "math",
+   "level": "6e",
+   "title": {
+    "fr": "Multiples, diviseurs et critères",
+    "en": "Multiples, divisors and divisibility"
+   },
+   "prerequisites": [
+    "fr.math.c3.eucldiv"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.math.c3.scale",
+   "subject": "math",
+   "level": "6e",
+   "title": {
+    "fr": "Échelles et plans",
+    "en": "Scales and maps"
+   },
+   "prerequisites": [
+    "fr.math.c3.proportion"
+   ],
+   "difficulty": [
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.math.c4.relative",
+   "subject": "math",
+   "level": "5e",
+   "title": {
+    "fr": "Nombres relatifs",
+    "en": "Signed numbers"
+   },
+   "prerequisites": [
+    "fr.math.c3.decimalops"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.math.c4.literal",
+   "subject": "math",
+   "level": "5e",
+   "title": {
+    "fr": "Expressions littérales",
+    "en": "Algebraic expressions"
+   },
+   "prerequisites": [
+    "fr.math.c4.relative"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.math.c4.equations",
+   "subject": "math",
+   "level": "5e",
+   "title": {
+    "fr": "Équations du premier degré, premiers pas",
+    "en": "First-degree equations, first steps"
+   },
+   "prerequisites": [
+    "fr.math.c4.literal"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.math.c4.percent",
+   "subject": "math",
+   "level": "5e",
+   "title": {
+    "fr": "Pourcentages",
+    "en": "Percentages"
+   },
+   "prerequisites": [
+    "fr.math.c3.proportion"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.math.c4.stats",
+   "subject": "math",
+   "level": "5e",
+   "title": {
+    "fr": "Statistiques, moyenne et diagrammes",
+    "en": "Statistics, mean and charts"
+   },
+   "prerequisites": [
+    "fr.math.c3.graphs"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.math.c4.geometry",
+   "subject": "math",
+   "level": "5e",
+   "title": {
+    "fr": "Géométrie plane (5e)",
+    "en": "Plane geometry (year 8)"
+   },
+   "prerequisites": [
+    "fr.math.c3.circle"
+   ],
+   "difficulty": [
+    "recognition"
+   ]
+  },
+  {
+   "id": "fr.math.c4.triangles",
+   "subject": "math",
+   "parent": "fr.math.c4.geometry",
+   "level": "5e",
+   "title": {
+    "fr": "Triangles et parallélogrammes",
+    "en": "Triangles and parallelograms"
+   },
+   "prerequisites": [
+    "fr.math.c3.circle"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.math.c4.centralsym",
+   "subject": "math",
+   "parent": "fr.math.c4.geometry",
+   "level": "5e",
+   "title": {
+    "fr": "Symétrie centrale",
+    "en": "Point symmetry"
+   },
+   "prerequisites": [
+    "fr.math.c2.symmetry"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.math.c4.powers",
+   "subject": "math",
+   "level": "4e",
+   "title": {
+    "fr": "Puissances",
+    "en": "Powers"
+   },
+   "prerequisites": [
+    "fr.math.c4.relative"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.math.c4.fracops",
+   "subject": "math",
+   "level": "4e",
+   "title": {
+    "fr": "Calcul avec les fractions",
+    "en": "Calculating with fractions"
+   },
+   "prerequisites": [
+    "fr.math.c3.fractionsmore",
+    "fr.math.c4.relative"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.math.c4.eqadvanced",
+   "subject": "math",
+   "level": "4e",
+   "title": {
+    "fr": "Équations et inéquations",
+    "en": "Equations and inequalities"
+   },
+   "prerequisites": [
+    "fr.math.c4.equations"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.math.c4.pythagoras",
+   "subject": "math",
+   "parent": "fr.math.c4.geometry",
+   "level": "4e",
+   "title": {
+    "fr": "Théorème de Pythagore",
+    "en": "Pythagorean theorem"
+   },
+   "prerequisites": [
+    "fr.math.c4.triangles"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.math.c4.thalesintro",
+   "subject": "math",
+   "parent": "fr.math.c4.geometry",
+   "level": "4e",
+   "title": {
+    "fr": "Proportions dans le triangle, premières notions",
+    "en": "Proportions in triangles, first ideas"
+   },
+   "prerequisites": [
+    "fr.math.c3.proportion",
+    "fr.math.c4.triangles"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.math.c4.prisms",
+   "subject": "math",
+   "level": "4e",
+   "title": {
+    "fr": "Prismes et cylindres",
+    "en": "Prisms and cylinders"
+   },
+   "prerequisites": [
+    "fr.math.c3.volumes"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.math.c4.proba",
+   "subject": "math",
+   "level": "4e",
+   "title": {
+    "fr": "Notion de probabilité",
+    "en": "Introduction to probability"
+   },
+   "prerequisites": [
+    "fr.math.c4.percent"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.math.c4.funcs",
+   "subject": "math",
+   "level": "3e",
+   "title": {
+    "fr": "Notion de fonction",
+    "en": "The notion of function"
+   },
+   "prerequisites": [
+    "fr.math.c4.eqadvanced"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.math.c4.linfunc",
+   "subject": "math",
+   "level": "3e",
+   "title": {
+    "fr": "Fonctions linéaires et affines",
+    "en": "Linear and affine functions"
+   },
+   "prerequisites": [
+    "fr.math.c4.funcs"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.math.c4.factoring",
+   "subject": "math",
+   "level": "3e",
+   "title": {
+    "fr": "Développer et factoriser",
+    "en": "Expanding and factoring"
+   },
+   "prerequisites": [
+    "fr.math.c4.literal",
+    "fr.math.c4.powers"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.math.c4.thales",
+   "subject": "math",
+   "parent": "fr.math.c4.geometry",
+   "level": "3e",
+   "title": {
+    "fr": "Théorème de Thalès",
+    "en": "Thales' theorem"
+   },
+   "prerequisites": [
+    "fr.math.c4.thalesintro"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.math.c4.trig",
+   "subject": "math",
+   "parent": "fr.math.c4.geometry",
+   "level": "3e",
+   "title": {
+    "fr": "Trigonométrie dans le triangle rectangle",
+    "en": "Right-triangle trigonometry"
+   },
+   "prerequisites": [
+    "fr.math.c4.pythagoras",
+    "fr.math.c4.thales"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.math.c4.arith",
+   "subject": "math",
+   "level": "3e",
+   "title": {
+    "fr": "Arithmétique, PGCD et nombres premiers",
+    "en": "Number theory, GCD and primes"
+   },
+   "prerequisites": [
+    "fr.math.c3.primes"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.math.c4.systems",
+   "subject": "math",
+   "level": "3e",
+   "title": {
+    "fr": "Systèmes d'équations",
+    "en": "Systems of equations"
+   },
+   "prerequisites": [
+    "fr.math.c4.eqadvanced",
+    "fr.math.c4.factoring"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.math.c4.probacomp",
+   "subject": "math",
+   "level": "3e",
+   "title": {
+    "fr": "Probabilités, expériences composées",
+    "en": "Probability, compound experiments"
+   },
+   "prerequisites": [
+    "fr.math.c4.proba"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.math.l2.numsets",
+   "subject": "math",
+   "level": "2nde",
+   "title": {
+    "fr": "Ensembles de nombres et intervalles",
+    "en": "Number sets and intervals"
+   },
+   "prerequisites": [
+    "fr.math.c4.arith"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.math.l2.funcref",
+   "subject": "math",
+   "level": "2nde",
+   "title": {
+    "fr": "Fonctions de référence",
+    "en": "Reference functions"
+   },
+   "prerequisites": [
+    "fr.math.c4.linfunc"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.math.l2.ineq",
+   "subject": "math",
+   "level": "2nde",
+   "title": {
+    "fr": "Équations et inéquations, résolution",
+    "en": "Solving equations and inequalities"
+   },
+   "prerequisites": [
+    "fr.math.c4.systems",
+    "fr.math.l2.numsets"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.math.l2.vectors",
+   "subject": "math",
+   "level": "2nde",
+   "title": {
+    "fr": "Vecteurs du plan",
+    "en": "Plane vectors"
+   },
+   "prerequisites": [
+    "fr.math.c4.trig"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.math.l2.coordgeo",
+   "subject": "math",
+   "level": "2nde",
+   "title": {
+    "fr": "Géométrie repérée",
+    "en": "Coordinate geometry"
+   },
+   "prerequisites": [
+    "fr.math.c4.linfunc"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.math.l2.statsl2",
+   "subject": "math",
+   "level": "2nde",
+   "title": {
+    "fr": "Statistiques descriptives",
+    "en": "Descriptive statistics"
+   },
+   "prerequisites": [
+    "fr.math.c4.stats"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.math.l2.probal2",
+   "subject": "math",
+   "level": "2nde",
+   "title": {
+    "fr": "Probabilités et échantillonnage",
+    "en": "Probability and sampling"
+   },
+   "prerequisites": [
+    "fr.math.c4.probacomp"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.math.l1.secdeg",
+   "subject": "math",
+   "level": "1re",
+   "title": {
+    "fr": "Second degré",
+    "en": "Quadratic functions"
+   },
+   "prerequisites": [
+    "fr.math.l2.ineq",
+    "fr.math.l2.funcref"
+   ],
+   "difficulty": [
+    "recall",
+    "apply",
+    "transfer"
+   ]
+  },
+  {
+   "id": "fr.math.l1.seq",
+   "subject": "math",
+   "level": "1re",
+   "title": {
+    "fr": "Suites numériques",
+    "en": "Sequences"
+   },
+   "prerequisites": [
+    "fr.math.l2.funcref"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.math.l1.deriv",
+   "subject": "math",
+   "level": "1re",
+   "title": {
+    "fr": "Dérivation",
+    "en": "Differentiation"
+   },
+   "prerequisites": [
+    "fr.math.l1.secdeg"
+   ],
+   "difficulty": [
+    "recall",
+    "apply",
+    "transfer"
+   ]
+  },
+  {
+   "id": "fr.math.l1.expo",
+   "subject": "math",
+   "level": "1re",
+   "title": {
+    "fr": "Fonction exponentielle",
+    "en": "The exponential function"
+   },
+   "prerequisites": [
+    "fr.math.l1.deriv",
+    "fr.math.l1.seq"
+   ],
+   "difficulty": [
+    "recall",
+    "apply",
+    "transfer"
+   ]
+  },
+  {
+   "id": "fr.math.l1.trigl1",
+   "subject": "math",
+   "level": "1re",
+   "title": {
+    "fr": "Trigonométrie et fonctions trigonométriques",
+    "en": "Trigonometric functions"
+   },
+   "prerequisites": [
+    "fr.math.c4.trig",
+    "fr.math.l2.vectors"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.math.l1.dotprod",
+   "subject": "math",
+   "level": "1re",
+   "title": {
+    "fr": "Produit scalaire",
+    "en": "Dot product"
+   },
+   "prerequisites": [
+    "fr.math.l2.vectors",
+    "fr.math.l1.trigl1"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.math.l1.condproba",
+   "subject": "math",
+   "level": "1re",
+   "title": {
+    "fr": "Probabilités conditionnelles",
+    "en": "Conditional probability"
+   },
+   "prerequisites": [
+    "fr.math.l2.probal2"
+   ],
+   "difficulty": [
+    "recall",
+    "apply",
+    "transfer"
+   ]
+  },
+  {
+   "id": "fr.math.lt.limits",
+   "subject": "math",
+   "level": "tle",
+   "title": {
+    "fr": "Limites de suites et de fonctions",
+    "en": "Limits of sequences and functions"
+   },
+   "prerequisites": [
+    "fr.math.l1.seq",
+    "fr.math.l1.deriv"
+   ],
+   "difficulty": [
+    "recall",
+    "apply",
+    "transfer"
+   ]
+  },
+  {
+   "id": "fr.math.lt.continuity",
+   "subject": "math",
+   "level": "tle",
+   "title": {
+    "fr": "Continuité et dérivabilité",
+    "en": "Continuity and differentiability"
+   },
+   "prerequisites": [
+    "fr.math.l1.deriv",
+    "fr.math.lt.limits"
+   ],
+   "difficulty": [
+    "recall",
+    "apply",
+    "transfer"
+   ]
+  },
+  {
+   "id": "fr.math.lt.log",
+   "subject": "math",
+   "level": "tle",
+   "title": {
+    "fr": "Fonction logarithme",
+    "en": "The logarithm function"
+   },
+   "prerequisites": [
+    "fr.math.l1.expo",
+    "fr.math.lt.continuity"
+   ],
+   "difficulty": [
+    "recall",
+    "apply",
+    "transfer"
+   ]
+  },
+  {
+   "id": "fr.math.lt.integral",
+   "subject": "math",
+   "level": "tle",
+   "title": {
+    "fr": "Calcul intégral",
+    "en": "Integral calculus"
+   },
+   "prerequisites": [
+    "fr.math.lt.continuity",
+    "fr.math.lt.log"
+   ],
+   "difficulty": [
+    "recall",
+    "apply",
+    "transfer"
+   ]
+  },
+  {
+   "id": "fr.math.lt.combin",
+   "subject": "math",
+   "level": "tle",
+   "title": {
+    "fr": "Dénombrement et combinatoire",
+    "en": "Counting and combinatorics"
+   },
+   "prerequisites": [
+    "fr.math.l1.condproba"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.math.lt.binomial",
+   "subject": "math",
+   "level": "tle",
+   "title": {
+    "fr": "Loi binomiale",
+    "en": "Binomial distribution"
+   },
+   "prerequisites": [
+    "fr.math.lt.combin"
+   ],
+   "difficulty": [
+    "recall",
+    "apply",
+    "transfer"
+   ]
+  },
+  {
+   "id": "fr.math.lt.spacegeo",
+   "subject": "math",
+   "level": "tle",
+   "title": {
+    "fr": "Géométrie dans l'espace",
+    "en": "Geometry in space"
+   },
+   "prerequisites": [
+    "fr.math.l1.dotprod"
+   ],
+   "difficulty": [
+    "recall",
+    "apply",
+    "transfer"
+   ]
+  },
+  {
+   "id": "fr.french.c2.reading",
+   "subject": "french",
+   "level": "cp",
+   "title": {
+    "fr": "Lire des mots et des phrases simples",
+    "en": "Reading simple words and sentences"
+   },
+   "prerequisites": [],
+   "difficulty": [
+    "recognition"
+   ]
+  },
+  {
+   "id": "fr.french.c2.writing",
+   "subject": "french",
+   "level": "cp",
+   "title": {
+    "fr": "Écrire des mots et des phrases courtes",
+    "en": "Writing words and short sentences"
+   },
+   "prerequisites": [
+    "fr.french.c2.reading"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.french.c2.letters",
+   "subject": "french",
+   "level": "cp",
+   "title": {
+    "fr": "Lettres, sons et syllabes",
+    "en": "Letters, sounds and syllables"
+   },
+   "prerequisites": [],
+   "difficulty": [
+    "recognition"
+   ]
+  },
+  {
+   "id": "fr.french.c2.spelling",
+   "subject": "french",
+   "level": "ce1",
+   "title": {
+    "fr": "Orthographe des mots courants",
+    "en": "Spelling common words"
+   },
+   "prerequisites": [
+    "fr.french.c2.writing"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.french.c2.sentence",
+   "subject": "french",
+   "level": "ce1",
+   "title": {
+    "fr": "La phrase et sa ponctuation",
+    "en": "The sentence and punctuation"
+   },
+   "prerequisites": [
+    "fr.french.c2.writing"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.french.c2.verbsintro",
+   "subject": "french",
+   "level": "ce1",
+   "title": {
+    "fr": "Reconnaître le verbe et le sujet",
+    "en": "Recognising verb and subject"
+   },
+   "prerequisites": [
+    "fr.french.c2.sentence"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.french.c2.present",
+   "subject": "french",
+   "level": "ce2",
+   "title": {
+    "fr": "Conjugaison au présent",
+    "en": "Present tense conjugation"
+   },
+   "prerequisites": [
+    "fr.french.c2.verbsintro"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.french.c2.agreement",
+   "subject": "french",
+   "level": "ce2",
+   "title": {
+    "fr": "Accord dans le groupe nominal",
+    "en": "Noun phrase agreement"
+   },
+   "prerequisites": [
+    "fr.french.c2.spelling"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.french.c2.readcomp",
+   "subject": "french",
+   "level": "ce2",
+   "title": {
+    "fr": "Comprendre un court texte",
+    "en": "Understanding a short text"
+   },
+   "prerequisites": [
+    "fr.french.c2.reading"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.french.c3.pastfuture",
+   "subject": "french",
+   "level": "cm1",
+   "title": {
+    "fr": "Passé composé, imparfait et futur",
+    "en": "Compound past, imperfect and future"
+   },
+   "prerequisites": [
+    "fr.french.c2.present"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.french.c3.subjectverb",
+   "subject": "french",
+   "level": "cm1",
+   "title": {
+    "fr": "Accord du verbe avec son sujet",
+    "en": "Subject-verb agreement"
+   },
+   "prerequisites": [
+    "fr.french.c2.present",
+    "fr.french.c2.agreement"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.french.c3.nature",
+   "subject": "french",
+   "level": "cm1",
+   "title": {
+    "fr": "Natures des mots",
+    "en": "Word classes"
+   },
+   "prerequisites": [
+    "fr.french.c2.sentence"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.french.c3.narrative",
+   "subject": "french",
+   "level": "cm1",
+   "title": {
+    "fr": "Écrire un récit court",
+    "en": "Writing a short story"
+   },
+   "prerequisites": [
+    "fr.french.c2.readcomp"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.french.c3.functions",
+   "subject": "french",
+   "level": "cm2",
+   "title": {
+    "fr": "Fonctions dans la phrase",
+    "en": "Sentence functions"
+   },
+   "prerequisites": [
+    "fr.french.c3.nature"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.french.c3.homophones",
+   "subject": "french",
+   "level": "cm2",
+   "title": {
+    "fr": "Homophones courants",
+    "en": "Common homophones"
+   },
+   "prerequisites": [
+    "fr.french.c3.subjectverb"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.french.c3.lexicon",
+   "subject": "french",
+   "level": "cm2",
+   "title": {
+    "fr": "Enrichir son vocabulaire",
+    "en": "Building vocabulary"
+   },
+   "prerequisites": [
+    "fr.french.c2.readcomp"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.french.c3.poetry",
+   "subject": "french",
+   "level": "cm2",
+   "title": {
+    "fr": "Lire et dire un poème",
+    "en": "Reading and reciting a poem"
+   },
+   "prerequisites": [
+    "fr.french.c2.readcomp"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.french.c3.tenses",
+   "subject": "french",
+   "level": "6e",
+   "title": {
+    "fr": "Temps de l'indicatif",
+    "en": "Indicative tenses"
+   },
+   "prerequisites": [
+    "fr.french.c3.pastfuture"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.french.c3.complex",
+   "subject": "french",
+   "level": "6e",
+   "title": {
+    "fr": "Phrase simple et phrase complexe",
+    "en": "Simple and complex sentences"
+   },
+   "prerequisites": [
+    "fr.french.c3.functions"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.french.c3.tales",
+   "subject": "french",
+   "level": "6e",
+   "title": {
+    "fr": "Récits d'aventure et contes",
+    "en": "Adventure stories and tales"
+   },
+   "prerequisites": [
+    "fr.french.c3.narrative"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.french.c3.description",
+   "subject": "french",
+   "level": "6e",
+   "title": {
+    "fr": "Décrire et expliquer par écrit",
+    "en": "Describing and explaining in writing"
+   },
+   "prerequisites": [
+    "fr.french.c3.lexicon"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.french.c4.subordinate",
+   "subject": "french",
+   "level": "5e",
+   "title": {
+    "fr": "Propositions subordonnées",
+    "en": "Subordinate clauses"
+   },
+   "prerequisites": [
+    "fr.french.c3.complex"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.french.c4.voices",
+   "subject": "french",
+   "level": "5e",
+   "title": {
+    "fr": "Voix active et passive",
+    "en": "Active and passive voice"
+   },
+   "prerequisites": [
+    "fr.french.c3.tenses"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.french.c4.medieval",
+   "subject": "french",
+   "level": "5e",
+   "title": {
+    "fr": "Textes du Moyen Âge",
+    "en": "Medieval texts"
+   },
+   "prerequisites": [
+    "fr.french.c3.tales"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.french.c4.argument",
+   "subject": "french",
+   "level": "5e",
+   "title": {
+    "fr": "Argumenter à l'écrit, premiers pas",
+    "en": "Written argument, first steps"
+   },
+   "prerequisites": [
+    "fr.french.c3.description"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.french.c4.subjunctive",
+   "subject": "french",
+   "level": "4e",
+   "title": {
+    "fr": "Subjonctif et conditionnel",
+    "en": "Subjunctive and conditional"
+   },
+   "prerequisites": [
+    "fr.french.c4.subordinate"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.french.c4.novel",
+   "subject": "french",
+   "level": "4e",
+   "title": {
+    "fr": "Le roman du XIXe siècle",
+    "en": "The nineteenth-century novel"
+   },
+   "prerequisites": [
+    "fr.french.c4.medieval"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.french.c4.press",
+   "subject": "french",
+   "level": "4e",
+   "title": {
+    "fr": "Lire un article de presse",
+    "en": "Reading a press article"
+   },
+   "prerequisites": [
+    "fr.french.c4.argument"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.french.c4.letterwriting",
+   "subject": "french",
+   "level": "4e",
+   "title": {
+    "fr": "Écrire une lettre argumentée",
+    "en": "Writing an argued letter"
+   },
+   "prerequisites": [
+    "fr.french.c4.argument"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.french.c4.discourse",
+   "subject": "french",
+   "level": "3e",
+   "title": {
+    "fr": "Discours rapporté",
+    "en": "Reported speech"
+   },
+   "prerequisites": [
+    "fr.french.c4.subjunctive"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.french.c4.autobio",
+   "subject": "french",
+   "level": "3e",
+   "title": {
+    "fr": "Écrits autobiographiques",
+    "en": "Autobiographical writing"
+   },
+   "prerequisites": [
+    "fr.french.c4.novel"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.french.c4.essay",
+   "subject": "french",
+   "level": "3e",
+   "title": {
+    "fr": "Dissertation et essai, premiers pas",
+    "en": "Essay writing, first steps"
+   },
+   "prerequisites": [
+    "fr.french.c4.letterwriting"
+   ],
+   "difficulty": [
+    "recall",
+    "apply",
+    "transfer"
+   ]
+  },
+  {
+   "id": "fr.french.c4.oral",
+   "subject": "french",
+   "level": "3e",
+   "title": {
+    "fr": "Exposé oral",
+    "en": "Oral presentation"
+   },
+   "prerequisites": [
+    "fr.french.c4.argument"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.french.l2.genres",
+   "subject": "french",
+   "level": "2nde",
+   "title": {
+    "fr": "Genres littéraires : roman, théâtre, poésie",
+    "en": "Literary genres: novel, theatre, poetry"
+   },
+   "prerequisites": [
+    "fr.french.c4.autobio"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.french.l2.analysis",
+   "subject": "french",
+   "level": "2nde",
+   "title": {
+    "fr": "Analyse d'un texte littéraire",
+    "en": "Analysing a literary text"
+   },
+   "prerequisites": [
+    "fr.french.c4.essay"
+   ],
+   "difficulty": [
+    "recall",
+    "apply",
+    "transfer"
+   ]
+  },
+  {
+   "id": "fr.french.l2.rhetoric",
+   "subject": "french",
+   "level": "2nde",
+   "title": {
+    "fr": "Figures de style",
+    "en": "Figures of speech"
+   },
+   "prerequisites": [
+    "fr.french.c4.discourse"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.french.l1.written",
+   "subject": "french",
+   "level": "1re",
+   "title": {
+    "fr": "Épreuve écrite anticipée",
+    "en": "Written exam practice"
+   },
+   "prerequisites": [
+    "fr.french.l2.analysis"
+   ],
+   "difficulty": [
+    "recall",
+    "apply",
+    "transfer"
+   ]
+  },
+  {
+   "id": "fr.french.l1.oralexam",
+   "subject": "french",
+   "level": "1re",
+   "title": {
+    "fr": "Épreuve orale anticipée",
+    "en": "Oral exam practice"
+   },
+   "prerequisites": [
+    "fr.french.l2.analysis",
+    "fr.french.c4.oral"
+   ],
+   "difficulty": [
+    "recall",
+    "apply",
+    "transfer"
+   ]
+  },
+  {
+   "id": "fr.french.l1.movements",
+   "subject": "french",
+   "level": "1re",
+   "title": {
+    "fr": "Mouvements littéraires",
+    "en": "Literary movements"
+   },
+   "prerequisites": [
+    "fr.french.l2.genres"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.french.lt.philosophy",
+   "subject": "french",
+   "level": "tle",
+   "title": {
+    "fr": "Initiation à la philosophie",
+    "en": "Introduction to philosophy"
+   },
+   "prerequisites": [
+    "fr.french.l1.written"
+   ],
+   "difficulty": [
+    "recall",
+    "apply",
+    "transfer"
+   ]
+  },
+  {
+   "id": "fr.french.lt.argumentation",
+   "subject": "french",
+   "level": "tle",
+   "title": {
+    "fr": "Argumentation structurée",
+    "en": "Structured argumentation"
+   },
+   "prerequisites": [
+    "fr.french.l1.written"
+   ],
+   "difficulty": [
+    "recall",
+    "apply",
+    "transfer"
+   ]
+  },
+  {
+   "id": "fr.histgeo.c2.timeline",
+   "subject": "histgeo",
+   "level": "ce2",
+   "title": {
+    "fr": "Se repérer dans le temps",
+    "en": "Placing events in time"
+   },
+   "prerequisites": [],
+   "difficulty": [
+    "recognition"
+   ]
+  },
+  {
+   "id": "fr.histgeo.c2.maps",
+   "subject": "histgeo",
+   "level": "ce2",
+   "title": {
+    "fr": "Lire un plan et une carte",
+    "en": "Reading plans and maps"
+   },
+   "prerequisites": [],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.histgeo.c3.prehistory",
+   "subject": "histgeo",
+   "level": "cm1",
+   "title": {
+    "fr": "De la préhistoire à l'Antiquité",
+    "en": "From prehistory to antiquity"
+   },
+   "prerequisites": [
+    "fr.histgeo.c2.timeline"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.histgeo.c3.france",
+   "subject": "histgeo",
+   "level": "cm1",
+   "title": {
+    "fr": "La France sur une carte",
+    "en": "France on a map"
+   },
+   "prerequisites": [
+    "fr.histgeo.c2.maps"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.histgeo.c3.middleages",
+   "subject": "histgeo",
+   "level": "cm2",
+   "title": {
+    "fr": "Le Moyen Âge",
+    "en": "The Middle Ages"
+   },
+   "prerequisites": [
+    "fr.histgeo.c3.prehistory"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.histgeo.c3.revolution",
+   "subject": "histgeo",
+   "level": "cm2",
+   "title": {
+    "fr": "La Révolution française",
+    "en": "The French Revolution"
+   },
+   "prerequisites": [
+    "fr.histgeo.c3.middleages"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.histgeo.c3.europe",
+   "subject": "histgeo",
+   "level": "cm2",
+   "title": {
+    "fr": "L'Europe et le monde",
+    "en": "Europe and the world"
+   },
+   "prerequisites": [
+    "fr.histgeo.c3.france"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.histgeo.c3.neolithic",
+   "subject": "histgeo",
+   "level": "6e",
+   "title": {
+    "fr": "Le Néolithique et les premières civilisations",
+    "en": "The Neolithic and early civilisations"
+   },
+   "prerequisites": [
+    "fr.histgeo.c3.prehistory"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.histgeo.c3.greece",
+   "subject": "histgeo",
+   "level": "6e",
+   "title": {
+    "fr": "La Grèce antique",
+    "en": "Ancient Greece"
+   },
+   "prerequisites": [
+    "fr.histgeo.c3.neolithic"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.histgeo.c3.rome",
+   "subject": "histgeo",
+   "level": "6e",
+   "title": {
+    "fr": "Rome antique",
+    "en": "Ancient Rome"
+   },
+   "prerequisites": [
+    "fr.histgeo.c3.greece"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.histgeo.c3.habitat",
+   "subject": "histgeo",
+   "level": "6e",
+   "title": {
+    "fr": "Habiter une ville ou un village",
+    "en": "Living in a city or village"
+   },
+   "prerequisites": [
+    "fr.histgeo.c3.france"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.histgeo.c3.waterworld",
+   "subject": "histgeo",
+   "level": "6e",
+   "title": {
+    "fr": "Les ressources en eau",
+    "en": "Water resources"
+   },
+   "prerequisites": [
+    "fr.histgeo.c3.europe"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.histgeo.c4.medievalwest",
+   "subject": "histgeo",
+   "level": "5e",
+   "title": {
+    "fr": "L'Occident médiéval",
+    "en": "The medieval West"
+   },
+   "prerequisites": [
+    "fr.histgeo.c3.middleages",
+    "fr.histgeo.c3.rome"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.histgeo.c4.islam",
+   "subject": "histgeo",
+   "level": "5e",
+   "title": {
+    "fr": "Les mondes musulmans médiévaux",
+    "en": "Medieval Muslim worlds"
+   },
+   "prerequisites": [
+    "fr.histgeo.c4.medievalwest"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.histgeo.c4.demography",
+   "subject": "histgeo",
+   "level": "5e",
+   "title": {
+    "fr": "La croissance démographique",
+    "en": "Population growth"
+   },
+   "prerequisites": [
+    "fr.histgeo.c3.habitat"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.histgeo.c4.sustainable",
+   "subject": "histgeo",
+   "level": "5e",
+   "title": {
+    "fr": "Développement durable",
+    "en": "Sustainable development"
+   },
+   "prerequisites": [
+    "fr.histgeo.c3.waterworld"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.histgeo.c4.modern",
+   "subject": "histgeo",
+   "level": "4e",
+   "title": {
+    "fr": "Les temps modernes",
+    "en": "The early modern period"
+   },
+   "prerequisites": [
+    "fr.histgeo.c4.medievalwest"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.histgeo.c4.enlightenment",
+   "subject": "histgeo",
+   "level": "4e",
+   "title": {
+    "fr": "Les Lumières",
+    "en": "The Enlightenment"
+   },
+   "prerequisites": [
+    "fr.histgeo.c4.modern",
+    "fr.histgeo.c3.revolution"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.histgeo.c4.industrial",
+   "subject": "histgeo",
+   "level": "4e",
+   "title": {
+    "fr": "La révolution industrielle",
+    "en": "The industrial revolution"
+   },
+   "prerequisites": [
+    "fr.histgeo.c4.enlightenment"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.histgeo.c4.mobility",
+   "subject": "histgeo",
+   "level": "4e",
+   "title": {
+    "fr": "Mobilités et migrations",
+    "en": "Mobility and migration"
+   },
+   "prerequisites": [
+    "fr.histgeo.c4.demography"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.histgeo.c4.wars",
+   "subject": "histgeo",
+   "level": "3e",
+   "title": {
+    "fr": "Les guerres mondiales",
+    "en": "The world wars"
+   },
+   "prerequisites": [
+    "fr.histgeo.c4.industrial"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.histgeo.c4.totalitarian",
+   "subject": "histgeo",
+   "level": "3e",
+   "title": {
+    "fr": "Régimes totalitaires",
+    "en": "Totalitarian regimes"
+   },
+   "prerequisites": [
+    "fr.histgeo.c4.wars"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.histgeo.c4.republic",
+   "subject": "histgeo",
+   "level": "3e",
+   "title": {
+    "fr": "La République depuis 1945",
+    "en": "The Republic since 1945"
+   },
+   "prerequisites": [
+    "fr.histgeo.c4.wars"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.histgeo.c4.territories",
+   "subject": "histgeo",
+   "level": "3e",
+   "title": {
+    "fr": "Territoires français et européens",
+    "en": "French and European territories"
+   },
+   "prerequisites": [
+    "fr.histgeo.c4.mobility"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.histgeo.l2.antiquityl2",
+   "subject": "histgeo",
+   "level": "2nde",
+   "title": {
+    "fr": "Les grandes civilisations anciennes",
+    "en": "Great ancient civilisations"
+   },
+   "prerequisites": [
+    "fr.histgeo.c3.rome"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.histgeo.l2.europemodern",
+   "subject": "histgeo",
+   "level": "2nde",
+   "title": {
+    "fr": "L'Europe moderne",
+    "en": "Early modern Europe"
+   },
+   "prerequisites": [
+    "fr.histgeo.c4.modern"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.histgeo.l2.climate",
+   "subject": "histgeo",
+   "level": "2nde",
+   "title": {
+    "fr": "Sociétés et environnement",
+    "en": "Societies and the environment"
+   },
+   "prerequisites": [
+    "fr.histgeo.c4.sustainable"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.histgeo.l1.nations",
+   "subject": "histgeo",
+   "level": "1re",
+   "title": {
+    "fr": "Nations et nationalités",
+    "en": "Nations and nationalities"
+   },
+   "prerequisites": [
+    "fr.histgeo.l2.europemodern"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.histgeo.l1.twentieth",
+   "subject": "histgeo",
+   "level": "1re",
+   "title": {
+    "fr": "Le XXe siècle en Europe",
+    "en": "Twentieth-century Europe"
+   },
+   "prerequisites": [
+    "fr.histgeo.c4.wars"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.histgeo.l1.geopolitics",
+   "subject": "histgeo",
+   "level": "1re",
+   "title": {
+    "fr": "Territoires et géopolitique",
+    "en": "Territories and geopolitics"
+   },
+   "prerequisites": [
+    "fr.histgeo.l2.climate"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.histgeo.lt.coldwar",
+   "subject": "histgeo",
+   "level": "tle",
+   "title": {
+    "fr": "Guerre froide et ordre mondial",
+    "en": "Cold War and world order"
+   },
+   "prerequisites": [
+    "fr.histgeo.l1.twentieth"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.histgeo.lt.memory",
+   "subject": "histgeo",
+   "level": "tle",
+   "title": {
+    "fr": "Histoire et mémoire",
+    "en": "History and memory"
+   },
+   "prerequisites": [
+    "fr.histgeo.l1.nations"
+   ],
+   "difficulty": [
+    "recall",
+    "apply",
+    "transfer"
+   ]
+  },
+  {
+   "id": "fr.histgeo.lt.globalization",
+   "subject": "histgeo",
+   "level": "tle",
+   "title": {
+    "fr": "Mondialisation",
+    "en": "Globalisation"
+   },
+   "prerequisites": [
+    "fr.histgeo.l1.geopolitics"
+   ],
+   "difficulty": [
+    "recall",
+    "apply",
+    "transfer"
+   ]
+  },
+  {
+   "id": "fr.svt.c3.living",
+   "subject": "svt",
+   "level": "cm1",
+   "title": {
+    "fr": "Le vivant et ses besoins",
+    "en": "Living things and their needs"
+   },
+   "prerequisites": [],
+   "difficulty": [
+    "recognition"
+   ]
+  },
+  {
+   "id": "fr.svt.c3.food",
+   "subject": "svt",
+   "level": "cm2",
+   "title": {
+    "fr": "Alimentation et digestion",
+    "en": "Food and digestion"
+   },
+   "prerequisites": [
+    "fr.svt.c3.living"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.svt.c3.plants",
+   "subject": "svt",
+   "level": "cm2",
+   "title": {
+    "fr": "Croissance des plantes",
+    "en": "Plant growth"
+   },
+   "prerequisites": [
+    "fr.svt.c3.living"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.svt.c3.classification",
+   "subject": "svt",
+   "level": "6e",
+   "title": {
+    "fr": "Classer les êtres vivants",
+    "en": "Classifying living things"
+   },
+   "prerequisites": [
+    "fr.svt.c3.living"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.svt.c3.ecosystem",
+   "subject": "svt",
+   "level": "6e",
+   "title": {
+    "fr": "Milieux de vie et peuplement",
+    "en": "Habitats and populations"
+   },
+   "prerequisites": [
+    "fr.svt.c3.classification"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.svt.c3.earth",
+   "subject": "svt",
+   "level": "6e",
+   "title": {
+    "fr": "La planète Terre",
+    "en": "Planet Earth"
+   },
+   "prerequisites": [],
+   "difficulty": [
+    "recognition"
+   ]
+  },
+  {
+   "id": "fr.svt.c4.respiration",
+   "subject": "svt",
+   "level": "5e",
+   "title": {
+    "fr": "Respiration et besoins des organes",
+    "en": "Breathing and the needs of organs"
+   },
+   "prerequisites": [
+    "fr.svt.c3.food"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.svt.c4.geology",
+   "subject": "svt",
+   "level": "5e",
+   "title": {
+    "fr": "Phénomènes géologiques",
+    "en": "Geological phenomena"
+   },
+   "prerequisites": [
+    "fr.svt.c3.earth"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.svt.c4.humanimpact",
+   "subject": "svt",
+   "level": "5e",
+   "title": {
+    "fr": "Activités humaines et environnement",
+    "en": "Human activity and the environment"
+   },
+   "prerequisites": [
+    "fr.svt.c3.ecosystem"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.svt.c4.reproduction",
+   "subject": "svt",
+   "level": "4e",
+   "title": {
+    "fr": "Reproduction humaine",
+    "en": "Human reproduction"
+   },
+   "prerequisites": [
+    "fr.svt.c4.respiration"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.svt.c4.plates",
+   "subject": "svt",
+   "level": "4e",
+   "title": {
+    "fr": "Tectonique des plaques",
+    "en": "Plate tectonics"
+   },
+   "prerequisites": [
+    "fr.svt.c4.geology"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.svt.c4.nervous",
+   "subject": "svt",
+   "level": "4e",
+   "title": {
+    "fr": "Système nerveux et activité physique",
+    "en": "Nervous system and exercise"
+   },
+   "prerequisites": [
+    "fr.svt.c4.respiration"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.svt.c4.genetics",
+   "subject": "svt",
+   "level": "3e",
+   "title": {
+    "fr": "Hérédité et ADN",
+    "en": "Heredity and DNA"
+   },
+   "prerequisites": [
+    "fr.svt.c4.reproduction"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.svt.c4.evolution",
+   "subject": "svt",
+   "level": "3e",
+   "title": {
+    "fr": "Évolution des espèces",
+    "en": "Evolution of species"
+   },
+   "prerequisites": [
+    "fr.svt.c3.classification",
+    "fr.svt.c4.genetics"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.svt.c4.health",
+   "subject": "svt",
+   "level": "3e",
+   "title": {
+    "fr": "Santé et immunité",
+    "en": "Health and immunity"
+   },
+   "prerequisites": [
+    "fr.svt.c4.nervous"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.svt.l2.cell",
+   "subject": "svt",
+   "level": "2nde",
+   "title": {
+    "fr": "La cellule, unité du vivant",
+    "en": "The cell as the unit of life"
+   },
+   "prerequisites": [
+    "fr.svt.c4.genetics"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.svt.l2.biodiversity",
+   "subject": "svt",
+   "level": "2nde",
+   "title": {
+    "fr": "Biodiversité et écosystèmes",
+    "en": "Biodiversity and ecosystems"
+   },
+   "prerequisites": [
+    "fr.svt.c4.evolution"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.svt.l2.climatebio",
+   "subject": "svt",
+   "level": "2nde",
+   "title": {
+    "fr": "Le climat et la biosphère",
+    "en": "Climate and the biosphere"
+   },
+   "prerequisites": [
+    "fr.svt.c4.humanimpact"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.svt.l1.enzymes",
+   "subject": "svt",
+   "level": "1re",
+   "title": {
+    "fr": "Enzymes et métabolisme",
+    "en": "Enzymes and metabolism"
+   },
+   "prerequisites": [
+    "fr.svt.l2.cell"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.svt.l1.geneexp",
+   "subject": "svt",
+   "level": "1re",
+   "title": {
+    "fr": "Expression du patrimoine génétique",
+    "en": "Gene expression"
+   },
+   "prerequisites": [
+    "fr.svt.l2.cell",
+    "fr.svt.c4.genetics"
+   ],
+   "difficulty": [
+    "recall",
+    "apply",
+    "transfer"
+   ]
+  },
+  {
+   "id": "fr.svt.l1.photosyn",
+   "subject": "svt",
+   "level": "1re",
+   "title": {
+    "fr": "Photosynthèse",
+    "en": "Photosynthesis"
+   },
+   "prerequisites": [
+    "fr.svt.l2.cell"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.svt.lt.immunel",
+   "subject": "svt",
+   "level": "tle",
+   "title": {
+    "fr": "Immunologie",
+    "en": "Immunology"
+   },
+   "prerequisites": [
+    "fr.svt.l1.geneexp",
+    "fr.svt.c4.health"
+   ],
+   "difficulty": [
+    "recall",
+    "apply",
+    "transfer"
+   ]
+  },
+  {
+   "id": "fr.svt.lt.neurobio",
+   "subject": "svt",
+   "level": "tle",
+   "title": {
+    "fr": "Neurobiologie",
+    "en": "Neurobiology"
+   },
+   "prerequisites": [
+    "fr.svt.c4.nervous",
+    "fr.svt.l1.enzymes"
+   ],
+   "difficulty": [
+    "recall",
+    "apply",
+    "transfer"
+   ]
+  },
+  {
+   "id": "fr.svt.lt.geoclimate",
+   "subject": "svt",
+   "level": "tle",
+   "title": {
+    "fr": "Géosciences et climat",
+    "en": "Geosciences and climate"
+   },
+   "prerequisites": [
+    "fr.svt.l2.climatebio"
+   ],
+   "difficulty": [
+    "recall",
+    "apply",
+    "transfer"
+   ]
+  },
+  {
+   "id": "fr.physchem.c3.states",
+   "subject": "physchem",
+   "level": "cm1",
+   "title": {
+    "fr": "États de la matière",
+    "en": "States of matter"
+   },
+   "prerequisites": [],
+   "difficulty": [
+    "recognition"
+   ]
+  },
+  {
+   "id": "fr.physchem.c3.energy",
+   "subject": "physchem",
+   "level": "cm2",
+   "title": {
+    "fr": "Énergie, premières idées",
+    "en": "Energy, first ideas"
+   },
+   "prerequisites": [
+    "fr.physchem.c3.states"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.physchem.c3.circuit",
+   "subject": "physchem",
+   "level": "cm2",
+   "title": {
+    "fr": "Circuits électriques simples",
+    "en": "Simple electric circuits"
+   },
+   "prerequisites": [],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.physchem.c3.mixtures",
+   "subject": "physchem",
+   "level": "6e",
+   "title": {
+    "fr": "Mélanges et séparations",
+    "en": "Mixtures and separation"
+   },
+   "prerequisites": [
+    "fr.physchem.c3.states"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.physchem.c3.motion",
+   "subject": "physchem",
+   "level": "6e",
+   "title": {
+    "fr": "Mouvement et vitesse, premières notions",
+    "en": "Motion and speed, first ideas"
+   },
+   "prerequisites": [
+    "fr.physchem.c3.energy"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.physchem.c3.signals",
+   "subject": "physchem",
+   "level": "6e",
+   "title": {
+    "fr": "Signaux lumineux et sonores",
+    "en": "Light and sound signals"
+   },
+   "prerequisites": [
+    "fr.physchem.c3.circuit"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.physchem.c4.atoms",
+   "subject": "physchem",
+   "level": "5e",
+   "title": {
+    "fr": "Atomes et molécules",
+    "en": "Atoms and molecules"
+   },
+   "prerequisites": [
+    "fr.physchem.c3.mixtures"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.physchem.c4.light",
+   "subject": "physchem",
+   "level": "5e",
+   "title": {
+    "fr": "Lumière et ombres",
+    "en": "Light and shadows"
+   },
+   "prerequisites": [
+    "fr.physchem.c3.signals"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.physchem.c4.electricity",
+   "subject": "physchem",
+   "level": "5e",
+   "title": {
+    "fr": "Électricité en dérivation",
+    "en": "Parallel circuits"
+   },
+   "prerequisites": [
+    "fr.physchem.c3.circuit"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.physchem.c4.reactions",
+   "subject": "physchem",
+   "level": "4e",
+   "title": {
+    "fr": "Transformations chimiques",
+    "en": "Chemical transformations"
+   },
+   "prerequisites": [
+    "fr.physchem.c4.atoms"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.physchem.c4.ohm",
+   "subject": "physchem",
+   "level": "4e",
+   "title": {
+    "fr": "Intensité, tension et loi d'Ohm",
+    "en": "Current, voltage and Ohm's law"
+   },
+   "prerequisites": [
+    "fr.physchem.c4.electricity"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.physchem.c4.speed",
+   "subject": "physchem",
+   "level": "4e",
+   "title": {
+    "fr": "Vitesse et mouvement",
+    "en": "Speed and motion"
+   },
+   "prerequisites": [
+    "fr.physchem.c3.motion"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.physchem.c4.force",
+   "subject": "physchem",
+   "level": "3e",
+   "title": {
+    "fr": "Forces et interactions",
+    "en": "Forces and interactions"
+   },
+   "prerequisites": [
+    "fr.physchem.c4.speed"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.physchem.c4.powerenergy",
+   "subject": "physchem",
+   "level": "3e",
+   "title": {
+    "fr": "Puissance et énergie électrique",
+    "en": "Electric power and energy"
+   },
+   "prerequisites": [
+    "fr.physchem.c4.ohm"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.physchem.c4.acids",
+   "subject": "physchem",
+   "level": "3e",
+   "title": {
+    "fr": "Acides et bases, pH",
+    "en": "Acids, bases and pH"
+   },
+   "prerequisites": [
+    "fr.physchem.c4.reactions"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.physchem.l2.molequantity",
+   "subject": "physchem",
+   "level": "2nde",
+   "title": {
+    "fr": "Quantité de matière",
+    "en": "Amount of substance"
+   },
+   "prerequisites": [
+    "fr.physchem.c4.atoms",
+    "fr.physchem.c4.reactions"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.physchem.l2.newton",
+   "subject": "physchem",
+   "level": "2nde",
+   "title": {
+    "fr": "Description d'un mouvement et principe d'inertie",
+    "en": "Describing motion and inertia"
+   },
+   "prerequisites": [
+    "fr.physchem.c4.force"
+   ],
+   "difficulty": [
+    "recall",
+    "apply",
+    "transfer"
+   ]
+  },
+  {
+   "id": "fr.physchem.l2.waves",
+   "subject": "physchem",
+   "level": "2nde",
+   "title": {
+    "fr": "Ondes et signaux",
+    "en": "Waves and signals"
+   },
+   "prerequisites": [
+    "fr.physchem.c3.signals"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.physchem.l1.solutions",
+   "subject": "physchem",
+   "level": "1re",
+   "title": {
+    "fr": "Suivi d'une transformation chimique",
+    "en": "Monitoring a chemical transformation"
+   },
+   "prerequisites": [
+    "fr.physchem.l2.molequantity"
+   ],
+   "difficulty": [
+    "recall",
+    "apply",
+    "transfer"
+   ]
+  },
+  {
+   "id": "fr.physchem.l1.mechanics",
+   "subject": "physchem",
+   "level": "1re",
+   "title": {
+    "fr": "Mouvement et interactions",
+    "en": "Motion and interactions"
+   },
+   "prerequisites": [
+    "fr.physchem.l2.newton"
+   ],
+   "difficulty": [
+    "recall",
+    "apply",
+    "transfer"
+   ]
+  },
+  {
+   "id": "fr.physchem.l1.energyl1",
+   "subject": "physchem",
+   "level": "1re",
+   "title": {
+    "fr": "Conversions et transferts d'énergie",
+    "en": "Energy conversions and transfers"
+   },
+   "prerequisites": [
+    "fr.physchem.c4.powerenergy"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.physchem.lt.kinetics",
+   "subject": "physchem",
+   "level": "tle",
+   "title": {
+    "fr": "Évolution temporelle d'un système chimique",
+    "en": "Time evolution of a chemical system"
+   },
+   "prerequisites": [
+    "fr.physchem.l1.solutions"
+   ],
+   "difficulty": [
+    "recall",
+    "apply",
+    "transfer"
+   ]
+  },
+  {
+   "id": "fr.physchem.lt.wavesl",
+   "subject": "physchem",
+   "level": "tle",
+   "title": {
+    "fr": "Ondes et diffraction",
+    "en": "Waves and diffraction"
+   },
+   "prerequisites": [
+    "fr.physchem.l2.waves"
+   ],
+   "difficulty": [
+    "recall",
+    "apply",
+    "transfer"
+   ]
+  },
+  {
+   "id": "fr.physchem.lt.newtonl",
+   "subject": "physchem",
+   "level": "tle",
+   "title": {
+    "fr": "Mécanique du point",
+    "en": "Point mechanics"
+   },
+   "prerequisites": [
+    "fr.physchem.l1.mechanics"
+   ],
+   "difficulty": [
+    "recall",
+    "apply",
+    "transfer"
+   ]
+  },
+  {
+   "id": "fr.techno.c3.digital",
+   "subject": "techno",
+   "level": "cm2",
+   "title": {
+    "fr": "Utiliser un ordinateur et un réseau",
+    "en": "Using a computer and a network"
+   },
+   "prerequisites": [],
+   "difficulty": [
+    "recognition"
+   ]
+  },
+  {
+   "id": "fr.techno.c3.objects",
+   "subject": "techno",
+   "level": "6e",
+   "title": {
+    "fr": "Objets techniques et besoins",
+    "en": "Technical objects and needs"
+   },
+   "prerequisites": [],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.techno.c3.algoscratch",
+   "subject": "techno",
+   "level": "6e",
+   "title": {
+    "fr": "Programmer avec des blocs",
+    "en": "Block-based programming"
+   },
+   "prerequisites": [
+    "fr.techno.c3.digital"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.techno.c3.design",
+   "subject": "techno",
+   "level": "6e",
+   "title": {
+    "fr": "Démarche de conception",
+    "en": "Design process"
+   },
+   "prerequisites": [
+    "fr.techno.c3.objects"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.techno.c4.materials",
+   "subject": "techno",
+   "level": "5e",
+   "title": {
+    "fr": "Matériaux et structures",
+    "en": "Materials and structures"
+   },
+   "prerequisites": [
+    "fr.techno.c3.design"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.techno.c4.loops",
+   "subject": "techno",
+   "level": "5e",
+   "title": {
+    "fr": "Boucles et conditions",
+    "en": "Loops and conditions"
+   },
+   "prerequisites": [
+    "fr.techno.c3.algoscratch"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.techno.c4.internet",
+   "subject": "techno",
+   "level": "5e",
+   "title": {
+    "fr": "Internet et ses usages",
+    "en": "The Internet and its uses"
+   },
+   "prerequisites": [
+    "fr.techno.c3.digital"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.techno.c4.variables",
+   "subject": "techno",
+   "level": "4e",
+   "title": {
+    "fr": "Variables et fonctions",
+    "en": "Variables and functions"
+   },
+   "prerequisites": [
+    "fr.techno.c4.loops"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.techno.c4.energytech",
+   "subject": "techno",
+   "level": "4e",
+   "title": {
+    "fr": "Énergie dans les objets techniques",
+    "en": "Energy in technical objects"
+   },
+   "prerequisites": [
+    "fr.techno.c4.materials"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.techno.c4.websafe",
+   "subject": "techno",
+   "level": "4e",
+   "title": {
+    "fr": "Sécurité et vie privée en ligne",
+    "en": "Online safety and privacy"
+   },
+   "prerequisites": [
+    "fr.techno.c4.internet"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.techno.c4.robots",
+   "subject": "techno",
+   "level": "3e",
+   "title": {
+    "fr": "Robotique et objets connectés",
+    "en": "Robotics and connected objects"
+   },
+   "prerequisites": [
+    "fr.techno.c4.variables",
+    "fr.techno.c4.energytech"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.techno.c4.projects",
+   "subject": "techno",
+   "level": "3e",
+   "title": {
+    "fr": "Projet technique en équipe",
+    "en": "Team technical project"
+   },
+   "prerequisites": [
+    "fr.techno.c4.robots"
+   ],
+   "difficulty": [
+    "recall",
+    "apply",
+    "transfer"
+   ]
+  },
+  {
+   "id": "fr.techno.c4.python",
+   "subject": "techno",
+   "level": "3e",
+   "title": {
+    "fr": "Programmer en Python, premiers pas",
+    "en": "Programming in Python, first steps"
+   },
+   "prerequisites": [
+    "fr.techno.c4.variables"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.techno.l2.snt",
+   "subject": "techno",
+   "level": "2nde",
+   "title": {
+    "fr": "Sciences numériques et technologie",
+    "en": "Digital science and technology"
+   },
+   "prerequisites": [
+    "fr.techno.c4.internet",
+    "fr.techno.c4.python"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.techno.l2.data",
+   "subject": "techno",
+   "level": "2nde",
+   "title": {
+    "fr": "Données structurées et traitement",
+    "en": "Structured data and processing"
+   },
+   "prerequisites": [
+    "fr.techno.c4.python"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.techno.l2.web",
+   "subject": "techno",
+   "level": "2nde",
+   "title": {
+    "fr": "Le Web, pages et navigateurs",
+    "en": "The Web, pages and browsers"
+   },
+   "prerequisites": [
+    "fr.techno.c4.internet"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.techno.l1.algorithms",
+   "subject": "techno",
+   "level": "1re",
+   "title": {
+    "fr": "Algorithmes et structures de données",
+    "en": "Algorithms and data structures"
+   },
+   "prerequisites": [
+    "fr.techno.l2.data"
+   ],
+   "difficulty": [
+    "recall",
+    "apply",
+    "transfer"
+   ]
+  },
+  {
+   "id": "fr.techno.l1.databases",
+   "subject": "techno",
+   "level": "1re",
+   "title": {
+    "fr": "Bases de données relationnelles",
+    "en": "Relational databases"
+   },
+   "prerequisites": [
+    "fr.techno.l2.data"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.techno.l1.networks",
+   "subject": "techno",
+   "level": "1re",
+   "title": {
+    "fr": "Réseaux et protocoles",
+    "en": "Networks and protocols"
+   },
+   "prerequisites": [
+    "fr.techno.l2.web"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.techno.lt.recursion",
+   "subject": "techno",
+   "level": "tle",
+   "title": {
+    "fr": "Récursivité",
+    "en": "Recursion"
+   },
+   "prerequisites": [
+    "fr.techno.l1.algorithms"
+   ],
+   "difficulty": [
+    "recall",
+    "apply",
+    "transfer"
+   ]
+  },
+  {
+   "id": "fr.techno.lt.trees",
+   "subject": "techno",
+   "level": "tle",
+   "title": {
+    "fr": "Arbres et graphes",
+    "en": "Trees and graphs"
+   },
+   "prerequisites": [
+    "fr.techno.l1.algorithms"
+   ],
+   "difficulty": [
+    "recall",
+    "apply",
+    "transfer"
+   ]
+  },
+  {
+   "id": "fr.techno.lt.os",
+   "subject": "techno",
+   "level": "tle",
+   "title": {
+    "fr": "Systèmes d'exploitation et processus",
+    "en": "Operating systems and processes"
+   },
+   "prerequisites": [
+    "fr.techno.l1.networks"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.english.c2.hello",
+   "subject": "english",
+   "level": "cp",
+   "title": {
+    "fr": "Se présenter et saluer",
+    "en": "Greeting and introducing yourself"
+   },
+   "prerequisites": [],
+   "difficulty": [
+    "recognition"
+   ]
+  },
+  {
+   "id": "fr.english.c2.colours",
+   "subject": "english",
+   "level": "ce1",
+   "title": {
+    "fr": "Couleurs, nombres et objets de la classe",
+    "en": "Colours, numbers and classroom objects"
+   },
+   "prerequisites": [
+    "fr.english.c2.hello"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.english.c2.family",
+   "subject": "english",
+   "level": "ce2",
+   "title": {
+    "fr": "La famille et la maison",
+    "en": "Family and home"
+   },
+   "prerequisites": [
+    "fr.english.c2.colours"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.english.c2.likes",
+   "subject": "english",
+   "level": "ce2",
+   "title": {
+    "fr": "Dire ce que l'on aime",
+    "en": "Saying what you like"
+   },
+   "prerequisites": [
+    "fr.english.c2.hello"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.english.c3.routine",
+   "subject": "english",
+   "level": "cm1",
+   "title": {
+    "fr": "La journée et l'heure",
+    "en": "Daily routine and time"
+   },
+   "prerequisites": [
+    "fr.english.c2.family"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.english.c3.animals",
+   "subject": "english",
+   "level": "cm1",
+   "title": {
+    "fr": "Animaux et nourriture",
+    "en": "Animals and food"
+   },
+   "prerequisites": [
+    "fr.english.c2.likes"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.english.c3.describe",
+   "subject": "english",
+   "level": "cm2",
+   "title": {
+    "fr": "Décrire une personne",
+    "en": "Describing a person"
+   },
+   "prerequisites": [
+    "fr.english.c3.routine"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.english.c3.places",
+   "subject": "english",
+   "level": "cm2",
+   "title": {
+    "fr": "La ville et les lieux",
+    "en": "Town and places"
+   },
+   "prerequisites": [
+    "fr.english.c3.animals"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.english.c3.present",
+   "subject": "english",
+   "level": "6e",
+   "title": {
+    "fr": "Présent simple et présent continu",
+    "en": "Present simple and continuous"
+   },
+   "prerequisites": [
+    "fr.english.c3.routine"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.english.c3.directions",
+   "subject": "english",
+   "level": "6e",
+   "title": {
+    "fr": "Demander son chemin",
+    "en": "Asking for directions"
+   },
+   "prerequisites": [
+    "fr.english.c3.places"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.english.c3.readshort",
+   "subject": "english",
+   "level": "6e",
+   "title": {
+    "fr": "Comprendre un court texte",
+    "en": "Understanding a short text"
+   },
+   "prerequisites": [
+    "fr.english.c3.describe"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.english.c4.pastsimple",
+   "subject": "english",
+   "level": "5e",
+   "title": {
+    "fr": "Prétérit simple",
+    "en": "Past simple"
+   },
+   "prerequisites": [
+    "fr.english.c3.present"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.english.c4.compare",
+   "subject": "english",
+   "level": "5e",
+   "title": {
+    "fr": "Comparatifs et superlatifs",
+    "en": "Comparatives and superlatives"
+   },
+   "prerequisites": [
+    "fr.english.c3.describe"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.english.c4.shopping",
+   "subject": "english",
+   "level": "5e",
+   "title": {
+    "fr": "Acheter et commander",
+    "en": "Shopping and ordering"
+   },
+   "prerequisites": [
+    "fr.english.c3.directions"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.english.c4.future",
+   "subject": "english",
+   "level": "4e",
+   "title": {
+    "fr": "Exprimer le futur",
+    "en": "Expressing the future"
+   },
+   "prerequisites": [
+    "fr.english.c4.pastsimple"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.english.c4.presentperfect",
+   "subject": "english",
+   "level": "4e",
+   "title": {
+    "fr": "Present perfect",
+    "en": "Present perfect"
+   },
+   "prerequisites": [
+    "fr.english.c4.pastsimple"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.english.c4.story",
+   "subject": "english",
+   "level": "4e",
+   "title": {
+    "fr": "Raconter une histoire",
+    "en": "Telling a story"
+   },
+   "prerequisites": [
+    "fr.english.c4.pastsimple"
+   ],
+   "difficulty": [
+    "recall",
+    "apply",
+    "transfer"
+   ]
+  },
+  {
+   "id": "fr.english.c4.conditionals",
+   "subject": "english",
+   "level": "3e",
+   "title": {
+    "fr": "Phrases conditionnelles",
+    "en": "Conditional sentences"
+   },
+   "prerequisites": [
+    "fr.english.c4.future"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.english.c4.modals",
+   "subject": "english",
+   "level": "3e",
+   "title": {
+    "fr": "Verbes modaux",
+    "en": "Modal verbs"
+   },
+   "prerequisites": [
+    "fr.english.c4.presentperfect"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.english.c4.opinion",
+   "subject": "english",
+   "level": "3e",
+   "title": {
+    "fr": "Donner son opinion",
+    "en": "Giving an opinion"
+   },
+   "prerequisites": [
+    "fr.english.c4.story"
+   ],
+   "difficulty": [
+    "recall",
+    "apply",
+    "transfer"
+   ]
+  },
+  {
+   "id": "fr.english.l2.passive",
+   "subject": "english",
+   "level": "2nde",
+   "title": {
+    "fr": "Voix passive et discours rapporté",
+    "en": "Passive voice and reported speech"
+   },
+   "prerequisites": [
+    "fr.english.c4.conditionals"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.english.l2.culture",
+   "subject": "english",
+   "level": "2nde",
+   "title": {
+    "fr": "Cultures du monde anglophone",
+    "en": "Anglophone cultures"
+   },
+   "prerequisites": [
+    "fr.english.c4.opinion"
+   ],
+   "difficulty": [
+    "recognition",
+    "recall"
+   ]
+  },
+  {
+   "id": "fr.english.l1.debate",
+   "subject": "english",
+   "level": "1re",
+   "title": {
+    "fr": "Débattre et nuancer",
+    "en": "Debating and nuancing"
+   },
+   "prerequisites": [
+    "fr.english.l2.culture",
+    "fr.english.c4.opinion"
+   ],
+   "difficulty": [
+    "recall",
+    "apply",
+    "transfer"
+   ]
+  },
+  {
+   "id": "fr.english.l1.listening",
+   "subject": "english",
+   "level": "1re",
+   "title": {
+    "fr": "Comprendre un document audio",
+    "en": "Understanding audio material"
+   },
+   "prerequisites": [
+    "fr.english.c4.modals"
+   ],
+   "difficulty": [
+    "recall",
+    "apply"
+   ]
+  },
+  {
+   "id": "fr.english.lt.essayen",
+   "subject": "english",
+   "level": "tle",
+   "title": {
+    "fr": "Écrire un texte argumenté",
+    "en": "Writing an argued text"
+   },
+   "prerequisites": [
+    "fr.english.l1.debate"
+   ],
+   "difficulty": [
+    "recall",
+    "apply",
+    "transfer"
+   ]
+  },
+  {
+   "id": "fr.english.lt.spoken",
+   "subject": "english",
+   "level": "tle",
+   "title": {
+    "fr": "Interaction orale spontanée",
+    "en": "Spontaneous spoken interaction"
+   },
+   "prerequisites": [
+    "fr.english.l1.debate",
+    "fr.english.l1.listening"
+   ],
+   "difficulty": [
+    "recall",
+    "apply",
+    "transfer"
+   ]
+  }
+ ]
+}
