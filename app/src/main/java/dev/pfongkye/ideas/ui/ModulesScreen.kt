@@ -44,6 +44,7 @@ fun ModulesScreen(
     pdfBytes: Long = 0,
     onDeleteAllPdf: () -> Unit = {},
     onDeleteAllExpenses: () -> Unit = {},
+    onOpenLearnSettings: () -> Unit = {},
 ) {
     var confirmDeleteAll by rememberSaveable { mutableStateOf(false) }
     var confirmDeleteExpenses by rememberSaveable { mutableStateOf(false) }
@@ -71,6 +72,11 @@ fun ModulesScreen(
                         Text(stringResource(R.string.pdf_module_storage, size), style = MaterialTheme.typography.labelMedium)
                         OutlinedButton(onClick = { confirmDeleteAll = true }, enabled = pdfBytes > 0, modifier = Modifier.fillMaxWidth()) {
                             Text(stringResource(R.string.pdf_delete_all_button))
+                        }
+                    }
+                    if (module == AppModule.LEARN) {
+                        OutlinedButton(onClick = onOpenLearnSettings, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.learn_module_settings_button))
                         }
                     }
                     if (module == AppModule.EXPENSES) {

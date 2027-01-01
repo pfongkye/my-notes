@@ -47,6 +47,15 @@ enum class AppModule(
         icon = R.drawable.ic_tab_expenses,
         primary = false,
         comingSoon = false,
+    ),
+    LEARN(
+        id = "learn",
+        tabLabel = R.string.learn_tab,
+        title = R.string.learn_module_title,
+        description = R.string.learn_module_description,
+        icon = R.drawable.ic_tab_learn,
+        primary = false,
+        comingSoon = false,
     );
 
     companion object {
@@ -80,13 +89,21 @@ object ModuleTabs {
      * The bar shows when there are tabs and the current screen is the top level of its module.
      * [notesAtTopLevel] says whether Notes shows its library rather than a deeper screen, and
      * [pdfAtHome] whether the PDF module shows its list rather than a document being filled in. Expenses always
-     * shows the bar: its screens are sheets and a sub screen drawn over its home.
+     * shows the bar: its screens are sheets and a sub screen drawn over its home. [learnAtTopLevel] says whether Learn
+     * shows its profile picker or home rather than the profile editor.
      */
-    fun showBar(visible: List<AppModule>, selected: AppModule, notesAtTopLevel: Boolean, pdfAtHome: Boolean = true): Boolean =
+    fun showBar(
+        visible: List<AppModule>,
+        selected: AppModule,
+        notesAtTopLevel: Boolean,
+        pdfAtHome: Boolean = true,
+        learnAtTopLevel: Boolean = true,
+    ): Boolean =
         visible.isNotEmpty() && when (selected) {
             AppModule.NOTES -> notesAtTopLevel
             AppModule.PDF_FORMS -> pdfAtHome
             AppModule.EXPENSES -> true
+            AppModule.LEARN -> learnAtTopLevel
         }
 
     /** Where back goes from a top-level screen: Notes from any other module, otherwise out of the app (null). */

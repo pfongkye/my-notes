@@ -40,6 +40,7 @@ fun ModuleHost(
     notes: @Composable () -> Unit,
     pdf: @Composable () -> Unit,
     expenses: @Composable () -> Unit = {},
+    learn: @Composable () -> Unit = {},
 ) {
     val stateHolder = rememberSaveableStateHolder()
     Column(Modifier.fillMaxSize()) {
@@ -51,6 +52,7 @@ fun ModuleHost(
                     AppModule.NOTES -> notes()
                     AppModule.PDF_FORMS -> pdf()
                     AppModule.EXPENSES -> expenses()
+                    AppModule.LEARN -> learn()
                 }
             }
         }
