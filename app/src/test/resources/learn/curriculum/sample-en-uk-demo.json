@@ -1,0 +1,36 @@
+{
+  "meta": {
+    "note": "Tiny demo pack written for tests. It is not a real curriculum.",
+    "source": "project-written",
+    "attribution": "project-written"
+  },
+  "id": "sample-en-uk-demo",
+  "schemaVersion": 1,
+  "country": "GB",
+  "language": "en",
+  "name": { "en": "Sample UK demo" },
+  "levels": [
+    { "id": "y7", "label": "Year 7", "stage": "secondary", "order": 1 },
+    { "id": "y8", "label": "Year 8", "stage": "secondary", "order": 2 },
+    { "id": "y9", "label": "Year 9", "stage": "secondary", "order": 3 }
+  ],
+  "subjects": [
+    { "id": "maths", "title": { "en": "Maths" } },
+    { "id": "science", "title": { "en": "Science" } },
+    { "id": "computing", "title": { "en": "Computing" } }
+  ],
+  "skills": [
+    { "id": "gb.maths.y7.fractions", "subject": "maths", "level": "y7", "title": { "en": "Fractions" }, "difficulty": ["recognition", "recall"] },
+    { "id": "gb.maths.y7.ratio", "subject": "maths", "level": "y7", "title": { "en": "Ratio" }, "prerequisites": ["gb.maths.y7.fractions"], "difficulty": ["recall", "apply"] },
+    { "id": "gb.maths.y8.algebra-group", "subject": "maths", "level": "y8", "levelTo": "y9", "title": { "en": "Algebra" }, "difficulty": ["recall"] },
+    { "id": "gb.maths.y8.equations", "subject": "maths", "level": "y8", "parent": "gb.maths.y8.algebra-group", "title": { "en": "Solving equations" }, "prerequisites": ["gb.maths.y7.ratio"], "difficulty": ["apply"] },
+    { "id": "gb.maths.y9.graphs", "subject": "maths", "level": "y9", "parent": "gb.maths.y8.algebra-group", "title": { "en": "Straight-line graphs" }, "prerequisites": ["gb.maths.y8.equations"], "difficulty": ["apply", "transfer"], "tags": ["graphs"] },
+    { "id": "gb.science.y7.cells", "subject": "science", "level": "y7", "title": { "en": "Cells" }, "difficulty": ["recognition"] },
+    { "id": "gb.science.y8.photosynthesis", "subject": "science", "level": "y8", "title": { "en": "Photosynthesis" }, "prerequisites": ["gb.science.y7.cells"], "difficulty": ["recall"] },
+    { "id": "gb.science.y8.forces", "subject": "science", "level": "y8", "title": { "en": "Forces" }, "difficulty": ["recall", "apply"] },
+    { "id": "gb.science.y9.energy", "subject": "science", "level": "y9", "title": { "en": "Energy transfers" }, "prerequisites": ["gb.science.y8.forces"], "difficulty": ["apply"] },
+    { "id": "gb.computing.y7.algorithms", "subject": "computing", "level": "y7", "title": { "en": "Algorithms" }, "difficulty": ["recognition", "recall"] },
+    { "id": "gb.computing.y8.python", "subject": "computing", "level": "y8", "title": { "en": "Python basics" }, "prerequisites": ["gb.computing.y7.algorithms"], "difficulty": ["apply"] },
+    { "id": "gb.computing.y9.data", "subject": "computing", "level": "y9", "title": { "en": "Data and databases" }, "prerequisites": ["gb.computing.y8.python"], "difficulty": ["apply", "transfer"] }
+  ]
+}
