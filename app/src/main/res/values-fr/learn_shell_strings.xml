@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Module Learn : socle, profils et réglages (docs/learn.md, étape 1). -->
+    <string name="learn_tab">Apprendre</string>
+    <string name="learn_module_title">Apprendre</string>
+    <string name="learn_module_description">Cartes mémoire et répétition espacée pour vous et votre famille, un profil d\'apprenant chacun.</string>
+    <string name="learn_module_settings_button">Réglages d\'Apprendre</string>
+
+    <string name="learn_picker_title">Qui apprend ?</string>
+    <string name="learn_picker_empty">Créez un profil d\'apprenant pour commencer. Changer de profil ne demande aucun mot de passe.</string>
+    <string name="learn_profile_new">Nouveau profil</string>
+    <string name="learn_profile_edit">Modifier</string>
+    <string name="learn_kind_adult">Adulte</string>
+    <string name="learn_kind_child">Enfant</string>
+    <string name="learn_profile_line">%1$s · %2$s</string>
+    <string name="learn_profile_line_level">%1$s · %2$s · %3$s</string>
+
+    <string name="learn_editor_title_new">Nouveau profil</string>
+    <string name="learn_editor_title_edit">Modifier le profil</string>
+    <string name="learn_field_name">Nom</string>
+    <string name="learn_field_level">Niveau scolaire</string>
+    <string name="learn_field_kind">Type</string>
+    <string name="learn_field_language">Langue du contenu</string>
+    <string name="learn_field_avatar">Couleur de l\'avatar</string>
+    <string name="learn_language_fr">Français</string>
+    <string name="learn_language_en">Anglais</string>
+    <string name="learn_kind_child_hint">Un profil enfant démarre sur l\'appareil uniquement, avec des limites quotidiennes plus basses, des explications plus simples, sans import d\'URL et avec des cartes relues par un parent.</string>
+    <string name="learn_kind_fixed">Le type se choisit une seule fois, car il fixe les valeurs par défaut.</string>
+    <string name="learn_profile_delete">Supprimer le profil</string>
+    <string name="learn_delete_profile_title">Supprimer ce profil ?</string>
+    <string name="learn_delete_profile_body">Supprime %1$s avec ses réglages et, dans les versions suivantes, ses arbres de compétences, ses cartes et sa progression. Cette action est irréversible.</string>
+    <string name="learn_avatar_blue">Bleu</string>
+    <string name="learn_avatar_green">Vert</string>
+    <string name="learn_avatar_orange">Orange</string>
+    <string name="learn_avatar_purple">Violet</string>
+    <string name="learn_avatar_teal">Turquoise</string>
+    <string name="learn_avatar_red">Rouge</string>
+
+    <string name="learn_home_title">Bonjour, %1$s</string>
+    <string name="learn_home_body">Votre profil est prêt. Les cartes, les séances de révision et les arbres de compétences arrivent dans les prochaines versions.</string>
+    <string name="learn_home_switch">Changer de profil</string>
+    <string name="learn_home_settings">Réglages d\'Apprendre</string>
+
+    <string name="learn_settings_title">Réglages d\'Apprendre</string>
+    <string name="learn_settings_intro">Ces réglages ne concernent qu\'Apprendre. Ils ne lisent et ne modifient pas ceux de Notes, Formulaires ou Dépenses.</string>
+    <string name="learn_settings_no_profile">Choisissez un profil pour voir ses réglages. Chaque profil a les siens.</string>
+    <string name="learn_settings_profile">Profil</string>
+
+    <string name="learn_privacy_title">Confidentialité d\'Apprendre</string>
+    <string name="learn_privacy_follow">Suivre le réglage de l\'appli</string>
+    <string name="learn_privacy_on_device">Sur l\'appareil uniquement</string>
+    <string name="learn_privacy_allow_cloud">Autoriser le cloud</string>
+    <string name="learn_privacy_intro">Cette valeur ne s\'applique qu\'à Apprendre et l\'emporte sur « Confidentialité : sur l\'appareil uniquement » des réglages, dans les deux sens.</string>
+    <string name="learn_privacy_now_yes">Apprendre peut utiliser un fournisseur cloud.</string>
+    <string name="learn_privacy_now_global">Apprendre reste sur l\'appareil car « Confidentialité : sur l\'appareil uniquement » est activé dans l\'appli.</string>
+    <string name="learn_privacy_now_module">Apprendre reste sur l\'appareil pour ce profil.</string>
+    <string name="learn_privacy_now_confirm">Le cloud n\'est pas encore confirmé, donc Apprendre reste sur l\'appareil.</string>
+    <string name="learn_privacy_global_on">Réglage de l\'appli : sur l\'appareil uniquement.</string>
+    <string name="learn_privacy_global_off">Réglage de l\'appli : cloud autorisé.</string>
+
+    <string name="learn_steps_title">Fournisseurs et modèles</string>
+    <string name="learn_step_card_generation">Génération de cartes et de quiz</string>
+    <string name="learn_step_document_reading">Lecture de documents</string>
+    <string name="learn_step_grading">Correction des réponses</string>
+    <string name="learn_step_tree_scaffolding">Construction d\'arbre</string>
+    <string name="learn_step_tutor">Tuteur et indices</string>
+    <string name="learn_step_translation">Traduction</string>
+    <string name="learn_step_embeddings">Embeddings</string>
+    <string name="learn_provider_off">Désactivé</string>
+    <string name="learn_provider_on_device">Sur l\'appareil</string>
+    <string name="learn_step_on_device_note">Utilise le modèle installé dans Réglages, Modèles IA.</string>
+    <string name="learn_step_off_note">Désactivée. Rien ne s\'exécute et rien n\'est envoyé.</string>
+    <string name="learn_step_model_current">Modèle : %1$s</string>
+    <string name="learn_step_model_none">Aucun modèle choisi</string>
+    <string name="learn_step_choose_model">Choisir un modèle</string>
+    <string name="learn_step_custom_model">Identifiant du modèle</string>
+    <string name="learn_step_browse">Parcourir les modèles OpenRouter</string>
+    <string name="learn_step_recommended">Recommandé</string>
+    <string name="learn_status_device">S\'exécute sur cet appareil.</string>
+    <string name="learn_status_ready">Prêt.</string>
+    <string name="learn_status_first_use">Demande confirmation avant la première utilisation du cloud.</string>
+    <string name="learn_status_review">Voir ce qui est envoyé</string>
+    <string name="learn_status_off">Désactivée.</string>
+    <string name="learn_status_global">Bloqué : « Confidentialité : sur l\'appareil uniquement » est activé dans l\'appli.</string>
+    <string name="learn_status_module">Bloqué : ce profil reste sur l\'appareil.</string>
+    <string name="learn_status_confirm">Bloqué : confirmez d\'abord « Autoriser le cloud ».</string>
+    <string name="learn_status_no_key">Une clé API est nécessaire.</string>
+    <string name="learn_status_no_model">Un identifiant de modèle est nécessaire.</string>
+    <string name="learn_status_no_profile">Aucun profil.</string>
+
+    <string name="learn_keys_title">Clés API d\'Apprendre</string>
+    <string name="learn_keys_intro">Les clés d\'Apprendre sont chiffrées sur cet appareil, à part des clés de Notes. Elles ne sont jamais sauvegardées.</string>
+    <string name="learn_keys_copy">Copier les clés de Notes</string>
+    <string name="learn_keys_copy_hint">Copie une fois les clés de Notes dans Apprendre, quand vous appuyez. Apprendre ne les lit à aucun autre moment.</string>
+    <string name="learn_keys_copied">%1$d clés copiées depuis Notes.</string>
+
+    <string name="learn_defaults_title">Valeurs d\'apprentissage par défaut</string>
+    <string name="learn_defaults_intro">Fixées à la création du profil. Adultes et enfants démarrent avec des valeurs différentes.</string>
+    <string name="learn_default_retention">Rétention visée</string>
+    <string name="learn_default_new_cards">Nouvelles cartes par jour</string>
+    <string name="learn_default_reviews">Révisions par jour, au plus</string>
+    <string name="learn_default_session">Durée d\'une séance</string>
+    <string name="learn_default_interleaving">Entrelacement, compétences mélangées</string>
+    <string name="learn_default_quiz">Taille d\'un quiz</string>
+    <string name="learn_default_difficulty">Difficulté</string>
+    <string name="learn_default_generated">Cartes générées</string>
+    <string name="learn_default_reminders">Rappels</string>
+    <string name="learn_default_freeze">Gel de série</string>
+    <string name="learn_default_simpler">Explications simplifiées</string>
+    <string name="learn_default_url">Import d\'URL</string>
+    <string name="learn_default_cap">Limite de temps par jour</string>
+    <string name="learn_value_percent">%1$d %%</string>
+    <string name="learn_value_minutes">%1$d min</string>
+    <string name="learn_value_count">%1$d</string>
+    <string name="learn_value_per_week">%1$d par semaine</string>
+    <string name="learn_value_auto">Auto</string>
+    <string name="learn_value_on">Activé</string>
+    <string name="learn_value_off">Désactivé</string>
+    <string name="learn_value_none">Aucune</string>
+    <string name="learn_value_review_owner">Relues avant d\'être actives</string>
+    <string name="learn_value_review_parent">Relues par un parent</string>
+    <string name="learn_value_allowed">Autorisé</string>
+    <string name="learn_value_blocked">Non autorisé</string>
+
+    <string name="learn_allow_cloud_title">Autoriser le cloud pour Apprendre ?</string>
+    <string name="learn_allow_cloud_body">« Confidentialité : sur l\'appareil uniquement » est activé pour toute l\'appli. Si vous confirmez, Apprendre peut envoyer ce que vous étudiez au fournisseur choisi pour chaque étape : le texte des cartes, documents et pages, vos réponses à corriger et vos questions au tuteur. Notes, Formulaires et Dépenses restent sur l\'appareil uniquement.</string>
+    <string name="learn_allow_cloud_confirm">Autoriser le cloud</string>
+
+    <string name="learn_first_use_title">Première utilisation du cloud</string>
+    <string name="learn_first_use_sends">Ce qui est envoyé : le texte des cartes, documents ou pages que vous traitez avec « %1$s », vos réponses et vos questions pour cette étape.</string>
+    <string name="learn_first_use_to">Envoyé à : %1$s, modèle %2$s.</string>
+    <string name="learn_first_use_cost">Coût estimé d\'un document de 50 pages : environ %1$s.</string>
+    <string name="learn_first_use_cost_unknown">Coût estimé : inconnu pour ce modèle. Vérifiez le tarif auprès du fournisseur.</string>
+    <string name="learn_first_use_confirm">Continuer</string>
+
+    <string name="learn_delete_all_button">Supprimer toutes les données d\'Apprendre</string>
+    <string name="learn_delete_all_title">Supprimer toutes les données d\'Apprendre ?</string>
+    <string name="learn_delete_all_body">Supprime tous les profils et réglages d\'Apprendre et, dans les versions suivantes, les arbres de compétences, cartes et progression. Notes, Formulaires et Dépenses ne sont pas touchés. Les clés API restent. Cette action est irréversible.</string>
+    <string name="learn_delete_all_done">Toutes les données d\'Apprendre sont supprimées.</string>
+</resources>

@@ -245,6 +245,11 @@ class AppContainer(app: Application) {
     /** Id of a PDF the share receiver just stored. The main screen opens it and clears this. */
     val pdfToOpen = MutableStateFlow<String?>(null)
 
+    /** The Learn module (own database, own keys). Opened on first use, so the module off costs nothing. */
+    val learn: dev.pfongkye.ideas.learn.LearnComponents by lazy {
+        dev.pfongkye.ideas.learn.LearnComponents.open(app, secrets) { settings.onDeviceOnly }
+    }
+
     private val okHttpClient = OkHttpClient.Builder()
         .callTimeout(120, TimeUnit.SECONDS)
         .readTimeout(120, TimeUnit.SECONDS)

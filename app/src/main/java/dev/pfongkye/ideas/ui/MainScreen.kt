@@ -86,6 +86,7 @@ fun MainScreen(
             Route.Providers -> Route.Settings
             Route.Models -> Route.Settings
             Route.Modules -> Route.Settings
+            Route.LearnSettings -> Route.Modules
             Route.Backup -> Route.Settings
             Route.BankSync -> Route.Settings
             Route.Household -> Route.Settings
@@ -102,6 +103,10 @@ fun MainScreen(
     var openPdfId by rememberSaveable { mutableStateOf<String?>(null) }
     val pdfHome: PdfHomeViewModel = viewModel()
     val expensesViewModel: ExpensesViewModel = viewModel()
+    // The Learn view model opens learn.db, so it exists only while the module is on or its settings are shown.
+    val learnViewModel: dev.pfongkye.ideas.learn.ui.LearnViewModel? =
+        if (AppModule.LEARN.id in enabledModules || route == Route.LearnSettings) viewModel() else null
+    val learnState = learnViewModel?.state?.collectAsStateWithLifecycle()?.value
     val resources = LocalResources.current
     val pdfHomeState by pdfHome.state.collectAsStateWithLifecycle()
     // A PDF stored by the share receiver (answer "Forms") opens here, once.
@@ -189,9 +194,17 @@ fun MainScreen(
     ModuleHost(
         tabs = tabs,
         selected = selectedModule,
-        showBar = ModuleTabs.showBar(tabs, selectedModule, notesAtTopLevel = route == Route.Library, pdfAtHome = openPdfId == null),
+        showBar = ModuleTabs.showBar(tabs, selectedModule, notesAtTopLevel = route == Route.Library, pdfAtHome = openPdfId == null, learnAtTopLevel = learnState?.atTopLevel ?: true),
         onSelect = { selectedModuleId = it.id },
         expenses = { ExpensesModule(expensesViewModel) },
+        learn = {
+            if (learnViewModel != null && learnState != null) {
+                dev.pfongkye.ideas.learn.ui.LearnModule(
+                    learnState,
+                    learnViewModel.actions(onOpenSettings = { route = Route.LearnSettings; selectedModuleId = AppModule.default.id }),
+                )
+            }
+        },
         pdf = {
             PdfModule(
                 pdfHome, openPdfId,
@@ -301,6 +314,7 @@ fun MainScreen(
                     Toast.makeText(context, resources.getString(R.string.pdf_delete_all_done, Formatter.formatShortFileSize(context, freed)), Toast.LENGTH_LONG).show()
                 }
             },
+            onOpenLearnSettings = { route = Route.LearnSettings },
             enabledIds = enabledModules,
             onToggle = { module, enabled ->
                 viewModel.settings.setModuleEnabled(module.id, enabled)
@@ -308,6 +322,15 @@ fun MainScreen(
             },
             onBack = { route = Route.Settings },
         )
+        }
+
+        Route.LearnSettings -> {
+            val vm = learnViewModel
+            val learnSettingsState = learnState
+            if (vm != null && learnSettingsState != null) {
+                LaunchedEffect(Unit) { vm.refresh() }
+                dev.pfongkye.ideas.learn.ui.LearnSettingsScreen(learnSettingsState, vm.settingsActions { route = Route.Modules })
+            }
         }
 
         Route.Backup -> BackupRoute(onBack = { route = Route.Settings })

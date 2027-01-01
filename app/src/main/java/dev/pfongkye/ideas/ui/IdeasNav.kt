@@ -17,6 +17,9 @@ sealed interface Route {
     /** Switches for the optional modules. Reached from Settings. */
     data object Modules : Route
 
+    /** Settings of the Learn module (providers, privacy, defaults). Reached from Settings > Modules. Back returns to [Modules]. */
+    data object LearnSettings : Route
+
     /** Backup to a chosen folder and restore. Reached from Settings. */
     data object Backup : Route
 
@@ -63,6 +66,7 @@ val RouteSaver: Saver<Route, String> = Saver(
             Route.Providers -> "providers"
             Route.Models -> "models"
             Route.Modules -> "modules"
+            Route.LearnSettings -> "learn_settings"
             Route.Backup -> "backup"
             Route.BankSync -> "banksync"
             Route.Household -> "household"
@@ -83,6 +87,7 @@ val RouteSaver: Saver<Route, String> = Saver(
             saved == "providers" -> Route.Providers
             saved == "models" -> Route.Models
             saved == "modules" -> Route.Modules
+            saved == "learn_settings" -> Route.LearnSettings
             saved == "backup" -> Route.Backup
             saved == "banksync" -> Route.BankSync
             saved == "household" -> Route.Household

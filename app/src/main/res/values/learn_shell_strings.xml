@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Learn module: shell, profiles and settings (docs/learn.md, step 1). -->
+    <string name="learn_tab">Learn</string>
+    <string name="learn_module_title">Learn</string>
+    <string name="learn_module_description">Flashcards and spaced repetition for you and your family, one learner profile each.</string>
+    <string name="learn_module_settings_button">Learn settings</string>
+
+    <string name="learn_picker_title">Who is learning?</string>
+    <string name="learn_picker_empty">Create a learner profile to start. Switching between profiles needs no password.</string>
+    <string name="learn_profile_new">New profile</string>
+    <string name="learn_profile_edit">Edit</string>
+    <string name="learn_kind_adult">Adult</string>
+    <string name="learn_kind_child">Child</string>
+    <string name="learn_profile_line">%1$s · %2$s</string>
+    <string name="learn_profile_line_level">%1$s · %2$s · %3$s</string>
+
+    <string name="learn_editor_title_new">New profile</string>
+    <string name="learn_editor_title_edit">Edit profile</string>
+    <string name="learn_field_name">Name</string>
+    <string name="learn_field_level">School grade</string>
+    <string name="learn_field_kind">Kind</string>
+    <string name="learn_field_language">Content language</string>
+    <string name="learn_field_avatar">Avatar colour</string>
+    <string name="learn_language_fr">French</string>
+    <string name="learn_language_en">English</string>
+    <string name="learn_kind_child_hint">A child profile starts on-device only, with lower daily limits, simpler explanations, no URL import and cards reviewed by a parent.</string>
+    <string name="learn_kind_fixed">The kind is chosen once, because it sets the defaults.</string>
+    <string name="learn_profile_delete">Delete profile</string>
+    <string name="learn_delete_profile_title">Delete this profile?</string>
+    <string name="learn_delete_profile_body">Deletes %1$s with its settings and, in later versions, its skill trees, cards and progress. This cannot be undone.</string>
+    <string name="learn_avatar_blue">Blue</string>
+    <string name="learn_avatar_green">Green</string>
+    <string name="learn_avatar_orange">Orange</string>
+    <string name="learn_avatar_purple">Purple</string>
+    <string name="learn_avatar_teal">Teal</string>
+    <string name="learn_avatar_red">Red</string>
+
+    <string name="learn_home_title">Hello, %1$s</string>
+    <string name="learn_home_body">Your profile is ready. Cards, review sessions and skill trees arrive in the next versions.</string>
+    <string name="learn_home_switch">Switch profile</string>
+    <string name="learn_home_settings">Learn settings</string>
+
+    <string name="learn_settings_title">Learn settings</string>
+    <string name="learn_settings_intro">These settings belong to Learn only. They do not read or change the settings of Notes, Forms or Expenses.</string>
+    <string name="learn_settings_no_profile">Choose a profile to see its settings. Each profile has its own.</string>
+    <string name="learn_settings_profile">Profile</string>
+
+    <string name="learn_privacy_title">Privacy for Learn</string>
+    <string name="learn_privacy_follow">Follow app setting</string>
+    <string name="learn_privacy_on_device">On-device only</string>
+    <string name="learn_privacy_allow_cloud">Allow cloud</string>
+    <string name="learn_privacy_intro">This value applies to Learn only and wins over “Privacy: on-device only” in Settings, in both directions.</string>
+    <string name="learn_privacy_now_yes">Learn may use a cloud provider.</string>
+    <string name="learn_privacy_now_global">Learn stays on the device because “Privacy: on-device only” is on in the app.</string>
+    <string name="learn_privacy_now_module">Learn stays on the device for this profile.</string>
+    <string name="learn_privacy_now_confirm">Allow cloud is not confirmed yet, so Learn stays on the device.</string>
+    <string name="learn_privacy_global_on">App setting now: on-device only.</string>
+    <string name="learn_privacy_global_off">App setting now: cloud allowed.</string>
+
+    <string name="learn_steps_title">Providers and models</string>
+    <string name="learn_step_card_generation">Card and quiz generation</string>
+    <string name="learn_step_document_reading">Document reading</string>
+    <string name="learn_step_grading">Answer grading</string>
+    <string name="learn_step_tree_scaffolding">Tree scaffolding</string>
+    <string name="learn_step_tutor">Tutor and hint</string>
+    <string name="learn_step_translation">Translation</string>
+    <string name="learn_step_embeddings">Embeddings</string>
+    <string name="learn_provider_off">Off</string>
+    <string name="learn_provider_on_device">On device</string>
+    <string name="learn_step_on_device_note">Uses the on-device model you installed in Settings, AI models.</string>
+    <string name="learn_step_off_note">Switched off. Nothing runs and nothing is sent.</string>
+    <string name="learn_step_model_current">Model: %1$s</string>
+    <string name="learn_step_model_none">No model chosen</string>
+    <string name="learn_step_choose_model">Choose a model</string>
+    <string name="learn_step_custom_model">Model id</string>
+    <string name="learn_step_browse">Browse OpenRouter models</string>
+    <string name="learn_step_recommended">Recommended</string>
+    <string name="learn_status_device">Runs on this device.</string>
+    <string name="learn_status_ready">Ready.</string>
+    <string name="learn_status_first_use">Asks before the first cloud use.</string>
+    <string name="learn_status_review">Review what is sent</string>
+    <string name="learn_status_off">Off.</string>
+    <string name="learn_status_global">Blocked: “Privacy: on-device only” is on in the app.</string>
+    <string name="learn_status_module">Blocked: this profile is on-device only.</string>
+    <string name="learn_status_confirm">Blocked: confirm Allow cloud first.</string>
+    <string name="learn_status_no_key">Needs an API key.</string>
+    <string name="learn_status_no_model">Needs a model id.</string>
+    <string name="learn_status_no_profile">No profile.</string>
+
+    <string name="learn_keys_title">API keys for Learn</string>
+    <string name="learn_keys_intro">Learn keys are stored on this device, encrypted, apart from the Notes keys. They are never backed up.</string>
+    <string name="learn_keys_copy">Copy keys from Notes</string>
+    <string name="learn_keys_copy_hint">Copies the Notes keys into Learn once, when you tap. Learn reads them at no other time.</string>
+    <string name="learn_keys_copied">%1$d keys copied from Notes.</string>
+
+    <string name="learn_defaults_title">Learning defaults</string>
+    <string name="learn_defaults_intro">Set when the profile was created. Adults and children start with different values.</string>
+    <string name="learn_default_retention">Target retention</string>
+    <string name="learn_default_new_cards">New cards per day</string>
+    <string name="learn_default_reviews">Reviews per day, at most</string>
+    <string name="learn_default_session">Session length</string>
+    <string name="learn_default_interleaving">Interleaving, skills mixed</string>
+    <string name="learn_default_quiz">Quiz size</string>
+    <string name="learn_default_difficulty">Difficulty</string>
+    <string name="learn_default_generated">Generated cards</string>
+    <string name="learn_default_reminders">Reminders</string>
+    <string name="learn_default_freeze">Streak freeze</string>
+    <string name="learn_default_simpler">Simpler explanations</string>
+    <string name="learn_default_url">URL import</string>
+    <string name="learn_default_cap">Daily time cap</string>
+    <string name="learn_value_percent">%1$d%%</string>
+    <string name="learn_value_minutes">%1$d min</string>
+    <string name="learn_value_count">%1$d</string>
+    <string name="learn_value_per_week">%1$d per week</string>
+    <string name="learn_value_auto">Auto</string>
+    <string name="learn_value_on">On</string>
+    <string name="learn_value_off">Off</string>
+    <string name="learn_value_none">None</string>
+    <string name="learn_value_review_owner">Reviewed before going live</string>
+    <string name="learn_value_review_parent">Reviewed by a parent</string>
+    <string name="learn_value_allowed">Allowed</string>
+    <string name="learn_value_blocked">Not allowed</string>
+
+    <string name="learn_allow_cloud_title">Allow cloud for Learn?</string>
+    <string name="learn_allow_cloud_body">“Privacy: on-device only” is on for the whole app. If you confirm, Learn can send what you study to the provider you chose for each step: the text of cards, documents and pages, your answers for grading and your questions to the tutor. Notes, Forms and Expenses stay on-device only.</string>
+    <string name="learn_allow_cloud_confirm">Allow cloud</string>
+
+    <string name="learn_first_use_title">First cloud use</string>
+    <string name="learn_first_use_sends">What is sent: the text of the cards, documents or pages you process with “%1$s”, your answers and your questions for this step.</string>
+    <string name="learn_first_use_to">Sent to: %1$s, model %2$s.</string>
+    <string name="learn_first_use_cost">Estimated cost of a 50-page document: about %1$s.</string>
+    <string name="learn_first_use_cost_unknown">Estimated cost: unknown for this model. Check the price with the provider.</string>
+    <string name="learn_first_use_confirm">Continue</string>
+
+    <string name="learn_delete_all_button">Delete all Learn data</string>
+    <string name="learn_delete_all_title">Delete all Learn data?</string>
+    <string name="learn_delete_all_body">Deletes every Learn profile and setting and, in later versions, skill trees, cards and progress. Notes, Forms and Expenses are not touched. API keys stay. This cannot be undone.</string>
+    <string name="learn_delete_all_done">All Learn data deleted.</string>
+</resources>
