@@ -27,4 +27,25 @@
     <string name="learn_tree_wheel_desc">Roue de %1$s avec %2$d secteurs</string>
     <string name="learn_tree_list_desc">Liste de %1$d compétences</string>
     <string name="learn_tree_empty">Aucune compétence pour l\'instant</string>
+    <string name="learn_tree_callout_mastery">%1$d %% maîtrisé</string>
+    <string name="learn_tree_callout_unlocked">Débloqué</string>
+    <string name="learn_tree_callout_tap_open">Touchez à nouveau pour ouvrir</string>
+    <string name="learn_tree_callout_tap_recentre">Touchez à nouveau pour voir les sous-compétences</string>
+    <string name="learn_tree_filters">Filtres</string>
+    <string name="learn_tree_filter_domains">Domaines</string>
+    <string name="learn_tree_filter_states">État</string>
+    <string name="learn_tree_filter_mastery">Maîtrise de %1$d à %2$d pour cent</string>
+    <string name="learn_tree_filter_hide">Masquer les autres</string>
+    <string name="learn_tree_filter_clear">Effacer les filtres</string>
+    <string name="learn_tree_filter_count">%1$d sur %2$d affichées</string>
+    <string name="learn_tree_filter_none">Aucune compétence ne correspond à ces filtres</string>
+    <string name="learn_tree_filter_only_domain">Seulement ce domaine</string>
+    <string name="learn_tree_state_due">À réviser</string>
+    <string name="learn_tree_state_overdue">Déclin en retard</string>
+    <string name="learn_tree_state_locked">Verrouillée</string>
+    <string name="learn_tree_state_in_progress">En cours</string>
+    <string name="learn_tree_state_mastered">Maîtrisée</string>
+    <string name="learn_tree_map_reset">Réinitialiser la vue</string>
+    <string name="learn_tree_map_detail">%1$d niveaux sur %2$d affichés. Zoomez pour en voir plus.</string>
+    <string name="learn_tree_map_detail_all">Les %1$d niveaux sont affichés.</string>
 </resources>

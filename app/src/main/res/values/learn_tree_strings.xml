@@ -26,4 +26,25 @@
     <string name="learn_tree_wheel_desc">Wheel of %1$s with %2$d sectors</string>
     <string name="learn_tree_list_desc">Skill list with %1$d skills</string>
     <string name="learn_tree_empty">No skills yet</string>
+    <string name="learn_tree_callout_mastery">%1$d%% mastered</string>
+    <string name="learn_tree_callout_unlocked">Unlocked</string>
+    <string name="learn_tree_callout_tap_open">Tap again to open</string>
+    <string name="learn_tree_callout_tap_recentre">Tap again to show sub-skills</string>
+    <string name="learn_tree_filters">Filters</string>
+    <string name="learn_tree_filter_domains">Domains</string>
+    <string name="learn_tree_filter_states">State</string>
+    <string name="learn_tree_filter_mastery">Mastery from %1$d to %2$d percent</string>
+    <string name="learn_tree_filter_hide">Hide non-matching</string>
+    <string name="learn_tree_filter_clear">Clear filters</string>
+    <string name="learn_tree_filter_count">%1$d of %2$d shown</string>
+    <string name="learn_tree_filter_none">No skill matches these filters</string>
+    <string name="learn_tree_filter_only_domain">Only this domain</string>
+    <string name="learn_tree_state_due">Due now</string>
+    <string name="learn_tree_state_overdue">Overdue decay</string>
+    <string name="learn_tree_state_locked">Locked</string>
+    <string name="learn_tree_state_in_progress">In progress</string>
+    <string name="learn_tree_state_mastered">Mastered</string>
+    <string name="learn_tree_map_reset">Reset view</string>
+    <string name="learn_tree_map_detail">Showing %1$d of %2$d levels. Zoom in for more.</string>
+    <string name="learn_tree_map_detail_all">Showing all %1$d levels.</string>
 </resources>
