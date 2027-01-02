@@ -12,13 +12,24 @@ enum class Difficulty(val key: String) {
     }
 }
 
-/** Where the pack structure comes from. The French pack says "project-written". */
+/**
+ * Where the pack structure comes from. The bundled French pack says "project-written". [kind] is optional: the bundled
+ * examples use [KIND_INDICATIVE_EXAMPLE], a pack of a user or tutor has none.
+ */
 data class PackMeta(
     val note: String,
     val source: String,
     val attribution: String,
     val reviewStatus: String?,
-)
+    val kind: String? = null,
+) {
+    /** True when the pack says it is only an example. The UI shows the "Indicative example" label for it. */
+    val isIndicativeExample: Boolean get() = kind == KIND_INDICATIVE_EXAMPLE
+
+    companion object {
+        const val KIND_INDICATIVE_EXAMPLE = "indicative-example"
+    }
+}
 
 /** A grade. [order] sorts levels inside the pack. [cycle] is null where the system has no cycles. */
 data class CurriculumLevel(

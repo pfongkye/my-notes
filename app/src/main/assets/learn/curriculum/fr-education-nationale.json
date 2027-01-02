@@ -2,6 +2,7 @@
  "meta": {
   "note": "Project-written curriculum structure. It is not a copy of the official French programmes (Éducation nationale, Eduscol). Only titles, levels, subjects, prerequisites and suggested difficulty are included, all written by the project. The structure needs a human review for pedagogical accuracy against the official programmes before it is relied on.",
   "source": "project-written",
+  "kind": "indicative-example",
   "attribution": "project-written",
   "licence": "Project repository licence",
   "reviewStatus": "needs-human-review",

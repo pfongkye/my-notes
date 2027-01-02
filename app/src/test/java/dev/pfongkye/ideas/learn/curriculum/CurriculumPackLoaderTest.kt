@@ -47,6 +47,20 @@ class CurriculumPackLoaderTest {
         assertEquals("needs-human-review", p.meta.reviewStatus)
     }
 
+    @Test fun `french pack is labelled as an indicative example`() {
+        val p = french()
+        assertEquals("indicative-example", p.meta.kind)
+        assertTrue(p.meta.isIndicativeExample)
+        assertEquals("needs-human-review", p.meta.reviewStatus)
+    }
+
+    @Test fun `a pack without a kind loads and is not an indicative example`() {
+        val p = CurriculumPackLoader.parse(pack(listOf(skill("a"))))
+        assertEquals(null, p.meta.kind)
+        assertFalse(p.meta.isIndicativeExample)
+        assertFalse(sample().meta.isIndicativeExample)
+    }
+
     @Test fun `french pack size is within range`() {
         assertTrue(french().skills.size in 150..300)
     }
