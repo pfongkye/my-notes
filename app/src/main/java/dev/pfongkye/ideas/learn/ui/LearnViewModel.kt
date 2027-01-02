@@ -72,7 +72,7 @@ class LearnViewModel(application: Application) : AndroidViewModel(application) {
     /** Reads everything again, for example when the settings screen opens after the global switch changed. */
     fun refresh() = act { }
 
-    fun actions(onOpenSettings: () -> Unit) = LearnActions(
+    fun actions(onOpenSettings: () -> Unit, onAddSource: () -> Unit = {}) = LearnActions(
         onSelectProfile = ::select,
         onSwitchProfile = { act { activeId = null } },
         onNewProfile = { act { editor = LearnEditorState(null) } },
@@ -81,6 +81,7 @@ class LearnViewModel(application: Application) : AndroidViewModel(application) {
         onSaveProfile = ::saveProfile,
         onDeleteProfile = ::deleteProfile,
         onOpenSettings = onOpenSettings,
+        onAddSource = onAddSource,
     )
 
     fun settingsActions(onBack: () -> Unit) = LearnSettingsActions(

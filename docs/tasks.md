@@ -223,10 +223,10 @@ Specified in `docs/learn.md`. Requirements R21 to R51 in `docs/requirements.md`.
   - JVM tests: mix size and fewer-sibling case, level unlock, hard-first order, flag clearing after two correct answers, grading step with a fake provider.
   - Device test pending.
 - [ ] Step 7, curriculum, languages, PIN and backup (`docs/pr-screenshots/learn/step7-curriculum/`).
-  - Goal: the French pack, scaffolding, translation, the parent PIN and backup.
-  - Requirements: R24, R41, R42, R43, R50, R51.
-  - Build: pack loader and French pack JSON, tree scaffolding with approval, field language and side-by-side translation review, parent PIN and biometric prompt, backup and restore of `LearnDatabase`.
-  - JVM tests: pack validation (missing prerequisite, cycle), second sample pack loads with no code change, translation accept and reject, only accepted translations in sessions, PIN hash and lockout, backup round trip with row counts.
+  - Goal: curriculum provided by the user or tutor (no assumed curriculum), scaffolding, translation, the parent PIN and backup.
+  - Requirements: R24, R41, R42, R43, R50, R51, R52.
+  - Build: pack loader and the bundled French pack JSON as an indicative example, import of a user or tutor pack, proposal of a tree from a document with approval and editing, a Curriculum screen per profile (import, propose, start empty, copy the example), field language and side-by-side translation review, parent PIN and biometric prompt, backup and restore of `LearnDatabase`.
+  - JVM tests: pack validation (missing prerequisite, cycle), second sample pack loads with no code change, importer (invalid cases, size limit, id collision, delete), scaffolder with a fake provider (retry, privacy value), editor (cycle check, undo and redo, export round trip), translation accept and reject, only accepted translations in sessions, PIN hash and lockout, backup round trip with row counts.
   - Device test pending.
 - [ ] Step 8, badges, challenges and polish (`docs/pr-screenshots/learn/step8-polish/`).
   - Goal: badges, boss quizzes, the daily log, the family challenge, the accessible list view and polish.

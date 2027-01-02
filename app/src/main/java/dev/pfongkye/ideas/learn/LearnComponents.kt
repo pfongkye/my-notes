@@ -14,6 +14,8 @@ import dev.pfongkye.ideas.learn.settings.LearnDefaultsEditor
 import dev.pfongkye.ideas.learn.settings.LearnModelAccess
 import dev.pfongkye.ideas.learn.settings.LearnSecrets
 import dev.pfongkye.ideas.learn.settings.LearnSettingsStore
+import dev.pfongkye.ideas.learn.study.ReviewService
+import dev.pfongkye.ideas.learn.study.StudyRepository
 import okhttp3.OkHttpClient
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -33,6 +35,8 @@ class LearnComponents(
 ) {
     val settings = LearnSettingsStore(db.dao())
     val profiles = LearnProfiles(db, settings)
+    val study = StudyRepository(db)
+    val reviews = ReviewService(db, settings, study)
     val secrets = LearnSecrets(notesSecrets)
     val defaultsEditor = LearnDefaultsEditor(settings, parentGate)
     val gate = LearnAiGate(settings, readGlobalOnDeviceOnly, hasKey = { secrets.has(it) })

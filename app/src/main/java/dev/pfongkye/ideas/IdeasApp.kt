@@ -250,6 +250,14 @@ class AppContainer(app: Application) {
         dev.pfongkye.ideas.learn.LearnComponents.open(app, secrets) { settings.onDeviceOnly }
     }
 
+    /** Clients the Learn ingestion uses when a step runs on the device, and the prompt files. */
+    val learnPrompts: dev.pfongkye.ideas.ai.PromptLoader get() = prompts
+    val learnOnDeviceAnswerer: dev.pfongkye.ideas.ai.Answerer get() = onDeviceAnswerer
+    val learnOnDeviceReader: dev.pfongkye.ideas.ai.ImageReader get() = onDeviceImageReader
+
+    /** Files or text another app shared to Learn. The Learn tab reads it once and clears it. */
+    val learnShare = MutableStateFlow<dev.pfongkye.ideas.learn.ingest.LearnShare?>(null)
+
     private val okHttpClient = OkHttpClient.Builder()
         .callTimeout(120, TimeUnit.SECONDS)
         .readTimeout(120, TimeUnit.SECONDS)

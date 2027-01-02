@@ -13,18 +13,32 @@ import androidx.room.migration.Migration
  * `dev.pfongkye.ideas.backup` (and checks the schema version on restore). Until then a restore leaves it alone.
  */
 @Database(
-    entities = [LearnerProfileEntity::class, LearnSettingEntity::class],
+    entities = [
+        LearnerProfileEntity::class,
+        LearnSettingEntity::class,
+        SkillEntity::class,
+        SourceEntity::class,
+        CardEntity::class,
+        ReviewStateEntity::class,
+        ReviewLogEntity::class,
+        XpEventEntity::class,
+        QuizAttemptEntity::class,
+        DayProgressEntity::class,
+        StreakStateEntity::class,
+    ],
     version = LearnDatabase.VERSION,
     exportSchema = true,
 )
 abstract class LearnDatabase : RoomDatabase() {
     abstract fun dao(): LearnDao
 
+    abstract fun studyDao(): LearnStudyDao
+
     companion object {
-        const val VERSION = 1
+        const val VERSION = 2
         const val FILE_NAME = "learn.db"
 
         /** One entry per version step after the first, each with a migration test (R22.3). */
-        val MIGRATIONS: Array<Migration> = emptyArray()
+        val MIGRATIONS: Array<Migration> = arrayOf(LearnMigration1To2)
     }
 }

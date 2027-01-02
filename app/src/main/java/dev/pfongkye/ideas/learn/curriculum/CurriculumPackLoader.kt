@@ -96,6 +96,7 @@ object CurriculumPackLoader {
                     source = str(metaObj, "source", "meta").orEmpty(),
                     attribution = str(metaObj, "attribution", "meta").orEmpty(),
                     reviewStatus = str(metaObj, "reviewStatus", "meta", required = false),
+                    kind = str(metaObj, "kind", "meta", required = false),
                 )
             }
 
