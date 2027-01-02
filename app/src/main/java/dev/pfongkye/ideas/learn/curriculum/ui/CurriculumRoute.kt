@@ -25,12 +25,13 @@ fun CurriculumRoute(profileId: String, onBack: () -> Unit, vm: CurriculumViewMod
     val state by vm.state.collectAsState()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.importFrom(uri) }
     val emptyName = stringResource(R.string.learn_curr_empty_name)
-    val actions = remember(vm, emptyName) {
+    val copyTemplate = stringResource(R.string.learn_curr_copy_note, COPY_ID_TOKEN)
+    val actions = remember(vm, emptyName, copyTemplate) {
         vm.actions(
             onBack = onBack,
             onImport = { picker.launch(arrayOf("*/*")) },
             emptyName = emptyName,
-            copyNote = { id -> context.getString(R.string.learn_curr_copy_note, id) },
+            copyNote = { id -> copyTemplate.replace(COPY_ID_TOKEN, id) },
         )
     }
     LaunchedEffect(state.exportNonce) {
@@ -56,3 +57,5 @@ fun CurriculumRoute(profileId: String, onBack: () -> Unit, vm: CurriculumViewMod
         }
     }
 }
+
+private const val COPY_ID_TOKEN = "\u0001ID\u0001"
