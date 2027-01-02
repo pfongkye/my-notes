@@ -240,6 +240,11 @@ fun LearnHome(
     summary: StudySummary = StudySummary(),
     studyActions: StudyActions = StudyActions(),
 ) {
+    var showCurriculum by rememberSaveable(profile.id) { mutableStateOf(false) }
+    if (showCurriculum) {
+        dev.pfongkye.ideas.learn.curriculum.ui.CurriculumRoute(profile.id, onBack = { showCurriculum = false })
+        return
+    }
     Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.learn_home_title, profile.name)) }) }) { padding ->
         Column(
             modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -255,6 +260,9 @@ fun LearnHome(
             }
             OutlinedButton(onClick = actions.onAddSource, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.learn_ingest_home_button))
+            }
+            OutlinedButton(onClick = { showCurriculum = true }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.learn_curr_entry))
             }
             OutlinedButton(onClick = actions.onOpenSettings, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.learn_home_settings))

@@ -64,14 +64,20 @@ The design follows the user's whiteboard sketch. It has three levels.
   - open a profile marked adult,
   - change a child's settings,
   - delete a profile.
-- Child profile defaults: module on-device only, simpler explanations, a daily time cap, no URL import, and generated cards reviewed by a parent.
+- Child profile defaults: module on-device only, simpler explanations, a daily time cap of 30 minutes (confirmed by the user, and editable by a parent), no URL import, and generated cards reviewed by a parent.
 - Later: move a profile or tree to another family phone through Household sync (Nearby Connections). The first version keeps all profiles on one phone, plus backup.
 
 ## 4. Curriculum systems
-The first curriculum system is the French one. Other systems can be added later.
+Nothing is assumed about the curriculum of a child or of the user. A profile starts with no curriculum. The user, a parent or a tutor provides the proper one.
 
-- French system: école élémentaire (cycles 2 and 3), collège (cycle 4) and lycée. Subjects are domains and chapters are skills.
-- A curriculum system is a "curriculum pack": a JSON file in assets with an id, country, language, levels (grades and cycles), subjects, and skills with prerequisites and suggested difficulty levels. Adding another country means adding a pack, with no code change.
+- The French pack (`fr-education-nationale`) is an indicative example only. It covers école élémentaire (cycles 2 and 3), collège (cycle 4) and lycée, with subjects as domains and chapters as skills. It is labelled "Indicative example" in the UI and in its JSON (`meta.kind` is `indicative-example`). It is not the French system and it is not official.
+- The curriculum of a profile comes from one of these sources. The user picks one on the Curriculum screen of the profile:
+  - (a) A pack file that the user, a parent or a tutor imports. The file is JSON, checked by the same validator as the bundled pack, and kept in app-private storage. Every error is shown with the skill it concerns.
+  - (b) A document that the tutor or the school provided, such as a programme, the table of contents of a textbook or a teacher's list. The AI proposes a tree from the text of that document. The user edits it and approves it. Nothing is created before approval (R43.2).
+  - (c) Manual creation and editing of domains, skills and prerequisites, starting from an empty tree.
+  - (d) Optionally, a copy of the bundled indicative example as a starting point. The copy is edited like any other tree.
+- Other education systems are added by importing packs, not by code. A tutor can export an approved tree as a pack file and share it.
+- A curriculum pack is a JSON file with an id, country, language, levels (grades and cycles), subjects, and skills with prerequisites and suggested difficulty levels. Bundled examples are in assets. Imported packs are in `files/learn/curriculum/user/` with an id that cannot match a bundled id.
 - Example of the JSON shape (abridged):
 
 ```json
@@ -98,7 +104,7 @@ The first curriculum system is the French one. Other systems can be added later.
 }
 ```
 
-- The French pack contains only titles, cycle and grade, subject, prerequisites and suggested difficulty, all written by the project. No text is copied from the official programmes. The reuse terms of the official programmes are not verified (section 12). To settle them, the user reads the "mentions légales" of the site in a browser and pastes the licence wording here. The spec is then updated.
+- The bundled example is project-written and contains only titles, cycle and grade, subject, prerequisites and suggested difficulty. No text is copied from the official programmes. The reuse terms of the official programmes are not verified (section 12). To settle them, the user reads the "mentions légales" of the site in a browser and pastes the licence wording here. The spec is then updated.
 - Candidate open sources. Licences read on the review date are in section 12:
   - Wikipedia (CC BY-SA, verified)
   - MDN (CC BY-SA 2.5 or later for prose, verified)
@@ -158,6 +164,7 @@ Settings > Modules > Learn > Settings is a separate screen with its own keys and
 | Generated cards | Reviewed before going live | Reviewed by a parent |
 | Reminders | Off until enabled | Off until enabled |
 | Streak freeze | 1 per week | 2 per week |
+| Daily time cap | None | 30 min (confirmed) |
 
 ## 7. Learning engine and gamification
 - **Active recall.** The answer stays hidden until the user commits.
@@ -197,7 +204,7 @@ These are general learning-science ideas. The sentences below are original, and 
 - URLs: the app fetches the page and extracts the main text (Jsoup plus a readability-style pass). It respects robots.txt. The privacy setting and child profiles can block URL import.
 - Pipeline: extract, clean, split by heading, propose atomic facts, generate cards and quizzes, review screen.
 - Every card keeps a citation to its source passage. The model is told not to add facts absent from the source.
-- Scaffolding for a new field: the model proposes a tree (skills, prerequisites, 3 to 4 levels) and reusable sources. The user approves before anything is created.
+- Scaffolding for a new field or from a document of the tutor or school (section 4, source b): the model proposes a tree (skills, prerequisites, 3 to 4 levels) and reusable sources. When the tree comes from a document, the model adds no structure beyond what the document says. The user edits and approves before anything is created. The step goes through `LearnAiGate` like every other Learn AI call.
 - Uploads stay on the phone. Derived cards keep a citation. Source text is not republished.
 
 ## 10. Data model
@@ -222,7 +229,7 @@ Tables of `LearnDatabase`:
 4. Ingestion (PDF, text, URL, camera) with the review screen. Includes the source licence fields and the attribution display (section 12).
 5. Wheel navigation, then the domain map (Compose Canvas).
 6. Interleaving and difficulty levels, teach-back, the "I don't get this" button and the "hard first" option.
-7. Curriculum pack (French), tree scaffolding, field language and translation with verification, parent PIN, backup integration.
+7. Curriculum import (user or tutor packs, proposal from a document, manual editing, an indicative French example), tree scaffolding, field language and translation with verification, parent PIN, backup integration.
 8. Badges, boss quizzes, daily learning log, family challenge, accessibility list view, polish. Decide here whether to move to real 3D.
 
 ## 12. Content licences and attribution
@@ -238,7 +245,7 @@ The licences below were read on the review date (2027-01-01) on the sites themse
   - www.education.gouv.fr is reachable through the sandbox proxy. The site's own Cloudflare protection answers HTTP 403 with a "Sorry, you have been blocked" page to the sandbox, so allowlisting does not help. It stays not verified.
   - eduscol.education.fr timed out after 40 s on every attempt (three checks over the session), also on /mentions-legales. Not verified.
   - data.education.gouv.fr, www.data.gouv.fr, www.etalab.gouv.fr, www.legifrance.gouv.fr and eduscol.education.gouv.fr did not answer (not in the allowlist or blocked). They were not read.
-  - Consequence: the French curriculum pack holds only titles, cycle and grade, subject, prerequisites and suggested difficulty written by the project, with no text copied from official programmes. The user can read the "mentions légales" of the site in a browser and paste the licence wording. The spec is then updated.
+  - Consequence: the bundled indicative example holds only titles, cycle and grade, subject, prerequisites and suggested difficulty written by the project, with no text copied from official programmes. The user can read the "mentions légales" of the site in a browser and paste the licence wording. The spec is then updated.
 
 ### Partly verified
 - **OpenStax.** The LICENSE file of six book repositories on GitHub was read through raw.githubusercontent.com. Each is "Attribution-NonCommercial-ShareAlike 4.0 International": osbooks-college-algebra-bundle, osbooks-biology-bundle, osbooks-chemistry-bundle, osbooks-university-physics-bundle, osbooks-prealgebra-bundle and osbooks-contemporary-math. The README of osbooks-college-algebra-bundle states that College Algebra 2e, Precalculus 2e, Algebra and Trigonometry 2e and College Algebra with Corequisite Support 2e are available under CC BY-NC-SA. The openstax.org pages return no readable licence text (client-side rendering). OpenStax books are therefore not assumed to be CC BY. The licence is read per book and stored in the `source` row. OpenStax material is treated as CC BY-NC-SA (non-commercial, share-alike) unless the book's own page shows a less restrictive licence. Other OpenStax books were not checked.
@@ -247,7 +254,7 @@ The licences below were read on the review date (2027-01-01) on the sites themse
 - Every `source` row stores: licence id (for example `CC-BY-SA-4.0`, `CC-BY-NC-SA-4.0`, `unknown`), attribution text, URL, retrieval date, a "changed" note, a `share_alike` flag and a `non_commercial` flag.
 - The card detail screen shows the attribution and licence.
 - Cards from unknown-licence sources are private to the profile and cannot be exported.
-- No third-party text is bundled in the repository. Content is fetched at run time and stored on the phone with its citation, so the repository licence does not have to match CC BY-SA or CC BY-NC-SA. A curriculum pack contains only titles and prerequisites written by the project.
+- No third-party text is bundled in the repository. Content is fetched at run time and stored on the phone with its citation, so the repository licence does not have to match CC BY-SA or CC BY-NC-SA. The bundled curriculum example contains only titles and prerequisites written by the project. A pack imported by the user or tutor is their own file and stays on the phone.
 - Exported decks from CC BY-SA or CC BY-NC-SA sources carry the same licence and the attribution list.
 - MDN code samples are never copied into cards. MDN prose is allowed with attribution.
 - OCW-derived cards are flagged non-commercial. OpenStax-derived cards are flagged non-commercial and share-alike unless the book's own licence says otherwise.
