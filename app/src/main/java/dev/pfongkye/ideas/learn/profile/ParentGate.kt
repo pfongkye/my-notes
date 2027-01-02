@@ -13,6 +13,9 @@ enum class ParentAction {
 
     /** Choosing "Allow cloud" for a child profile (R27.3). */
     ALLOW_CLOUD_FOR_CHILD,
+
+    /** Accepting generated cards on a child profile (R39.3). */
+    ACCEPT_GENERATED_CARDS,
 }
 
 /**

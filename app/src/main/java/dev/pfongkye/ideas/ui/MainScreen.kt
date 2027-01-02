@@ -111,6 +111,14 @@ fun MainScreen(
     val studyViewModel: dev.pfongkye.ideas.learn.study.StudyViewModel? = if (learnViewModel != null) viewModel() else null
     val studyState = studyViewModel?.state?.collectAsStateWithLifecycle()?.value
     LaunchedEffect(learnState?.activeId, studyViewModel) { studyViewModel?.setProfile(learnState?.activeId) }
+    // The "Add a source" screens of Learn replace its home. A share to Learn opens them (R21.4).
+    var learnIngestOpen by rememberSaveable { mutableStateOf(false) }
+    val learnShare by (context.applicationContext as IdeasApp).container.learnShare.collectAsStateWithLifecycle()
+    LaunchedEffect(learnShare) {
+        if (learnShare == null) return@LaunchedEffect
+        learnIngestOpen = true
+        selectedModuleId = AppModule.LEARN.id
+    }
     val resources = LocalResources.current
     val pdfHomeState by pdfHome.state.collectAsStateWithLifecycle()
     // A PDF stored by the share receiver (answer "Forms") opens here, once.
@@ -198,17 +206,25 @@ fun MainScreen(
     ModuleHost(
         tabs = tabs,
         selected = selectedModule,
-        showBar = ModuleTabs.showBar(tabs, selectedModule, notesAtTopLevel = route == Route.Library, pdfAtHome = openPdfId == null, learnAtTopLevel = (learnState?.atTopLevel ?: true) && studyState?.screen == null),
+        showBar = ModuleTabs.showBar(tabs, selectedModule, notesAtTopLevel = route == Route.Library, pdfAtHome = openPdfId == null, learnAtTopLevel = (learnState?.atTopLevel ?: true) && studyState?.screen == null && !learnIngestOpen),
         onSelect = { selectedModuleId = it.id },
         expenses = { ExpensesModule(expensesViewModel) },
         learn = {
             if (learnViewModel != null && learnState != null) {
-                dev.pfongkye.ideas.learn.ui.LearnModule(
-                    learnState,
-                    learnViewModel.actions(onOpenSettings = { route = Route.LearnSettings; selectedModuleId = AppModule.default.id }),
-                    studyState ?: dev.pfongkye.ideas.learn.study.StudyState(),
-                    studyViewModel?.actions() ?: dev.pfongkye.ideas.learn.study.StudyActions(),
-                )
+                val activeProfile = learnState.active
+                if (learnIngestOpen && activeProfile != null) {
+                    dev.pfongkye.ideas.learn.ingest.LearnIngestHost(activeProfile, onClose = { learnIngestOpen = false })
+                } else {
+                    dev.pfongkye.ideas.learn.ui.LearnModule(
+                        learnState,
+                        learnViewModel.actions(
+                            onOpenSettings = { route = Route.LearnSettings; selectedModuleId = AppModule.default.id },
+                            onAddSource = { learnIngestOpen = true },
+                        ),
+                        studyState ?: dev.pfongkye.ideas.learn.study.StudyState(),
+                        studyViewModel?.actions() ?: dev.pfongkye.ideas.learn.study.StudyActions(),
+                    )
+                }
             }
         },
         pdf = {

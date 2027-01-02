@@ -13,6 +13,7 @@ import dev.pfongkye.ideas.MainActivity
 import dev.pfongkye.ideas.R
 import dev.pfongkye.ideas.data.importCandidates
 import dev.pfongkye.ideas.data.planImport
+import dev.pfongkye.ideas.learn.ingest.LearnShare
 import dev.pfongkye.ideas.modules.AppModule
 import dev.pfongkye.ideas.pdf.PdfImportOutcome
 import dev.pfongkye.ideas.pdf.PdfImporter
@@ -36,21 +37,39 @@ class ShareReceiverActivity : ComponentActivity() {
             return
         }
         val container = (application as IdeasApp).container
-        val enabled = AppModule.PDF_FORMS.id in container.settings.enabledModuleIds
-        if (ShareRouting.decide(enabled, candidates) == ShareRoute.ASK_NOTES_OR_FORMS) {
-            val uri = plan.items.first()
+        val enabledModules = container.settings.enabledModuleIds
+        val choices = ShareChoices.offered(
+            formsEnabled = AppModule.PDF_FORMS.id in enabledModules,
+            learnEnabled = AppModule.LEARN.id in enabledModules,
+            candidates = candidates,
+            hasText = plan.text != null,
+        )
+        if (choices.size > 1) {
             setContent {
                 IdeasTheme {
                     ShareTargetDialog(
                         onNotes = { importToNotes(plan) },
-                        onForms = { importToForms(uri) },
+                        onForms = { importToForms(plan.items.first()) },
                         onDismiss = { finish() },
+                        onLearn = if (ShareChoice.LEARN in choices) ({ importToLearn(plan) }) else null,
+                        showForms = ShareChoice.FORMS in choices,
                     )
                 }
             }
         } else {
             importToNotes(plan)
         }
+    }
+
+    /** Hands the share to the Learn tab, which opens "Add a source" on it. Nothing is read or sent here. */
+    private fun importToLearn(plan: dev.pfongkye.ideas.data.ImportPlan<Uri>) {
+        val container = (application as IdeasApp).container
+        container.learnShare.value = LearnShare(plan.items, plan.text)
+        startActivity(
+            Intent(this, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        )
+        finish()
     }
 
     private fun importToNotes(plan: dev.pfongkye.ideas.data.ImportPlan<Uri>) {
