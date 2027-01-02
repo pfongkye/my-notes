@@ -107,6 +107,10 @@ fun MainScreen(
     val learnViewModel: dev.pfongkye.ideas.learn.ui.LearnViewModel? =
         if (AppModule.LEARN.id in enabledModules || route == Route.LearnSettings) viewModel() else null
     val learnState = learnViewModel?.state?.collectAsStateWithLifecycle()?.value
+    // Cards and review sessions of the open profile (Learn step 2). The bar hides while a study screen is open.
+    val studyViewModel: dev.pfongkye.ideas.learn.study.StudyViewModel? = if (learnViewModel != null) viewModel() else null
+    val studyState = studyViewModel?.state?.collectAsStateWithLifecycle()?.value
+    LaunchedEffect(learnState?.activeId, studyViewModel) { studyViewModel?.setProfile(learnState?.activeId) }
     val resources = LocalResources.current
     val pdfHomeState by pdfHome.state.collectAsStateWithLifecycle()
     // A PDF stored by the share receiver (answer "Forms") opens here, once.
@@ -194,7 +198,7 @@ fun MainScreen(
     ModuleHost(
         tabs = tabs,
         selected = selectedModule,
-        showBar = ModuleTabs.showBar(tabs, selectedModule, notesAtTopLevel = route == Route.Library, pdfAtHome = openPdfId == null, learnAtTopLevel = learnState?.atTopLevel ?: true),
+        showBar = ModuleTabs.showBar(tabs, selectedModule, notesAtTopLevel = route == Route.Library, pdfAtHome = openPdfId == null, learnAtTopLevel = (learnState?.atTopLevel ?: true) && studyState?.screen == null),
         onSelect = { selectedModuleId = it.id },
         expenses = { ExpensesModule(expensesViewModel) },
         learn = {
@@ -202,6 +206,8 @@ fun MainScreen(
                 dev.pfongkye.ideas.learn.ui.LearnModule(
                     learnState,
                     learnViewModel.actions(onOpenSettings = { route = Route.LearnSettings; selectedModuleId = AppModule.default.id }),
+                    studyState ?: dev.pfongkye.ideas.learn.study.StudyState(),
+                    studyViewModel?.actions() ?: dev.pfongkye.ideas.learn.study.StudyActions(),
                 )
             }
         },

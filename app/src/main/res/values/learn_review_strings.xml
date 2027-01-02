@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Learn module: cards and review sessions (docs/learn.md, step 2). -->
+    <string name="learn_review_home_review">Review</string>
+    <string name="learn_review_home_due">%1$d due</string>
+    <string name="learn_review_home_nothing_due">Nothing due</string>
+    <string name="learn_review_home_skills">Skills and cards</string>
+    <string name="learn_review_xp">%1$d XP</string>
+    <string name="learn_review_streak">Streak: %1$d</string>
+
+    <string name="learn_review_title">Review</string>
+    <string name="learn_review_progress">Card %1$d of %2$d</string>
+    <string name="learn_review_stop">Stop</string>
+    <string name="learn_review_confidence_question">How sure are you that you know this?</string>
+    <string name="learn_review_confidence_low">Not sure</string>
+    <string name="learn_review_confidence_medium">Fairly sure</string>
+    <string name="learn_review_confidence_high">Sure</string>
+    <string name="learn_review_attempt_label">Your attempt</string>
+    <string name="learn_review_attempt_hint">Write your attempt first. The worked example shows after you submit it.</string>
+    <string name="learn_review_submit_attempt">Submit attempt</string>
+    <string name="learn_review_show_answer">Show answer</string>
+    <string name="learn_review_check_choice">Check</string>
+    <string name="learn_review_worked_example">Worked example</string>
+    <string name="learn_review_answer">Answer</string>
+    <string name="learn_review_choice_correct">Correct</string>
+    <string name="learn_review_choice_wrong">Not quite</string>
+    <string name="learn_review_rate_question">How well did you remember?</string>
+    <string name="learn_review_again">Again</string>
+    <string name="learn_review_hard">Hard</string>
+    <string name="learn_review_good">Good</string>
+    <string name="learn_review_easy">Easy</string>
+    <string name="learn_review_interval_minutes">%1$d min</string>
+    <string name="learn_review_interval_hours">%1$d h</string>
+    <string name="learn_review_interval_days">%1$d d</string>
+    <string name="learn_review_interval_months">%1$d mo</string>
+    <string name="learn_review_xp_gained">+%1$d XP</string>
+    <string name="learn_review_calibration_note">You were sure, but this one was missed. That is useful: a confident mistake shows what to look at again.</string>
+    <string name="learn_review_break_title">Time for a break</string>
+    <string name="learn_review_break_session">You reached the session length. Step away for a few minutes. Rest helps memory.</string>
+    <string name="learn_review_break_daily">You reached today\'s limit. Come back tomorrow.</string>
+    <string name="learn_review_break_continue">Another session</string>
+    <string name="learn_review_break_done">Done</string>
+    <string name="learn_review_empty_title">No cards due</string>
+    <string name="learn_review_empty_body">Come back later, or add cards to a skill.</string>
+    <string name="learn_review_empty_limit">Today\'s card limit is reached. Come back tomorrow.</string>
+    <string name="learn_review_empty_time">Today\'s study time is used up. Come back tomorrow.</string>
+    <string name="learn_review_finished_title">Session complete</string>
+    <string name="learn_review_finished_body">%1$d cards reviewed, %2$d XP earned.</string>
+
+    <string name="learn_review_skills_title">Skills</string>
+    <string name="learn_review_skills_empty">No skill yet. Add one, then add cards to it.</string>
+    <string name="learn_review_skill_new">New skill</string>
+    <string name="learn_review_skill_add">Add</string>
+    <string name="learn_review_skill_rename">Rename</string>
+    <string name="learn_review_skill_delete">Delete</string>
+    <string name="learn_review_skill_delete_title">Delete this skill?</string>
+    <string name="learn_review_skill_delete_body">%1$s and its cards will be deleted. XP already earned stays.</string>
+    <string name="learn_review_skill_line">Level %1$d, %2$d cards</string>
+    <string name="learn_review_skill_mastered">Mastered</string>
+    <string name="learn_review_skill_cards">Cards</string>
+
+    <string name="learn_review_cards_title">Cards of %1$s</string>
+    <string name="learn_review_cards_empty">No card yet.</string>
+    <string name="learn_review_cards_chunk_hint">A skill works best with 5 to 9 cards. Cards waiting for approval do not count.</string>
+    <string name="learn_review_card_new">New card</string>
+    <string name="learn_review_card_delete">Delete</string>
+    <string name="learn_review_card_pending">Pending</string>
+    <string name="learn_review_card_rejected">Rejected</string>
+    <string name="learn_review_field_type">Type</string>
+    <string name="learn_review_field_level">Difficulty level</string>
+    <string name="learn_review_field_prompt">Question or prompt</string>
+    <string name="learn_review_field_answer">Answer</string>
+    <string name="learn_review_field_options">Options, one per line</string>
+    <string name="learn_review_options_hint">The answer is added to the options when it is missing. At least two options are needed.</string>
+    <string name="learn_review_type_cloze">Fill the blank</string>
+    <string name="learn_review_type_short">Short answer</string>
+    <string name="learn_review_type_choice">Multiple choice</string>
+    <string name="learn_review_type_scenario">Scenario</string>
+    <string name="learn_review_level_recognition">Recognition</string>
+    <string name="learn_review_level_recall">Recall</string>
+    <string name="learn_review_level_apply">Apply</string>
+    <string name="learn_review_level_transfer">Transfer</string>
+    <string name="learn_review_card_save">Save card</string>
+</resources>
