@@ -66,11 +66,11 @@ class IngestScreenshotTest {
     @Test fun addChildEn() = flow("add-source-child-blocked", "en", IngestSamples.addChild)
     @Test fun addChildFr() = flow("add-source-child-blocked", "fr", IngestSamples.addChild)
 
-    @Test fun previewEn() = flow("preview", "en", IngestSamples.previewState, 1700)
-    @Test fun previewFr() = flow("preview", "fr", IngestSamples.previewState, 1700)
+    @Test fun previewEn() = flow("preview", "en", IngestSamples.previewState, 1250)
+    @Test fun previewFr() = flow("preview", "fr", IngestSamples.previewState, 1250)
 
-    @Test fun reviewEn() = flow("review-list", "en", IngestSamples.review, 2400)
-    @Test fun reviewFr() = flow("review-list", "fr", IngestSamples.review, 2400)
+    @Test fun reviewEn() = flow("review-list", "en", IngestSamples.review, 1650)
+    @Test fun reviewFr() = flow("review-list", "fr", IngestSamples.review, 1650)
 
     @Test fun reviewChildEn() = flow("review-child-parent-needed", "en", IngestSamples.reviewChild, 1000)
 
