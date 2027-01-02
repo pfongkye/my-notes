@@ -21,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -30,11 +31,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.pfongkye.ideas.R
 import dev.pfongkye.ideas.learn.tree.model.SkillTree
+import dev.pfongkye.ideas.learn.tree.model.TreeFilterIndex
 import dev.pfongkye.ideas.learn.tree.model.listItems
+
+/** Alpha of list rows that do not match the active filter. Higher than in the canvas views because rows hold text. */
+private const val DIM_ALPHA = 0.4f
 
 /**
  * Accessible list with the same nodes as the tree (R37.1), indented by depth. A leaf opens the skill, a node with children
- * shows its wheel. Rows read as one TalkBack item: title, mastery percent, level, due cards and locked state.
+ * shows its wheel. With [filterIndex] set, matching rows are highlighted and the others dimmed (pass the filtered tree to hide them). Rows read as one TalkBack item: title, mastery percent, level, due cards and locked state.
  */
 @Composable
 fun TreeListView(
@@ -43,9 +48,11 @@ fun TreeListView(
     onOpenSkill: (String) -> Unit,
     onShowWheel: (String) -> Unit,
     modifier: Modifier = Modifier,
+    filterIndex: TreeFilterIndex? = null,
 ) {
     val res = LocalResources.current
     val items = remember(tree) { tree.listItems() }
+    val index = filterIndex?.takeIf { it.tree === tree && it.active }
     val state = rememberLazyListState()
     LaunchedEffect(selectedId) {
         val i = items.indexOfFirst { it.node.id == selectedId }
@@ -61,11 +68,19 @@ fun TreeListView(
             val node = item.node
             val desc = nodeDescription(res, node)
             val selected = node.id == selectedId
+            val match = index?.isMatch(node.id) ?: true
             Row(
                 Modifier
                     .fillMaxWidth()
+                    .alpha(if (match) 1f else DIM_ALPHA)
                     .heightIn(min = 56.dp)
-                    .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent)
+                    .background(
+                        when {
+                            selected -> MaterialTheme.colorScheme.secondaryContainer
+                            index != null && match -> MaterialTheme.colorScheme.tertiaryContainer
+                            else -> androidx.compose.ui.graphics.Color.Transparent
+                        },
+                    )
                     .clickable(role = Role.Button) { if (item.hasChildren) onShowWheel(node.id) else onOpenSkill(node.id) }
                     .semantics(mergeDescendants = true) { contentDescription = desc }
                     .padding(start = (16 + 20 * item.depth).dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
