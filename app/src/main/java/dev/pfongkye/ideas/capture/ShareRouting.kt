@@ -23,3 +23,20 @@ object ShareRouting {
         return if (formsModuleEnabled && singlePdf) ShareRoute.ASK_NOTES_OR_FORMS else ShareRoute.NOTES
     }
 }
+
+/** The places a share can go. Notes is always one of them. */
+enum class ShareChoice { NOTES, FORMS, LEARN }
+
+/** Which choices the share chooser offers (R21.4). */
+object ShareChoices {
+    /**
+     * Notes always. Forms for a single PDF while the forms module is on. Learn for anything shared (a PDF, images, a text
+     * file or text) while the Learn module is on. The chooser opens only when there is more than Notes to choose from.
+     */
+    fun offered(formsEnabled: Boolean, learnEnabled: Boolean, candidates: List<dev.pfongkye.ideas.data.ImportCandidate<*>>, hasText: Boolean): List<ShareChoice> =
+        buildList {
+            add(ShareChoice.NOTES)
+            if (ShareRouting.decide(formsEnabled, candidates) == ShareRoute.ASK_NOTES_OR_FORMS) add(ShareChoice.FORMS)
+            if (learnEnabled && (candidates.isNotEmpty() || hasText)) add(ShareChoice.LEARN)
+        }
+}

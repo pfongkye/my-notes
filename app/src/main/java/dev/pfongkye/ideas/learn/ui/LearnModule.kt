@@ -253,6 +253,9 @@ fun LearnHome(
             OutlinedButton(onClick = actions.onSwitchProfile, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.learn_home_switch))
             }
+            OutlinedButton(onClick = actions.onAddSource, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.learn_ingest_home_button))
+            }
             OutlinedButton(onClick = actions.onOpenSettings, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.learn_home_settings))
             }
