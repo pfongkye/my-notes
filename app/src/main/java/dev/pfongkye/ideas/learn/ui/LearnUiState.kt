@@ -86,6 +86,7 @@ class LearnActions(
         { _, _, _, _, _, _ -> },
     val onDeleteProfile: (String) -> Unit = {},
     val onOpenSettings: () -> Unit = {},
+    val onAddSource: () -> Unit = {},
 )
 
 class LearnSettingsActions(

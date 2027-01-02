@@ -124,6 +124,16 @@ data class MapCamera(
             )
 
         const val FLY_ZOOM = 3.5f
+
+        /** Zoom factor of a double tap. */
+        const val DOUBLE_TAP_ZOOM = 2f
+
+        /** Camera after a double tap on node [index]: zoomed in by [DOUBLE_TAP_ZOOM] (up to [MAX_ZOOM]) and centred on that node. */
+        fun doubleTapTarget(from: MapCamera, layout: MapLayout, index: Int): MapCamera =
+            from.copy(
+                zoom = (from.zoom * DOUBLE_TAP_ZOOM).coerceAtMost(MAX_ZOOM),
+                focusX = layout.x[index], focusY = layout.y[index], focusZ = layout.z[index],
+            )
     }
 }
 
@@ -186,6 +196,26 @@ class ProjectedScene(capacity: Int) {
         nearDepth = if (near == Float.MAX_VALUE) 0f else near
         farDepth = far
         sortByDepth()
+    }
+
+    /** Screen position and radius of node [i] for [camera], written to [out] (x, y, radius). False when the node is behind the camera. Allocation free. */
+    fun projectOne(layout: MapLayout, camera: MapCamera, width: Float, height: Float, i: Int, out: FloatArray): Boolean {
+        val unit = minOf(width, height) / 2f * camera.zoom
+        val dx = layout.x[i] - camera.focusX
+        val dy = layout.y[i] - camera.focusY
+        val dz = layout.z[i] - camera.focusZ
+        val cyaw = cos(camera.yaw); val syaw = sin(camera.yaw)
+        val cp = cos(camera.pitch); val sp = sin(camera.pitch)
+        val x1 = dx * cyaw + dz * syaw
+        val z1 = -dx * syaw + dz * cyaw
+        val y2 = dy * cp - z1 * sp
+        val zc = dy * sp + z1 * cp + MapCamera.DISTANCE
+        if (zc <= MapCamera.NEAR) return false
+        val s = MapCamera.FOCAL / zc * unit
+        out[0] = width / 2f + x1 * s
+        out[1] = height / 2f + y2 * s
+        out[2] = layout.radius[i] * s
+        return true
     }
 
     /** Insertion sort, far first. The previous order is almost right after a small camera move, so this is close to linear. */

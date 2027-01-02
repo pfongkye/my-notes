@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Module Apprendre : cartes et séances de révision (docs/learn.md, étape 2). -->
+    <string name="learn_review_home_review">Réviser</string>
+    <string name="learn_review_home_due">%1$d à revoir</string>
+    <string name="learn_review_home_nothing_due">Rien à revoir</string>
+    <string name="learn_review_home_skills">Compétences et cartes</string>
+    <string name="learn_review_xp">%1$d XP</string>
+    <string name="learn_review_streak">Série : %1$d</string>
+
+    <string name="learn_review_title">Révision</string>
+    <string name="learn_review_progress">Carte %1$d sur %2$d</string>
+    <string name="learn_review_stop">Arrêter</string>
+    <string name="learn_review_confidence_question">Êtes-vous sûr de connaître la réponse ?</string>
+    <string name="learn_review_confidence_low">Pas sûr</string>
+    <string name="learn_review_confidence_medium">Assez sûr</string>
+    <string name="learn_review_confidence_high">Sûr</string>
+    <string name="learn_review_attempt_label">Votre essai</string>
+    <string name="learn_review_attempt_hint">Écrivez d\'abord votre essai. L\'exemple résolu s\'affiche après l\'envoi.</string>
+    <string name="learn_review_submit_attempt">Envoyer l\'essai</string>
+    <string name="learn_review_show_answer">Voir la réponse</string>
+    <string name="learn_review_check_choice">Vérifier</string>
+    <string name="learn_review_worked_example">Exemple résolu</string>
+    <string name="learn_review_answer">Réponse</string>
+    <string name="learn_review_choice_correct">Correct</string>
+    <string name="learn_review_choice_wrong">Pas tout à fait</string>
+    <string name="learn_review_rate_question">Dans quelle mesure vous en souveniez-vous ?</string>
+    <string name="learn_review_again">À revoir</string>
+    <string name="learn_review_hard">Difficile</string>
+    <string name="learn_review_good">Bien</string>
+    <string name="learn_review_easy">Facile</string>
+    <string name="learn_review_interval_minutes">%1$d min</string>
+    <string name="learn_review_interval_hours">%1$d h</string>
+    <string name="learn_review_interval_days">%1$d j</string>
+    <string name="learn_review_interval_months">%1$d mois</string>
+    <string name="learn_review_xp_gained">+%1$d XP</string>
+    <string name="learn_review_calibration_note">Vous étiez sûr, mais cette carte est ratée. C\'est utile : une erreur commise avec assurance montre ce qu\'il faut revoir.</string>
+    <string name="learn_review_break_title">C\'est l\'heure d\'une pause</string>
+    <string name="learn_review_break_session">Vous avez atteint la durée de la séance. Éloignez-vous quelques minutes. Le repos aide la mémoire.</string>
+    <string name="learn_review_break_daily">Vous avez atteint la limite du jour. Revenez demain.</string>
+    <string name="learn_review_break_continue">Une autre séance</string>
+    <string name="learn_review_break_done">Terminé</string>
+    <string name="learn_review_empty_title">Aucune carte à revoir</string>
+    <string name="learn_review_empty_body">Revenez plus tard, ou ajoutez des cartes à une compétence.</string>
+    <string name="learn_review_empty_limit">La limite de cartes du jour est atteinte. Revenez demain.</string>
+    <string name="learn_review_empty_time">Le temps d\'étude du jour est épuisé. Revenez demain.</string>
+    <string name="learn_review_finished_title">Séance terminée</string>
+    <string name="learn_review_finished_body">%1$d cartes révisées, %2$d XP gagnés.</string>
+
+    <string name="learn_review_skills_title">Compétences</string>
+    <string name="learn_review_skills_empty">Aucune compétence. Ajoutez-en une, puis ajoutez-lui des cartes.</string>
+    <string name="learn_review_skill_new">Nouvelle compétence</string>
+    <string name="learn_review_skill_add">Ajouter</string>
+    <string name="learn_review_skill_rename">Renommer</string>
+    <string name="learn_review_skill_delete">Supprimer</string>
+    <string name="learn_review_skill_delete_title">Supprimer cette compétence ?</string>
+    <string name="learn_review_skill_delete_body">%1$s et ses cartes seront supprimés. Les XP déjà gagnés restent.</string>
+    <string name="learn_review_skill_line">Niveau %1$d, %2$d cartes</string>
+    <string name="learn_review_skill_mastered">Maîtrisée</string>
+    <string name="learn_review_skill_cards">Cartes</string>
+
+    <string name="learn_review_cards_title">Cartes de %1$s</string>
+    <string name="learn_review_cards_empty">Aucune carte.</string>
+    <string name="learn_review_cards_chunk_hint">Une compétence fonctionne mieux avec 5 à 9 cartes. Les cartes en attente de validation ne comptent pas.</string>
+    <string name="learn_review_card_new">Nouvelle carte</string>
+    <string name="learn_review_card_delete">Supprimer</string>
+    <string name="learn_review_card_pending">En attente</string>
+    <string name="learn_review_card_rejected">Refusée</string>
+    <string name="learn_review_field_type">Type</string>
+    <string name="learn_review_field_level">Niveau de difficulté</string>
+    <string name="learn_review_field_prompt">Question ou énoncé</string>
+    <string name="learn_review_field_answer">Réponse</string>
+    <string name="learn_review_field_options">Options, une par ligne</string>
+    <string name="learn_review_options_hint">La réponse est ajoutée aux options si elle manque. Il faut au moins deux options.</string>
+    <string name="learn_review_type_cloze">Texte à trous</string>
+    <string name="learn_review_type_short">Réponse courte</string>
+    <string name="learn_review_type_choice">Choix multiple</string>
+    <string name="learn_review_type_scenario">Mise en situation</string>
+    <string name="learn_review_level_recognition">Reconnaissance</string>
+    <string name="learn_review_level_recall">Rappel</string>
+    <string name="learn_review_level_apply">Application</string>
+    <string name="learn_review_level_transfer">Transfert</string>
+    <string name="learn_review_card_save">Enregistrer la carte</string>
+</resources>

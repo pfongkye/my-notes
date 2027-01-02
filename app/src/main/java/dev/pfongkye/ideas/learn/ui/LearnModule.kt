@@ -45,19 +45,26 @@ import dev.pfongkye.ideas.R
 import dev.pfongkye.ideas.learn.profile.ContentLanguage
 import dev.pfongkye.ideas.learn.profile.LearnAvatar
 import dev.pfongkye.ideas.learn.profile.LearnerKind
+import dev.pfongkye.ideas.learn.study.StudyActions
+import dev.pfongkye.ideas.learn.study.StudyHomeSection
+import dev.pfongkye.ideas.learn.study.StudyScreens
+import dev.pfongkye.ideas.learn.study.StudyState
+import dev.pfongkye.ideas.learn.study.StudySummary
 
 /**
  * The Learn tab: the profile picker when no profile is open, the profile form, or the home of the open profile. The
  * settings screen is separate (Settings > Modules > Learn), see [LearnSettingsScreen].
  */
 @Composable
-fun LearnModule(state: LearnState, actions: LearnActions) {
+fun LearnModule(state: LearnState, actions: LearnActions, study: StudyState = StudyState(), studyActions: StudyActions = StudyActions()) {
     BackHandler(enabled = state.editor != null) { actions.onCancelEditor() }
+    BackHandler(enabled = state.editor == null && study.screen != null) { studyActions.onBack() }
     when {
         !state.loaded -> Box(Modifier.fillMaxSize())
         state.editor != null -> LearnProfileEditor(state, state.editor, actions)
         state.active == null -> LearnProfilePicker(state, actions)
-        else -> LearnHome(state.active!!, actions)
+        study.screen != null -> StudyScreens(study, studyActions)
+        else -> LearnHome(state.active!!, actions, study.summary, studyActions)
     }
 }
 
@@ -227,7 +234,17 @@ fun LearnProfileEditor(state: LearnState, editor: LearnEditorState, actions: Lea
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LearnHome(profile: LearnProfileItem, actions: LearnActions) {
+fun LearnHome(
+    profile: LearnProfileItem,
+    actions: LearnActions,
+    summary: StudySummary = StudySummary(),
+    studyActions: StudyActions = StudyActions(),
+) {
+    var showCurriculum by rememberSaveable(profile.id) { mutableStateOf(false) }
+    if (showCurriculum) {
+        dev.pfongkye.ideas.learn.curriculum.ui.CurriculumRoute(profile.id, onBack = { showCurriculum = false })
+        return
+    }
     Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.learn_home_title, profile.name)) }) }) { padding ->
         Column(
             modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -237,9 +254,15 @@ fun LearnHome(profile: LearnProfileItem, actions: LearnActions) {
                 LearnAvatarBadge(profile.name, profile.avatar, size = 56)
                 Text(kindLabel(profile.kind), modifier = Modifier.padding(start = 12.dp), style = MaterialTheme.typography.titleSmall)
             }
-            Text(stringResource(R.string.learn_home_body), style = MaterialTheme.typography.bodyMedium)
+            StudyHomeSection(summary, studyActions)
             OutlinedButton(onClick = actions.onSwitchProfile, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.learn_home_switch))
+            }
+            OutlinedButton(onClick = actions.onAddSource, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.learn_ingest_home_button))
+            }
+            OutlinedButton(onClick = { showCurriculum = true }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.learn_curr_entry))
             }
             OutlinedButton(onClick = actions.onOpenSettings, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.learn_home_settings))
