@@ -57,21 +57,30 @@ class LearnAiGate(
             LearnProvider.ON_DEVICE -> return LearnAiDecision.UseDevice
             else -> choice.provider.cloud!!
         }
-        val privacy = LearnPrivacy.resolve(profile.privacy, globalOnDeviceOnly(), profile.cloudConfirmed)
-        if (privacy is CloudAllowed.No) {
-            return LearnAiDecision.Blocked(
-                when (privacy.reason) {
-                    CloudBlockReason.GLOBAL_SWITCH -> LearnBlock.GLOBAL_SWITCH
-                    CloudBlockReason.MODULE_ON_DEVICE_ONLY -> LearnBlock.MODULE_ON_DEVICE_ONLY
-                    CloudBlockReason.NEEDS_CONFIRMATION -> LearnBlock.NEEDS_CONFIRMATION
-                },
-            )
-        }
+        privacyBlock(profile)?.let { return LearnAiDecision.Blocked(it) }
         if (choice.model.isBlank()) return LearnAiDecision.Blocked(LearnBlock.MISSING_MODEL)
         if (!hasKey(provider)) return LearnAiDecision.Blocked(LearnBlock.MISSING_KEY)
         if (profile.firstUseProvider != provider.name) return LearnAiDecision.NeedsFirstUse(provider, choice.model)
         return LearnAiDecision.UseCloud(provider, choice.model)
     }
+
+    /**
+     * Whether Learn may send a request that carries no user content (the public OpenRouter model list, a key check) for
+     * [profileId]. Only the privacy precedence of [LearnPrivacy] decides: no step, key, model or first-use dialog is
+     * needed. Null means allowed, otherwise the reason. Reads the global switch and never changes it.
+     */
+    suspend fun publicRequestBlock(profileId: String): LearnBlock? {
+        val profile = settings.load(profileId) ?: return LearnBlock.NO_PROFILE
+        return privacyBlock(profile)
+    }
+
+    private fun privacyBlock(profile: ProfileSettings): LearnBlock? =
+        when ((LearnPrivacy.resolve(profile.privacy, globalOnDeviceOnly(), profile.cloudConfirmed) as? CloudAllowed.No)?.reason) {
+            null -> null
+            CloudBlockReason.GLOBAL_SWITCH -> LearnBlock.GLOBAL_SWITCH
+            CloudBlockReason.MODULE_ON_DEVICE_ONLY -> LearnBlock.MODULE_ON_DEVICE_ONLY
+            CloudBlockReason.NEEDS_CONFIRMATION -> LearnBlock.NEEDS_CONFIRMATION
+        }
 
     /** Records that the user accepted the first-cloud-use dialog for [provider]. A different provider asks again. */
     suspend fun acknowledgeFirstUse(profileId: String, provider: Provider) =

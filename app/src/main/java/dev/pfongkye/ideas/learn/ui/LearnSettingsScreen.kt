@@ -62,7 +62,19 @@ import dev.pfongkye.ideas.ui.text
 @Composable
 fun LearnSettingsScreen(state: LearnState, actions: LearnSettingsActions) {
     state.browser?.let { browser ->
-        LearnModelBrowser(browser, actions)
+        LearnModelBrowser(browser, state.settings?.cloud, actions)
+        return
+    }
+    val editable = state.settings
+    if (state.editingDefaults && editable != null) {
+        LearnDefaultsEditScreen(
+            kind = state.active?.kind ?: LearnerKind.ADULT,
+            current = editable.defaults,
+            denied = state.defaultsDenied,
+            onSave = actions.onSaveDefaults,
+            onReset = actions.onResetDefaults,
+            onClose = actions.onCloseDefaults,
+        )
         return
     }
     var confirmDeleteAll by rememberSaveable { mutableStateOf(false) }
@@ -101,7 +113,7 @@ fun LearnSettingsScreen(state: LearnState, actions: LearnSettingsActions) {
                 settings.steps.forEach { StepCard(it, actions) }
             }
             KeysSection(state, actions)
-            settings?.let { DefaultsCard(it.defaults, state.active?.kind ?: LearnerKind.ADULT) }
+            settings?.let { DefaultsCard(it.defaults, state.active?.kind ?: LearnerKind.ADULT, actions.onEditDefaults) }
             OutlinedButton(onClick = { confirmDeleteAll = true }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.learn_delete_all_button))
             }
@@ -299,16 +311,25 @@ private fun KeysSection(state: LearnState, actions: LearnSettingsActions) {
             saved = state.keySaved[provider] == true,
             testing = provider in state.keyTesting,
             result = state.keyTest[provider],
+            cloud = state.settings?.cloud,
             canTest = state.activeId != null,
             actions = actions,
         )
     }
 }
 
+/** The Learn reason, not the global-switch text of Notes: the module value decides here. */
+private fun keyTestBlockedText(cloud: CloudAllowed?): Int = when ((cloud as? CloudAllowed.No)?.reason) {
+    CloudBlockReason.MODULE_ON_DEVICE_ONLY -> R.string.learn_key_test_blocked_module
+    CloudBlockReason.NEEDS_CONFIRMATION -> R.string.learn_key_test_blocked_confirm
+    else -> R.string.learn_key_test_blocked_global
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LearnKeyCard(
-    provider: Provider, saved: Boolean, testing: Boolean, result: KeyTestResult?, canTest: Boolean, actions: LearnSettingsActions,
+    provider: Provider, saved: Boolean, testing: Boolean, result: KeyTestResult?, cloud: CloudAllowed?, canTest: Boolean,
+    actions: LearnSettingsActions,
 ) {
     // Never persisted by rememberSaveable and cleared after save, so a key is not kept in UI state.
     var input by remember(provider) { mutableStateOf("") }
@@ -343,7 +364,7 @@ private fun LearnKeyCard(
             }
             if (result != null) {
                 Text(
-                    result.text(context),
+                    if (result == KeyTestResult.Blocked) stringResource(keyTestBlockedText(cloud)) else result.text(context),
                     style = MaterialTheme.typography.bodySmall,
                     color = if (result == KeyTestResult.Valid) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                 )
@@ -353,7 +374,7 @@ private fun LearnKeyCard(
 }
 
 @Composable
-private fun DefaultsCard(defaults: LearningDefaults, kind: LearnerKind) {
+private fun DefaultsCard(defaults: LearningDefaults, kind: LearnerKind, onEdit: () -> Unit) {
     val yes = stringResource(R.string.learn_value_on)
     val no = stringResource(R.string.learn_value_off)
     Text(stringResource(R.string.learn_defaults_title), style = MaterialTheme.typography.titleMedium)
@@ -364,9 +385,13 @@ private fun DefaultsCard(defaults: LearningDefaults, kind: LearnerKind) {
             DefaultRow(R.string.learn_default_new_cards, stringResource(R.string.learn_value_count, defaults.newCardsPerDay))
             DefaultRow(R.string.learn_default_reviews, stringResource(R.string.learn_value_count, defaults.maxReviewsPerDay))
             DefaultRow(R.string.learn_default_session, stringResource(R.string.learn_value_minutes, defaults.sessionMinutes))
-            DefaultRow(R.string.learn_default_interleaving, stringResource(R.string.learn_value_count, defaults.interleavingMix))
+            DefaultRow(
+                R.string.learn_default_interleaving,
+                if (defaults.interleavingEnabled) stringResource(R.string.learn_value_count, defaults.interleavingMix) else no,
+            )
             DefaultRow(R.string.learn_default_quiz, stringResource(R.string.learn_value_count, defaults.quizSize))
-            DefaultRow(R.string.learn_default_difficulty, if (defaults.difficultyAuto) stringResource(R.string.learn_value_auto) else "")
+            DefaultRow(R.string.learn_default_difficulty, if (defaults.difficultyAuto) stringResource(R.string.learn_value_auto) else stringResource(R.string.learn_value_level, defaults.fixedDifficultyLevel))
+            DefaultRow(R.string.learn_default_hard_first, if (defaults.hardFirst) yes else no)
             DefaultRow(
                 R.string.learn_default_generated,
                 stringResource(
@@ -381,11 +406,12 @@ private fun DefaultsCard(defaults: LearningDefaults, kind: LearnerKind) {
                     R.string.learn_default_url,
                     stringResource(if (defaults.urlImportAllowed) R.string.learn_value_allowed else R.string.learn_value_blocked),
                 )
-                DefaultRow(
-                    R.string.learn_default_cap,
-                    if (defaults.dailyTimeCapMinutes == 0) stringResource(R.string.learn_value_none) else stringResource(R.string.learn_value_minutes, defaults.dailyTimeCapMinutes),
-                )
             }
+            DefaultRow(
+                R.string.learn_default_cap,
+                if (defaults.dailyTimeCapMinutes == 0) stringResource(R.string.learn_value_none) else stringResource(R.string.learn_value_minutes, defaults.dailyTimeCapMinutes),
+            )
+            OutlinedButton(onClick = onEdit) { Text(stringResource(R.string.learn_defaults_edit)) }
         }
     }
 }

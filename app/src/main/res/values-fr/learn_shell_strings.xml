@@ -123,7 +123,7 @@
     <string name="learn_value_blocked">Non autorisé</string>
 
     <string name="learn_allow_cloud_title">Autoriser le cloud pour Apprendre ?</string>
-    <string name="learn_allow_cloud_body">« Confidentialité : sur l\'appareil uniquement » est activé pour toute l\'appli. Si vous confirmez, Apprendre peut envoyer ce que vous étudiez au fournisseur choisi pour chaque étape : le texte des cartes, documents et pages, vos réponses à corriger et vos questions au tuteur. Notes, Formulaires et Dépenses restent sur l\'appareil uniquement.</string>
+    <string name="learn_allow_cloud_body">« Confidentialité : sur l\'appareil uniquement » est activé pour toute l\'appli. Si vous confirmez, Apprendre peut envoyer ce que vous étudiez au fournisseur choisi pour chaque étape : le texte des cartes, documents et pages, vos réponses à corriger et vos questions au tuteur. Notes, Formulaires et Dépenses restent sur l\'appareil uniquement. Le chargement de la liste publique des modèles OpenRouter n\'envoie aucun de vos contenus.</string>
     <string name="learn_allow_cloud_confirm">Autoriser le cloud</string>
 
     <string name="learn_first_use_title">Première utilisation du cloud</string>
@@ -137,4 +137,32 @@
     <string name="learn_delete_all_title">Supprimer toutes les données d\'Apprendre ?</string>
     <string name="learn_delete_all_body">Supprime tous les profils et réglages d\'Apprendre et, dans les versions suivantes, les arbres de compétences, cartes et progression. Notes, Formulaires et Dépenses ne sont pas touchés. Les clés API restent. Cette action est irréversible.</string>
     <string name="learn_delete_all_done">Toutes les données d\'Apprendre sont supprimées.</string>
+
+    <string name="learn_browser_blocked_module">Apprendre est réglé sur « Sur l\'appareil uniquement » et aucune liste enregistrée n\'existe encore. Dans le réglage de confidentialité d\'Apprendre, choisissez « Suivre le réglage de l\'appli » ou « Autoriser le cloud » pour charger la liste.</string>
+    <string name="learn_browser_blocked_global">Apprendre suit « Confidentialité : sur l\'appareil uniquement », qui est activé, et aucune liste enregistrée n\'existe encore. Dans le réglage de confidentialité d\'Apprendre, choisissez « Autoriser le cloud » pour charger la liste.</string>
+    <string name="learn_browser_blocked_confirm">« Autoriser le cloud » pour Apprendre n\'est pas encore confirmé et aucune liste enregistrée n\'existe encore. Confirmez-le dans le réglage de confidentialité d\'Apprendre pour charger la liste.</string>
+    <string name="learn_browser_public_note">Le chargement de cette liste n\'envoie aucun de vos contenus. Il demande seulement à OpenRouter sa liste publique de modèles.</string>
+    <string name="learn_key_test_blocked_module">Apprendre est réglé sur « Sur l\'appareil uniquement » : rien n\'a été envoyé. Changez le réglage de confidentialité d\'Apprendre pour tester la clé.</string>
+    <string name="learn_key_test_blocked_global">Apprendre suit « Confidentialité : sur l\'appareil uniquement », qui est activé : rien n\'a été envoyé. Choisissez « Autoriser le cloud » pour Apprendre afin de tester la clé.</string>
+    <string name="learn_key_test_blocked_confirm">« Autoriser le cloud » pour Apprendre n\'est pas encore confirmé : rien n\'a été envoyé. Confirmez-le dans le réglage de confidentialité d\'Apprendre pour tester la clé.</string>
+
+    <string name="learn_defaults_edit">Modifier les valeurs</string>
+    <string name="learn_defaults_edit_title">Modifier les valeurs d\'apprentissage</string>
+    <string name="learn_defaults_edit_intro">Ces valeurs ne concernent que ce profil. Les valeurs d\'un nouveau profil adulte ou enfant sont indiquées sous chaque valeur.</string>
+    <string name="learn_defaults_edit_child">C\'est un profil enfant. Un parent confirme la modification à l\'enregistrement.</string>
+    <string name="learn_defaults_default_pair">Par défaut : adulte %1$s, enfant %2$s</string>
+    <string name="learn_defaults_range">Autorisé : de %1$d à %2$d</string>
+    <string name="learn_defaults_range_cap">Autorisé : 0 sans plafond, ou de %1$d à %2$d</string>
+    <string name="learn_defaults_invalid">Saisissez un nombre entier de %1$d à %2$d.</string>
+    <string name="learn_defaults_invalid_cap">Saisissez 0 sans plafond, ou un nombre entier de %1$d à %2$d.</string>
+    <string name="learn_defaults_reset">Rétablir les valeurs par défaut</string>
+    <string name="learn_defaults_denied">Un parent doit confirmer cette modification. Rien n\'a été enregistré.</string>
+    <string name="learn_default_interleaving_on">Entrelacement</string>
+    <string name="learn_default_hard_first">Compétence la plus difficile en premier</string>
+    <string name="learn_default_level">Niveau de difficulté fixe</string>
+    <string name="learn_default_difficulty_mode">Difficulté</string>
+    <string name="learn_value_fixed">Fixe</string>
+    <string name="learn_value_level">Niveau %1$d</string>
+    <string name="learn_unit_minutes">min</string>
+    <string name="learn_unit_per_week">par semaine</string>
 </resources>

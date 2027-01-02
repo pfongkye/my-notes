@@ -2,22 +2,20 @@ package dev.pfongkye.ideas.learn
 
 import android.content.Context
 import androidx.room.Room
-import dev.pfongkye.ideas.ai.CloudGateway
 import dev.pfongkye.ideas.ai.KeyTestResult
-import dev.pfongkye.ideas.ai.KeyTester
 import dev.pfongkye.ideas.ai.Provider
 import dev.pfongkye.ideas.ai.SecretStore
 import dev.pfongkye.ideas.learn.data.LearnDatabase
 import dev.pfongkye.ideas.learn.profile.AlwaysAllowParentGate
 import dev.pfongkye.ideas.learn.profile.LearnProfiles
 import dev.pfongkye.ideas.learn.profile.ParentGate
-import dev.pfongkye.ideas.learn.settings.CloudAllowed
-import dev.pfongkye.ideas.learn.settings.LearnAiConfig
 import dev.pfongkye.ideas.learn.settings.LearnAiGate
-import dev.pfongkye.ideas.learn.settings.LearnPrivacy
+import dev.pfongkye.ideas.learn.settings.LearnDefaultsEditor
+import dev.pfongkye.ideas.learn.settings.LearnModelAccess
 import dev.pfongkye.ideas.learn.settings.LearnSecrets
 import dev.pfongkye.ideas.learn.settings.LearnSettingsStore
 import okhttp3.OkHttpClient
+import java.io.File
 import java.util.concurrent.TimeUnit
 
 /**
@@ -29,12 +27,14 @@ class LearnComponents(
     val db: LearnDatabase,
     private val notesSecrets: SecretStore,
     private val readGlobalOnDeviceOnly: () -> Boolean,
+    modelCacheDir: File,
     val parentGate: ParentGate = AlwaysAllowParentGate,
     private val client: OkHttpClient = OkHttpClient.Builder().callTimeout(30, TimeUnit.SECONDS).build(),
 ) {
     val settings = LearnSettingsStore(db.dao())
     val profiles = LearnProfiles(db, settings)
     val secrets = LearnSecrets(notesSecrets)
+    val defaultsEditor = LearnDefaultsEditor(settings, parentGate)
     val gate = LearnAiGate(settings, readGlobalOnDeviceOnly, hasKey = { secrets.has(it) })
 
     fun globalOnDeviceOnly(): Boolean = readGlobalOnDeviceOnly()
@@ -42,16 +42,13 @@ class LearnComponents(
     fun copyKeysFromNotes(): Int = secrets.copyFrom(notesSecrets)
 
     /**
-     * Checks the Learn key of [provider] with the same metadata request as the Notes key test, through a gateway that
-     * uses the Learn keys and the privacy value of [profileId]. Blocked (nothing sent) when Learn may not use the cloud.
+     * The public model list and the key test, decided by the module privacy value of the profile and kept in a Learn-only
+     * cache. Nothing here reads the model cache of Notes.
      */
-    suspend fun testKey(profileId: String, provider: Provider): KeyTestResult {
-        val profile = settings.load(profileId)
-        val allowed = profile != null &&
-            LearnPrivacy.resolve(profile.privacy, globalOnDeviceOnly(), profile.cloudConfirmed) is CloudAllowed.Yes
-        val config = LearnAiConfig(onDeviceOnly = !allowed, provider = provider, model = "")
-        return KeyTester(CloudGateway(client, config, secrets)).test(provider)
-    }
+    val models = LearnModelAccess(gate, client, secrets, modelCacheDir)
+
+    /** Checks the Learn key of [provider]. Blocked (nothing sent) when Learn may not use the cloud for [profileId]. */
+    suspend fun testKey(profileId: String, provider: Provider): KeyTestResult = models.testKey(profileId, provider)
 
     /** Deletes every Learn row (R22.2). Other databases and the Learn keys stay. */
     suspend fun deleteAllData() = profiles.deleteAll()
@@ -61,7 +58,8 @@ class LearnComponents(
             val db = Room.databaseBuilder(context.applicationContext, LearnDatabase::class.java, LearnDatabase.FILE_NAME)
                 .addMigrations(*LearnDatabase.MIGRATIONS)
                 .build()
-            return LearnComponents(db, notesSecrets, globalOnDeviceOnly)
+            // noBackupFilesDir: the model list cache of Learn is app-private and not backed up.
+            return LearnComponents(db, notesSecrets, globalOnDeviceOnly, File(context.applicationContext.noBackupFilesDir, "learn-openrouter"))
         }
     }
 }
